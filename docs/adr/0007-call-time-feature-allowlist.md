@@ -1,7 +1,7 @@
 ---
-status: accepted
+status: proposed
 date: 2026-12-02
-decision-makers: project owner (Ibrahim Ayadi), Claude Code
+decision-makers: Claude Code (proposed; for the owner's review at the M1 STOP)
 ---
 
 # Call-time features: an explicit allowlist with three tiers, enforced at the model input
@@ -31,7 +31,7 @@ Which fields may reach a model, how is that decided, and how is it enforced?
 ## Considered Options
 
 * An explicit allowlist covering **every** raw column, with three tiers (allowed, borderline,
-  excluded) and a gate at the model input.
+  excluded), and a gate at the model input.
 * A denylist of known leaky columns.
 * Allowed features only, with no borderline tier.
 
@@ -55,13 +55,13 @@ The list is `ml/configs/features_allowlist.yaml`:
 * **Borderline (5 features):**
   * number of casualties;
   * vehicle manoeuvres;
-  * overturned or left the road;
+  * impact circumstances (overturned, left the road, hit an object);
   * carriageway hazards;
   * child or older casualty.
 
   Each is plausible on a call but recorded by police afterwards. They are used only in the
   pre-specified "with borderline" sensitivity run, and both results are reported.
-* **Excluded (63 raw columns), each with a reason:**
+* **Excluded (62 raw columns), each with a reason:**
   * identifiers and the year (a split key);
   * outcome and label-measurement fields: severity, enhanced severity, severity adjustments,
     the injury-based flag, police attendance;
@@ -73,17 +73,43 @@ The list is `ml/configs/features_allowlist.yaml`:
 * Fields recoded by the 2024 STATS19 specification are used only through features harmonised
   to one coding across years (the conversion sheet of the data guide; built in M2).
 
-Enforcement (`goldenhour.features.allowlist.enforce`): it is called on the exact columns of every
-model input. A column that is not permitted for that run (not allowlisted, borderline without the
-flag, or in a dropped group) raises `LeakageError`.
+Enforcement (`goldenhour.features.allowlist.enforce`):
+* **From M2** it will be called on the exact columns of every model input. A column that is not
+  permitted for that run raises `LeakageError`: not allowlisted, borderline without the flag, or
+  in a dropped group.
+* Run settings that would widen the gate silently are refused: a string or unknown group, or a
+  non-boolean borderline flag.
+* The gate checks **names**. The M2 feature builder must derive each feature only from the raw
+  columns listed as its sources. Wiring the gate into the train and predict entry points is
+  tracked as an M2 issue.
+
+Leakage through **values** as well as names: "unknown (self reported)" codes of several allowed
+columns occur only in self-completion reports, which leaks police attendance. ADR-0008 (owner's
+decision) removes those reports from the population, and the data contracts check that the codes
+are gone.
+
+Notes from review:
+* The groups refine spec §4's ablation groups: "spatial" is split into `location` and `area`.
+* `local_authority` uses DfT's current-boundary highway-authority code, because district codes
+  change with reorganisations.
+* The record-level `collision_injury_based` flag stays excluded. If ADR-0006 chooses spec §2
+  option (c), the reporting-system feature will come from a force-and-date lookup.
+* For RQ4, dropping `location` is necessary but not sufficient:
+  * `police_force` also carries the label-measurement regime (injury-based reporting), so the
+    RQ4 design depends on ADR-0006;
+  * `trunk_road_flag` −1 is concentrated in Scottish forces, so it partly encodes country. RQ4
+    (M3) must recode it or report it.
 
 ### Consequences
 
-* Good, because every one of the 100 raw columns has a recorded decision, and a test fails if a
-  new or renamed column appears without one.
+* Good, because every one of the 100 raw columns has a recorded decision. A test fails if a
+  column in `raw_columns.yaml` has none, and the raw contracts (#5) fail if the data's header
+  differs from that file.
 * Good, because outcome fields are blocked twice: by the allowlist, and by a test with a fixed
-  list and a name pattern (`severity|adjusted|injury_based|attend`) that may only ever be
-  extended.
+  list and a name pattern (`severity|adjusted|injury_based|attend|ksi|fatal|serious|slight|killed`)
+  that may only ever be extended.
+* Good, because the exact source columns of the primary model and the borderline tier are
+  pinned in a test, so promoting a column is a visible, reviewed edit.
 * Good, because borderline information is measured, not argued about.
 * Bad, because "known at first report" is a judgement. Fixed road attributes are recorded by the
   attending officer, and a real dispatch system would look them up from a map. The model card
@@ -93,8 +119,12 @@ flag, or in a dropped group) raises `LeakageError`.
 
 ### Confirmation
 
-`ml/tests/test_allowlist.py`. It was mutation-checked: removing the exclusion of police
-attendance, sourcing a feature from it, and disabling the gate each make the tests fail.
+`ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:
+* removing the exclusion of police attendance;
+* sourcing a feature from it;
+* disabling the gate;
+* promoting a borderline feature to allowed;
+* sourcing an allowed feature from `first_point_of_impact`.
 
 ## Pros and Cons of the Options
 

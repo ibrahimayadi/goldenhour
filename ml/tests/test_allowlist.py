@@ -38,7 +38,52 @@ NEVER_FEATURES = (
     "casualty.casualty_adjusted_severity_slight",
     "casualty.casualty_injury_based",
 )
-NEVER_FEATURE_PATTERN = re.compile(r"severity|adjusted|injury_based|attend")
+NEVER_FEATURE_PATTERN = re.compile(
+    r"severity|adjusted|injury_based|attend|ksi|fatal|serious|slight|killed"
+)
+
+# Exactly the raw columns that feed ALLOWED features. Promoting a borderline or excluded column to
+# the primary model must be a visible edit here, reviewed against ADR-0007.
+ALLOWED_SOURCES = frozenset(
+    {
+        "casualty.casualty_class",
+        "collision.date",
+        "collision.day_of_week",
+        "collision.first_road_class",
+        "collision.junction_control",
+        "collision.junction_detail",
+        "collision.junction_detail_historic",
+        "collision.latitude",
+        "collision.light_conditions",
+        "collision.local_authority_highway_current",
+        "collision.location_easting_osgr",
+        "collision.location_northing_osgr",
+        "collision.longitude",
+        "collision.number_of_vehicles",
+        "collision.pedestrian_crossing",
+        "collision.pedestrian_crossing_human_control_historic",
+        "collision.pedestrian_crossing_physical_facilities_historic",
+        "collision.police_force",
+        "collision.road_surface_conditions",
+        "collision.road_type",
+        "collision.second_road_class",
+        "collision.speed_limit",
+        "collision.time",
+        "collision.trunk_road_flag",
+        "collision.urban_or_rural_area",
+        "collision.weather_conditions",
+        "vehicle.vehicle_type",
+    }
+)
+BORDERLINE = frozenset(
+    {
+        "carriageway_hazards",
+        "number_of_casualties",
+        "vehicle_manoeuvres",
+        "vehicle_impact_circumstances",
+        "child_or_older_casualty",
+    }
+)
 
 
 @pytest.fixture(scope="module")
@@ -72,8 +117,12 @@ def test_no_outcome_or_post_investigation_column_feeds_a_feature(allowlist: Allo
 def test_every_feature_is_justified_for_first_report(allowlist: Allowlist) -> None:
     for feature in allowlist.features:
         assert feature.justification.startswith(JUSTIFICATION_PREFIX), feature.name
-    borderline = {f.name for f in allowlist.features if f.status == "borderline"}
-    assert "number_of_casualties" in borderline, "spec §4 names it as borderline"
+
+
+def test_the_primary_model_sources_and_the_borderline_tier_are_pinned(allowlist: Allowlist) -> None:
+    allowed = {s for f in allowlist.features if f.status == "allowed" for s in f.sources}
+    assert allowed == ALLOWED_SOURCES
+    assert {f.name for f in allowlist.features if f.status == "borderline"} == BORDERLINE
 
 
 def test_enforce_accepts_permitted_subsets(allowlist: Allowlist) -> None:
@@ -117,22 +166,48 @@ def test_repeated_columns_are_rejected(allowlist: Allowlist) -> None:
         enforce(["hour_of_day", "hour_of_day"], allowlist)
 
 
+_LOADED = load_allowlist()
+_NAMES = sorted({f.name for f in _LOADED.features} | {c.split(".", 1)[1] for c in _raw_columns()})
+
+
 @given(
-    st.lists(
-        st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=12),
-        max_size=8,
+    columns=st.lists(
+        st.one_of(
+            st.sampled_from(_NAMES),
+            st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=12),
+        ),
+        max_size=10,
         unique=True,
-    )
+    ),
+    include_borderline=st.booleans(),
 )
-def test_enforce_raises_exactly_when_a_column_is_not_permitted(extra: list[str]) -> None:
-    allowlist = load_allowlist()
-    permitted = set(allowlist.permitted())
-    columns = ["hour_of_day", *extra] if "hour_of_day" not in extra else extra
+def test_enforce_raises_exactly_when_a_column_is_not_permitted(
+    columns: list[str], include_borderline: bool
+) -> None:
+    permitted = set(_LOADED.permitted(include_borderline=include_borderline))
     if set(columns) <= permitted:
-        assert enforce(columns, allowlist) == tuple(columns)
+        assert enforce(columns, _LOADED, include_borderline=include_borderline) == tuple(columns)
     else:
         with pytest.raises(LeakageError):
-            enforce(columns, allowlist)
+            enforce(columns, _LOADED, include_borderline=include_borderline)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        ({"drop_groups": "location"}, TypeError),
+        ({"drop_groups": ["locations"]}, ValueError),
+        ({"drop_groups": ["Location"]}, ValueError),
+        ({"include_borderline": "false"}, TypeError),
+        ({"include_borderline": 1}, TypeError),
+    ],
+)
+def test_run_settings_cannot_silently_widen_the_gate(
+    allowlist: Allowlist, kwargs: dict[str, Any], error: type[Exception]
+) -> None:
+    """Regression: a string group or flag (e.g. read from YAML) used to be accepted."""
+    with pytest.raises(error):
+        enforce(["latitude", "number_of_casualties"], allowlist, **kwargs)
 
 
 def _minimal(**overrides: Any) -> dict[str, Any]:
@@ -170,4 +245,18 @@ def test_validation_rejects_duplicates_and_contradictions() -> None:
         ]
     )
     with pytest.raises(ValidationError, match="excluded twice"):
+        Allowlist.model_validate(data)
+
+
+def test_validation_rejects_a_feature_shadowing_an_excluded_column() -> None:
+    data = _minimal(excluded=[{"source": "vehicle.age_of_driver", "reason": "x"}])
+    data["features"][0]["name"] = "age_of_driver"
+    with pytest.raises(ValidationError, match="equal to excluded raw columns"):
+        Allowlist.model_validate(data)
+
+
+def test_validation_rejects_malformed_sources() -> None:
+    data = _minimal()
+    data["features"][0]["sources"] = ["time"]
+    with pytest.raises(ValidationError):
         Allowlist.model_validate(data)

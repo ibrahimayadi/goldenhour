@@ -2,19 +2,27 @@
 
 ``ml/configs/features_allowlist.yaml`` lists every feature a model may see, each with a
 justification of why it is known when the first emergency call is taken, and every raw column that
-is *not* used, with the reason (ADR-0007). :func:`enforce` must be called on the exact columns
-passed to any model: it raises :class:`LeakageError` if a single column is not allowlisted for that
-run. Tests fail if this gate is bypassed or weakened (CLAUDE.md rule 3).
+is *not* used, with the reason (ADR-0007). From M2, :func:`enforce` must be called on the exact
+columns passed to any model: it raises :class:`LeakageError` if a single column is not allowlisted
+for that run. Tests fail if this gate is weakened (CLAUDE.md rule 3). It checks names: the feature
+builder (M2) must derive each feature only from the raw columns the allowlist lists as its sources.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from goldenhour.params import DEFAULT_PARAMS_PATH
 
@@ -39,7 +47,10 @@ class Feature(BaseModel):
     name: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     group: Group
     status: Status
-    sources: tuple[str, ...] = Field(min_length=1)
+    sources: tuple[
+        Annotated[str, StringConstraints(pattern=r"^(collision|vehicle|casualty)\.[a-z0-9_]+$")],
+        ...,
+    ] = Field(min_length=1)
     justification: str
 
     @field_validator("justification")
@@ -81,6 +92,10 @@ class Allowlist(BaseModel):
         both = sorted(self.sources() & set(excluded))
         if both:
             raise ValueError(f"columns both used by a feature and excluded: {both}")
+        # A feature named like an excluded raw column would let that column through the gate.
+        shadowing = sorted(set(names) & {source.split(".", 1)[1] for source in excluded})
+        if shadowing:
+            raise ValueError(f"feature names equal to excluded raw columns: {shadowing}")
         return self
 
     def sources(self) -> set[str]:
@@ -99,6 +114,7 @@ class Allowlist(BaseModel):
         Returns:
             Permitted feature names, in allowlist order.
         """
+        _check_run_settings(include_borderline, drop_groups)
         statuses = {"allowed", "borderline"} if include_borderline else {"allowed"}
         return tuple(
             feature.name
@@ -107,8 +123,26 @@ class Allowlist(BaseModel):
         )
 
 
+def _check_run_settings(include_borderline: object, drop_groups: object) -> None:
+    """Refuse run settings that would silently widen the gate (e.g. strings read from YAML)."""
+    if not isinstance(include_borderline, bool):
+        raise TypeError(f"include_borderline must be a bool, got {include_borderline!r}")
+    if isinstance(drop_groups, str | bytes):
+        raise TypeError(f"drop_groups must be a collection of group names, not {drop_groups!r}")
+    unknown = sorted(set(drop_groups) - set(get_args(Group)))  # type: ignore[call-overload]
+    if unknown:
+        raise ValueError(f"unknown feature groups: {unknown}; groups are {get_args(Group)}")
+
+
 def load_allowlist(path: Path = DEFAULT_ALLOWLIST_PATH) -> Allowlist:
-    """Load and validate the allowlist."""
+    """Load and validate the allowlist.
+
+    Args:
+        path: Location of ``features_allowlist.yaml``.
+
+    Returns:
+        The validated allowlist.
+    """
     with path.open(encoding="utf-8") as handle:
         return Allowlist.model_validate(yaml.safe_load(handle))
 
@@ -144,6 +178,7 @@ def enforce(
     rejected = [name for name in names if name not in permitted]
     if rejected:
         raise LeakageError(f"not allowlisted for this run: {rejected}")
-    if len(set(names)) != len(names):
-        raise LeakageError(f"repeated columns in model input: {sorted(names)}")
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise LeakageError(f"repeated columns in model input: {repeated}")
     return names
