@@ -65,7 +65,8 @@ a squash merge. Decisions are recorded as ADRs in [`docs/adr/`](docs/adr/). See
 
 * **Code:** MIT, see [`LICENSE`](LICENSE).
 * **Data:** UK Department for Transport road safety data (STATS19), used under the
-  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+  (see [`DATA_LICENSE.md`](DATA_LICENSE.md)).
   Contains public sector information licensed under the Open Government Licence v3.0.
 
 ## Citation
