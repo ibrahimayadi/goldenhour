@@ -42,7 +42,7 @@ met.
 | Mitigation in this repo | `make repro`, the Docker image and the dev container set `DVC_SITE_CACHE_DIR` to `.dvc/tmp/site-cache` inside the working copy (gitignored). Only someone who can already modify the project's code can then write the cache. |
 | Why it is accepted | DVC runs for this project only in single-user or ephemeral environments: the owner's single-user workstation, GitHub-hosted runners, the single-user Docker container and Codespaces. In those, the remaining attack needs write access the attacker would not otherwise have. Do **not** run DVC for this project on a shared multi-user host without the mitigation above. |
 | Accepted | 2026-12-02 by the owner (issue #41), temporarily |
-| Revisit when | A patched `diskcache` exists (a Dependabot alert or security update for GHSA-w8v5-vhqr-4h9v, or the locked-version policy test failing because `uv.lock` moved), `dvc` stops depending on it, the project needs to run on a shared host, or the API ever depends on it. |
+| Revisit when | A patched `diskcache` exists. Signals: Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v, open since 2026-12-02 with no patched version) shows a first patched version; Dependabot opens a security-update PR; or the locked-version policy test fails because `uv.lock` moved. Also revisit if `dvc` stops depending on `diskcache`, if the project needs to run on a shared host, or if the API ever depends on it. |
 
 ## Scope
 

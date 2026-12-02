@@ -18,7 +18,8 @@ Full report with evidence: [`docs/milestones/M0-report.md`](milestones/M0-report
 - PR #42 (closes #41): the owner's M0 decisions and repository policy tests.
 - #2: repository settings applied with the owner's approval.
   - Ruleset on `main`: PRs only (squash), `CI OK` required, no bypass.
-  - Security features on; read-only default Actions token.
+  - Secret scanning with push protection, private vulnerability reporting, Dependabot alerts
+    and security updates; read-only default Actions token.
 - Both PRs were squash-merged with green CI and a reviewer-subagent pass. All findings are
   fixed or answered on the PRs.
 - On `main` at `47696bb`: CI, Security, Scorecard and Release pass. OpenSSF Scorecard scores
@@ -36,22 +37,28 @@ Full report with evidence: [`docs/milestones/M0-report.md`](milestones/M0-report
 
 ### Blockers and open items
 
-- **Unconfirmed until later:**
-  - release-please end to end (ADR-0003);
-  - the full dev container with its features in a Codespace.
-- **Owner decisions, optional:**
-  - coverage badge service (needs an account and a token);
-  - project board visibility (currently private) and its UI-only automation;
-  - repository topics.
+- **Open security alert (owner decision):** Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v,
+  `diskcache`, medium) has been open since 2026-12-02 with no patched version. It is the same
+  advisory accepted in SECURITY.md as PYSEC-2026-2447. Dismiss it as tolerable risk, or keep it
+  open as a reminder?
 - **Accepted risk:** PYSEC-2026-2447 (`diskcache` ≤ 5.6.3, via DVC), documented in
   SECURITY.md. Use `make repro` (or set `DVC_SITE_CACHE_DIR`) so that DVC's state cache stays
   inside the project.
+- **Unconfirmed until later:**
+  - release-please end to end (ADR-0003);
+  - the full dev container (features, `containerEnv`) in a Codespace.
+- **Not yet built (M1):** the feature allowlist and its enforcement test (#8).
+- **Owner decisions, optional:**
+  - "require branches to be up to date";
+  - enforce SHA pinning in the Actions settings;
+  - coverage badge service (needs an account and a token);
+  - project board visibility (currently private) and its UI-only automation (statuses are
+    synced by hand until then);
+  - repository topics.
 - **Local tooling:**
   - `pnpm` is not installed, because the npm registry is unreachable from the Claude Code
     sandbox (needed from M5);
-  - no `make` on Windows;
-  - board changes run in the owner's Terminal panel, because the sandbox's GitHub login has no
-    `project` scope.
+  - no `make` on Windows.
 
 ### Decisions
 
