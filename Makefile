@@ -1,0 +1,35 @@
+# GoldenHour developer commands. Run `make help` for a list.
+# Targets for later milestones fail loudly instead of pretending to work.
+
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+
+.PHONY: help setup lint test repro api web e2e
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-8s %s\n", $$1, $$2}'
+
+setup: ## Install everything (uv sync, pre-commit hooks)
+	uv sync --all-packages
+	uv run pre-commit install
+	@if [ -f web/package.json ]; then pnpm --dir web install; fi
+
+lint: ## ruff, ruff format --check, mypy --strict
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run mypy
+
+test: ## pytest with coverage (fails under 85%)
+	uv run pytest --cov --cov-report=term-missing --cov-report=xml
+
+repro: ## Run the DVC pipeline (data -> features -> train -> evaluate -> maps -> export)
+	uv run dvc repro
+
+api: ## Run the FastAPI app locally (milestone M4)
+	@echo "The API does not exist yet: it is delivered in milestone M4." >&2; exit 1
+
+web: ## Run the Next.js app locally (milestone M5)
+	@echo "The website does not exist yet: it is delivered in milestone M5." >&2; exit 1
+
+e2e: ## Playwright + axe against a local or preview URL (milestone M5)
+	@echo "End-to-end tests arrive with the website in milestone M5." >&2; exit 1

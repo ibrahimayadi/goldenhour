@@ -14,6 +14,7 @@
 *.xlsx
 *.zip
 !/ml/tests/fixtures/**
+!/reports/**/*.csv
 
 # --- Experiment tracking ---
 mlruns/

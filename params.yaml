@@ -1,0 +1,20 @@
+# Pipeline parameters. Every tunable number in the ML pipeline lives here (see CLAUDE.md).
+# Split years follow docs/PROJECT_SPEC.md section 3 and are validated by goldenhour.params.
+
+seeds: [0, 1, 2, 3, 4]
+
+splits:
+  # Main time-based split. 2024 is the sealed test year: it is evaluated exactly once, in M3.
+  train_years: [2019, 2020, 2021, 2022]
+  validation_years: [2023]
+  test_years: [2024]
+  # 2025 provisional data: out-of-time drift and robustness check only.
+  drift_years: [2025]
+  # Inner time split used only for hyperparameter tuning.
+  inner_train_years: [2019, 2020, 2021]
+  inner_validation_years: [2022]
+
+evaluation:
+  bootstrap_resamples: 2000
+  confidence_level: 0.95
+  alert_budgets: [0.10, 0.20, 0.30]

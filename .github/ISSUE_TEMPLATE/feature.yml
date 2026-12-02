@@ -1,0 +1,27 @@
+name: Feature or task
+description: A piece of planned work (milestone deliverable, improvement, documentation).
+title: "feat: "
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should exist when this is done, and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and notes
+      description: What is in and out of scope. Link the spec section (docs/PROJECT_SPEC.md) and any ADR.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ]
+        - [ ] Tests added or updated; CI green
+        - [ ] Docs updated where relevant
+    validations:
+      required: true

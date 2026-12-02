@@ -1,0 +1,47 @@
+# Contributing to GoldenHour
+
+Thank you for your interest. This repository follows **GitHub Flow** strictly; the rules below
+apply to the maintainer as well as to outside contributors.
+
+## Workflow
+
+1. **Open (or pick) an issue.** Every change starts from an issue with labels, a milestone
+   (M0–M7) and an acceptance-criteria checklist. Use the templates in `.github/ISSUE_TEMPLATE/`.
+2. **Branch from `main`**, one branch per issue:
+   `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `docs/…`, `chore/…`, or `exp/…` for experiments.
+3. **Commit with [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)**
+   (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`, `ci:`, `perf:`). Keep commits small.
+4. **Open a pull request** with a conventional title. Fill in the template (What / Why / How
+   tested / Metrics impact / Screenshots) and write `Closes #N`.
+5. **Merge** only when CI is green and review findings are fixed or answered. Pull requests are
+   squash-merged, so `main` has a linear history.
+
+Keep pull requests reviewable: ideally fewer than 400 changed lines, excluding generated files.
+
+## Local setup
+
+```bash
+make setup   # uv sync, pre-commit install (and pnpm install once web/ exists)
+make lint    # ruff, mypy --strict
+make test    # pytest with coverage (>= 85% required)
+```
+
+On Windows without `make`, run the underlying commands from the `Makefile` directly
+(for example `uv run pytest`). The dev container (`.devcontainer/`) has everything installed.
+
+## Standards
+
+- Python 3.12, `ruff` (lint and format), `mypy --strict`, Google-style docstrings, `logging`
+  rather than `print`. No logic in notebooks.
+- Parameters live in `params.yaml` and `ml/configs/`; no magic numbers in code.
+- Every bug fix comes with a test that would have caught it.
+- **Leakage control:** only features listed in `ml/configs/features_allowlist.yaml` may reach a
+  model. A test enforces this. Do not weaken it.
+- **Sealed test set:** the 2024 test year is evaluated exactly once (milestone M3). Do not load it
+  in exploratory code.
+- Never commit secrets, raw data, `.env`, MLflow runs or large binaries.
+
+## Significant decisions
+
+Record them as Architecture Decision Records in `docs/adr/` using the MADR template
+(`docs/adr/0000-template.md`).

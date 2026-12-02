@@ -1,0 +1,30 @@
+# release-please keeps a release PR open from Conventional Commits on main. The owner merges it
+# at the end of each milestone (docs/PROJECT_SPEC.md section 9). Attaching model and metrics
+# artifacts to releases is added once those artifacts exist (milestone M2).
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

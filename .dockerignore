@@ -1,0 +1,30 @@
+# Keep secrets, local state and data out of the build context (and so out of image layers).
+# Data is mounted at run time (see the Dockerfile header).
+.git
+.venv
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.hypothesis
+.coverage
+coverage.xml
+
+# Secrets and per-user config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.dvc/config.local
+
+# DVC cache and data, model and experiment artifacts
+.dvc/cache
+.dvc/tmp
+data/
+models/
+mlruns/
+mlartifacts/
+
+# Web
+node_modules
+web/.next
