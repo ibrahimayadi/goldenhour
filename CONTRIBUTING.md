@@ -29,6 +29,13 @@ make test    # pytest with coverage (>= 85% required)
 On Windows without `make`, run the underlying commands from the `Makefile` directly
 (for example `uv run pytest`). The dev container (`.devcontainer/`) has everything installed.
 
+### Updating uv
+
+uv is pinned to one version in the `Dockerfile` (`ghcr.io/astral-sh/uv:<version>@sha256:…`),
+in `.devcontainer/devcontainer.json` (`pipx install uv==<version>`) and in the `version` input of
+every `astral-sh/setup-uv` step in `.github/workflows/`. A policy test fails if they differ. When
+Dependabot bumps the Dockerfile image, update the other places in the same PR.
+
 ## Standards
 
 - Python 3.12, `ruff` (lint and format), `mypy --strict`, Google-style docstrings, `logging`

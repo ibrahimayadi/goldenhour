@@ -1,6 +1,7 @@
 # GoldenHour
 
 [![CI](https://github.com/ibrahimayadi/goldenhour/actions/workflows/ci.yml/badge.svg)](https://github.com/ibrahimayadi/goldenhour/actions/workflows/ci.yml)
+[![Coverage (from CI on main)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fibrahimayadi%2Fgoldenhour%2Fbadges%2Fcoverage.json)](https://github.com/ibrahimayadi/goldenhour/actions/workflows/ci.yml?query=branch%3Amain)
 [![Security](https://github.com/ibrahimayadi/goldenhour/actions/workflows/security.yml/badge.svg)](https://github.com/ibrahimayadi/goldenhour/actions/workflows/security.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ibrahimayadi/goldenhour/badge)](https://scorecard.dev/viewer/?uri=github.com/ibrahimayadi/goldenhour)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -10,9 +11,10 @@
 **Predicting, at the moment a road collision is first reported, the probability that it is fatal
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 
-> **Status: milestone M0 (bootstrap).** There is no data pipeline, model or website yet, so this
-> README contains **no results**. Results will appear here only when they are produced by code
-> from artifacts in `reports/`. Progress is tracked in [`docs/STATUS.md`](docs/STATUS.md).
+> **Status: milestone M1 (data and evaluation protocol), in progress.** There is no model or
+> website yet, so this README contains **no results**. Results will appear here only when they
+> are produced by code from artifacts in `reports/`. Progress is tracked in
+> [`docs/STATUS.md`](docs/STATUS.md).
 
 > **Research prototype, not for operational use.** GoldenHour is a research demo and
 > decision-support prototype. It is not a dispatch system, and it must not be used to make

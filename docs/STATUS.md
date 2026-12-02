@@ -2,62 +2,66 @@
 
 _Last updated: 2026-12-02_
 
-## Current milestone: M0 (Bootstrap): complete, awaiting the owner's review
+## Current milestone: M1 (Data & evaluation protocol): in progress
 
-**M1 has not started.** It starts only on the owner's explicit "go" (spec §9 STOP).
+The owner gave the explicit "go" for M1 on 2026-12-02. **M2 does not start** without another
+explicit approval after the M1 STOP.
 
-Full report with evidence: [`docs/milestones/M0-report.md`](milestones/M0-report.md).
+M0 is closed: [`docs/milestones/M0-report.md`](milestones/M0-report.md), with an addendum on the
+owner's post-review decisions.
 
 ### Done
 
-- Public repository <https://github.com/ibrahimayadi/goldenhour> with labels, milestones
-  M0–M7, backlog issues #3–#38 and the project board
-  <https://github.com/users/ibrahimayadi/projects/1>.
-- PR #39 (closes #1): the repository skeleton, with a validated parameters module that keeps
-  the sealed 2024 test year apart.
-- PR #42 (closes #41): the owner's M0 decisions and repository policy tests.
-- #2: repository settings applied with the owner's approval.
-  - Ruleset on `main`: PRs only (squash), `CI OK` required, no bypass.
-  - Secret scanning with push protection, private vulnerability reporting, Dependabot alerts
-    and security updates; read-only default Actions token.
-- Both PRs were squash-merged with green CI and a reviewer-subagent pass. All findings are
-  fixed or answered on the PRs.
-- On `main` at `47696bb`: CI, Security, Scorecard and Release pass. OpenSSF Scorecard scores
-  6.6/10; the report explains each low score.
+- M0 (Bootstrap): repository, CI, security workflows, board, labels, milestones and backlog
+  (#1, #2, #39, #41–#44).
+- Owner's post-M0 repository decisions (#45, [ADR-0004](adr/0004-repository-settings-after-m0-review.md)):
+  - up-to-date branches required;
+  - SHA pinning enforced for all actions;
+  - "Allow auto-merge" kept on;
+  - public board with built-in automation;
+  - topics;
+  - M0 milestone closed;
+  - coverage badge computed by CI;
+  - uv pinned in CI.
+- CI on `main` at `6f3113b`: the first run was cancelled by a timeout during GitHub's Actions
+  outage; the re-run passed.
 
-### Next
+### In progress (M1)
 
-1. The owner reviews the repository and the M0 report, then gives an explicit "go" for M1.
-2. M1, once approved: start with #9 (evaluation protocol, which must be merged before any
-   model code) and #3 (download + manifest).
-3. On the first release-please PR, after the first `feat`, `fix`, `perf`, `revert` or
-   breaking commit:
-   - confirm that the dispatched CI run satisfies `CI OK`;
-   - record the result here (ADR-0003, Confirmation).
+Work order, per the spec (§2, §3, §9) and the backlog (#3–#10):
+
+1. Verify the current DfT STATS19 URLs and the data guide.
+2. Download with a SHA-256 manifest.
+3. Decode, join and validate with pandera contracts.
+4. DVC stages.
+5. EDA, including the reporting-system finding.
+6. Label-handling ADR.
+7. Feature allowlist and leakage test.
+8. `EVALUATION_PROTOCOL.md`.
+9. `DATA_CARD.md` draft.
 
 ### Blockers and open items
 
-- **Open security alert (owner decision):** Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v,
-  `diskcache`, medium) has been open since 2026-12-02 with no patched version. It is the same
-  advisory accepted in SECURITY.md as PYSEC-2026-2447. Dismiss it as tolerable risk, or keep it
-  open as a reminder?
-- **Accepted risk:** PYSEC-2026-2447 (`diskcache` ≤ 5.6.3, via DVC), documented in
-  SECURITY.md. Use `make repro` (or set `DVC_SITE_CACHE_DIR`) so that DVC's state cache stays
-  inside the project.
+- **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
+  advisory as SECURITY.md's PYSEC-2026-2447):
+  - package: `diskcache` ≤ 5.6.3, transitive via DVC;
+  - severity: medium (CVSS v4 5.2);
+  - no patched version;
+  - it stays open until the owner decides.
+- **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
+  `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
-  - release-please end to end (ADR-0003);
-  - the full dev container (features, `containerEnv`) in a Codespace.
-- **Not yet built (M1):** the feature allowlist and its enforcement test (#8).
-- **Owner decisions, optional:**
-  - "require branches to be up to date";
-  - enforce SHA pinning in the Actions settings;
-  - coverage badge service (needs an account and a token);
-  - project board visibility (currently private) and its UI-only automation (statuses are
-    synced by hand until then);
-  - repository topics.
+  - release-please end to end (ADR-0003). Release PRs will usually need "Update branch" before
+    merging (ADR-0004);
+  - the coverage badge's first publish (ADR-0004);
+  - SHA-pinning enforcement on the Release, Scorecard and Dependabot workflows, which have not
+    run since it was enabled;
+  - the full dev container in a Codespace.
+- **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
+  force push). See ADR-0004, Consequences.
 - **Local tooling:**
-  - `pnpm` is not installed, because the npm registry is unreachable from the Claude Code
-    sandbox (needed from M5);
+  - `pnpm` is not installed (the npm registry is unreachable from the Claude Code sandbox; it
+    is needed from M5);
   - no `make` on Windows.
 
 ### Decisions
@@ -65,8 +69,9 @@ Full report with evidence: [`docs/milestones/M0-report.md`](milestones/M0-report
 - ADR-0001: MADR for decisions.
 - ADR-0002: M0 scope and deviations from the spec.
 - ADR-0003: release-please with `GITHUB_TOKEN` and dispatched CI.
+- ADR-0004: repository settings after the M0 review.
 
 ## Test-set evaluation log
 
-The 2024 test set has **not** been evaluated. It is evaluated exactly once, at the M3 final
-evaluation STOP, and that run is logged here.
+The 2024 test set has **not** been downloaded or evaluated. It is evaluated exactly once, at the
+M3 final evaluation STOP, and that run is logged here.
