@@ -1,0 +1,25 @@
+# Upstream STATS19 sources (ADR-0005). Every URL below was read from the live gov.uk page on
+# `verified_on`, not guessed. Re-verify them whenever DfT publishes a new release.
+page: https://www.gov.uk/government/statistical-data-sets/road-safety-open-data
+verified_on: 2026-12-02
+release: >-
+  Final data for 1979-2025 (2025 added 2026-07-30; page last updated 2026-11-26, when the
+  2025 age_of_vehicle fix and the 2026 January-June provisional files were published).
+
+# DfT no longer publishes per-year files for 2019 and 2020. The only official files that contain
+# them are these "1979 - latest published year" files, which also contain the sealed 2024 test
+# year. The download stage therefore filters rows on `year_column` while streaming and writes only
+# the unsealed years from params.yaml to disk (goldenhour.data.download).
+tables:
+  collision: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-collision-1979-latest-published-year.csv
+  vehicle: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-vehicle-1979-latest-published-year.csv
+  casualty: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-casualty-1979-latest-published-year.csv
+year_column: collision_year
+
+# Codebook for decoding every coded field (issue #4).
+data_guide: https://assets.publishing.service.gov.uk/media/6ab2a71d997a4b2950cced58/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx
+
+http:
+  user_agent: research-data-pipeline/1.0
+  timeout_seconds: 120
+  chunk_bytes: 1048576

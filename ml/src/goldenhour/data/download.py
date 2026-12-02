@@ -1,0 +1,555 @@
+"""Download the STATS19 tables and the data guide, and record a SHA-256 manifest.
+
+The 2024 test year is sealed (CLAUDE.md rule 2). DfT no longer publishes per-year files for 2019
+and 2020; its only official files that contain them ("1979 - latest published year") also contain
+2024. Rows are therefore filtered on the year column **while the file streams in**: only rows whose
+year is in the unsealed set derived from ``params.yaml`` are ever written to disk. Rows of any other
+year are discarded as they are read; they are never stored, counted or logged (ADR-0005).
+
+The SHA-256 in the manifest covers every upstream byte, so it pins the exact DfT release. Each kept
+per-year shard also gets its own SHA-256 and row count. On a re-download, an upstream hash that
+differs from the previous manifest stops the run unless ``--allow-new-release`` is given, because
+DfT revises its back series (for example the yearly severity adjustments).
+
+Run with ``python -m goldenhour.data.download`` (the DVC ``download`` stage).
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import csv
+import hashlib
+import io
+import json
+import logging
+import shutil
+import tempfile
+import urllib.request
+from collections.abc import Buffer, Callable, Iterable, Sequence
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any, BinaryIO, TextIO
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, PositiveInt
+
+from goldenhour.params import DEFAULT_PARAMS_PATH, Splits, load_params
+
+logger = logging.getLogger(__name__)
+
+REPO_ROOT = DEFAULT_PARAMS_PATH.parent
+DEFAULT_SOURCES_PATH = REPO_ROOT / "ml" / "configs" / "data_sources.yaml"
+DEFAULT_RAW_DIR = REPO_ROOT / "data" / "raw"
+DEFAULT_MANIFEST_PATH = REPO_ROOT / "data" / "manifest.json"
+MANIFEST_VERSION = 1
+DATA_GUIDE_NAME = "data_guide"
+DATA_GUIDE_FILENAME = "data-guide.xlsx"
+
+Fetch = Callable[[str], contextlib.AbstractContextManager[BinaryIO]]
+"""Opens a URL and yields a binary stream of its body (injectable for tests)."""
+
+
+class SealedYearError(RuntimeError):
+    """A sealed test year would have been written to disk."""
+
+
+class SourceFormatError(ValueError):
+    """An upstream file does not have the expected structure."""
+
+
+class ReleaseChangedError(RuntimeError):
+    """An upstream file's SHA-256 differs from the one recorded in the previous manifest."""
+
+
+class HttpSettings(BaseModel):
+    """HTTP client settings for the download."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    user_agent: str = Field(min_length=1)
+    timeout_seconds: PositiveInt
+    chunk_bytes: PositiveInt
+
+
+class DataSources(BaseModel):
+    """Verified upstream URLs (``ml/configs/data_sources.yaml``)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    page: HttpUrl
+    verified_on: date
+    release: str
+    tables: dict[str, HttpUrl] = Field(min_length=1)
+    year_column: str = Field(min_length=1)
+    data_guide: HttpUrl
+    http: HttpSettings
+
+
+class Shard(BaseModel):
+    """One kept year of one table, as written to disk."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    year: int
+    path: str = Field(description="POSIX path relative to the raw data directory.")
+    rows: int = Field(ge=0)
+    sha256: str
+
+
+class TableRecord(BaseModel):
+    """A downloaded table: the upstream file's identity and the shards kept from it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    url: str
+    retrieved_at: datetime
+    sha256: str = Field(description="SHA-256 of every upstream byte.")
+    bytes: int = Field(ge=0)
+    shards: tuple[Shard, ...]
+
+
+class FileRecord(BaseModel):
+    """A file stored exactly as downloaded."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    url: str
+    retrieved_at: datetime
+    sha256: str
+    bytes: int = Field(ge=0)
+    path: str = Field(description="POSIX path relative to the raw data directory.")
+
+
+class Manifest(BaseModel):
+    """Provenance of everything in the raw data directory (committed as ``data/manifest.json``)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    manifest_version: int
+    sources_page: str
+    sources_verified_on: date
+    kept_years: tuple[int, ...]
+    tables: tuple[TableRecord, ...]
+    files: tuple[FileRecord, ...]
+
+
+class _HashingReader(io.RawIOBase):
+    """Read-through wrapper that hashes and counts every byte read from ``raw``."""
+
+    def __init__(self, raw: BinaryIO) -> None:
+        self._raw = raw
+        self._sha256 = hashlib.sha256()
+        self.bytes_read = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Buffer, /) -> int:
+        view = memoryview(buffer).cast("B")
+        data = self._raw.read(len(view))
+        size = len(data)
+        view[:size] = data
+        self._sha256.update(data)
+        self.bytes_read += size
+        return size
+
+    def hexdigest(self) -> str:
+        return self._sha256.hexdigest()
+
+
+def load_sources(path: Path = DEFAULT_SOURCES_PATH) -> DataSources:
+    """Load and validate the upstream source configuration.
+
+    Args:
+        path: Location of ``data_sources.yaml``.
+
+    Returns:
+        The validated configuration.
+    """
+    with path.open(encoding="utf-8") as handle:
+        return DataSources.model_validate(yaml.safe_load(handle))
+
+
+def unsealed_years(splits: Splits) -> tuple[int, ...]:
+    """Return the years that may be written to disk: training, validation and drift years.
+
+    Args:
+        splits: Validated split definition.
+
+    Returns:
+        Sorted unsealed years.
+
+    Raises:
+        SealedYearError: If any test year would be included. ``Splits`` already rejects such a
+            configuration; this second check guards the seal at the point where data is written.
+    """
+    years = set(splits.train_years) | set(splits.validation_years) | set(splits.drift_years)
+    leaked = years & set(splits.test_years)
+    if leaked:
+        raise SealedYearError(f"sealed test years would be downloaded: {sorted(leaked)}")
+    return tuple(sorted(years))
+
+
+def file_sha256(path: Path, chunk_bytes: int = 1 << 20) -> str:
+    """Return the SHA-256 hex digest of a file.
+
+    Args:
+        path: File to hash.
+        chunk_bytes: Read size.
+
+    Returns:
+        Lower-case hex digest.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_bytes), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def filter_rows_by_year(
+    text: TextIO, year_column: str, keep_years: Iterable[int], out_dir: Path
+) -> tuple[Shard, ...]:
+    """Stream CSV rows from ``text`` and write only rows of ``keep_years``, one file per year.
+
+    Rows whose year is not kept (including rows too short to have a year) are dropped as they are
+    read. Nothing about them is stored, counted or logged.
+
+    Args:
+        text: CSV text stream with a header row.
+        year_column: Name of the column holding the calendar year.
+        keep_years: Years to write.
+        out_dir: Directory that receives ``<year>.csv`` files (created if missing).
+
+    Returns:
+        One shard per kept year, in year order, with paths relative to ``out_dir.parent``.
+
+    Raises:
+        SourceFormatError: If the stream is empty or has no ``year_column``.
+    """
+    reader = csv.reader(text)
+    header = next(reader, None)
+    if header is None:
+        raise SourceFormatError("upstream file is empty")
+    if year_column not in header:
+        raise SourceFormatError(f"upstream header has no {year_column!r} column")
+    index = header.index(year_column)
+    keep = {str(year): year for year in sorted(set(keep_years))}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = {key: out_dir / f"{year}.csv" for key, year in keep.items()}
+    counts = dict.fromkeys(keep, 0)
+    with contextlib.ExitStack() as stack:
+        writers: dict[str, Any] = {}  # csv writer objects have no public type
+        for key, path in paths.items():
+            handle = stack.enter_context(path.open("w", encoding="utf-8", newline=""))
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(header)
+            writers[key] = writer
+        for row in reader:
+            year_text = row[index] if len(row) > index else None
+            if year_text is None or year_text not in writers:
+                continue
+            writers[year_text].writerow(row)
+            counts[year_text] += 1
+    return tuple(
+        Shard(
+            year=keep[key],
+            path=paths[key].relative_to(out_dir.parent).as_posix(),
+            rows=counts[key],
+            sha256=file_sha256(paths[key]),
+        )
+        for key in keep
+    )
+
+
+def download_table(
+    name: str,
+    url: str,
+    *,
+    fetch: Fetch,
+    year_column: str,
+    keep_years: Sequence[int],
+    chunk_bytes: int,
+    raw_dir: Path,
+) -> TableRecord:
+    """Stream one upstream table, keep only ``keep_years`` and hash the whole upstream file.
+
+    Args:
+        name: Table name (``collision``, ``vehicle`` or ``casualty``).
+        url: Upstream URL.
+        fetch: Opens ``url`` as a binary stream.
+        year_column: Column holding the calendar year.
+        keep_years: Unsealed years to write.
+        chunk_bytes: Network read size.
+        raw_dir: Directory that receives ``<name>/<year>.csv``.
+
+    Returns:
+        The table's manifest record.
+    """
+    retrieved_at = datetime.now(UTC)
+    logger.info("Streaming %s from %s (keeping years %s)", name, url, list(keep_years))
+    with fetch(url) as raw:
+        hashing = _HashingReader(raw)
+        buffered = io.BufferedReader(hashing, buffer_size=chunk_bytes)
+        text = io.TextIOWrapper(buffered, encoding="utf-8-sig", newline="")
+        shards = filter_rows_by_year(text, year_column, keep_years, raw_dir / name)
+        # Hash any bytes the CSV reader did not need (normally none), so the digest is complete.
+        while buffered.read(chunk_bytes):
+            pass
+    record = TableRecord(
+        name=name,
+        url=url,
+        retrieved_at=retrieved_at,
+        sha256=hashing.hexdigest(),
+        bytes=hashing.bytes_read,
+        shards=shards,
+    )
+    logger.info("%s: %d upstream bytes, sha256 %s", name, record.bytes, record.sha256)
+    for shard in shards:
+        logger.info("  kept %s: %d rows", shard.path, shard.rows)
+    return record
+
+
+def download_file(
+    name: str, url: str, *, fetch: Fetch, chunk_bytes: int, raw_dir: Path, filename: str
+) -> FileRecord:
+    """Download a file unchanged and hash it.
+
+    Args:
+        name: Manifest name of the file.
+        url: Upstream URL.
+        fetch: Opens ``url`` as a binary stream.
+        chunk_bytes: Network read size.
+        raw_dir: Directory that receives the file.
+        filename: File name inside ``raw_dir``.
+
+    Returns:
+        The file's manifest record.
+    """
+    retrieved_at = datetime.now(UTC)
+    path = raw_dir / filename
+    path.parent.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256()
+    size = 0
+    with fetch(url) as raw, path.open("wb") as out:
+        for chunk in iter(lambda: raw.read(chunk_bytes), b""):
+            out.write(chunk)
+            digest.update(chunk)
+            size += len(chunk)
+    logger.info("%s: %d bytes, sha256 %s", name, size, digest.hexdigest())
+    return FileRecord(
+        name=name,
+        url=url,
+        retrieved_at=retrieved_at,
+        sha256=digest.hexdigest(),
+        bytes=size,
+        path=filename,
+    )
+
+
+def read_manifest(path: Path) -> Manifest:
+    """Read a manifest written by :func:`write_manifest`."""
+    return Manifest.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def write_manifest(path: Path, manifest: Manifest) -> None:
+    """Write the manifest as stable, human-readable JSON."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(manifest.model_dump(mode="json"), indent=2, sort_keys=False)
+    path.write_text(payload + "\n", encoding="utf-8", newline="\n")
+
+
+def _upstream_records(manifest: Manifest) -> list[TableRecord | FileRecord]:
+    return [*manifest.tables, *manifest.files]
+
+
+def check_release_unchanged(
+    previous: Manifest, current: Manifest, *, allow_new_release: bool
+) -> list[str]:
+    """Compare upstream hashes of files fetched from the same URL in two manifests.
+
+    Args:
+        previous: Manifest of the last successful download.
+        current: Manifest of this download.
+        allow_new_release: Accept changed hashes (after reviewing DfT's revision notes).
+
+    Returns:
+        Descriptions of the changed files (empty if none).
+
+    Raises:
+        ReleaseChangedError: If a file changed and ``allow_new_release`` is false.
+    """
+    before = {(r.name, r.url): r.sha256 for r in _upstream_records(previous)}
+    changed = [
+        f"{r.name}: {before[(r.name, r.url)]} -> {r.sha256}"
+        for r in _upstream_records(current)
+        if (r.name, r.url) in before and before[(r.name, r.url)] != r.sha256
+    ]
+    if changed and not allow_new_release:
+        raise ReleaseChangedError(
+            "upstream files changed since the last download (DfT revised its data). Review the "
+            "revision notes on the gov.uk page, then re-run with --allow-new-release: "
+            + "; ".join(changed)
+        )
+    return changed
+
+
+def verify_raw(manifest: Manifest, raw_dir: Path) -> list[str]:
+    """Check every shard and file in the manifest against the raw data directory.
+
+    Args:
+        manifest: Manifest to verify against.
+        raw_dir: Raw data directory.
+
+    Returns:
+        Problems found (empty when everything matches).
+    """
+    expected = [(s.path, s.sha256) for t in manifest.tables for s in t.shards]
+    expected += [(f.path, f.sha256) for f in manifest.files]
+    problems = []
+    for relative, sha256 in expected:
+        path = raw_dir / relative
+        if not path.is_file():
+            problems.append(f"missing: {relative}")
+        elif file_sha256(path) != sha256:
+            problems.append(f"sha256 mismatch: {relative}")
+    return problems
+
+
+def run(
+    sources: DataSources,
+    splits: Splits,
+    *,
+    raw_dir: Path,
+    manifest_path: Path,
+    fetch: Fetch,
+    allow_new_release: bool = False,
+) -> Manifest:
+    """Download every source into a staging directory, then swap it in and write the manifest.
+
+    Args:
+        sources: Verified upstream sources.
+        splits: Split definition; only unsealed years are written.
+        raw_dir: Final raw data directory (replaced on success).
+        manifest_path: Manifest location.
+        fetch: Opens a URL as a binary stream.
+        allow_new_release: Accept upstream files whose hash changed since the last manifest.
+
+    Returns:
+        The new manifest.
+    """
+    keep_years = unsealed_years(splits)
+    chunk = sources.http.chunk_bytes
+    raw_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".download-", dir=raw_dir.parent))
+    try:
+        tables = tuple(
+            download_table(
+                name,
+                str(url),
+                fetch=fetch,
+                year_column=sources.year_column,
+                keep_years=keep_years,
+                chunk_bytes=chunk,
+                raw_dir=staging,
+            )
+            for name, url in sources.tables.items()
+        )
+        guide = download_file(
+            DATA_GUIDE_NAME,
+            str(sources.data_guide),
+            fetch=fetch,
+            chunk_bytes=chunk,
+            raw_dir=staging,
+            filename=DATA_GUIDE_FILENAME,
+        )
+        manifest = Manifest(
+            manifest_version=MANIFEST_VERSION,
+            sources_page=str(sources.page),
+            sources_verified_on=sources.verified_on,
+            kept_years=keep_years,
+            tables=tables,
+            files=(guide,),
+        )
+        if manifest_path.is_file():
+            changed = check_release_unchanged(
+                read_manifest(manifest_path), manifest, allow_new_release=allow_new_release
+            )
+            for line in changed:
+                logger.warning("Accepted new upstream release: %s", line)
+        if raw_dir.exists():
+            shutil.rmtree(raw_dir)
+        staging.rename(raw_dir)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    write_manifest(manifest_path, manifest)
+    return manifest
+
+
+def make_fetch(http: HttpSettings) -> Fetch:
+    """Return a fetcher that opens HTTPS URLs with the configured user agent and timeout."""
+
+    def fetch(url: str) -> contextlib.AbstractContextManager[BinaryIO]:
+        if not url.startswith("https://"):
+            raise ValueError(f"refusing non-HTTPS URL: {url}")
+        # The scheme is checked above, so S310's concern (file: and custom schemes) cannot apply.
+        request = urllib.request.Request(url, headers={"User-Agent": http.user_agent})  # noqa: S310
+        response: contextlib.AbstractContextManager[BinaryIO] = urllib.request.urlopen(  # noqa: S310
+            request, timeout=http.timeout_seconds
+        )
+        return response
+
+    return fetch
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point.
+
+    Args:
+        argv: Arguments (defaults to ``sys.argv[1:]``).
+
+    Returns:
+        Process exit code.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--sources", type=Path, default=DEFAULT_SOURCES_PATH)
+    parser.add_argument("--params", type=Path, default=DEFAULT_PARAMS_PATH)
+    parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST_PATH)
+    parser.add_argument(
+        "--allow-new-release",
+        action="store_true",
+        help="accept upstream files whose SHA-256 changed since the last manifest",
+    )
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="check the raw directory against the manifest without downloading",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.verify_only:
+        problems = verify_raw(read_manifest(args.manifest), args.raw_dir)
+        for problem in problems:
+            logger.error(problem)
+        if not problems:
+            logger.info("Raw data matches %s", args.manifest)
+        return 1 if problems else 0
+    sources = load_sources(args.sources)
+    run(
+        sources,
+        load_params(args.params).splits,
+        raw_dir=args.raw_dir,
+        manifest_path=args.manifest,
+        fetch=make_fetch(sources.http),
+        allow_new_release=args.allow_new_release,
+    )
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

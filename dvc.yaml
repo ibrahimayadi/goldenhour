@@ -1,1 +1,16 @@
-stages: {}
+stages:
+  download:
+    desc: >-
+      Stream the DfT STATS19 tables, keep only the unsealed years from params.yaml and record
+      SHA-256 hashes in data/manifest.json (ADR-0005). DfT revises its files: force a re-download
+      with `dvc repro -f download`, which stops if an upstream hash changed (see --allow-new-release).
+    cmd: python -m goldenhour.data.download
+    deps:
+      - ml/src/goldenhour/data/download.py
+      - ml/configs/data_sources.yaml
+    params:
+      - splits
+    outs:
+      - data/raw
+      - data/manifest.json:
+          cache: false
