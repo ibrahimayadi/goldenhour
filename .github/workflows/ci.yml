@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Used by release.yml to run CI on release-please PRs (GITHUB_TOKEN PRs trigger no workflows).
+  workflow_dispatch:
 
 permissions:
   contents: read
