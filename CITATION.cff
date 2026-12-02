@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "GoldenHour: call-time prediction of killed-or-seriously-injured road collisions in Great Britain"
+type: software
+authors:
+  - alias: ibrahimayadi
+license: MIT
+version: 0.0.0
+keywords:
+  - road safety
+  - STATS19
+  - emergency dispatch
+  - machine learning
+  - calibration

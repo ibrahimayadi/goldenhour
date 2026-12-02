@@ -1,0 +1,14 @@
+.git
+.venv
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.hypothesis
+mlruns
+node_modules
+web/.next
+data/raw
+data/interim
+.env
+.env.*
