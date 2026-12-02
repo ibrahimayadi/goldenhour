@@ -43,7 +43,11 @@ jobs:
   release-pr-ci:
     name: Run CI on the release PR
     needs: release-please
-    if: needs.release-please.outputs.prs_created == 'true' && needs.release-please.outputs.pr != ''
+    # number is 0 when release-please found nothing to change and opened no real PR.
+    if: >-
+      needs.release-please.outputs.prs_created == 'true' &&
+      needs.release-please.outputs.pr != '' &&
+      fromJSON(needs.release-please.outputs.pr).number > 0
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
