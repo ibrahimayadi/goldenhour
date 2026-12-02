@@ -1,11 +1,11 @@
-# How to read DfT's open dataset data guide (2025 edition, downloaded by the `download` stage).
+# How to read DfT's open dataset data guide (2025 edition), and the reviewed defects of that guide
+# (ADR-0009). Every entry below was checked by hand against the guide on 2026-12-02. Parsing fails
+# on any defect that is not listed here exactly, and on any listed one that disappears.
 code_list_sheet: 2024_code_list
 conversion_sheet: 2011_to_2024_conversion
 
 # CSV column -> data guide field, where DfT's published CSV header and its own guide use different
-# names for the same column. Verified on 2026-12-02 by comparing the guide with the headers of the
-# 2025 release files. Every other CSV column has the same name in the guide (tested in the data
-# contracts once the data is downloaded).
+# names for the same column (compared with the headers of the 2025 release files).
 column_aliases:
   collision:
     enhanced_severity_collision: enhanced_collision_severity
@@ -15,11 +15,32 @@ column_aliases:
     casualty_adjusted_severity_serious: casualty_adjusted_serious
     casualty_adjusted_severity_slight: casualty_adjusted_slight
 
-# Codes that DfT's guide lists twice with different labels (2025 edition). Each was reviewed; the
-# decoded label joins both, so the ambiguity stays visible. Any new conflict fails parsing.
+# Codes listed twice with different labels, with both labels in guide order.
 known_label_conflicts:
   casualty:
-    # "Electric motorcycle rider or passenger" (2011 specification) and "Personal Powered
-    # Transporter" (2024 specification). The guide's own conversion sheet maps PPT riders to
-    # code 33 instead, so the 2024 label on 23 is probably a typo; checked against the data in #5.
-    casualty_type: ["23"]
+    casualty_type:
+      # 2011 specification: electric motorcycle; 2024: PPT. The guide's own conversion sheet puts
+      # PPT riders on code 33 instead, so the 2024 label on 23 is probably a typo.
+      "23": ["Electric motorcycle rider or passenger", "Personal Powered Transporter"]
+
+# Coded rows with an empty label.
+known_unlabelled_codes:
+  vehicle:
+    driver_distance_banding: ["-1"]
+
+# The conversion sheet names this block "weather_conditions", but all its 2011 codes and labels are
+# those of road_surface_conditions (Dry, Wet or damp, Snow, Frost or ice, Flood, Oil, Mud).
+conversion_field_corrections:
+  collision:
+    weather_conditions: road_surface_conditions
+
+# 2011 "Other vehicle + free text field" maps to Personal Powered Transporter only when the free
+# text says so, and DfT does not publish that text. These rows are never applied.
+conditional_conversions:
+  casualty:
+    casualty_type: ["90"]
+  vehicle:
+    vehicle_type: ["90"]
+
+# Target codes of conversion rows that the code list itself omits.
+conversion_targets_missing_from_code_list: {}

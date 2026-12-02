@@ -5,6 +5,7 @@ description = "GoldenHour ML pipeline: STATS19 data, features, models and evalua
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 dependencies = [
+    "defusedxml>=0.7.1",
     "openpyxl>=3.1.5",
     "pandas>=3.1",
     "pandera>=0.36",
