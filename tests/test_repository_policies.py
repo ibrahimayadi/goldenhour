@@ -5,6 +5,7 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * Accepted pip-audit advisories must be documented, must match the locked dependency version,
   and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
+* CI, the Docker image and the dev container use the same pinned uv version.
 """
 
 from __future__ import annotations
@@ -22,6 +23,10 @@ SECURITY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "security.yml"
 SECURITY_POLICY = REPO_ROOT / "SECURITY.md"
 DEPENDABOT = REPO_ROOT / ".github" / "dependabot.yml"
 UV_LOCK = REPO_ROOT / "uv.lock"
+WORKFLOWS = REPO_ROOT / ".github" / "workflows"
+DOCKERFILE = REPO_ROOT / "Dockerfile"
+DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
+SETUP_UV_ACTION = "astral-sh/setup-uv@"
 PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
 REQUIRED_FIELDS = (
     "Advisory",
@@ -125,3 +130,33 @@ def test_dependabot_keeps_docker_python_on_3_12() -> None:
     }
     assert {"version-update:semver-minor", "version-update:semver-major"} <= ignored
     assert (REPO_ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.12"
+
+
+def _setup_uv_versions() -> dict[str, str | None]:
+    """Map each setup-uv step (`workflow:job:index`) to its pinned `version` input."""
+    versions: dict[str, str | None] = {}
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job_name, job in workflow.get("jobs", {}).items():
+            for index, step in enumerate(job.get("steps", [])):
+                if str(step.get("uses", "")).startswith(SETUP_UV_ACTION):
+                    version = step.get("with", {}).get("version")
+                    versions[f"{path.name}:{job_name}:{index}"] = (
+                        None if version is None else str(version)
+                    )
+    return versions
+
+
+def test_uv_version_is_pinned_and_identical_everywhere() -> None:
+    """Without a pin, setup-uv installs the latest uv, so CI could differ from local builds."""
+    docker = re.search(
+        r"ghcr\.io/astral-sh/uv:([0-9][0-9.]*)@", DOCKERFILE.read_text(encoding="utf-8")
+    )
+    devcontainer = re.search(r"uv==([0-9][0-9.]*)", DEVCONTAINER.read_text(encoding="utf-8"))
+    assert docker, "Dockerfile does not copy uv from a version-tagged image"
+    assert devcontainer, "devcontainer.json does not install a pinned uv"
+    assert docker.group(1) == devcontainer.group(1), "Dockerfile and dev container differ"
+    steps = _setup_uv_versions()
+    assert steps, "no setup-uv step found in .github/workflows"
+    mismatched = {step: v for step, v in steps.items() if v != docker.group(1)}
+    assert not mismatched, f"setup-uv steps not pinned to uv {docker.group(1)}: {mismatched}"

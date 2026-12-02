@@ -222,3 +222,16 @@ The low scores are explained in §5.
 
 M0 is complete from the implementation side. Per the specification, **M1 does not start until
 the owner gives an explicit "go"** after reviewing the repository's final state.
+
+## Addendum (2026-12-02, after the owner's review)
+
+The report above is kept as written at the M0 STOP. The owner then reviewed it, decided the open
+items and gave the "go" for M1. What changed:
+* Items 5–9 of §5 are decided and applied: up-to-date branches required, SHA pinning enforced,
+  a coverage badge computed by CI, a public board with built-in automation, and topics.
+  "Allow auto-merge" stays on. Details and checks: [ADR-0004](../adr/0004-repository-settings-after-m0-review.md).
+* Item 1: Dependabot alert #1 stays **open** until the owner decides on it.
+* The M0 milestone is closed.
+* CI on the merge commit `6f3113b` first failed: the pre-commit job hit its 10-minute timeout
+  while downloading uv during GitHub's Actions outage. The re-run passed. The download used
+  "latest" uv because CI did not pin it; CI now pins uv (issue #45).

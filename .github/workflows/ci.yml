@@ -63,6 +63,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
+          version: "0.13.12" # same as the Dockerfile and dev container (policy test)
           enable-cache: true
       - run: uv sync --all-packages --locked
       # The gitleaks hook scans staged changes only, so it is a no-op here; secrets are
@@ -83,6 +84,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
+          version: "0.13.12" # same as the Dockerfile and dev container (policy test)
           enable-cache: true
       - run: uv sync --all-packages --locked
       - run: uv run pytest tests
@@ -93,12 +95,16 @@ jobs:
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      coverage-total: ${{ steps.coverage.outputs.total }}
+      coverage-fail-under: ${{ steps.coverage.outputs.fail_under }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
+          version: "0.13.12" # same as the Dockerfile and dev container (policy test)
           enable-cache: true
       - run: uv sync --all-packages --locked
       - name: Ruff lint
@@ -109,6 +115,12 @@ jobs:
         run: uv run mypy
       - name: pytest with coverage
         run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
+      # The badge shows exactly the total that `fail_under` is checked against.
+      - name: Coverage total
+        id: coverage
+        run: |
+          echo "total=$(uv run coverage report --format=total)" >> "$GITHUB_OUTPUT"
+          echo "fail_under=$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["tool"]["coverage"]["report"]["fail_under"])')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-xml
@@ -129,6 +141,41 @@ jobs:
         run: docker build --tag goldenhour:ci .
       - name: Run the default command (dvc repro)
         run: docker run --rm goldenhour:ci
+
+  # Publishes the coverage badge from this run's own coverage total. Pushes to main only, and
+  # only when the Python job ran: a run that skipped it leaves the last measured badge.
+  # Not a dependency of CI OK, so a publishing failure never blocks a PR.
+  coverage-badge:
+    name: Publish coverage badge
+    needs: python
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.python.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # push to the `badges` branch; the main ruleset still blocks direct pushes to main
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: badges
+          persist-credentials: true # needed for the push below
+      - name: Write coverage.json and push it
+        env:
+          TOTAL: ${{ needs.python.outputs.coverage-total }}
+          FAIL_UNDER: ${{ needs.python.outputs.coverage-fail-under }}
+        run: |
+          case "$TOTAL" in ''|*[!0-9.]*) echo "unexpected coverage total: '$TOTAL'"; exit 1 ;; esac
+          case "$FAIL_UNDER" in ''|*[!0-9.]*) echo "unexpected fail_under: '$FAIL_UNDER'"; exit 1 ;; esac
+          if awk -v t="$TOTAL" -v f="$FAIL_UNDER" 'BEGIN { exit !(t >= f) }'; then color=brightgreen; else color=red; fi
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$TOTAL" "$color" > coverage.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage.json
+          if git diff --cached --quiet; then echo "coverage unchanged at ${TOTAL}%"; exit 0; fi
+          git commit -m "chore: coverage ${TOTAL}% from ${GITHUB_SHA} (run ${GITHUB_RUN_ID})"
+          git push origin HEAD:badges
 
   # Single stable check to mark as "required" in the branch ruleset. Skipped jobs (path
   # filters) count as success; failed or cancelled ones fail this gate.
