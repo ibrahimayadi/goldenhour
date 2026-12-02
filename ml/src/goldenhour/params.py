@@ -85,6 +85,15 @@ class Evaluation(BaseModel):
         return self
 
 
+class DataParams(BaseModel):
+    """Data contract settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reference_tolerance: StrictFloat = Field(ge=0.0, lt=0.1)
+    """Relative difference allowed between our counts and DfT's published totals."""
+
+
 class Params(BaseModel):
     """Root of ``params.yaml``."""
 
@@ -93,6 +102,7 @@ class Params(BaseModel):
     seeds: tuple[StrictInt, ...] = Field(min_length=1)
     splits: Splits
     evaluation: Evaluation
+    data: DataParams
 
 
 def load_params(path: Path = DEFAULT_PARAMS_PATH) -> Params:

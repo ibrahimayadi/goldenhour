@@ -14,3 +14,36 @@ stages:
       - data/raw
       - data/manifest.json:
           cache: false
+  reference:
+    desc: DfT's published totals (RAS0101), pinned by SHA-256, used to reconcile the data.
+    cmd: python -m goldenhour.data.reference
+    deps:
+      - ml/src/goldenhour/data/reference.py
+      - ml/configs/reference_counts.yaml
+    outs:
+      - data/reference/ras0101.ods
+  build:
+    desc: >-
+      Check the raw shards against the data contracts, join them to one row per collision, add
+      the labels and the population flag, and reconcile the counts with RAS0101.
+    cmd: python -m goldenhour.data.build
+    deps:
+      - data/raw
+      - data/manifest.json
+      - data/reference/ras0101.ods
+      - ml/src/goldenhour/data/build.py
+      - ml/src/goldenhour/data/contracts.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/data/reference.py
+      - ml/configs/raw_columns.yaml
+      - ml/configs/contracts.yaml
+      - ml/configs/codebook.yaml
+      - ml/configs/involvement.yaml
+      - ml/configs/features_allowlist.yaml
+    params:
+      - data
+    outs:
+      - data/processed/collisions.parquet
+    metrics:
+      - reports/data_quality/contracts.json:
+          cache: false

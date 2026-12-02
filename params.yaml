@@ -18,3 +18,9 @@ evaluation:
   bootstrap_resamples: 2000
   confidence_level: 0.95
   alert_budgets: [0.10, 0.20, 0.30]
+
+data:
+  # Relative tolerance when reconciling row and label counts with DfT's published RAS0101 totals
+  # (data contracts, issue #5). Both come from the same final release, so they should agree almost
+  # exactly; the tolerance absorbs rounding of the adjusted totals.
+  reference_tolerance: 0.001

@@ -1,0 +1,21 @@
+# Code groups for collision-level aggregates built from the vehicle and casualty tables (issue #5).
+# Codes and labels are from DfT's data guide (2025 edition); a test checks every code exists there.
+# Each aggregate is True when ANY row of the collision has one of the listed codes.
+vehicle:
+  vehicle_type:
+    cyclist_involved: [1]                       # Pedal cycle
+    motorcycle_involved: [2, 3, 4, 5, 23, 97]   # every motorcycle size, electric, unknown cc
+    hgv_involved: [20, 21]                      # goods over 3.5 t (DfT's HGV definition)
+    bus_or_coach_involved: [11]                 # bus or coach, 17 or more passenger seats
+  skidding_and_overturning:
+    vehicle_overturned: [2, 4, 5]               # any "overturned" code
+  vehicle_leaving_carriageway:
+    vehicle_left_carriageway: [1, 2, 3, 4, 5, 6, 7, 8]
+  hit_object_off_carriageway:
+    vehicle_hit_object_off_carriageway: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+casualty:
+  casualty_class:
+    pedestrian_casualty: [3]                    # Pedestrian
+  age_band_of_casualty:
+    child_casualty: [1, 2, 3]                   # aged 0-15
+    older_casualty: [10, 11]                    # aged 66 and over

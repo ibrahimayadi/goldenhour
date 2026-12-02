@@ -1,0 +1,34 @@
+# Data contracts for the raw STATS19 tables (issue #5). Codes of categorical fields come from the
+# data guide (goldenhour.data.codebook); this file holds only what the guide does not say.
+
+# Value fields with a known valid range. Empty cells are allowed only where `nullable` is true.
+integer_ranges:
+  collision:
+    number_of_vehicles: {min: 1, max: 100, nullable: false}
+    number_of_casualties: {min: 1, max: 200, nullable: false}
+    speed_limit: {values: [20, 30, 40, 50, 60, 70, -1, 99], nullable: false}
+    first_road_number: {min: -1, max: 9999, nullable: false}
+    second_road_number: {min: -1, max: 9999, nullable: false}
+    location_easting_osgr: {min: 0, max: 700000, nullable: true}
+    location_northing_osgr: {min: 0, max: 1300000, nullable: true}
+  vehicle:
+    age_of_driver: {min: -1, max: 120, nullable: false}
+    engine_capacity_cc: {min: -1, max: 100000, nullable: false}
+    age_of_vehicle: {min: -1, max: 150, nullable: false}
+  casualty:
+    age_of_casualty: {min: -1, max: 120, nullable: false}
+
+float_ranges:
+  collision:
+    # Great Britain, with a margin; DfT leaves coordinates empty when unknown.
+    latitude: {min: 49.5, max: 61.5, nullable: true}
+    longitude: {min: -8.5, max: 2.5, nullable: true}
+    # Probabilities; empty for fatal collisions, which DfT does not adjust.
+    collision_adjusted_severity_serious: {min: 0.0, max: 1.0, nullable: true}
+    collision_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: true}
+  casualty:
+    casualty_adjusted_severity_serious: {min: 0.0, max: 1.0, nullable: true}
+    casualty_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: true}
+
+# Codes found in the data that the guide's code list omits, after review. Each needs a reason.
+accepted_unlisted_codes: {}
