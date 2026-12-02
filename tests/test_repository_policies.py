@@ -1,13 +1,18 @@
 """Repository policy checks that are not tied to the ML package.
 
-Accepted pip-audit advisories must be documented, so that a vulnerability can never be
-suppressed silently (SECURITY.md, "Accepted advisories").
+These run in CI on every pull request without a path filter (`ci.yml`, job `policy`).
+
+* Accepted pip-audit advisories must be documented, must match the locked dependency version,
+  and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
+* The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 """
 
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -15,6 +20,9 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SECURITY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "security.yml"
 SECURITY_POLICY = REPO_ROOT / "SECURITY.md"
+DEPENDABOT = REPO_ROOT / ".github" / "dependabot.yml"
+UV_LOCK = REPO_ROOT / "uv.lock"
+PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
 REQUIRED_FIELDS = (
     "Advisory",
     "Package",
@@ -28,13 +36,19 @@ REQUIRED_FIELDS = (
 )
 
 
-def _ignored_vulnerabilities() -> list[str]:
+def _pip_audit_job_and_step() -> tuple[dict[str, Any], dict[str, Any]]:
     workflow = yaml.safe_load(SECURITY_WORKFLOW.read_text(encoding="utf-8"))
-    for step in workflow["jobs"]["pip-audit"]["steps"]:
-        if str(step.get("uses", "")).startswith("pypa/gh-action-pip-audit@"):
-            raw = str(step.get("with", {}).get("ignore-vulns", ""))
-            return [token for token in re.split(r"[\s,]+", raw) if token]
+    job = workflow["jobs"]["pip-audit"]
+    for step in job["steps"]:
+        if str(step.get("uses", "")).startswith(PIP_AUDIT_ACTION):
+            return job, step
     pytest.fail("pip-audit step not found in security.yml")
+
+
+def _ignored_vulnerabilities() -> list[str]:
+    _, step = _pip_audit_job_and_step()
+    # The action splits ignore-vulns on whitespace only (action.py: `.split()`); match it.
+    return str(step.get("with", {}).get("ignore-vulns", "")).split()
 
 
 def _documented_sections() -> dict[str, str]:
@@ -44,10 +58,21 @@ def _documented_sections() -> dict[str, str]:
     return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
+def _field(section: str, name: str) -> str | None:
+    match = re.search(rf"^\| {re.escape(name)} \| (.+) \|$", section, flags=re.MULTILINE)
+    return match.group(1).strip() if match else None
+
+
+def _locked_version(package: str) -> str | None:
+    lock = tomllib.loads(UV_LOCK.read_text(encoding="utf-8"))
+    for entry in lock["package"]:
+        if entry["name"] == package:
+            return str(entry["version"])
+    return None
+
+
 def test_pip_audit_ignores_only_documented_advisories() -> None:
-    ignored = _ignored_vulnerabilities()
-    documented = _documented_sections()
-    undocumented = sorted(set(ignored) - set(documented))
+    undocumented = sorted(set(_ignored_vulnerabilities()) - set(_documented_sections()))
     assert not undocumented, f"ignored in security.yml but not documented: {undocumented}"
 
 
@@ -57,10 +82,46 @@ def test_documented_advisories_are_actually_ignored() -> None:
     assert not stale, f"documented in SECURITY.md but not ignored in security.yml: {stale}"
 
 
+def test_pip_audit_is_not_weakened_by_other_means() -> None:
+    job, step = _pip_audit_job_and_step()
+    risky_inputs = [key for key in step.get("with", {}) if key.startswith("internal-be-careful")]
+    assert not risky_inputs, f"pip-audit uses escape-hatch inputs: {risky_inputs}"
+    assert not step.get("continue-on-error"), "pip-audit step must not continue on error"
+    assert not job.get("continue-on-error"), "pip-audit job must not continue on error"
+
+
 @pytest.mark.parametrize("advisory", sorted(_documented_sections()))
 def test_documented_advisory_has_every_field(advisory: str) -> None:
     section = _documented_sections()[advisory]
-    for field in REQUIRED_FIELDS:
-        match = re.search(rf"^\| {re.escape(field)} \| (.+) \|$", section, flags=re.MULTILINE)
-        assert match, f"{advisory}: missing field {field!r}"
-        assert match.group(1).strip(), f"{advisory}: empty field {field!r}"
+    for name in REQUIRED_FIELDS:
+        value = _field(section, name)
+        assert value, f"{advisory}: missing or empty field {name!r}"
+
+
+@pytest.mark.parametrize("advisory", sorted(_documented_sections()))
+def test_documented_version_matches_lockfile(advisory: str) -> None:
+    """When the locked version moves, the acceptance must be revisited."""
+    section = _documented_sections()[advisory]
+    package_field = _field(section, "Package") or ""
+    package = re.search(r"`([^`]+)`", package_field)
+    assert package, f"{advisory}: Package field must name the package in backticks"
+    documented = (_field(section, "Version in `uv.lock`") or "").split()[0]
+    locked = _locked_version(package.group(1))
+    assert locked == documented, (
+        f"{advisory}: SECURITY.md documents {package.group(1)} {documented}, "
+        f"but uv.lock has {locked}. Re-check the advisory and update SECURITY.md."
+    )
+
+
+def test_dependabot_keeps_docker_python_on_3_12() -> None:
+    config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
+    docker = [u for u in config["updates"] if u["package-ecosystem"] == "docker"]
+    assert docker, "dependabot.yml has no docker entry"
+    ignored = {
+        update_type
+        for rule in docker[0].get("ignore", [])
+        if rule.get("dependency-name") == "python"
+        for update_type in rule.get("update-types", [])
+    }
+    assert {"version-update:semver-minor", "version-update:semver-major"} <= ignored
+    assert (REPO_ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.12"
