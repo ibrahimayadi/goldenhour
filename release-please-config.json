@@ -9,8 +9,8 @@
       "package-name": "goldenhour",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "toml", "path": "ml/pyproject.toml", "jsonpath": "$.project.version" },
-        { "type": "generic", "path": "ml/src/goldenhour/__init__.py" }
+        { "type": "generic", "path": "ml/src/goldenhour/__init__.py" },
+        { "type": "yaml", "path": "CITATION.cff", "jsonpath": "$.version" }
       ]
     }
   }
