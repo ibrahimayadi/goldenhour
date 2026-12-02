@@ -3,7 +3,10 @@ message: "If you use this software, please cite it using these metadata."
 title: "GoldenHour: call-time prediction of killed-or-seriously-injured road collisions in Great Britain"
 type: software
 authors:
-  - alias: ibrahimayadi
+  - given-names: Ibrahim
+    family-names: Ayadi
+    alias: ibrahimayadi
+repository-code: "https://github.com/ibrahimayadi/goldenhour"
 license: MIT
 version: 0.0.0
 keywords:
