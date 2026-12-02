@@ -73,5 +73,7 @@ source = ["goldenhour"]
 
 [tool.coverage.report]
 fail_under = 85
+# Two decimals, so the gate, pytest-cov's summary line and the CI badge show the same number.
+precision = 2
 show_missing = true
 skip_covered = false

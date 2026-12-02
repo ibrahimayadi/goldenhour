@@ -38,6 +38,7 @@ jobs:
             python:
               - 'ml/**'
               - 'api/**'
+              - 'tests/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - '.python-version'
@@ -97,7 +98,6 @@ jobs:
     timeout-minutes: 20
     outputs:
       coverage-total: ${{ steps.coverage.outputs.total }}
-      coverage-fail-under: ${{ steps.coverage.outputs.fail_under }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,12 +115,11 @@ jobs:
         run: uv run mypy
       - name: pytest with coverage
         run: uv run pytest --cov --cov-report=term-missing --cov-report=xml
-      # The badge shows exactly the total that `fail_under` is checked against.
+      # The same total, at the same precision, that `fail_under` was just checked against. Below
+      # `fail_under` the pytest step fails first, so a published badge always meets it.
       - name: Coverage total
         id: coverage
-        run: |
-          echo "total=$(uv run coverage report --format=total)" >> "$GITHUB_OUTPUT"
-          echo "fail_under=$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["tool"]["coverage"]["report"]["fail_under"])')" >> "$GITHUB_OUTPUT"
+        run: echo "total=$(uv run coverage report --format=total)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-xml
@@ -142,9 +141,10 @@ jobs:
       - name: Run the default command (dvc repro)
         run: docker run --rm goldenhour:ci
 
-  # Publishes the coverage badge from this run's own coverage total. Pushes to main only, and
-  # only when the Python job ran: a run that skipped it leaves the last measured badge.
-  # Not a dependency of CI OK, so a publishing failure never blocks a PR.
+  # Publishes the coverage badge from this run's own coverage total (ADR-0004). Pushes to main
+  # only, and only when the Python job ran and passed: otherwise the last measured badge stays.
+  # Not a dependency of CI OK, so a publishing failure never blocks a PR, but it does mark this
+  # main run as failed.
   coverage-badge:
     name: Publish coverage badge
     needs: python
@@ -153,6 +153,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write # push to the `badges` branch; the main ruleset still blocks direct pushes to main
+    # Serialises publishing, including manual re-runs of older main runs.
     concurrency:
       group: coverage-badge
       cancel-in-progress: false
@@ -164,12 +165,13 @@ jobs:
       - name: Write coverage.json and push it
         env:
           TOTAL: ${{ needs.python.outputs.coverage-total }}
-          FAIL_UNDER: ${{ needs.python.outputs.coverage-fail-under }}
         run: |
-          case "$TOTAL" in ''|*[!0-9.]*) echo "unexpected coverage total: '$TOTAL'"; exit 1 ;; esac
-          case "$FAIL_UNDER" in ''|*[!0-9.]*) echo "unexpected fail_under: '$FAIL_UNDER'"; exit 1 ;; esac
-          if awk -v t="$TOTAL" -v f="$FAIL_UNDER" 'BEGIN { exit !(t >= f) }'; then color=brightgreen; else color=red; fi
-          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$TOTAL" "$color" > coverage.json
+          if [[ ! "$TOTAL" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then echo "unexpected coverage total: '$TOTAL'"; exit 1; fi
+          # A re-run of an older main run must not overwrite the badge of newer code.
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "main has moved past $GITHUB_SHA; not publishing"; exit 0
+          fi
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"brightgreen"}\n' "$TOTAL" > coverage.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add coverage.json

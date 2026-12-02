@@ -232,6 +232,8 @@ items and gave the "go" for M1. What changed:
   "Allow auto-merge" stays on. Details and checks: [ADR-0004](../adr/0004-repository-settings-after-m0-review.md).
 * Item 1: Dependabot alert #1 stays **open** until the owner decides on it.
 * The M0 milestone is closed.
-* CI on the merge commit `6f3113b` first failed: the pre-commit job hit its 10-minute timeout
-  while downloading uv during GitHub's Actions outage. The re-run passed. The download used
-  "latest" uv because CI did not pin it; CI now pins uv (issue #45).
+* CI on the merge commit `6f3113b` was first **cancelled**: the pre-commit job hit its 10-minute
+  timeout while downloading uv during GitHub's Actions incident. The re-run passed. CI had not
+  pinned uv ("Falling back to latest", which was 0.13.12); it now does (issue #45). Pinning removes
+  version drift, but it would not have prevented this stall, since the pinned version is
+  downloaded from the same place.

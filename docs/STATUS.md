@@ -51,9 +51,14 @@ Work order, per the spec (§2, §3, §9) and the backlog (#3–#10):
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
-  - release-please end to end (ADR-0003);
+  - release-please end to end (ADR-0003). Release PRs will usually need "Update branch" before
+    merging (ADR-0004);
   - the coverage badge's first publish (ADR-0004);
+  - SHA-pinning enforcement on the Release, Scorecard and Dependabot workflows, which have not
+    run since it was enabled;
   - the full dev container in a Codespace.
+- **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
+  force push). See ADR-0004, Consequences.
 - **Local tooling:**
   - `pnpm` is not installed (the npm registry is unreachable from the Claude Code sandbox; it
     is needed from M5);

@@ -67,9 +67,14 @@ The second runs only when a real release PR was created or updated (PR number > 
 ### Confirmation
 
 When release-please opens its first PR, check that the PR shows a `CI OK` check from the
-dispatched run and can be merged. Record the result in `docs/STATUS.md`. If it fails, fall back
-to closing and reopening the PR by hand, and propose a GitHub App to the owner. A PAT is never
-used without the owner's approval.
+dispatched run and can be merged. Record the result in `docs/STATUS.md`. If `CI OK` is
+**missing**, fall back to closing and reopening the PR by hand, and propose a GitHub App to the
+owner. A PAT is never used without the owner's approval.
+
+Since ADR-0004, the ruleset also requires branches to be up to date. A release PR that is merely
+**behind `main`** is a different case and not a failure of this mechanism. release-please updates
+its branch only when the release notes change, so click "Update branch" before merging: that
+push comes from a person, so the normal `pull_request` CI runs.
 
 ## More Information
 

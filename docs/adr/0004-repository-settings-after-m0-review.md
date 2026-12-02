@@ -30,20 +30,27 @@ third-party account or a token (CLAUDE.md rule 5)?
 ## Decision Outcome
 
 Chosen option: **shields.io endpoint + `badges` branch**. It needs no account, no token and no
-new action, and its history doubles as a coverage log, one commit per measured `main` push.
+new action, and its history doubles as a coverage log: one commit each time the measured total
+changes.
 
 How it works (`.github/workflows/ci.yml`):
 
 1. The `python` job runs pytest with coverage, then reads the total with
-   `coverage report --format=total` (the same total that `fail_under` checks) and exposes it as
-   a job output.
+   `coverage report --format=total`. That is the total, at the same precision (two decimals),
+   that `fail_under` checks. It is exposed as a job output.
 2. The `coverage-badge` job runs **only on pushes to `main`, and only when the `python` job ran
    and succeeded**. It writes `coverage.json` (a shields.io endpoint file) and pushes it to the
    `badges` branch. The commit message names the source commit and the run ID.
-3. On a push that changes no Python code, the `python` job is skipped by its path filter. The
-   badge then keeps the last measured value, which is still the coverage of the current code.
-4. The badge is green when the total meets `fail_under` (read from `pyproject.toml`) and red
-   otherwise.
+3. Below `fail_under`, pytest fails, so the `python` job fails and the badge is **not** updated.
+   The failure shows on the CI badge instead. A published coverage badge therefore always meets
+   the threshold, and it has a single colour.
+4. If `main` has moved on by the time the job runs (for example, a manual re-run of an older
+   run), the job publishes nothing, so an old total never overwrites a newer one.
+5. When a push changes no Python code or tests, the `python` job is skipped by its path filter
+   and the badge keeps the last measured value. This is normally the coverage of the current
+   code. The exception: when two pushes land while CI is queued, GitHub cancels the older
+   pending run, and the newer run's path filter compares only against the older push. A Python
+   change can then go unmeasured until the next push that touches Python.
 
 The `badges` branch was created with only a README. Until the first `main` run after this
 change, the badge shows no value rather than a hand-written number.
@@ -57,7 +64,7 @@ change, the badge shows no value rather than a hand-written number.
 | Enforce full SHA pinning for actions | Actions permissions: `sha_pinning_required: true`. All 23 `uses:` lines were already pinned to full SHAs, GitHub's own actions included | `gh api repos/ibrahimayadi/goldenhour/actions/permissions` |
 | Pin the uv version in CI | Every `setup-uv` step sets `version`; a policy test keeps it equal to the Dockerfile and dev container | `tests/test_repository_policies.py` |
 | Public project board | Project 1 visibility: public | `gh project view 1 --owner ibrahimayadi` |
-| Board automation | Built-in workflows (web UI only, no API): see below | GraphQL `projectV2.workflows` |
+| Board automation | Built-in workflows (web UI only, no API): see below | GraphQL `projectV2.workflows` shows only each workflow's name and on/off state; the target statuses and the filter were checked in the web UI. Issue #45 moved to In review when PR #46 was opened. |
 | Repository topics | 13 topics describing the problem, data and tooling | `gh repo view --json repositoryTopics` |
 | Close the M0 milestone | Milestone 1 closed (0 open, 7 closed) | `gh api repos/ibrahimayadi/goldenhour/milestones/1` |
 | Keep Dependabot alert #1 open | No change; the owner decides after reviewing its details | Alert #1 state |
@@ -77,15 +84,39 @@ Board automation. The board tracks **issues**; pull requests reach it through th
 
 "In progress" is still set by hand when work on an issue starts. No built-in workflow covers it.
 
+The `main` ruleset also contains GitHub's default "Require an additional approval for unattributed
+Copilot pull requests" (`require_extra_approval_for_unattributed_changes: true`). GitHub enables
+it on every new ruleset; it was already set when the ruleset was created in M0. It applies only to
+pull requests that Copilot opens without a human author, which this repository does not use. It
+was left unchanged.
+
 ### Consequences
 
-* Good, because the badge cannot show a number CI did not measure, and its history is auditable.
+* Good, because the badge is written only by CI, from a total CI measured, and each update is a
+  commit naming its source run.
 * Good, because up-to-date branches mean every merge was tested against the current `main`.
 * Good, because SHA pinning is now a rule enforced by GitHub, not only a habit.
+* Bad, because the `badges` branch is not protected by a ruleset. The owner, or any job with
+  `contents: write`, could overwrite or force-push it. A ruleset on `badges` (no deletion, no
+  force push) would close this; it is left as an open owner decision.
 * Bad, because the `coverage-badge` job holds a `contents: write` token. It runs only on pushes
-  to `main`, uses no third-party action, and the `main` ruleset still blocks direct pushes to
-  `main`, so the token can only write other branches.
-* Bad, because up-to-date branches cost one rebase per PR whenever `main` moves.
+  to `main` and uses no third-party action. The `main` ruleset blocks it from writing `main`, but
+  the token could write any other branch, tags and releases.
+* Bad, because a failed publish marks that `main` CI run as failed, so the CI badge turns red
+  even though `CI OK` passed. It never blocks a PR.
+* Bad, because up-to-date branches cost one rebase per PR whenever `main` moves. Two cases need
+  care:
+  * **release-please PRs.** release-please pushes to its branch only when the release notes
+    change, and `docs`, `chore`, `ci`, `test` and `build` commits do not change them. So a release
+    PR will usually be behind `main` when it is time to merge. Before merging, click "Update
+    branch". That is a push by a person, so the normal `pull_request` CI runs. See ADR-0003,
+    Confirmation.
+  * **Dependabot PRs.** Comment `@dependabot rebase` rather than pushing to the branch, so that
+    Dependabot keeps maintaining the PR.
+* Bad, because uv is pinned in six places: the Dockerfile, the dev container, three CI steps
+  plus one Security step. When Dependabot bumps the uv image in the Dockerfile, the policy test
+  fails until the same PR updates the dev container and every `setup-uv` step (CONTRIBUTING.md,
+  "Updating uv").
 * Bad, because the badge depends on shields.io being reachable. The CI logs and the `badges`
   branch keep the numbers either way.
 
@@ -93,10 +124,17 @@ Board automation. The board tracks **issues**; pull requests reach it through th
 
 * The `coverage-badge` job's first run on `main` after this change pushes `coverage.json`, with
   the run ID in the commit message.
-* `test_uv_version_is_pinned_and_identical_everywhere` fails if any `setup-uv` step is unpinned
-  or disagrees with the Dockerfile or dev container. It was mutation-checked by removing a pin
-  and by changing the dev container's version.
-* The settings in the table above were read back through the API after they were applied.
+* `test_uv_version_is_pinned_and_identical_everywhere` fails if any `setup-uv` step, in any
+  workflow (`*.yml` or `*.yaml`) or local composite action, is unpinned or disagrees with the
+  Dockerfile or dev container. It was mutation-checked with each of those cases.
+* `test_coverage_badge_job_keeps_its_security_properties` fails if the badge job runs outside
+  pushes to `main`, gains a permission, uses a non-`actions/` action, interpolates an expression
+  into its script, or becomes a dependency of `CI OK`. Each case was mutation-checked.
+* SHA-pinning enforcement has so far run only on CI and Security. **Unconfirmed** until they next
+  run: Release, Scorecard (a Docker action whose image is referenced by tag inside the action)
+  and Dependabot's own workflows.
+* The settings in the table above were read back through the API after they were applied,
+  except where the table says otherwise.
 
 ## Pros and Cons of the Options
 
@@ -115,8 +153,9 @@ Board automation. The board tracks **issues**; pull requests reach it through th
 ### GitHub Pages
 
 * Good, because the badge would be served from GitHub itself.
-* Bad, because it needs `pages: write` and `id-token: write`, and it takes over the Pages site
-  that the project might want later.
+* Bad, because it takes over the Pages site that the project might want later, and it needs
+  either a write token (to publish from a branch) or `pages: write` with `id-token: write`
+  (to deploy with Actions).
 
 ## More Information
 
