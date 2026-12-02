@@ -22,6 +22,9 @@ lint: ## ruff, ruff format --check, mypy --strict
 test: ## pytest with coverage (fails under 85%)
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml
 
+# DVC's state cache stays inside the project (SECURITY.md, accepted advisory PYSEC-2026-2447).
+export DVC_SITE_CACHE_DIR := $(CURDIR)/.dvc/tmp/site-cache
+
 repro: ## Run the DVC pipeline (data -> features -> train -> evaluate -> maps -> export)
 	uv run dvc repro
 

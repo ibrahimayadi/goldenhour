@@ -5,6 +5,9 @@
     "ghcr.io/devcontainers/features/node:1": { "version": "22", "pnpmVersion": "12.26.0" },
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
+  "containerEnv": {
+    "DVC_SITE_CACHE_DIR": "${containerWorkspaceFolder}/.dvc/tmp/site-cache"
+  },
   "postCreateCommand": "pipx install uv==0.13.12 && make setup",
   "customizations": {
     "vscode": {
