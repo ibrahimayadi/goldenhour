@@ -1,0 +1,255 @@
+# Leakage control (spec §4, CLAUDE.md rule 3, ADR-0007).
+#
+# Only the features listed under `features` may reach a model. goldenhour.features.allowlist.enforce()
+# is the single gate between the feature table and any model, and tests fail if anything else gets
+# through. Do not weaken those tests.
+#
+# Each feature answers one question: is this known when the first emergency call is taken, and how?
+#   status: allowed     -> used by the primary model.
+#   status: borderline  -> plausible at first report, but recorded by police after the event and not
+#                          reliably known on the call. Used only in the pre-specified "with borderline"
+#                          sensitivity run (docs/EVALUATION_PROTOCOL.md); both results are reported.
+# Groups refine the ablation groups of spec §4: its "spatial" group is split into `location` (which
+# place: coordinates, force, local authority) and `area` (what kind of place). RQ4 asks where
+# collisions are more severe than expected given their conditions, so its expected-risk model drops
+# the `location` group; otherwise the model would absorb the very place effects RQ4 looks for.
+#
+# Population (ADR-0008, owner's decision 2026-12-02): self-completion reports (police attendance
+# code 3) are not in the modelling population. Several "unknown (self reported)" codes of allowed
+# columns occur only in those reports, so they would leak police attendance; excluding the reports
+# removes them, and the data contracts check that none remain.
+#
+# Every column of the three raw tables must appear exactly once: as a source of a feature, or under
+# `excluded` with its reason (tested against ml/configs/raw_columns.yaml).
+version: 1
+
+features:
+  # --- temporal -------------------------------------------------------------------------------
+  - name: hour_of_day
+    group: temporal
+    status: allowed
+    sources: [collision.time]
+    justification: Known at first report because the call is made at, or minutes after, the time of the collision.
+  - name: day_of_week
+    group: temporal
+    status: allowed
+    sources: [collision.day_of_week]
+    justification: Known at first report because it follows from the date of the call.
+  - name: month
+    group: temporal
+    status: allowed
+    sources: [collision.date]
+    justification: Known at first report because it follows from the date of the call.
+
+  # --- location (dropped by the RQ4 expected-risk model) -------------------------------------
+  - name: latitude
+    group: location
+    status: allowed
+    sources: [collision.latitude, collision.location_northing_osgr]
+    justification: Known at first report because the location is the first thing a call handler establishes; nothing can be dispatched without it.
+  - name: longitude
+    group: location
+    status: allowed
+    sources: [collision.longitude, collision.location_easting_osgr]
+    justification: Known at first report because the location is the first thing a call handler establishes; nothing can be dispatched without it.
+  - name: police_force
+    group: location
+    status: allowed
+    sources: [collision.police_force]
+    justification: Known at first report because the force area follows from the location of the call.
+  - name: local_authority
+    group: location
+    status: allowed
+    sources: [collision.local_authority_highway_current]
+    justification: Known at first report because the highway authority follows from the location of the call; DfT maps every year to current boundaries, so the codes are stable over time.
+
+  # --- area type --------------------------------------------------------------------------------
+  - name: urban_or_rural_area
+    group: area
+    status: allowed
+    sources: [collision.urban_or_rural_area]
+    justification: Known at first report because DfT derives it from the location, which a dispatch system can look up the same way.
+
+  # --- road ---------------------------------------------------------------------------------------
+  - name: first_road_class
+    group: road
+    status: allowed
+    sources: [collision.first_road_class]
+    justification: Known at first report because the road is identified with the location (callers name it) and its class is a fixed attribute of the road network.
+  - name: road_type
+    group: road
+    status: allowed
+    sources: [collision.road_type]
+    justification: Known at first report because carriageway type is a fixed attribute of the reported location.
+  - name: speed_limit
+    group: road
+    status: allowed
+    sources: [collision.speed_limit]
+    justification: Known at first report because the speed limit is a fixed attribute of the reported location.
+  - name: junction_detail
+    group: road
+    status: allowed
+    sources: [collision.junction_detail, collision.junction_detail_historic]
+    justification: Known at first report because the junction layout is a fixed attribute of the reported location. Harmonised to one coding across the 2011 and 2024 specifications.
+  - name: junction_control
+    group: road
+    status: allowed
+    sources: [collision.junction_control]
+    justification: Known at first report because the control at a junction (signals, give way) is a fixed attribute of the reported location.
+  - name: second_road_class
+    group: road
+    status: allowed
+    sources: [collision.second_road_class]
+    justification: Known at first report because the second road at a junction is part of the reported location.
+  - name: pedestrian_crossing
+    group: road
+    status: allowed
+    sources: [collision.pedestrian_crossing, collision.pedestrian_crossing_physical_facilities_historic, collision.pedestrian_crossing_human_control_historic]
+    justification: Known at first report because physical crossing facilities within 50 m are fixed attributes of the reported location; the human-control codes (school crossing patrol present) are what a caller at the scene sees. Harmonised across specifications.
+  - name: trunk_road_flag
+    group: road
+    status: allowed
+    sources: [collision.trunk_road_flag]
+    justification: Known at first report because trunk status is a fixed attribute of the road network at the reported location.
+
+  # --- environment --------------------------------------------------------------------------------
+  - name: light_conditions
+    group: environment
+    status: allowed
+    sources: [collision.light_conditions]
+    justification: Known at first report because daylight or darkness follows from the time and place, and whether street lights exist and are lit is visible to a caller at the scene.
+  - name: weather_conditions
+    group: environment
+    status: allowed
+    sources: [collision.weather_conditions]
+    justification: Known at first report because callers can describe the weather and dispatch can look it up.
+  - name: road_surface_conditions
+    group: environment
+    status: allowed
+    sources: [collision.road_surface_conditions]
+    justification: Known at first report because surface state (wet, ice, snow) follows from the weather at the time and is visible to callers.
+  - name: carriageway_hazards
+    group: environment
+    status: borderline
+    sources: [collision.carriageway_hazards, collision.carriageway_hazards_historic, collision.special_conditions_at_site]
+    justification: Known at first report only sometimes - a caller may mention roadworks or an object on the road, but the field is recorded by police at the scene. Harmonised across specifications.
+
+  # --- involvement --------------------------------------------------------------------------------
+  - name: number_of_vehicles
+    group: involvement
+    status: allowed
+    sources: [collision.number_of_vehicles]
+    justification: Known at first report because callers report how many vehicles collided.
+  - name: pedestrian_casualty
+    group: involvement
+    status: allowed
+    sources: [casualty.casualty_class]
+    justification: Known at first report because "a pedestrian has been hit" is what the caller reports. The casualty table lists injured people only, so this flags an injured pedestrian, not an uninjured one who was present.
+  - name: cyclist_involved
+    group: involvement
+    status: allowed
+    sources: [vehicle.vehicle_type]
+    justification: Known at first report because the types of vehicle involved are visible to callers.
+  - name: motorcycle_involved
+    group: involvement
+    status: allowed
+    sources: [vehicle.vehicle_type]
+    justification: Known at first report because the types of vehicle involved are visible to callers.
+  - name: hgv_involved
+    group: involvement
+    status: allowed
+    sources: [vehicle.vehicle_type]
+    justification: Known at first report because a heavy goods vehicle is visible to callers.
+  - name: bus_or_coach_involved
+    group: involvement
+    status: allowed
+    sources: [vehicle.vehicle_type]
+    justification: Known at first report because a bus or coach is visible to callers.
+  - name: number_of_casualties
+    group: involvement
+    status: borderline
+    sources: [collision.number_of_casualties]
+    justification: Known at first report only approximately - callers often say how many people are hurt, but the recorded count is the final number of injured people (spec §4 borderline example).
+  - name: vehicle_manoeuvres
+    group: involvement
+    status: borderline
+    sources: [vehicle.vehicle_manoeuvre, vehicle.vehicle_manoeuvre_historic]
+    justification: Known at first report only sometimes - a witness may say a vehicle was turning or overtaking, but the field is the police reconstruction. Harmonised across specifications.
+  - name: vehicle_impact_circumstances
+    group: involvement
+    status: borderline
+    sources: [vehicle.skidding_and_overturning, vehicle.vehicle_leaving_carriageway, vehicle.hit_object_off_carriageway, vehicle.hit_object_in_carriageway]
+    justification: Known at first report only sometimes - "a car has overturned", "hit a tree" or "hit a parked car" is visible to callers, but the fields are recorded by police after the event.
+  - name: child_or_older_casualty
+    group: involvement
+    status: borderline
+    sources: [casualty.age_band_of_casualty]
+    justification: Known at first report only approximately - a caller may say a child or an elderly person is hurt (spec §4 "age bands where plausibly known").
+
+excluded:
+  # --- identifiers and bookkeeping ---
+  - {source: collision.collision_index, reason: identifier}
+  - {source: collision.collision_year, reason: "calendar year is a split key, not a feature: a year effect cannot be estimated for a future year"}
+  - {source: collision.collision_ref_no, reason: identifier}
+  - {source: collision.local_authority_district, reason: "DfT's old district code, no longer populated from 2021"}
+  - {source: collision.local_authority_ons_district, reason: "district codes change with boundary reorganisations (for example 2019-2023), so validation and test years have codes training never saw; local_authority uses the current-boundary code instead"}
+  - {source: collision.local_authority_highway, reason: "highway authority at the time; local_authority uses the same authority on current boundaries"}
+  - {source: collision.first_road_number, reason: "road identifier; road class and location carry its information"}
+  - {source: collision.second_road_number, reason: "road identifier"}
+  - {source: collision.lsoa_of_accident_location, reason: "small-area identifier; redundant with coordinates and very high cardinality"}
+  # --- outcome, label and post-investigation fields (leakage) ---
+  - {source: collision.collision_severity, reason: "the label (KSI = fatal or serious)"}
+  - {source: collision.enhanced_severity_collision, reason: "severity, assessed after the event"}
+  - {source: collision.collision_adjusted_severity_serious, reason: "severity adjustment derived from casualty injuries (label information)"}
+  - {source: collision.collision_adjusted_severity_slight, reason: "severity adjustment derived from casualty injuries (label information)"}
+  - {source: collision.collision_injury_based, reason: "record-level flag of how severity was measured; it varies within a force and month and tracks self-completion. A force-level reporting-system feature, if ADR-0006 chooses one, comes from a force-and-date lookup, not from this column"}
+  - {source: collision.did_police_officer_attend_scene_of_accident, reason: "police attendance is decided after the call and depends on severity"}
+  # --- vehicle table ---
+  - {source: vehicle.collision_index, reason: join key}
+  - {source: vehicle.collision_year, reason: join key}
+  - {source: vehicle.collision_ref_no, reason: join key}
+  - {source: vehicle.vehicle_reference, reason: join key}
+  - {source: vehicle.towing_and_articulation, reason: "redundant with hgv_involved; articulation recorded at the scene"}
+  - {source: vehicle.vehicle_direction_from, reason: "compass directions reconstructed by police after the event"}
+  - {source: vehicle.vehicle_direction_to, reason: "compass directions reconstructed by police after the event"}
+  - {source: vehicle.vehicle_location_restricted_lane, reason: "lane position reconstructed by police after the event"}
+  - {source: vehicle.vehicle_location_restricted_lane_historic, reason: "lane position reconstructed by police after the event"}
+  - {source: vehicle.junction_location, reason: "vehicle position relative to the junction, reconstructed after the event; junction_detail covers the layout"}
+  - {source: vehicle.first_point_of_impact, reason: "collision mechanics recorded after the event"}
+  - {source: vehicle.vehicle_left_hand_drive, reason: "vehicle detail checked after the event"}
+  - {source: vehicle.journey_purpose_of_driver, reason: "established by interview after the event"}
+  - {source: vehicle.journey_purpose_of_driver_historic, reason: "established by interview after the event"}
+  - {source: vehicle.sex_of_driver, reason: "not known at first report; also excluded so the model does not price risk by sex"}
+  - {source: vehicle.age_of_driver, reason: "not reliably known at first report"}
+  - {source: vehicle.age_band_of_driver, reason: "not reliably known at first report"}
+  - {source: vehicle.engine_capacity_cc, reason: "from a vehicle-registration lookup after the event"}
+  - {source: vehicle.propulsion_code, reason: "from a vehicle-registration lookup after the event"}
+  - {source: vehicle.age_of_vehicle, reason: "from a vehicle-registration lookup after the event"}
+  - {source: vehicle.generic_make_model, reason: "from a vehicle-registration lookup after the event"}
+  - {source: vehicle.driver_imd_decile, reason: "derived from the driver's home postcode after the event"}
+  - {source: vehicle.lsoa_of_driver, reason: "derived from the driver's home postcode after the event"}
+  - {source: vehicle.escooter_flag, reason: "field introduced in 2023, so absent from most training years"}
+  - {source: vehicle.driver_distance_banding, reason: "derived from the driver's home postcode after the event"}
+  # --- casualty table ---
+  - {source: casualty.collision_index, reason: join key}
+  - {source: casualty.collision_year, reason: join key}
+  - {source: casualty.collision_ref_no, reason: join key}
+  - {source: casualty.vehicle_reference, reason: join key}
+  - {source: casualty.casualty_reference, reason: join key}
+  - {source: casualty.casualty_severity, reason: "the outcome of each casualty (label information)"}
+  - {source: casualty.enhanced_casualty_severity, reason: "severity, assessed after the event"}
+  - {source: casualty.casualty_adjusted_severity_serious, reason: "severity adjustment (label information)"}
+  - {source: casualty.casualty_adjusted_severity_slight, reason: "severity adjustment (label information)"}
+  - {source: casualty.casualty_injury_based, reason: "how the casualty's severity was recorded (label measurement)"}
+  - {source: casualty.sex_of_casualty, reason: "not needed for triage; excluded so the model does not price risk by sex"}
+  - {source: casualty.age_of_casualty, reason: "exact age not known at first report; the borderline age-band feature covers what a caller might say"}
+  - {source: casualty.pedestrian_location, reason: "pedestrian position reconstructed after the event"}
+  - {source: casualty.pedestrian_movement, reason: "pedestrian movement reconstructed after the event"}
+  - {source: casualty.car_passenger, reason: "seat position of an injured passenger, recorded after the event"}
+  - {source: casualty.bus_or_coach_passenger, reason: "position of an injured bus passenger, recorded after the event"}
+  - {source: casualty.pedestrian_road_maintenance_worker, reason: "occupation of an injured pedestrian, recorded after the event"}
+  - {source: casualty.casualty_type, reason: "type of each injured person; vehicle involvement comes from the vehicle table and pedestrians from casualty_class"}
+  - {source: casualty.casualty_imd_decile, reason: "derived from the casualty's home postcode after the event"}
+  - {source: casualty.lsoa_of_casualty, reason: "derived from the casualty's home postcode after the event"}
+  - {source: casualty.casualty_distance_banding, reason: "derived from the casualty's home postcode after the event"}
+  - {source: casualty.escooter_flag, reason: "field introduced in 2025, absent from every training year"}

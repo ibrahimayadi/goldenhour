@@ -1,0 +1,149 @@
+---
+status: proposed
+date: 2026-12-02
+decision-makers: Claude Code (proposed; for the owner's review at the M1 STOP)
+---
+
+# Call-time features: an explicit allowlist with three tiers, enforced at the model input
+
+## Context and Problem Statement
+
+STATS19 records are completed by police **after** a collision, often days later. Many fields
+describe what investigation found (manoeuvres, impact points, journey purpose), data matched
+afterwards (vehicle registration, home postcodes), or the outcome itself (severity, severity
+adjustments, police attendance). GoldenHour predicts at the moment of the **first emergency
+call**. Every field that reaches a model must therefore be plausibly known then. No field may be
+assumed available just because it is in the dataset (owner's instruction, 2026-12-02).
+
+Which fields may reach a model, how is that decided, and how is it enforced?
+
+## Decision Drivers
+
+* Leakage of outcome or post-investigation information would make every reported metric
+  meaningless (CLAUDE.md rule 3).
+* Some fields are partly known on a call (callers mention an overturned car or the number of
+  people hurt) but are recorded later by police. These must neither be silently used nor
+  silently dropped (spec §4: "train with and without them and report both").
+* RQ4 looks for places that are more severe than expected. A model that knows the place would
+  absorb that effect.
+* The decision must be reviewable column by column.
+
+## Considered Options
+
+* An explicit allowlist covering **every** raw column, with three tiers (allowed, borderline,
+  excluded), and a gate at the model input.
+* A denylist of known leaky columns.
+* Allowed features only, with no borderline tier.
+
+## Decision Outcome
+
+Chosen option: **the full-coverage allowlist with three tiers**.
+
+The list is `ml/configs/features_allowlist.yaml`:
+
+* **Allowed (25 features):**
+  * time and calendar;
+  * location (coordinates, police force, local authority);
+  * area type;
+  * fixed road attributes (class, type, speed limit, junction layout and control, crossings,
+    trunk status);
+  * environment (light, weather, surface);
+  * involvement visible to a caller (number of vehicles, and pedestrian, cyclist, motorcycle,
+    HGV or bus involvement).
+
+  Each feature carries a justification that begins "Known at first report because…".
+* **Borderline (5 features):**
+  * number of casualties;
+  * vehicle manoeuvres;
+  * impact circumstances (overturned, left the road, hit an object);
+  * carriageway hazards;
+  * child or older casualty.
+
+  Each is plausible on a call but recorded by police afterwards. They are used only in the
+  pre-specified "with borderline" sensitivity run, and both results are reported.
+* **Excluded (62 raw columns), each with a reason:**
+  * identifiers and the year (a split key);
+  * outcome and label-measurement fields: severity, enhanced severity, severity adjustments,
+    the injury-based flag, police attendance;
+  * post-investigation reconstructions;
+  * registration lookups and home-postcode derivatives;
+  * fields that only exist in recent years (`escooter_flag`).
+* **The `location` group** (coordinates, force, local authority) is a separate ablation group.
+  The RQ4 expected-risk model drops it.
+* Fields recoded by the 2024 STATS19 specification are used only through features harmonised
+  to one coding across years (the conversion sheet of the data guide; built in M2).
+
+Enforcement (`goldenhour.features.allowlist.enforce`):
+* **From M2** it will be called on the exact columns of every model input. A column that is not
+  permitted for that run raises `LeakageError`: not allowlisted, borderline without the flag, or
+  in a dropped group.
+* Run settings that would widen the gate silently are refused: a string or unknown group, or a
+  non-boolean borderline flag.
+* The gate checks **names**. The M2 feature builder must derive each feature only from the raw
+  columns listed as its sources. Wiring the gate into the train and predict entry points is
+  tracked as an M2 issue.
+
+Leakage through **values** as well as names: "unknown (self reported)" codes of several allowed
+columns occur only in self-completion reports, which leaks police attendance. ADR-0008 (owner's
+decision) removes those reports from the population, and the data contracts check that the codes
+are gone.
+
+Notes from review:
+* The groups refine spec §4's ablation groups: "spatial" is split into `location` and `area`.
+* `local_authority` uses DfT's current-boundary highway-authority code, because district codes
+  change with reorganisations.
+* The record-level `collision_injury_based` flag stays excluded. If ADR-0006 chooses spec §2
+  option (c), the reporting-system feature will come from a force-and-date lookup.
+* For RQ4, dropping `location` is necessary but not sufficient:
+  * `police_force` also carries the label-measurement regime (injury-based reporting), so the
+    RQ4 design depends on ADR-0006;
+  * `trunk_road_flag` −1 is concentrated in Scottish forces, so it partly encodes country. RQ4
+    (M3) must recode it or report it.
+
+### Consequences
+
+* Good, because every one of the 100 raw columns has a recorded decision. A test fails if a
+  column in `raw_columns.yaml` has none, and the raw contracts (#5) fail if the data's header
+  differs from that file.
+* Good, because outcome fields are blocked twice: by the allowlist, and by a test with a fixed
+  list and a name pattern (`severity|adjusted|injury_based|attend|ksi|fatal|serious|slight|killed`)
+  that may only ever be extended.
+* Good, because the exact source columns of the primary model and the borderline tier are
+  pinned in a test, so promoting a column is a visible, reviewed edit.
+* Good, because borderline information is measured, not argued about.
+* Bad, because "known at first report" is a judgement. Fixed road attributes are recorded by the
+  attending officer, and a real dispatch system would look them up from a map. The model card
+  must say that the training data uses police-recorded values.
+* Bad, because excluding post-investigation mechanics (impact point, direction) probably lowers
+  accuracy. That is the price of an honest call-time model.
+
+### Confirmation
+
+`ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:
+* removing the exclusion of police attendance;
+* sourcing a feature from it;
+* disabling the gate;
+* promoting a borderline feature to allowed;
+* sourcing an allowed feature from `first_point_of_impact`.
+
+## Pros and Cons of the Options
+
+### Full-coverage allowlist with three tiers
+
+* Good, because nothing is decided by omission.
+* Bad, because it is long and must be updated when DfT changes the schema (the test forces this).
+
+### Denylist
+
+* Bad, because a new or renamed outcome column would pass by default.
+
+### Allowed only
+
+* Bad, because it would hide how much the borderline fields matter, which spec §4 requires us
+  to report.
+
+## More Information
+
+* Spec §4 (features, leakage control), RQ4. Issue #8. ADR-0005 (data sources). ADR-0006 (label
+  handling, issue #7) decides how the injury-based reporting change is treated. That flag is
+  excluded here as a feature at record level.
