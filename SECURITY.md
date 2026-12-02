@@ -12,12 +12,26 @@ vulnerability reporting instead: open the repository's **Security** tab and choo
 
 ## Accepted advisories
 
-`pip-audit` runs on every pull request and weekly (`.github/workflows/security.yml`). An
-advisory is ignored only when it is listed here with a justification and a review trigger.
+`pip-audit` runs on every pull request and weekly (`.github/workflows/security.yml`). It
+fails on **any** known vulnerability except the IDs listed in that workflow's `ignore-vulns`.
+Each ignored ID must have its own section below with every field filled in. A test
+(`tests/test_repository_policies.py`) fails if `ignore-vulns` contains an ID without one, so
+an advisory cannot be suppressed silently. Accepted advisories are temporary: each one is
+removed as soon as its revisit condition is met.
 
-| Advisory | Package (via) | Why it is accepted | Revisit when |
-|---|---|---|---|
-| [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) | `diskcache` 5.6.3 (via `dvc` → `dvc-data`; development and pipeline tooling only) | Exploitation needs write access to DVC's local cache directory inside the working copy. Anyone with that access can already edit the code that runs. `diskcache` is not a runtime dependency of the API (milestone M4 keeps API runtime dependencies to fastapi, pydantic, numpy and lightgbm). No fixed version existed when this was accepted (2026-12-02). | A fixed `diskcache` release, or `dvc` dropping it; Dependabot proposes the update. |
+### PYSEC-2026-2447
+
+| Field | Value |
+|---|---|
+| Advisory | [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) (aliases CVE-2025-69872, GHSA-w8v5-vhqr-4h9v) |
+| Package | `diskcache` (PyPI) |
+| Affected versions | All releases up to and including 5.6.3 (OSV range: introduced 0, last affected 5.6.3) |
+| Version in `uv.lock` | 5.6.3, the latest release on PyPI on 2026-12-02; no fixed version exists |
+| Dependency path | `dvc` → `dvc-data` → `diskcache`. `dvc` is in the `dev` dependency group: pipeline tooling, not shipped in any runtime |
+| Issue | DiskCache serialises with Python `pickle` by default. An attacker with write access to the cache directory can achieve code execution when the cache is read. |
+| Why it is accepted | The cache is DVC's local cache inside the project's working copy. Anyone who can write there can already change the code that runs, so the advisory adds no new attack path. `diskcache` will not be a runtime dependency of the API: M4 limits the API's runtime dependencies to fastapi, pydantic, numpy and lightgbm. |
+| Accepted | 2026-12-02 by the owner (issue #41), temporarily |
+| Revisit when | A fixed `diskcache` release exists, `dvc` stops depending on it, or the API ever depends on it. Dependabot proposes the version update. |
 
 ## Scope
 

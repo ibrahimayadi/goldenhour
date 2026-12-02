@@ -31,7 +31,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["ml/src", "ml/tests"]
+src = ["ml/src", "ml/tests", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -64,7 +64,7 @@ files = ["ml/src"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --strict-config"
-testpaths = ["ml/tests"]
+testpaths = ["ml/tests", "tests"]
 xfail_strict = true
 
 [tool.coverage.run]
