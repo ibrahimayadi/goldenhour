@@ -50,7 +50,9 @@ Chosen option: "scaffold only what can be built and tested now". Concretely:
 
 ### Consequences
 
-* Good, because every file in the repository is exercised by CI or by a documented command.
+* Good, because every component in the repository is exercised by CI, including a Docker job
+  that builds the image and runs its default command. The exception is the dev container,
+  which CI does not build; it is checked by opening a Codespace whenever it changes.
 * Good, because each later milestone's PR shows the component and its CI together.
 * Bad, because the skeleton does not yet show the final directory layout; the README's
   "Project structure" section explains which milestone adds each directory.

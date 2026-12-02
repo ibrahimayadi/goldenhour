@@ -27,13 +27,30 @@ _Last updated: 2026-12-02_
   and 38 issues with acceptance criteria (#1–#38).
 - CODEOWNERS; README badges (CI, security, Scorecard, licence, Python, Codespaces).
 
+- Reviewer pass on the skeleton PR (#39), with findings fixed:
+  - Split years are now immutable tuples, with strict integers, no duplicates, and drift
+    after test. The property test was vacuous and has been rewritten; a mutation check
+    showed it now fails if the overlap rule is removed.
+  - The package version is now dynamic (single source: `goldenhour/__init__.py`), so
+    release-please bumps no longer make `uv.lock` stale.
+  - The Docker image is pinned by digest, runs DVC without git, and is built and run in CI.
+  - `.dockerignore` keeps data and credentials out of the image.
+  - LICENSE is plain MIT; the data notice moved to `DATA_LICENSE.md`.
+  - pip-audit: one advisory accepted with a written rationale (SECURITY.md).
+
 ### Next
 
-- Merge the M0 skeleton PR (#1) once CI is green and the reviewer findings are handled.
+- Merge the M0 skeleton PR (#39, closes #1) once CI is green.
 - Owner applies the repository settings (#2), including the project board.
 - Then M1 starts with #3 (download + manifest).
 
 ### Blockers
+
+- **release-please cannot open its release PR yet.** "Allow GitHub Actions to create and
+  approve pull requests" is off. Also, PRs opened with `GITHUB_TOKEN` do not trigger CI, so
+  the required `CI OK` check would never report on them. Owner decision (#2): a GitHub App
+  token or fine-grained PAT (recommended), or enabling the setting and closing and reopening
+  each release PR by hand. This must be resolved before the v0.1.0 release at the end of M1.
 
 - **Project board:** the `gh` token lacks the `project` scope. The owner either runs
   `gh auth refresh -s project` or creates the board in the web UI (#2).
