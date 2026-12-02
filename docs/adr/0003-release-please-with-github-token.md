@@ -38,13 +38,15 @@ Which credential should release-please use, and how does its PR get CI?
 
 ## Decision Outcome
 
-Chosen option: "`GITHUB_TOKEN` with a dispatch of `ci.yml`" (owner's choice, 2026-12-02,
-issue #41). It needs no new credential and no manual step. It also stays within least
-privilege: only the small dispatch job has `actions: write`, and the job that writes contents
-and PRs cannot dispatch workflows.
+Chosen option: "`GITHUB_TOKEN` with a dispatch of `ci.yml`". The owner picked this exact
+option, mechanism included, on 2026-12-02 (issue #41). It needs no new credential and no
+manual step. It also stays within least privilege: only the small dispatch job has
+`actions: write`. The job that writes contents and PRs cannot create `workflow_dispatch`
+events; with `contents: write` it could create `repository_dispatch` events, but no workflow
+listens for them.
 
 Implementation: `.github/workflows/release.yml` has two jobs. The first runs release-please.
-The second runs only when a release PR was created or updated, and calls
+The second runs only when a real release PR was created or updated (PR number > 0), and calls
 `gh workflow run ci.yml --ref <release branch>`. `ci.yml` accepts `workflow_dispatch`.
 
 ### Consequences
@@ -59,7 +61,8 @@ The second runs only when a release PR was created or updated, and calls
   the `release_created` output, not in a separate workflow.
 * Uncertain until the first release PR. GitHub attaches a dispatched run's check results to
   the head commit, which is what the required check reads, but this cannot be shown before
-  release-please opens its first PR (the first `feat:` or `fix:` merge in M1).
+  release-please opens its first PR. That happens after the first releasable commit is merged
+  in M1 (`feat`, `fix`, `perf`, `revert` or a breaking change).
 
 ### Confirmation
 

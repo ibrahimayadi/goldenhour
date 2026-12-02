@@ -31,18 +31,27 @@ _Last updated: 2026-12-02_
 - **Owner decisions (#41):**
   - Author: Ibrahim Ayadi (LICENSE, CITATION.cff).
   - Format hook: prefers `python3` and falls back to `python`, because `python3` does not exist
-    on the owner's Windows machine. Verified locally and in the dev container image.
-  - release-please uses `GITHUB_TOKEN` and dispatches CI on its PRs (ADR-0003).
+    on the owner's Windows machine. Verified three ways: fired by Claude Code itself on
+    Windows (it reformatted a file), as a command string under bash, and in the dev container
+    image.
+  - release-please uses `GITHUB_TOKEN` and dispatches CI on its PRs (ADR-0003). The end-to-end
+    behaviour is not yet confirmed: that is only possible on the first release PR.
   - pip-audit: the one accepted advisory (PYSEC-2026-2447, `diskcache` ≤ 5.6.3) is fully
-    documented in SECURITY.md, and a test fails on any undocumented ignore.
-  - Dependabot may no longer propose Python minor or major upgrades of the Docker base image.
+    documented in SECURITY.md. The PR #42 review found that DVC keeps this cache in
+    world-writable `/var/tmp` by default. The documentation now says so, and `make repro`, the
+    Docker image and the dev container keep it inside the project (`DVC_SITE_CACHE_DIR`).
+  - Policy tests run on every PR without a path filter. They fail on an undocumented ignore,
+    a stale section, a locked-version mismatch, or pip-audit escape hatches.
+  - Dependabot may no longer propose Python minor or major upgrades of the Docker base image
+    (guarded by a test).
 
 ### Next
 
 - M1 starts on the owner's "go", with #3 (download + manifest) and #9 (evaluation protocol,
   which must be merged before any model code).
-- On the first release-please PR (the first `feat:` or `fix:` merge), confirm that the
-  dispatched CI run satisfies `CI OK`, and record the result here (ADR-0003, Confirmation).
+- On the first release-please PR (after the first `feat`, `fix`, `perf`, `revert` or breaking
+  commit), confirm that the dispatched CI run satisfies `CI OK`, and record the result here
+  (ADR-0003, Confirmation).
 
 ### Blockers
 
