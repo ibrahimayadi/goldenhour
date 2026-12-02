@@ -23,3 +23,5 @@ http:
   user_agent: research-data-pipeline/1.0
   timeout_seconds: 120
   chunk_bytes: 1048576
+  # A dropped connection restarts that file; each file is streamed whole (the server ignores Range).
+  attempts: 3

@@ -19,12 +19,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import csv
+import functools
 import hashlib
+import http.client
 import io
 import json
 import logging
 import shutil
 import tempfile
+import urllib.error
 import urllib.request
 from collections.abc import Buffer, Callable, Iterable, Sequence
 from datetime import UTC, date, datetime
@@ -58,6 +61,15 @@ class SourceFormatError(ValueError):
     """An upstream file does not have the expected structure."""
 
 
+class IncompleteDownloadError(RuntimeError):
+    """Fewer (or more) bytes arrived than the server declared in Content-Length.
+
+    ``http.client`` reports a connection closed mid-body as an ordinary end of file when reading in
+    chunks, so a truncated file would otherwise look complete (this happened on 2026-12-02: the
+    vehicle file stopped after 217 MB of 1.78 GB).
+    """
+
+
 class ReleaseChangedError(RuntimeError):
     """An upstream file's SHA-256 differs from the one recorded in the previous manifest."""
 
@@ -70,6 +82,8 @@ class HttpSettings(BaseModel):
     user_agent: str = Field(min_length=1)
     timeout_seconds: PositiveInt
     chunk_bytes: PositiveInt
+    attempts: PositiveInt
+    """Tries per file; a failed or incomplete transfer restarts that file from the beginning."""
 
 
 class DataSources(BaseModel):
@@ -295,10 +309,16 @@ def download_table(
         hashing = _HashingReader(raw)
         buffered = io.BufferedReader(hashing, buffer_size=chunk_bytes)
         text = io.TextIOWrapper(buffered, encoding="utf-8-sig", newline="")
-        shards = filter_rows_by_year(text, year_column, keep_years, raw_dir / name)
+        try:
+            shards = filter_rows_by_year(text, year_column, keep_years, raw_dir / name)
+        except SourceFormatError:
+            # A transfer cut inside the header looks malformed; report it as incomplete if it is.
+            _drain(buffered, chunk_bytes)
+            check_complete(url, received=hashing.bytes_read, declared=declared_length(raw))
+            raise
         # Hash any bytes the CSV reader did not need (normally none), so the digest is complete.
-        while buffered.read(chunk_bytes):
-            pass
+        _drain(buffered, chunk_bytes)
+        check_complete(url, received=hashing.bytes_read, declared=declared_length(raw))
     record = TableRecord(
         name=name,
         url=url,
@@ -311,6 +331,11 @@ def download_table(
     for shard in shards:
         logger.info("  kept %s: %d rows", shard.path, shard.rows)
     return record
+
+
+def _drain(stream: io.BufferedIOBase, chunk_bytes: int) -> None:
+    while stream.read(chunk_bytes):
+        pass
 
 
 def download_file(
@@ -339,6 +364,7 @@ def download_file(
             out.write(chunk)
             digest.update(chunk)
             size += len(chunk)
+        check_complete(url, received=size, declared=declared_length(raw))
     logger.info("%s: %d bytes, sha256 %s", name, size, digest.hexdigest())
     return FileRecord(
         name=name,
@@ -348,6 +374,51 @@ def download_file(
         bytes=size,
         path=filename,
     )
+
+
+def declared_length(response: object) -> int | None:
+    """Return the Content-Length a response declared, if any."""
+    headers = getattr(response, "headers", None)
+    value = headers.get("Content-Length") if headers is not None else None
+    return int(value) if isinstance(value, str) and value.isdigit() else None
+
+
+def check_complete(url: str, *, received: int, declared: int | None) -> None:
+    """Fail unless the body is exactly as long as declared.
+
+    Raises:
+        IncompleteDownloadError: On a length mismatch.
+    """
+    if declared is None:
+        logger.warning("%s declared no Content-Length; completeness cannot be checked", url)
+    elif received != declared:
+        raise IncompleteDownloadError(f"{url}: received {received} of {declared} bytes")
+
+
+_RETRYABLE = (IncompleteDownloadError, urllib.error.URLError, http.client.HTTPException, OSError)
+
+
+def with_retries[T](action: Callable[[], T], *, attempts: int, what: str) -> T:
+    """Run ``action``, retrying transfer failures (but not HTTP errors such as 404).
+
+    Args:
+        action: The download to run; it must restart from scratch when called again.
+        attempts: Maximum number of tries.
+        what: Description for the log.
+
+    Returns:
+        The result of the first successful try.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return action()
+        except urllib.error.HTTPError:
+            raise
+        except _RETRYABLE as error:
+            if attempt == attempts:
+                raise
+            logger.warning("%s failed (try %d of %d): %s; retrying", what, attempt, attempts, error)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def read_manifest(path: Path) -> Manifest:
@@ -446,25 +517,36 @@ def run(
     raw_dir.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".download-", dir=raw_dir.parent))
     try:
+        attempts = sources.http.attempts
         tables = tuple(
-            download_table(
-                name,
-                str(url),
-                fetch=fetch,
-                year_column=sources.year_column,
-                keep_years=keep_years,
-                chunk_bytes=chunk,
-                raw_dir=staging,
+            with_retries(
+                functools.partial(
+                    download_table,
+                    name,
+                    str(url),
+                    fetch=fetch,
+                    year_column=sources.year_column,
+                    keep_years=keep_years,
+                    chunk_bytes=chunk,
+                    raw_dir=staging,
+                ),
+                attempts=attempts,
+                what=name,
             )
             for name, url in sources.tables.items()
         )
-        guide = download_file(
-            DATA_GUIDE_NAME,
-            str(sources.data_guide),
-            fetch=fetch,
-            chunk_bytes=chunk,
-            raw_dir=staging,
-            filename=DATA_GUIDE_FILENAME,
+        guide = with_retries(
+            functools.partial(
+                download_file,
+                DATA_GUIDE_NAME,
+                str(sources.data_guide),
+                fetch=fetch,
+                chunk_bytes=chunk,
+                raw_dir=staging,
+                filename=DATA_GUIDE_FILENAME,
+            ),
+            attempts=attempts,
+            what=DATA_GUIDE_NAME,
         )
         manifest = Manifest(
             manifest_version=MANIFEST_VERSION,

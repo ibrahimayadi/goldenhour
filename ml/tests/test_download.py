@@ -6,7 +6,9 @@ import contextlib
 import csv
 import hashlib
 import io
+import logging
 import tempfile
+import urllib.error
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -20,6 +22,7 @@ from goldenhour.data import download
 from goldenhour.data.download import (
     DataSources,
     HttpSettings,
+    IncompleteDownloadError,
     Manifest,
     ReleaseChangedError,
     SealedYearError,
@@ -79,7 +82,7 @@ def _sources(tables: dict[str, str] | None = None) -> DataSources:
         tables=tables or {"collision": "https://example.test/collision.csv"},
         year_column="collision_year",
         data_guide="https://example.test/guide.xlsx",
-        http=HttpSettings(user_agent="test", timeout_seconds=5, chunk_bytes=7),
+        http=HttpSettings(user_agent="test", timeout_seconds=5, chunk_bytes=7, attempts=2),
     )
 
 
@@ -253,7 +256,9 @@ def test_failed_download_leaves_previous_data_untouched(tmp_path: Path) -> None:
 
 
 def test_make_fetch_refuses_non_https() -> None:
-    fetch = download.make_fetch(HttpSettings(user_agent="t", timeout_seconds=1, chunk_bytes=1))
+    fetch = download.make_fetch(
+        HttpSettings(user_agent="t", timeout_seconds=1, chunk_bytes=1, attempts=1)
+    )
     with pytest.raises(ValueError, match="non-HTTPS"):
         fetch("file:///etc/passwd")
 
@@ -270,7 +275,7 @@ def test_main_downloads_then_verifies(tmp_path: Path, monkeypatch: pytest.Monkey
         "page: https://www.gov.uk/x\nverified_on: 2026-12-02\nrelease: t\n"
         "tables: {collision: 'https://example.test/collision.csv'}\nyear_column: collision_year\n"
         "data_guide: https://example.test/guide.xlsx\n"
-        "http: {user_agent: t, timeout_seconds: 5, chunk_bytes: 64}\n",
+        "http: {user_agent: t, timeout_seconds: 5, chunk_bytes: 64, attempts: 1}\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(download, "make_fetch", lambda _http: _fetcher(_bodies()))
@@ -330,3 +335,100 @@ def test_manifest_model_round_trips() -> None:
         files=(),
     )
     assert Manifest.model_validate_json(manifest.model_dump_json()) == manifest
+
+
+class _Response(io.BytesIO):
+    """A response body that declares a Content-Length, like ``http.client.HTTPResponse``."""
+
+    def __init__(self, body: bytes, declared: int) -> None:
+        super().__init__(body)
+        self.headers = {"Content-Length": str(declared)}
+
+
+def _scripted_fetch(responses: list[object]) -> tuple[download.Fetch, list[str]]:
+    """Each call takes the next scripted response: bytes, a _Response, or an exception."""
+    calls: list[str] = []
+
+    @contextlib.contextmanager
+    def fetch(url: str) -> Iterator[BinaryIO]:
+        calls.append(url)
+        item = responses.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        yield item if isinstance(item, io.BytesIO) else io.BytesIO(item)  # type: ignore[arg-type]
+
+    return fetch, calls
+
+
+def test_a_truncated_transfer_is_detected_not_accepted(tmp_path: Path) -> None:
+    """Regression: http.client reports a connection dropped mid-body as a normal end of file."""
+    raw_dir, manifest_path = tmp_path / "raw", tmp_path / "m.json"
+    first = run(
+        _sources(),
+        _splits(),
+        raw_dir=raw_dir,
+        manifest_path=manifest_path,
+        fetch=_fetcher(_bodies()),
+    )
+    truncated = _Response(TABLE[: len(TABLE) // 2], declared=len(TABLE))
+    fetch, _calls = _scripted_fetch([truncated, _Response(TABLE[:10], declared=len(TABLE))])
+    with pytest.raises(IncompleteDownloadError, match=f"received 10 of {len(TABLE)} bytes"):
+        run(_sources(), _splits(), raw_dir=raw_dir, manifest_path=manifest_path, fetch=fetch)
+    assert read_manifest(manifest_path) == first
+    assert verify_raw(first, raw_dir) == []
+    assert not list(tmp_path.glob(".download-*"))
+
+
+def test_a_failed_transfer_is_retried_from_the_start(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    complete = _Response(TABLE, declared=len(TABLE))
+    fetch, calls = _scripted_fetch(
+        [
+            _Response(TABLE[:20], declared=len(TABLE)),
+            complete,
+            _Response(GUIDE_BYTES, declared=len(GUIDE_BYTES)),
+        ]
+    )
+    with caplog.at_level(logging.WARNING, logger="goldenhour.data.download"):
+        manifest = run(
+            _sources(),
+            _splits(),
+            raw_dir=tmp_path / "raw",
+            manifest_path=tmp_path / "m.json",
+            fetch=fetch,
+        )
+    assert len(calls) == 3
+    assert "retrying" in caplog.text
+    assert {s.year: s.rows for s in manifest.tables[0].shards}[2019] == 2, (
+        "no rows from the failed try"
+    )
+    assert manifest.tables[0].sha256 == hashlib.sha256(TABLE).hexdigest()
+
+
+def test_http_errors_are_not_retried(tmp_path: Path) -> None:
+    error = urllib.error.HTTPError("https://example.test/collision.csv", 404, "Not Found", {}, None)  # type: ignore[arg-type]
+    fetch, calls = _scripted_fetch([error])
+    with pytest.raises(urllib.error.HTTPError):
+        run(
+            _sources(),
+            _splits(),
+            raw_dir=tmp_path / "raw",
+            manifest_path=tmp_path / "m.json",
+            fetch=fetch,
+        )
+    assert len(calls) == 1
+
+
+def test_a_missing_content_length_is_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="goldenhour.data.download"):
+        run(
+            _sources(),
+            _splits(),
+            raw_dir=tmp_path / "raw",
+            manifest_path=tmp_path / "m.json",
+            fetch=_fetcher(_bodies()),
+        )
+    assert "declared no Content-Length" in caplog.text
