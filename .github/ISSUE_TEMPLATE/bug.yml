@@ -1,0 +1,36 @@
+name: Bug report
+description: Something is broken or produces a wrong result.
+title: "fix: "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `make ...`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python/Node version, commit SHA, or the URL of the deployment.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How will we know it is fixed? A regression test is always required.
+      value: |
+        - [ ] A test that fails before the fix and passes after it
+        - [ ]
+    validations:
+      required: true

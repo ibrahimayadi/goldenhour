@@ -1,0 +1,36 @@
+name: Experiment
+description: A modelling or analysis experiment with a hypothesis decided in advance.
+title: "exp: "
+labels: ["type:experiment", "area:ml"]
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: What do you expect, and why? Write this before running anything.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method
+      description: Data split (never the sealed 2024 test set before M3), features, model, parameters.
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Success metric and decision rule
+      description: Primary metric (PR-AUC on validation unless stated) and the threshold for adopting the change.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] Runs logged in MLflow; metrics written by code to reports/metrics/
+        - [ ] Result written up in the PR (adopted / rejected, with confidence intervals)
+        - [ ] ADR if the result changes a decision
+    validations:
+      required: true
