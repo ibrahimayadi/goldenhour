@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format_file.py"],
+            "shell": "bash",
+            "command": "if python3 -c '' >/dev/null 2>&1; then PY=python3; else PY=python; fi; exec \"$PY\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/format_file.py\"",
             "timeout": 30
           }
         ]
