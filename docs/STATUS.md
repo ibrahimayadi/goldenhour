@@ -23,19 +23,23 @@ _Last updated: 2026-12-02_
   format hook (`.claude/hooks/format_file.py`).
 - ADR-0001 (MADR for decisions), ADR-0002 (M0 scope and deviations from the spec).
 
+- Public repository <https://github.com/ibrahimayadi/goldenhour>; 14 labels, milestones M0–M7
+  and 38 issues with acceptance criteria (#1–#38).
+- CODEOWNERS; README badges (CI, security, Scorecard, licence, Python, Codespaces).
+
 ### Next
 
-- Owner: install the GitHub CLI and run `gh auth login` (blocker, see below).
-- Create the public GitHub repository and push `main`.
-- Labels, milestones M0–M7, project board, issues for M1–M7 with acceptance criteria.
-- Open the M0 skeleton PR, make CI green, and run the reviewer subagent.
-- Add CODEOWNERS and README badges (they need the GitHub username and repository URL).
-- Guide the owner through the repository settings (ruleset, squash-only, secret scanning and more).
+- Merge the M0 skeleton PR (#1) once CI is green and the reviewer findings are handled.
+- Owner applies the repository settings (#2), including the project board.
+- Then M1 starts with #3 (download + manifest).
 
 ### Blockers
 
-- **`gh` is not installed or authenticated** on the owner's machine. Creating the repository,
-  issues and labels needs it.
+- **Project board:** the `gh` token lacks the `project` scope. The owner either runs
+  `gh auth refresh -s project` or creates the board in the web UI (#2).
+- **Coverage badge:** a hosted coverage service (such as Codecov) needs an account and a token.
+  That is the owner's decision under CLAUDE.md rule 5. For now, coverage is enforced in CI
+  (≥ 85%) and uploaded as an artifact.
 - **The npm registry is unreachable** from the Claude Code sandbox (connection reset), so
   `pnpm` is not installed locally. This does not block anything before M5.
 - `make` is not installed on Windows. Run the commands from the Makefile directly, or use the

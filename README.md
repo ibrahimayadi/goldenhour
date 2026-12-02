@@ -1,5 +1,12 @@
 # GoldenHour
 
+[![CI](https://github.com/ibrahimayadi/goldenhour/actions/workflows/ci.yml/badge.svg)](https://github.com/ibrahimayadi/goldenhour/actions/workflows/ci.yml)
+[![Security](https://github.com/ibrahimayadi/goldenhour/actions/workflows/security.yml/badge.svg)](https://github.com/ibrahimayadi/goldenhour/actions/workflows/security.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ibrahimayadi/goldenhour/badge)](https://scorecard.dev/viewer/?uri=github.com/ibrahimayadi/goldenhour)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](.python-version)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/ibrahimayadi/goldenhour)
+
 **Predicting, at the moment a road collision is first reported, the probability that it is fatal
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 
@@ -27,7 +34,7 @@ badly people are hurt. GoldenHour asks four questions (full detail in
 ## Quick start
 
 ```bash
-git clone <this repository>
+git clone https://github.com/ibrahimayadi/goldenhour.git
 cd goldenhour
 make setup   # uv sync + pre-commit hooks (requires uv and Python 3.12)
 make lint
