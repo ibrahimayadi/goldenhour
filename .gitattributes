@@ -1,0 +1,8 @@
+# Normalise line endings in the repository (the owner develops on Windows, CI runs on Linux).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.parquet binary
+*.xlsx binary

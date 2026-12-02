@@ -1,0 +1,55 @@
+# --- Secrets: never commit (commit .env.example only) ---
+.env
+.env.*
+!.env.example
+
+# --- Data and artifacts (versioned with DVC / published as release assets) ---
+/data/raw/
+/data/interim/
+/data/processed/
+/models/*
+!/models/registry.json
+*.parquet
+*.csv
+*.xlsx
+*.zip
+!/ml/tests/fixtures/**
+
+# --- Experiment tracking ---
+mlruns/
+mlartifacts/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# --- Node / web ---
+node_modules/
+.next/
+.vercel/
+.turbo/
+playwright-report/
+test-results/
+.lighthouseci/
+
+# --- Editors / OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Claude Code (local, per-user) ---
+.claude/settings.local.json
