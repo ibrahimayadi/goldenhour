@@ -40,8 +40,11 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
+  # Scans the PR's commits on pull requests and the full history on push, schedule and
+  # dispatch. This is the authoritative secret scan; the pre-commit hook only guards
+  # local commits.
   gitleaks:
-    name: Gitleaks (full history)
+    name: Gitleaks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -72,3 +75,8 @@ jobs:
       - uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266 # v1.1.0
         with:
           inputs: requirements-audit.txt
+          # The export is fully pinned: audit exactly the locked set, do not re-resolve.
+          no-deps: true
+          # Accepted advisories, each justified in SECURITY.md ("Accepted advisories").
+          ignore-vulns: |
+            PYSEC-2026-2447
