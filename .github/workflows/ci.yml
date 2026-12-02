@@ -22,6 +22,7 @@ jobs:
       pull-requests: read
     outputs:
       python: ${{ steps.filter.outputs.python }}
+      docker: ${{ steps.filter.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +39,15 @@ jobs:
               - '.python-version'
               - 'params.yaml'
               - '.github/workflows/ci.yml'
+            docker:
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - 'ml/pyproject.toml'
+              - 'dvc.yaml'
+              - '.dvc/**'
+              - '.github/workflows/ci.yml'
 
   pre-commit:
     name: Pre-commit hooks
@@ -51,7 +61,11 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --all-packages --locked
+      # The gitleaks hook scans staged changes only, so it is a no-op here; secrets are
+      # scanned by the gitleaks job in security.yml.
       - run: uv run pre-commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: gitleaks
 
   python:
     name: Python lint, types and tests
@@ -81,12 +95,27 @@ jobs:
           path: coverage.xml
           retention-days: 14
 
+  docker:
+    name: Docker image builds and runs the pipeline
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build --tag goldenhour:ci .
+      - name: Run the default command (dvc repro)
+        run: docker run --rm goldenhour:ci
+
   # Single stable check to mark as "required" in the branch ruleset. Skipped jobs (path
   # filters) count as success; failed or cancelled ones fail this gate.
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, pre-commit, python]
+    needs: [changes, pre-commit, python, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
