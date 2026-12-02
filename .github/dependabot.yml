@@ -14,6 +14,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The project is pinned to Python 3.12 (spec, .python-version, requires-python).
+      # Only patch-level and digest updates of the 3.12 base image are wanted.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     commit-message:
       prefix: build(deps)
 

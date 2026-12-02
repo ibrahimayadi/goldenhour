@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Used by release.yml to run CI on release-please PRs (GITHUB_TOKEN PRs trigger no workflows).
+  # A manual dispatch on main is NOT a full run: paths-filter then only diffs the last commit,
+  # so path-filtered jobs may be skipped.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -67,6 +71,22 @@ jobs:
         env:
           SKIP: gitleaks
 
+  # Repository policy tests (accepted advisories, Dependabot pins) guard files outside any path
+  # filter, so they run on every event.
+  policy:
+    name: Repository policy tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - run: uv run pytest tests
+
   python:
     name: Python lint, types and tests
     needs: changes
@@ -115,7 +135,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, pre-commit, python, docker]
+    needs: [changes, pre-commit, policy, python, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

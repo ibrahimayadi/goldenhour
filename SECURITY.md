@@ -12,12 +12,37 @@ vulnerability reporting instead: open the repository's **Security** tab and choo
 
 ## Accepted advisories
 
-`pip-audit` runs on every pull request and weekly (`.github/workflows/security.yml`). An
-advisory is ignored only when it is listed here with a justification and a review trigger.
+`pip-audit` runs on pull requests, on every push to `main` and weekly
+(`.github/workflows/security.yml`). It fails on **any** known vulnerability except the IDs
+listed in that workflow's `ignore-vulns`. Each ignored ID must have its own section below,
+with every field filled in.
 
-| Advisory | Package (via) | Why it is accepted | Revisit when |
-|---|---|---|---|
-| [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) | `diskcache` 5.6.3 (via `dvc` → `dvc-data`; development and pipeline tooling only) | Exploitation needs write access to DVC's local cache directory inside the working copy. Anyone with that access can already edit the code that runs. `diskcache` is not a runtime dependency of the API (milestone M4 keeps API runtime dependencies to fastapi, pydantic, numpy and lightgbm). No fixed version existed when this was accepted (2026-12-02). | A fixed `diskcache` release, or `dvc` dropping it; Dependabot proposes the update. |
+The repository policy tests (`tests/test_repository_policies.py`) run on every PR, with no
+path filter, and fail if:
+- `ignore-vulns` lists an ID without a section here;
+- a section here has no matching ignore;
+- a field is empty;
+- the locked version differs from the one documented;
+- pip-audit is weakened by other means (`internal-be-careful-*` inputs or `continue-on-error`).
+
+Accepted advisories are temporary: each one is removed as soon as its revisit condition is
+met.
+
+### PYSEC-2026-2447
+
+| Field | Value |
+|---|---|
+| Advisory | [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) (aliases CVE-2025-69872, GHSA-w8v5-vhqr-4h9v) |
+| Package | `diskcache` (PyPI) |
+| Affected versions | All releases up to and including 5.6.3 (OSV range: introduced 0, last affected 5.6.3) |
+| Version in `uv.lock` | 5.6.3 (the latest release on PyPI on 2026-12-02; no fixed version exists) |
+| Dependency path | `dvc` → `dvc-data` → `diskcache`. `dvc` is in the `dev` dependency group. It is installed in development environments, CI and the Docker image (whose default command is `dvc repro`), but not in the API (M4 limits the API's runtime dependencies to fastapi, pydantic, numpy and lightgbm). |
+| Issue | DiskCache serialises with Python `pickle` by default. An attacker with write access to the cache directory can achieve code execution when the cache is read. |
+| Where the cache lives | DVC keeps its per-repository state (`hashes`, `links`) in diskcache stores under its *site cache directory*, **outside** the working copy by default. On Linux that is `/var/tmp/dvc/repo/<token>`; DVC creates the `repo` parent world-writable (mode 0777, no sticky bit), and the token is predictable. On Windows it is `C:\ProgramData\iterative\dvc\Cache\repo\<token>`. On a shared multi-user host, another local user could plant a pickle payload there that runs when the victim next runs `dvc`. |
+| Mitigation in this repo | `make repro`, the Docker image and the dev container set `DVC_SITE_CACHE_DIR` to `.dvc/tmp/site-cache` inside the working copy (gitignored). Only someone who can already modify the project's code can then write the cache. |
+| Why it is accepted | DVC runs for this project only in single-user or ephemeral environments: the owner's single-user workstation, GitHub-hosted runners, the single-user Docker container and Codespaces. In those, the remaining attack needs write access the attacker would not otherwise have. Do **not** run DVC for this project on a shared multi-user host without the mitigation above. |
+| Accepted | 2026-12-02 by the owner (issue #41), temporarily |
+| Revisit when | A patched `diskcache` exists (a Dependabot alert or security update for GHSA-w8v5-vhqr-4h9v, or the locked-version policy test failing because `uv.lock` moved), `dvc` stops depending on it, the project needs to run on a shared host, or the API ever depends on it. |
 
 ## Scope
 

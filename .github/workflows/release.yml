@@ -1,6 +1,13 @@
 # release-please keeps a release PR open from Conventional Commits on main. The owner merges it
 # at the end of each milestone (docs/PROJECT_SPEC.md section 9). Attaching model and metrics
-# artifacts to releases is added once those artifacts exist (milestone M2).
+# artifacts to releases is added once those artifacts exist (milestone M2, #14).
+#
+# Token: the built-in GITHUB_TOKEN (owner decision, ADR-0003). Two GitHub rules shape this file:
+# 1. The repository setting "Allow GitHub Actions to create and approve pull requests" must be
+#    on, or release-please cannot open its PR.
+# 2. A PR opened with GITHUB_TOKEN does not trigger `pull_request` workflows, so the required
+#    `CI OK` check would never report and the ruleset would block the merge. workflow_dispatch
+#    is the documented exception, so the second job dispatches ci.yml on the release branch.
 name: Release
 
 on:
@@ -23,8 +30,31 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    outputs:
+      prs_created: ${{ steps.release.outputs.prs_created }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  release-pr-ci:
+    name: Run CI on the release PR
+    needs: release-please
+    # number is 0 when release-please found nothing to change and opened no real PR.
+    if: >-
+      needs.release-please.outputs.prs_created == 'true' &&
+      needs.release-please.outputs.pr != '' &&
+      fromJSON(needs.release-please.outputs.pr).number > 0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch ci.yml on the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"

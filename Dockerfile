@@ -8,10 +8,13 @@ FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1
 
 COPY --from=uv /uv /uvx /bin/
 
+# DVC_SITE_CACHE_DIR keeps DVC's state cache inside the project, not in world-writable
+# /var/tmp (SECURITY.md, accepted advisory PYSEC-2026-2447).
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
-    UV_FROZEN=1
+    UV_FROZEN=1 \
+    DVC_SITE_CACHE_DIR=/app/.dvc/tmp/site-cache
 
 WORKDIR /app
 
