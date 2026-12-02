@@ -1,6 +1,6 @@
 [project]
 name = "goldenhour"
-version = "0.0.0"
+dynamic = ["version"]
 description = "GoldenHour ML pipeline: STATS19 data, features, models and evaluation."
 requires-python = ">=3.12,<3.13"
 license = "MIT"
@@ -12,6 +12,9 @@ dependencies = [
 [build-system]
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/goldenhour/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/goldenhour"]

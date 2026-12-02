@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from goldenhour.params import Params, Splits, load_params
+from goldenhour.params import MAIN_SPLITS, Params, Splits, load_params
 
 VALID_SPLITS: dict[str, list[int]] = {
     "train_years": [2019, 2020, 2021, 2022],
@@ -20,6 +20,12 @@ VALID_SPLITS: dict[str, list[int]] = {
     "inner_validation_years": [2022],
 }
 
+VALID_EVALUATION: dict[str, Any] = {
+    "bootstrap_resamples": 10,
+    "confidence_level": 0.9,
+    "alert_budgets": [0.5],
+}
+
 
 def _splits(**overrides: list[int]) -> dict[str, list[int]]:
     return {**VALID_SPLITS, **overrides}
@@ -27,20 +33,12 @@ def _splits(**overrides: list[int]) -> dict[str, list[int]]:
 
 def test_repository_params_file_is_valid() -> None:
     params = load_params()
-    assert params.splits.test_years == [2024]
+    assert params.splits.test_years == (2024,)
     assert len(params.seeds) == 5
 
 
 def test_load_params_from_custom_path(tmp_path: Path) -> None:
-    content: dict[str, Any] = {
-        "seeds": [1],
-        "splits": VALID_SPLITS,
-        "evaluation": {
-            "bootstrap_resamples": 10,
-            "confidence_level": 0.9,
-            "alert_budgets": [0.5],
-        },
-    }
+    content = {"seeds": [1], "splits": VALID_SPLITS, "evaluation": VALID_EVALUATION}
     path = tmp_path / "params.yaml"
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
     assert load_params(path).evaluation.bootstrap_resamples == 10
@@ -51,17 +49,24 @@ def test_load_params_missing_file(tmp_path: Path) -> None:
         load_params(tmp_path / "missing.yaml")
 
 
+def test_drift_years_are_optional() -> None:
+    splits = Splits.model_validate({k: v for k, v in VALID_SPLITS.items() if k != "drift_years"})
+    assert splits.drift_years == ()
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
         ({"test_years": [2022]}, "share years"),
         ({"validation_years": [2024]}, "share years"),
         ({"drift_years": [2024]}, "share years"),
-        ({"validation_years": [2018]}, "strictly after training"),
+        ({"validation_years": [2018]}, "validation_years must come strictly after train_years"),
         (
             {"test_years": [2023], "validation_years": [2025], "drift_years": [2026]},
-            "strictly after validation",
+            "test_years must come strictly after validation_years",
         ),
+        ({"drift_years": [2018]}, "drift_years must come strictly after test_years"),
+        ({"test_years": [2024, 2024]}, "duplicate years"),
         ({"inner_validation_years": [2023]}, "training years only"),
         ({"inner_train_years": [2021, 2022]}, "overlap"),
         ({"inner_train_years": [2022], "inner_validation_years": [2021]}, "after inner"),
@@ -77,24 +82,39 @@ def test_unknown_keys_are_rejected() -> None:
         Splits.model_validate({**VALID_SPLITS, "extra_years": [2030]})
 
 
+def test_years_given_as_strings_are_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Splits.model_validate(_splits(test_years=["2024"]))  # type: ignore[list-item]
+
+
+def test_validated_splits_cannot_be_mutated() -> None:
+    splits = Splits.model_validate(VALID_SPLITS)
+    with pytest.raises(ValidationError):
+        splits.test_years = (2022,)  # type: ignore[misc]
+    assert not hasattr(splits.test_years, "append")
+
+
 @pytest.mark.parametrize("budget", [0.0, 1.0, -0.1, 1.5])
 def test_invalid_alert_budgets_are_rejected(budget: float) -> None:
+    evaluation = {**VALID_EVALUATION, "alert_budgets": [budget]}
     with pytest.raises(ValidationError, match="alert budgets"):
-        Params.model_validate(
-            {
-                "seeds": [0],
-                "splits": VALID_SPLITS,
-                "evaluation": {
-                    "bootstrap_resamples": 1,
-                    "confidence_level": 0.95,
-                    "alert_budgets": [budget],
-                },
-            }
-        )
+        Params.model_validate({"seeds": [0], "splits": VALID_SPLITS, "evaluation": evaluation})
 
 
-@given(st.integers(min_value=2000, max_value=2100))
-def test_test_year_inside_training_is_always_rejected(year: int) -> None:
-    """Whatever year is chosen, a test year that is also a training year must fail."""
-    with pytest.raises(ValidationError):
-        Splits.model_validate(_splits(train_years=[year], test_years=[year]))
+SPLIT_PAIRS = [(a, b) for i, a in enumerate(MAIN_SPLITS) for b in MAIN_SPLITS[i + 1 :]]
+
+
+@given(pair=st.sampled_from(SPLIT_PAIRS), data=st.data())
+def test_any_shared_year_between_main_splits_is_rejected(
+    pair: tuple[str, str], data: st.DataObject
+) -> None:
+    """Copying any year of one main split into any other must fail the overlap check.
+
+    Only the overlap rule is violated by construction (the base configuration is valid), and
+    the overlap check's message is asserted, so the test fails if that check is removed.
+    """
+    source, target = pair
+    year = data.draw(st.sampled_from(VALID_SPLITS[source]))
+    corrupted = _splits(**{target: [*VALID_SPLITS[target], year]})
+    with pytest.raises(ValidationError, match="share years"):
+        Splits.model_validate(corrupted)
