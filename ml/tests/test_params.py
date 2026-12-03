@@ -29,12 +29,25 @@ VALID_EVALUATION: dict[str, Any] = {
     "decision_curve": {"min_threshold": 0.05, "max_threshold": 0.5, "step": 0.01},
     "subgroup_min_collisions": 500,
     "subgroup_min_ksi": 50,
+    "calibration": {"cv_folds": 5, "probability_epsilon": 1e-6},
 }
-VALID_BASELINES: dict[str, Any] = {"heuristic_min_speed_limit_mph": 60}
+VALID_PARAMS: dict[str, Any] = {
+    "seeds": [0],
+    "splits": VALID_SPLITS,
+    "tuning": {"optuna_trials": 50, "early_stopping_rounds": 10},
+    "evaluation": VALID_EVALUATION,
+    "baselines": {"heuristic_min_speed_limit_mph": 60, "logistic_regression_c": 1.0},
+    "data": {"adjusted_total_tolerance": 0.01},
+}
 
 
 def _splits(**overrides: list[int]) -> dict[str, list[int]]:
     return {**VALID_SPLITS, **overrides}
+
+
+def _params(section: str, **overrides: Any) -> dict[str, Any]:
+    """Valid parameters with some fields of one section replaced."""
+    return {**VALID_PARAMS, section: {**VALID_PARAMS[section], **overrides}}
 
 
 def test_repository_params_file_is_valid() -> None:
@@ -44,12 +57,7 @@ def test_repository_params_file_is_valid() -> None:
 
 
 def test_load_params_from_custom_path(tmp_path: Path) -> None:
-    content = {
-        "seeds": [1],
-        "splits": VALID_SPLITS,
-        "evaluation": VALID_EVALUATION,
-        "baselines": VALID_BASELINES,
-    }
+    content = {**VALID_PARAMS, "seeds": [1]}
     path = tmp_path / "params.yaml"
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
     assert load_params(path).evaluation.bootstrap_resamples == 10
@@ -107,16 +115,8 @@ def test_validated_splits_cannot_be_mutated() -> None:
 
 @pytest.mark.parametrize("budget", [0.0, 1.0, -0.1, 1.5])
 def test_invalid_alert_budgets_are_rejected(budget: float) -> None:
-    evaluation = {**VALID_EVALUATION, "alert_budgets": [budget]}
     with pytest.raises(ValidationError, match="alert budgets"):
-        Params.model_validate(
-            {
-                "seeds": [0],
-                "splits": VALID_SPLITS,
-                "evaluation": evaluation,
-                "baselines": VALID_BASELINES,
-            }
-        )
+        Params.model_validate(_params("evaluation", alert_budgets=[budget]))
 
 
 SPLIT_PAIRS = [(a, b) for i, a in enumerate(MAIN_SPLITS) for b in MAIN_SPLITS[i + 1 :]]
@@ -138,46 +138,86 @@ def test_any_shared_year_between_main_splits_is_rejected(
         Splits.model_validate(corrupted)
 
 
+def test_valid_params_pass() -> None:
+    assert Params.model_validate(VALID_PARAMS).tuning.optuna_trials == 50
+
+
 def test_primary_budget_must_be_a_listed_budget() -> None:
-    evaluation = {**VALID_EVALUATION, "primary_alert_budget": 0.2}
     with pytest.raises(ValidationError, match="primary alert budget"):
-        Params.model_validate(
-            {
-                "seeds": [0],
-                "splits": VALID_SPLITS,
-                "evaluation": evaluation,
-                "baselines": VALID_BASELINES,
-            }
-        )
+        Params.model_validate(_params("evaluation", primary_alert_budget=0.2))
 
 
-def test_decision_curve_range_must_be_ordered() -> None:
-    curve = {"min_threshold": 0.5, "max_threshold": 0.05, "step": 0.01}
-    evaluation = {**VALID_EVALUATION, "decision_curve": curve}
-    with pytest.raises(ValidationError, match="below max_threshold"):
-        Params.model_validate(
-            {
-                "seeds": [0],
-                "splits": VALID_SPLITS,
-                "evaluation": evaluation,
-                "baselines": VALID_BASELINES,
-            }
-        )
+@pytest.mark.parametrize(
+    ("curve", "message"),
+    [
+        ({"min_threshold": 0.5, "max_threshold": 0.05, "step": 0.01}, "below max_threshold"),
+        ({"min_threshold": 0.05, "max_threshold": 0.5, "step": 0.04}, "divide the threshold range"),
+    ],
+)
+def test_decision_curve_must_be_an_exact_ordered_grid(
+    curve: dict[str, float], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        Params.model_validate(_params("evaluation", decision_curve=curve))
+
+
+def test_decision_curve_includes_both_ends() -> None:
+    thresholds = load_params().evaluation.decision_curve.thresholds()
+    assert (thresholds[0], thresholds[-1], len(thresholds)) == (0.05, 0.5, 46)
+
+
+@pytest.mark.parametrize(
+    ("section", "overrides"),
+    [
+        ("evaluation", {"calibration_bins": 1}),
+        ("evaluation", {"subgroup_min_collisions": 0}),
+        ("evaluation", {"subgroup_min_ksi": 0}),
+        ("evaluation", {"calibration": {"cv_folds": 1, "probability_epsilon": 1e-6}}),
+        ("evaluation", {"calibration": {"cv_folds": 5, "probability_epsilon": 0.0}}),
+        ("evaluation", {"calibration": {"cv_folds": 5, "probability_epsilon": 0.1}}),
+        ("tuning", {"optuna_trials": 49}),
+        ("tuning", {"early_stopping_rounds": 0}),
+        ("baselines", {"heuristic_min_speed_limit_mph": 0}),
+        ("baselines", {"logistic_regression_c": 0.0}),
+        ("baselines", {"extra": 1}),
+        ("tuning", {"extra": 1}),
+    ],
+)
+def test_protocol_constraints_are_enforced(section: str, overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        Params.model_validate(_params(section, **overrides))
+
+
+@pytest.mark.parametrize("tolerance", [-0.1, 1.0, 2.5])
+def test_adjusted_total_tolerance_is_below_one_collision(tolerance: float) -> None:
+    with pytest.raises(ValidationError):
+        Params.model_validate(_params("data", adjusted_total_tolerance=tolerance))
 
 
 def test_repository_protocol_values() -> None:
-    """The protocol document quotes these values; changing them is a protocol deviation."""
+    """docs/EVALUATION_PROTOCOL.md quotes every one of these; changing one is a deviation."""
     params = load_params()
-    assert params.evaluation.alert_budgets == (0.10, 0.20, 0.30)
-    assert params.evaluation.primary_alert_budget == 0.20
-    assert params.evaluation.bootstrap_resamples == 2000
-    assert params.evaluation.calibration_bins == 10
-    assert params.evaluation.confidence_level == 0.95
-    curve = params.evaluation.decision_curve
+    splits = params.splits
+    assert (splits.train_years, splits.validation_years) == ((2019, 2020, 2021, 2022), (2023,))
+    assert (splits.test_years, splits.drift_years) == ((2024,), (2025,))
+    assert (splits.inner_train_years, splits.inner_validation_years) == (
+        (2019, 2020, 2021),
+        (2022,),
+    )
+    assert params.seeds == (0, 1, 2, 3, 4)
+    assert (params.tuning.optuna_trials, params.tuning.early_stopping_rounds) == (100, 100)
+    evaluation = params.evaluation
+    assert evaluation.alert_budgets == (0.10, 0.20, 0.30)
+    assert evaluation.primary_alert_budget == 0.20
+    assert evaluation.bootstrap_resamples == 2000
+    assert evaluation.confidence_level == 0.95
+    assert evaluation.calibration_bins == 10
+    curve = evaluation.decision_curve
     assert (curve.min_threshold, curve.max_threshold, curve.step) == (0.05, 0.50, 0.01)
-    assert (params.evaluation.subgroup_min_collisions, params.evaluation.subgroup_min_ksi) == (
-        500,
-        50,
+    assert (evaluation.subgroup_min_collisions, evaluation.subgroup_min_ksi) == (500, 50)
+    assert (evaluation.calibration.cv_folds, evaluation.calibration.probability_epsilon) == (
+        5,
+        1e-6,
     )
     assert params.baselines.heuristic_min_speed_limit_mph == 60
-    assert params.seeds == (0, 1, 2, 3, 4)
+    assert params.baselines.logistic_regression_c == 1.0

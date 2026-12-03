@@ -18,6 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model
 
 logger = logging.getLogger(__name__)
 
+DECISION_CURVE_GRID_TOLERANCE = 1e-9
+"""Floating-point slack when checking that the decision-curve step divides its range."""
+
 DEFAULT_PARAMS_PATH = Path(__file__).resolve().parents[3] / "params.yaml"
 
 Years = tuple[StrictInt, ...]
@@ -70,7 +73,7 @@ class Splits(BaseModel):
 
 
 class DecisionCurve(BaseModel):
-    """Threshold probabilities of the decision curve analysis."""
+    """Threshold probabilities of the decision curve analysis, both ends included."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -82,7 +85,26 @@ class DecisionCurve(BaseModel):
     def _ordered(self) -> Self:
         if self.min_threshold >= self.max_threshold:
             raise ValueError("min_threshold must be below max_threshold")
+        steps = (self.max_threshold - self.min_threshold) / self.step
+        if abs(steps - round(steps)) > DECISION_CURVE_GRID_TOLERANCE:
+            raise ValueError("the step must divide the threshold range exactly")
         return self
+
+    def thresholds(self) -> tuple[float, ...]:
+        """Every threshold of the curve, from min to max inclusive."""
+        count = round((self.max_threshold - self.min_threshold) / self.step)
+        return tuple(round(self.min_threshold + i * self.step, 10) for i in range(count + 1))
+
+
+class Calibration(BaseModel):
+    """Calibrator choice and numerical safety (``docs/EVALUATION_PROTOCOL.md`` section 5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    cv_folds: StrictInt = Field(ge=2)
+    """Stratified folds within the validation year for choosing isotonic vs Platt."""
+    probability_epsilon: StrictFloat = Field(gt=0.0, lt=0.01)
+    """Probabilities are clipped to [epsilon, 1 - epsilon] before any log or logit."""
 
 
 class Evaluation(BaseModel):
@@ -98,6 +120,7 @@ class Evaluation(BaseModel):
     decision_curve: DecisionCurve
     subgroup_min_collisions: StrictInt = Field(gt=0)
     subgroup_min_ksi: StrictInt = Field(gt=0)
+    calibration: Calibration
 
     @model_validator(mode="after")
     def _check_budgets(self) -> Self:
@@ -115,6 +138,29 @@ class Baselines(BaseModel):
 
     heuristic_min_speed_limit_mph: StrictInt = Field(gt=0)
     """The rule heuristic flags collisions on roads with at least this speed limit."""
+    logistic_regression_c: StrictFloat = Field(gt=0.0)
+    """Inverse L2 regularisation strength of the logistic-regression baseline (not tuned)."""
+
+
+class Tuning(BaseModel):
+    """Hyperparameter search on the inner split (``docs/EVALUATION_PROTOCOL.md`` section 5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    optuna_trials: StrictInt = Field(ge=50)
+    """Number of Optuna trials; the spec requires at least 50."""
+    early_stopping_rounds: StrictInt = Field(gt=0)
+    """Rounds without improvement of the inner-validation PR-AUC before boosting stops."""
+
+
+class DataParams(BaseModel):
+    """Data contract settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    adjusted_total_tolerance: StrictFloat = Field(ge=0.0, lt=1.0)
+    """Absolute difference allowed between our adjusted KSI total and DfT's published one (less
+    than one collision). Counts must match exactly."""
 
 
 class Params(BaseModel):
@@ -125,7 +171,9 @@ class Params(BaseModel):
     seeds: tuple[StrictInt, ...] = Field(min_length=1)
     splits: Splits
     evaluation: Evaluation
+    tuning: Tuning
     baselines: Baselines
+    data: DataParams
 
 
 def load_params(path: Path = DEFAULT_PARAMS_PATH) -> Params:

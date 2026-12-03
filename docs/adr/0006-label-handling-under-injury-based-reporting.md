@@ -9,11 +9,11 @@ decision-makers: Claude Code (proposed; for the owner's decision at the M1 STOP)
 ## Context and Problem Statement
 
 GoldenHour's label is whether a collision was fatal or serious (KSI). Police forces moved, at
-different times, from officers judging severity to injury-based reporting systems (IBRS: CRaSH,
-COPA). For the same injuries, an IBRS records "serious" more often. DfT therefore publishes
-record-level severity-adjustment probabilities: the estimated chance that each non-fatal
-collision would have been recorded as serious under an IBRS. Spec §2 asks us to study this in
-the EDA and to choose:
+different times, from officers judging severity to injury-based reporting systems (IBRS: CRASH,
+COPA and others). For the same injuries, an IBRS records "serious" more often. DfT therefore
+publishes record-level severity-adjustment probabilities: the estimated chance that each
+non-fatal collision would have been recorded as serious under an IBRS. Spec §2 asks us to study
+this in the EDA and to choose:
 * **(a)** adjusted probabilities as soft labels or weights;
 * **(b)** restrict to forces on IBRS;
 * **(c)** reporting system as a feature, plus a sensitivity analysis.
@@ -21,35 +21,51 @@ the EDA and to choose:
 ### Evidence
 
 The evidence comes from the development years 2019–2023, modelling population only (ADR-0008).
-All numbers are in `reports/metrics/eda.json`, from `goldenhour.eda`, and figures 2–4 are in
+All numbers are in `reports/metrics/eda.json`, from `goldenhour.eda`, with figures 2–4 in
 `reports/figures/`.
 
-* **The regime moves the recorded label a lot.** In 2023, KSI was 30.8% of collisions in
-  injury-based force-years and 23.7% in severity-based ones. DfT's adjusted rate for the
-  severity-based force-years was 26.9%.
-* **Switching forces show the shift directly.**
-  * Greater Manchester: recorded KSI rose from 17.4% (2019) to 30.8% (2021, the year it
-    switched) and 38.4% (2022). DfT's adjusted series moved smoothly: 26.5%, 31.9%, 38.5%.
-  * West Yorkshire: the same pattern; it switched in 2021.
+Each collision's regime follows **DfT's published adoption date** for its force: Table 2 of DfT's
+"Guide to severity adjustments for reported road casualties, Great Britain". It is read by code,
+and the parsed table's hash is pinned (`goldenhour.data.reporting_systems`,
+`ml/configs/reporting_systems.yaml`). DfT calls the dates indicative.
+
+* **DfT's own adjustments confirm the dates.** DfT adjusts 66–72% of records in severity-based
+  periods, and 0.0–2.3% in injury-based periods.
+* **The record-level flag is not reliable.** The Metropolitan Police, the largest force, is
+  injury-based by DfT's date (COPA) and DfT never adjusts its records, yet its
+  `collision_injury_based` flag is almost always 0. These are the only force-years, outside switch
+  years, where the flag contradicts DfT's dates.
+* **The regime moves the recorded label.** In 2023, recorded KSI was 29.2% of collisions under
+  injury-based reporting and 24.3% under severity-based reporting. DfT's adjustment brings both
+  to 29.2% (figure 4). The gap was smaller in 2019: 23.0% against 21.3%.
+* **Switching forces show the shift directly** (recorded KSI, by year):
+  * West Yorkshire, which switched in 2021: 21.2% (2020), 26.6% (2021) and 28.9% (2022), while
+    its collision count rose (2,764, 3,885 and 4,397).
+  * Nottinghamshire: 20.5% (2021) and 27.4% (2022). Table 2 dates its switch to February 2021,
+    but in 2021 DfT still adjusted 76% of its records; in effect it switched in 2022.
+  * Greater Manchester: 19.2% (2020) and 38.4% (2022). Its collision count also halved over the
+    period, which confounds this comparison.
 * **Regime coverage.**
-  * 26 forces are injury-based in every development year, 22 in none, and 4 switched.
-  * Severity-based force-years are **47.8%** of the population. They include the Metropolitan
-    Police (London) and every Welsh force; Dyfed-Powys switched partly in 2023.
-* **DfT's record-level flag is not the whole story.**
-  * The Met's `collision_injury_based` flag is 0 in every year, yet DfT's adjusted value equals
-    the recorded one for all Met records: DfT made no adjustment.
-  * DfT's adjustment can also *lower* a force's rate. Hampshire: 25.3% recorded, 23.5%
-    adjusted (2023).
-* **The base rate drifts upward even within injury-based forces.** Police Scotland: 38.7% (2020)
-  to 44.0% (2023). Recorded KSI in the population rose from 22.4% (2019) to 27.8% (2023).
-* **DfT re-estimates the adjustments for the whole back series at every release** (ADR-0005).
-  The current values for 2019–2023 come from a model fitted on data that includes 2024 and 2025.
+  * Over 2019–2023, 22 of 44 forces were injury-based throughout, 16 severity-based throughout,
+    and 6 switched.
+  * Severity-based periods hold **31.8%** of the 2019–2023 population. The share fell from 38.0%
+    (2019) to 27.8% (2023). They include every Welsh force in 2019–2022; London (the Met and the
+    City of London) is injury-based throughout.
+* **DfT's adjustment can also lower a force's rate.** Hampshire, severity-based throughout: 25.3%
+  recorded, 23.5% adjusted (2023).
+* **The base rate drifts upward within the injury-based regime too**, from 23.0% (2019) to 29.2%
+  (2023). Police Scotland went from 38.7% (2020) to 44.2% (2023).
+* **DfT re-estimates the adjustment model as years are added.** Its guide reports that adding a
+  year of data changed the adjusted figures (less than 0.5% nationally between its 2019 and 2020
+  models, 2–8% for the forces that joined an IBRS in 2019). So the adjusted values published
+  for 2019–2023 in the 2025-edition release may come from a model fitted on data including
+  2024 and 2025. We cannot rule this out.
 
 ## Decision Drivers
 
 * The label used for evaluation must be an observation, not another model's output.
 * No information from the sealed year may reach training (CLAUDE.md rule 2).
-* The population must stay representative (London, Wales and Scotland are needed for RQ3).
+* The population must stay representative (Wales and every region are needed for RQ3).
 * The measurement problem must be reported, not hidden.
 
 ## Considered Options
@@ -57,6 +73,7 @@ All numbers are in `reports/metrics/eda.json`, from `goldenhour.eda`, and figure
 * **(a) DfT-adjusted probabilities as soft labels or weights.**
 * **(b) Injury-based forces only.**
 * **(c) Recorded KSI, with the reporting regime as a feature, plus sensitivity analyses.**
+* A hybrid: train on adjusted soft labels, and evaluate only on injury-based periods.
 
 ## Decision Outcome
 
@@ -64,48 +81,60 @@ Proposed: **(c)**.
 
 * **Label.** `ksi` = the collision's recorded severity is fatal or serious. All metrics on
   validation, test and drift are computed against this label.
-* **Reporting-regime feature.** A force-and-year lookup (`reporting_regime`: injury-based or
-  severity-based). It is built in M2 as a reviewed config from DfT's data. A force-year counts as
-  injury-based when most of its records carry DfT's injury-based flag, **or** when DfT made no
-  adjustment to its records (the Met case).
-  * The regime is a property of the force on the date of the call, so it is known at first
-    report.
-  * For years after the last development year (the test year 2024 and the drift year 2025),
-    the lookup carries the 2023 regime forward. That is what a dispatch system would know in
-    advance. A force that switched after 2023 is therefore misclassified there; this is
-    reported.
-  * It goes into the allowlist (ADR-0007) once accepted. Its sources, `police_force` and
-    `date`, are already allowed.
+* **Reporting-regime feature** (`reporting_regime`: injury-based or severity-based), built in M2
+  (#53).
+  * Each collision gets the regime in force on its date: injury-based from the first day of
+    DfT's adoption month for its force.
+  * Its inputs are `police_force` and `date`, both allowed, and DfT's published table, which is
+    metadata about forces rather than about any collision. The record flag and the adjusted
+    values are **not** inputs; the EDA uses them only to check the dates.
+  * A force's reporting system is an administrative fact that the force knows on the day of the
+    call, so the regime is known at first report. The same rule applies to every year, the test
+    and drift years included.
+  * #53 must decide whether to follow Table 2 for Nottinghamshire in 2021 or record a reviewed
+    override.
+  * It goes into the allowlist (ADR-0007) once this ADR is accepted.
 * **Pre-specified sensitivity analyses** (`docs/EVALUATION_PROTOCOL.md`):
-  * **S1:** discrimination and calibration within each regime (a subgroup of RQ3).
+  * **S1:** discrimination, calibration and alert rates within each regime (a subgroup of RQ3).
   * **S2:** the model trained on DfT-adjusted soft labels (each non-fatal collision weighted by
     its adjusted probability). It is compared with the primary model on validation, against both
-    recorded and adjusted labels. It is reported, never selected.
+    recorded and adjusted labels. It is reported, never selected, and never scored on the test
+    year.
   * **S3:** the primary model without the regime feature.
+  * **Key secondary:** the primary comparison restricted to injury-based periods, where the
+    recorded label equals DfT's adjusted one.
 * **RQ4.** The expected-risk model includes the regime, so "more severe than expected" is not
   driven by how a force records severity. The regime map is shown next to the excess map.
 
 ### Consequences
 
 * Good, because every reported metric is against an observed outcome.
-* Good, because no training label depends on a model fitted with the sealed year.
-* Good, because the population keeps London, Wales and Scotland, and the regime effect is
-  measured (S1–S3) instead of assumed away.
+* Good, because no training label depends on a model that may have been fitted with the sealed
+  year.
+* Good, because the population keeps every force, and the regime effect is measured (S1–S3, key
+  secondary) instead of assumed away.
 * Bad, because recorded KSI under-counts serious injuries in severity-based forces. With the
   regime feature, predictions for those forces partly reproduce their recording practice. The
   model card must say that a prediction means "would be recorded as KSI under the force's
   system".
-* Bad, because the upward drift of the base rate, together with forces switching after 2023,
-  means calibration fitted on 2023 may not hold in 2024. The protocol reports calibration in the
-  large on the test year and forbids recalibrating on it.
-* Bad, because the regime is confounded with region (for example London and Wales). Subgroup
-  results by country and by regime must be read together.
+* Bad, because part of the model's advantage over the heuristic may come from learning which
+  forces record more KSI: the model sees the force, the location and the regime, and the
+  heuristic does not. The key secondary analysis isolates the comparison where recording is
+  comparable.
+* Bad, because under a shared alert budget, calls from severity-based forces may receive fewer
+  alerts because of how those forces record severity, not because their collisions are less
+  severe. S1 reports the alert rate per regime, and the model card must state this equity risk.
+* Bad, because the base rate drifts upward, so calibration fitted on 2023 may not hold in 2024.
+  The protocol reports calibration in the large on the test year and forbids recalibrating on
+  it.
+* Bad, because the regime is confounded with region (Wales was severity-based throughout
+  2019–2022). Subgroup results by country and by regime must be read together.
 
 ### Confirmation
 
-* M2 builds the regime lookup with a test that reproduces the classification above from
-  `eda.json`, including the Met.
-* The protocol pre-specifies S1–S3 and the label.
+* M2 builds the regime feature with a test that reproduces the EDA's regimes, including the Met
+  (injury-based) and the switch years (#53).
+* The protocol pre-specifies S1–S3, the key secondary analysis and the label.
 * The owner accepts or changes this ADR at the M1 STOP, before any model code exists.
 
 ## Pros and Cons of the Options
@@ -114,28 +143,40 @@ Proposed: **(c)**.
 
 * Good, because they estimate an IBRS-equivalent severity for every force, which is closest to
   "how badly hurt".
-* Bad, because they are a DfT model's outputs, re-fitted at each release on all years, including
-  the sealed 2024. Training on them lets test-year information into the labels, and test labels
+* Bad, because they are a DfT model's outputs, re-estimated as years are added, possibly with the
+  sealed 2024. Training on them could let test-year information into the labels, and test labels
   for severity-based forces would themselves be model outputs. That is why they are kept for S2
   only.
 
 ### (b) Injury-based forces only
 
 * Good, because the labels are the most comparable.
-* Bad, because it removes 47.8% of the population, including London and almost all of Wales.
-  That makes the population unrepresentative and breaks RQ3.
+* Bad, because it removes 31.8% of the 2019–2023 population, including all of Wales in
+  2019–2022 and 16 forces throughout. That makes the population unrepresentative and weakens RQ3.
 
 ### (c) Regime feature plus sensitivity analyses
 
 * Good, because it is observable, representative and transparent.
 * Bad, because of the consequences listed above.
 
+### Hybrid: adjusted training labels, injury-based evaluation
+
+* Good, because training would see an IBRS-equivalent label everywhere.
+* Bad, because it combines (a)'s risk on the training side with (b)'s loss of representativeness
+  on the evaluation side. Its useful parts are kept separately: S2 trains on adjusted labels, and
+  the key secondary analysis evaluates on injury-based periods.
+
 ## More Information
 
 * Issue #7. Spec §2 ("Label measurement issue"). ADR-0005 (back-series revisions), ADR-0007
   (allowlist), ADR-0008 (population).
-* DfT, "Road safety open data – severity adjustment guidance" (gov.uk): adjustments are
-  probabilities of being serious or slight "as if all forces were using injury-based reporting
-  systems". Fatal collisions are not adjusted.
-* M2 also harmonises `police_force`. Scotland is recorded under eight legacy force codes (91–98)
-  in 2019 and as Police Scotland (99) from 2020.
+* DfT, "Guide to severity adjustments for reported road casualties, Great Britain" (gov.uk,
+  checked 2026-12-03): Table 2 (adoption dates); the adjustment estimates slight and serious
+  injuries "as if all police forces were using injury-based reporting systems"; all Scottish
+  forces are grouped as Police Scotland in the model.
+* Fatal collisions carry no adjustment in the data: their adjusted values are 0 and 0, and
+  treating them as certainly KSI reproduces RAS0101's adjusted totals exactly
+  (`reports/data_quality/contracts.json`).
+* `police_force` is harmonised in M2: Scotland is recorded under eight legacy force codes (91–98)
+  in 2019 and as Police Scotland (99) from 2020. The regime lookup already maps them
+  (`reporting_systems.yaml`).
