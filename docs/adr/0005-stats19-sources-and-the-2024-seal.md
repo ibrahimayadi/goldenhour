@@ -54,23 +54,43 @@ stored?
 ## Decision Outcome
 
 Chosen option: **filter while streaming**. The owner chose it on 2026-12-02. It keeps the
-protocol, takes every year from one release, and guarantees no 2024 row is ever written.
+protocol and takes every year from one release. It writes no 2024 row: the filter fails closed
+on any malformed record (see below), so a parsing error cannot carry 2024 rows into a kept file.
 
 How it works (`goldenhour.data.download`, DVC stage `download`):
 
 * The URLs live in `ml/configs/data_sources.yaml`, with the date they were verified.
 * The kept years are computed from `params.yaml` as train ∪ validation ∪ drift. A second check,
   beyond the `Splits` validator, refuses to proceed if a test year is in that set.
-* Each complete file is streamed once. Every row is judged **only by its `collision_year`
-  field**. Rows of kept years are written to `data/raw/<table>/<year>.csv`; all other rows,
-  including 2024, are discarded as they are read and are never stored, counted or logged.
+* Each complete file is streamed once. Every record is parsed as CSV and checked:
+  * exactly the header's number of fields;
+  * no line break inside a field;
+  * a four-digit year.
+
+  Anything else stops the run, without quoting the record. A stray quote could otherwise merge
+  later records, possibly from 2024, into a kept one (found in review).
+* Rows of kept years, by their `collision_year`, are written to `data/raw/<table>/<year>.csv`.
+  All other rows, including 2024, are parsed and discarded; they are never stored, counted or
+  logged. A kept year with no rows stops the run.
 * `data/manifest.json` (committed) records, for each upstream file: the URL, retrieval time,
   byte count and SHA-256 of **every upstream byte**. It also records each kept shard's year, row
   count and SHA-256. Only the 2024 bytes' contribution to that hash and byte count reflects
   them.
-* On a re-download, an upstream hash that differs from the manifest stops the run. A revised
-  release is accepted only with `--allow-new-release`, after reading DfT's revision notes.
-  `--verify-only` re-checks the kept shards against the manifest offline.
+* **Release pinning.** The expected SHA-256 of each upstream file is pinned in
+  `data_sources.yaml`, a committed and reviewed file. A file whose hash differs stops the run. To
+  accept a revised release:
+  1. read DfT's revision notes;
+  2. run the module directly with `--allow-new-release`;
+  3. pin the new hash in the config;
+  4. record the outputs with `dvc commit download`.
+
+  The pin lives in the config, not in the previous manifest, because DVC deletes a stage's
+  outputs before running it. The stage's outputs are also `persist: true`.
+* **Atomic swap.** The old `data/raw` is renamed aside before the new one moves in, and is
+  deleted only afterwards. The manifest is written atomically. Leftovers of a killed run hold
+  only unsealed years and are removed at the next start.
+* **Offline check.** `--verify-only` re-checks the kept shards offline and reports any file the
+  manifest does not list, including any `2024.csv`.
 
 Related decisions:
 
@@ -86,15 +106,18 @@ Related decisions:
 * Good, because all years share one release, so the severity adjustments and corrections are
   consistent across the training, validation and drift years.
 * Good, because the manifest pins the exact upstream release.
-* Bad, because 2024 bytes do pass through the download process's memory on their way to being
-  discarded. The owner accepted this as not "accessing" the test set: nothing about those rows
-  is kept or inspected beyond their year field.
+* Bad, because 2024 bytes pass through the download process: they are decoded and parsed as CSV,
+  checked for well-formedness, judged by their year field, and discarded. The owner accepted
+  this as not "accessing" the test set. Nothing about those rows is kept, counted or logged, and
+  error messages never quote records.
 * Bad, because each download streams about 4.3 GB (about an hour at the ~1 MB/s observed on
-  2026-12-02). CI therefore only dry-runs the pipeline (`dvc repro --dry`).
+  2026-12-02). CI therefore checks only that the pipeline graph resolves (`dvc dag`) and that
+  the entry points start. A real run also needs the machine awake: on 2026-12-02 a run stalled
+  overnight, and retries now wait between tries.
 * Bad, because the complete files are not stored, and DfT does not keep old releases online.
-  Once DfT publishes a new release, the exact raw data cannot be downloaded again. The kept
-  shards in the DVC cache and the processed Parquet files published as release assets (spec §2)
-  are the durable copies.
+  Once DfT publishes a new release, the exact raw data cannot be downloaded again. The kept shards
+  exist only in the local DVC cache: there is no DVC remote. The processed Parquet files
+  published as release assets (spec §2) are the only copies that outlive this machine.
 * Bad, because the M3 test evaluation must take 2024 from the **same** release as the training
   data. If DfT has published a newer release by then, the 2024 rows will come from a different
   release. The manifest hash check detects this, and the M3 STOP must decide how to handle it.
@@ -106,10 +129,14 @@ Related decisions:
   * a sealed year in the kept set is refused even if `Splits` validation is bypassed;
   * the repository's `params.yaml` never unseals the test year;
   * the upstream hash covers every byte;
-  * a changed release stops the run;
-  * a failed download leaves the previous data untouched.
-* After a real download: `data/manifest.json` lists `kept_years` without 2024, and no
-  `data/raw/*/2024.csv` exists.
+  * a stray quote cannot merge 2024 records into a kept one;
+  * malformed records stop the run;
+  * a pinned hash must match;
+  * the DVC outputs persist;
+  * a failed download, or a failed swap, keeps the previous data;
+  * the logs never mention the sealed year.
+* After a real download: `data/manifest.json` lists `kept_years` without 2024, and
+  `--verify-only` reports no file outside the manifest.
 
 ## Pros and Cons of the Options
 

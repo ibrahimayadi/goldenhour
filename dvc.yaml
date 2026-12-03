@@ -1,19 +1,27 @@
 stages:
   download:
     desc: >-
-      Stream the DfT STATS19 tables, keep only the unsealed years from params.yaml and record
-      SHA-256 hashes in data/manifest.json (ADR-0005). DfT revises its files: force a re-download
-      with `dvc repro -f download`, which stops if an upstream hash changed (see --allow-new-release).
+      Stream the DfT STATS19 tables, keep only the unsealed years from params.yaml, check the
+      upstream SHA-256 against the pins in ml/configs/data_sources.yaml and record everything in
+      data/manifest.json (ADR-0005). The outputs persist, so a failed run keeps the previous data.
+      A new DfT release stops the stage; to accept it, run `python -m goldenhour.data.download
+      --allow-new-release`, pin the new hashes in data_sources.yaml, then `dvc commit download`.
     cmd: python -m goldenhour.data.download
     deps:
       - ml/src/goldenhour/data/download.py
+      - ml/src/goldenhour/params.py
       - ml/configs/data_sources.yaml
     params:
-      - splits
+      - splits.train_years
+      - splits.validation_years
+      - splits.test_years
+      - splits.drift_years
     outs:
-      - data/raw
+      - data/raw:
+          persist: true
       - data/manifest.json:
           cache: false
+          persist: true
   reference:
     desc: DfT's published totals (RAS0101), pinned by SHA-256, used to reconcile the data.
     cmd: python -m goldenhour.data.reference

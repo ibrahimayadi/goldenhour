@@ -212,7 +212,8 @@ def test_download_then_build_end_to_end(tmp_path: Path) -> None:
     """Upstream files contain a sealed year; it never reaches disk, the parquet or the report."""
     sealed = 2024
     rows: dict[str, list[dict[str, str]]] = {"collision": [], "vehicle": [], "casualty": []}
-    for year, severities in ((YEAR, (3, 1, 2)), (sealed, (2, 2)), (2025, (3,))):
+    years = ((YEAR, (3, 1, 2)), (2020, (3,)), (2023, (2,)), (sealed, (2, 2)), (2025, (3,)))
+    for year, severities in years:
         for number, severity in enumerate(severities, start=1):
             collision = fx.collision_row(year, number, severity=severity)
             rows["collision"].append(collision)
@@ -226,14 +227,22 @@ def test_download_then_build_end_to_end(tmp_path: Path) -> None:
     def fetch(url: str) -> Iterator[BinaryIO]:
         yield io.BytesIO(bodies[url])
 
-    sources = download.DataSources(
-        page="https://www.gov.uk/x",
-        verified_on=date(2026, 12, 2),
-        release="test",
-        tables={t: f"https://example.test/{t}.csv" for t in rows},
-        year_column="collision_year",
-        data_guide="https://example.test/guide.xlsx",
-        http=download.HttpSettings(user_agent="t", timeout_seconds=5, chunk_bytes=64, attempts=1),
+    sources = download.DataSources.model_validate(
+        {
+            "page": "https://www.gov.uk/x",
+            "verified_on": date(2026, 12, 2),
+            "release": "test",
+            "tables": {t: {"url": f"https://example.test/{t}.csv"} for t in rows},
+            "year_column": "collision_year",
+            "data_guide": {"url": "https://example.test/guide.xlsx"},
+            "http": {
+                "user_agent": "t",
+                "timeout_seconds": 5,
+                "chunk_bytes": 64,
+                "attempts": 1,
+                "retry_wait_seconds": 0,
+            },
+        }
     )
     splits = Splits(
         train_years=(YEAR, 2020),
@@ -249,8 +258,8 @@ def test_download_then_build_end_to_end(tmp_path: Path) -> None:
         tmp_path / "ras0101.ods",
         {
             YEAR: {"collisions": 3, "fatal": 1, "fsc_unadjusted": 2, "fsc_adjusted": 2.0},
-            2020: {"collisions": 0, "fatal": 0, "fsc_unadjusted": 0, "fsc_adjusted": 0.0},
-            2023: {"collisions": 0, "fatal": 0, "fsc_unadjusted": 0, "fsc_adjusted": 0.0},
+            2020: {"collisions": 1, "fatal": 0, "fsc_unadjusted": 0, "fsc_adjusted": 0.0},
+            2023: {"collisions": 1, "fatal": 0, "fsc_unadjusted": 1, "fsc_adjusted": 1.0},
             sealed: {"collisions": 2, "fatal": 0, "fsc_unadjusted": 2, "fsc_adjusted": 2.0},
             2025: {"collisions": 1, "fatal": 0, "fsc_unadjusted": 0, "fsc_adjusted": 0.0},
         },
@@ -265,9 +274,9 @@ def test_download_then_build_end_to_end(tmp_path: Path) -> None:
     )
     assert report.ok
     table = pd.read_parquet(output)
-    assert sorted(table["collision_year"].unique().tolist()) == [YEAR, 2025]
+    assert sorted(table["collision_year"].unique().tolist()) == [YEAR, 2020, 2023, 2025]
     assert sealed not in set(table["collision_year"])
-    assert len(table) == 4
+    assert len(table) == 6
     payload = json.loads(report_path.read_text(encoding="utf-8"))
     assert str(sealed) not in payload["years"]
     assert payload["years"][str(YEAR)]["observed"]["fsc_unadjusted"] == 2.0
