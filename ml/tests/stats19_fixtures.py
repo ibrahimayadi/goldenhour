@@ -61,8 +61,16 @@ ALIASES = {
 }
 
 
-def write_guide(path: Path) -> Path:
-    """A data guide covering every raw column (guide names, so aliases resolve)."""
+def write_guide(
+    path: Path, labelled: Mapping[tuple[str, str], Mapping[int, str]] | None = None
+) -> Path:
+    """A data guide covering every raw column (guide names, so aliases resolve).
+
+    Args:
+        path: Where to save the workbook.
+        labelled: Extra categorical fields with their codes and labels.
+    """
+    labelled = labelled or {}
     workbook = Workbook()
     sheet = workbook.active
     assert sheet is not None
@@ -72,7 +80,10 @@ def write_guide(path: Path) -> Path:
         for column in columns:
             name = ALIASES.get(table, {}).get(column, column)
             codes = CATEGORICAL.get((table, column))
-            if (table, column) in UNLABELLED:
+            if (table, column) in labelled:
+                for code, label in labelled[(table, column)].items():
+                    sheet.append((table, name, code, label, None))
+            elif (table, column) in UNLABELLED:
                 sheet.append((table, name, None, None, None))
                 for code in UNLABELLED[(table, column)]:
                     sheet.append((table, name, code, None, None))

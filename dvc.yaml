@@ -29,6 +29,18 @@ stages:
       - ml/configs/reference_counts.yaml
     outs:
       - data/reference/ras0101.ods
+  reporting_systems:
+    desc: >-
+      DfT's Table 2 of police force adoption dates of injury-based severity reporting, read from
+      the severity-adjustment guide's HTML page; the parsed table's SHA-256 is pinned (ADR-0010).
+    cmd: python -m goldenhour.data.reporting_systems
+    deps:
+      - ml/src/goldenhour/data/reporting_systems.py
+      - ml/src/goldenhour/data/download.py
+      - ml/configs/reporting_systems.yaml
+      - ml/configs/data_sources.yaml
+    outs:
+      - data/reference/reporting_systems.csv
   build:
     desc: >-
       Check the raw shards against the data contracts, join them to one row per collision, add
@@ -59,4 +71,44 @@ stages:
       - data/processed/collisions.parquet
     metrics:
       - reports/data_quality/contracts.json:
+          cache: false
+  eda:
+    desc: >-
+      Exploratory analysis of the development years (2025 is not read, 2024 was never
+      downloaded), with each collision's reporting regime from DfT's adoption dates: numbers to
+      reports/metrics/eda.json, five figures, and the executed notebook.
+    cmd:
+      - python -m goldenhour.eda
+      - python -m goldenhour.notebooks notebooks/01_eda.ipynb
+    deps:
+      - data/processed/collisions.parquet
+      - data/reference/reporting_systems.csv
+      - data/raw/data-guide.xlsx
+      - ml/src/goldenhour/eda.py
+      - ml/src/goldenhour/notebooks.py
+      - ml/src/goldenhour/data/reporting_systems.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/eda.yaml
+      - ml/configs/codebook.yaml
+      - ml/configs/reporting_systems.yaml
+    params:
+      - splits.train_years
+      - splits.validation_years
+    outs:
+      - reports/figures/eda_1_rows_per_year.png:
+          cache: false
+      - reports/figures/eda_2_ksi_rate_per_year.png:
+          cache: false
+      - reports/figures/eda_3_force_years.png:
+          cache: false
+      - reports/figures/eda_4_reporting_regime.png:
+          cache: false
+      - reports/figures/eda_5_speed_and_area.png:
+          cache: false
+      - notebooks/01_eda.ipynb:
+          cache: false
+          persist: true
+    metrics:
+      - reports/metrics/eda.json:
           cache: false

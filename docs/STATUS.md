@@ -29,17 +29,17 @@ owner's post-review decisions.
   - #47: decoding from DfT's data guide, with every known guide defect listed (ADR-0009);
   - #48: the call-time feature allowlist and its gate (ADR-0007);
   - #51: download with SHA-256 manifest and pinned upstream hashes; 2019–2023 and 2025 kept,
-    2024 never stored (ADR-0005).
+    2024 never stored (ADR-0005);
+  - #52: data contracts, one row per collision, labels, the population (ADR-0008, amended by
+    the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101.
 
 ### In progress (M1)
 
-- PR #52 (#5, #4): data contracts, one row per collision, labels, the population (ADR-0008,
-  amended by the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101. All contracts
-  pass on the real data (`reports/data_quality/contracts.json`).
-- EDA with the reporting-system finding and the `DATA_CARD.md` draft (#6, #10): to be recomputed
-  on the amended population, with each force's reporting regime taken from DfT's published
-  adoption dates.
-- PR #54 (#9, #7): `EVALUATION_PROTOCOL.md` and the label ADR-0006, with review findings to fix.
+- PR #55 (#6, #10): the EDA on the amended population, with each collision's reporting regime
+  from DfT's published adoption dates (ADR-0010) checked month by month, and the
+  `DATA_CARD.md` draft. Review findings fixed.
+- PR #54 (#9, #7): `EVALUATION_PROTOCOL.md` and the label ADR-0006, review findings fixed; it
+  merges after #55.
 - Then the M1 report and the M1 STOP.
 
 ### Blockers and open items
@@ -77,6 +77,7 @@ owner's post-review decisions.
 - ADR-0007 (proposed): the call-time feature allowlist.
 - ADR-0008: the population excludes self-completion reports and self-reported codes (owner).
 - ADR-0009 (proposed): the data guide's defects, listed and handled explicitly.
+- ADR-0010 (proposed): DfT's adoption dates read from its HTML guide, pinned by content.
 
 ## Test-set evaluation log
 
