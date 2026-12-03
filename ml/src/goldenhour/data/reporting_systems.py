@@ -10,8 +10,13 @@ The page's HTML changes on every request, but the table does not: the table is w
 canonical CSV, and that CSV's SHA-256 is pinned in ``ml/configs/reporting_systems.yaml``. A change
 to the table stops the ``reporting_systems`` stage until it is reviewed.
 
-DfT calls the dates indicative (forces may phase a system in), so the EDA also shows DfT's own
-adjustments per force-year as an independent check.
+DfT calls the dates indicative (forces may phase a system in). The EDA checks them against the
+record-level flag and against the records DfT itself adjusts, per force-year and month by month
+around each adoption date; both checks are DfT's own data, and they do not always agree with the
+dates. The whole adoption month counts as injury-based.
+
+Reading a published table from an HTML page deviates from the spec's "no scraping" non-goal; see
+ADR-0010.
 
 Run with ``python -m goldenhour.data.reporting_systems`` (the DVC ``reporting_systems`` stage).
 """
@@ -160,9 +165,20 @@ def fetch_table(config: ReportingSystemsConfig, destination: Path, fetch: Fetch)
     return table
 
 
-def read_table(path: Path = DEFAULT_TABLE_PATH) -> pd.DataFrame:
-    """Read the saved canonical table."""
-    return pd.read_csv(path, dtype=str, keep_default_na=False)
+def read_table(config: ReportingSystemsConfig, path: Path = DEFAULT_TABLE_PATH) -> pd.DataFrame:
+    """Read the saved canonical table, after checking it is the pinned one.
+
+    Raises:
+        ReportingSystemsError: If the file differs from the pin (for example a hand edit:
+            reviewed overrides belong in ``reporting_systems.yaml``).
+    """
+    payload = path.read_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+    if digest != config.sha256:
+        raise ReportingSystemsError(
+            f"{path} does not match the pinned table (sha256 {digest}); rerun the stage"
+        )
+    return pd.read_csv(io.BytesIO(payload), dtype=str, keep_default_na=False)
 
 
 def adoption_by_force_code(
@@ -183,10 +199,16 @@ def adoption_by_force_code(
         ReportingSystemsError: If a guide label is not accounted for, or a Table 2 force matches
             no guide label: each must be reviewed rather than guessed.
     """
+    names = [config.force_aliases.get(str(force), str(force)) for force in table["force"]]
+    if len(set(names)) != len(names):
+        raise ReportingSystemsError("two Table 2 rows map to the same force")
     adopted = {
-        config.force_aliases.get(str(force), str(force)): date.fromisoformat(f"{month}-01")
-        for force, month in zip(table["force"], table["adopted"], strict=True)
+        name: date.fromisoformat(f"{month}-01")
+        for name, month in zip(names, table["adopted"], strict=True)
     }
+    listed_twice = sorted(set(adopted) & set(config.not_adopted))
+    if listed_twice:
+        raise ReportingSystemsError(f"forces both in Table 2 and not adopted: {listed_twice}")
     labels = codebook.field("collision", "police_force").codes
     mapped: dict[str, tuple[str, date | None]] = {}
     unknown = []
@@ -218,12 +240,22 @@ def injury_based_period(
 
     Returns:
         A boolean Series aligned with ``collisions``.
+
+    Raises:
+        ReportingSystemsError: If a ``police_force`` code is not in ``adoption``.
     """
-    starts = collisions["police_force"].map(
-        {code: pd.Timestamp(start) for code, (_, start) in adoption.items() if start is not None}
+    unknown = sorted(set(collisions["police_force"]) - set(adoption))
+    if unknown:
+        raise ReportingSystemsError(f"police_force codes without a regime: {unknown}")
+    starts = pd.to_datetime(
+        collisions["police_force"].map(
+            {code: start.isoformat() for code, (_, start) in adoption.items() if start is not None}
+        ),
+        format="%Y-%m-%d",
     )
     dates = pd.to_datetime(collisions["date"], format="%d/%m/%Y")
-    return (dates >= starts).fillna(False).astype(bool)
+    after: pd.Series = (dates >= starts).fillna(False)
+    return after.astype(bool)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

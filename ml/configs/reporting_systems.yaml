@@ -1,4 +1,4 @@
-# When each police force adopted injury-based severity reporting (issue #53, ADR-0006).
+# When each police force adopted injury-based severity reporting (issue #53, ADR-0010).
 # Source: DfT, "Guide to severity adjustments for reported road casualties, Great Britain",
 # Table 2 ("Police Force", "System Used", "Adoption Date"). The `reporting_systems` stage reads the
 # table from the page and saves it as data/reference/reporting_systems.csv. The page's HTML changes

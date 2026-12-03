@@ -74,7 +74,15 @@ def test_the_parsed_table_is_pinned(tmp_path: Path) -> None:
         rs.fetch_table(_config(), tmp_path / "t.csv", fetch)
     pinned = hashlib.sha256(rs.canonical_csv(rs.parse_table(PAGE, HEADER))).hexdigest()
     rs.fetch_table(_config(pinned), tmp_path / "t.csv", fetch)
-    assert rs.read_table(tmp_path / "t.csv")["adopted"].tolist() == ["2015-11", "2021-03"]
+    assert rs.read_table(_config(pinned), tmp_path / "t.csv")["adopted"].tolist() == [
+        "2015-11",
+        "2021-03",
+    ]
+    # A hand edit of the saved table is refused: reviewed overrides belong in the config.
+    edited = (tmp_path / "t.csv").read_text(encoding="utf-8").replace("2021-03", "2022-01")
+    (tmp_path / "t.csv").write_bytes(edited.encode("utf-8"))
+    with pytest.raises(rs.ReportingSystemsError, match="does not match the pinned table"):
+        rs.read_table(_config(pinned), tmp_path / "t.csv")
 
 
 def _codebook(tmp_path: Path, labels: dict[int, str]) -> Codebook:
@@ -105,6 +113,26 @@ def test_an_unaccounted_force_fails(tmp_path: Path) -> None:
         rs.adoption_by_force_code(table, codebook, no_alias)
 
 
+@pytest.mark.parametrize(
+    ("update", "message"),
+    [
+        ({"force_aliases": {"Alpha Police Service": "Beta"}}, "same force"),
+        ({"not_adopted": ["Gamma", "Beta"]}, "both in Table 2 and not adopted"),
+    ],
+)
+def test_inconsistent_configs_fail(tmp_path: Path, update: dict[str, object], message: str) -> None:
+    codebook = _codebook(tmp_path, {1: "Alpha", 2: "Beta", 3: "Gamma"})
+    with pytest.raises(rs.ReportingSystemsError, match=message):
+        rs.adoption_by_force_code(rs.parse_table(PAGE, HEADER), codebook, _config(**update))
+
+
+def test_a_force_code_without_a_regime_fails() -> None:
+    collisions = pd.DataFrame({"police_force": ["1", "7"], "date": ["01/01/2021"] * 2})
+    with pytest.raises(rs.ReportingSystemsError, match="7"):
+        rs.injury_based_period(collisions, {"1": ("Alpha", None)})
+    assert not rs.injury_based_period(collisions.iloc[:1], {"1": ("Alpha", None)}).any()
+
+
 def test_injury_based_period_starts_on_the_first_day_of_the_month() -> None:
     adoption = {"1": ("Alpha", date(2021, 3, 1)), "3": ("Gamma", None)}
     collisions = pd.DataFrame(
@@ -119,7 +147,8 @@ def test_injury_based_period_starts_on_the_first_day_of_the_month() -> None:
 @pytest.mark.skipif(not DEFAULT_GUIDE_PATH.is_file(), reason="needs the downloaded data guide")
 @pytest.mark.skipif(not rs.DEFAULT_TABLE_PATH.is_file(), reason="needs the reporting_systems stage")
 def test_the_real_table_maps_every_force_of_the_real_guide() -> None:
-    adoption = rs.adoption_by_force_code(rs.read_table(), read_codebook(), rs.load_config())
+    config = rs.load_config()
+    adoption = rs.adoption_by_force_code(rs.read_table(config), read_codebook(), config)
     assert len({force for force, _ in adoption.values()}) == 44, "DfT: 44 forces"
     assert sum(start is not None for _, start in set(adoption.values())) == 39
     assert adoption["1"] == ("Metropolitan Police", date(2015, 11, 1))

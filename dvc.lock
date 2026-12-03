@@ -137,14 +137,22 @@ stages:
   reporting_systems:
     cmd: python -m goldenhour.data.reporting_systems
     deps:
+    - path: ml/configs/data_sources.yaml
+      hash: md5
+      md5: 906678dd58d5519fc4657d387da9c8cb
+      size: 2451
     - path: ml/configs/reporting_systems.yaml
       hash: md5
-      md5: 4311a9d0d79b43701469a746c0088269
+      md5: 487e1541ab2a6faec23fadf362e36c1f
       size: 1874
+    - path: ml/src/goldenhour/data/download.py
+      hash: md5
+      md5: 8d0d802ca270b903f5a2ae3e67caa16c
+      size: 27016
     - path: ml/src/goldenhour/data/reporting_systems.py
       hash: md5
-      md5: a3e45a76ac730efa545b391b97eb91f9
-      size: 9945
+      md5: 240ea33fbd07fe9da34b5c18bbefcbcf
+      size: 11457
     outs:
     - path: data/reference/reporting_systems.csv
       hash: md5
@@ -153,7 +161,7 @@ stages:
   eda:
     cmd:
     - python -m goldenhour.eda
-    - jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+    - python -m goldenhour.notebooks notebooks/01_eda.ipynb
     deps:
     - path: data/processed/collisions.parquet
       hash: md5
@@ -167,22 +175,38 @@ stages:
       hash: md5
       md5: 6aac409638c162863577860900603e11
       size: 1063
+    - path: ml/configs/codebook.yaml
+      hash: md5
+      md5: b252a19a1008d2d589fda56b39238945
+      size: 2092
     - path: ml/configs/eda.yaml
       hash: md5
-      md5: e22a7b7837edc4e97e9b52b114316a4d
-      size: 1056
+      md5: 0a4b0c23abf2392845b1f6a23a2b52cf
+      size: 1168
     - path: ml/configs/reporting_systems.yaml
       hash: md5
-      md5: 4311a9d0d79b43701469a746c0088269
+      md5: 487e1541ab2a6faec23fadf362e36c1f
       size: 1874
+    - path: ml/src/goldenhour/data/codebook.py
+      hash: md5
+      md5: 4a9475fb81ea9fcae21a396990d089f1
+      size: 19483
     - path: ml/src/goldenhour/data/reporting_systems.py
       hash: md5
-      md5: a3e45a76ac730efa545b391b97eb91f9
-      size: 9945
+      md5: 240ea33fbd07fe9da34b5c18bbefcbcf
+      size: 11457
     - path: ml/src/goldenhour/eda.py
       hash: md5
-      md5: d82acf3c9cff2f596a5a54d49e6a8604
-      size: 17150
+      md5: 49b8cd434bba20dcd72351f7d0dea8cc
+      size: 20925
+    - path: ml/src/goldenhour/notebooks.py
+      hash: md5
+      md5: 56608ce72a88107c7ed204b39972cd03
+      size: 1944
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 9668906e78d46d465f96cda14b4119ed
+      size: 4596
     params:
       params.yaml:
         splits.train_years:
@@ -195,8 +219,8 @@ stages:
     outs:
     - path: notebooks/01_eda.ipynb
       hash: md5
-      md5: 350afd14f7a27465ef5937d73d5749aa
-      size: 400903
+      md5: 1d71cddde796c76785acbf26f3bd89e6
+      size: 395247
     - path: reports/figures/eda_1_rows_per_year.png
       hash: md5
       md5: 4bfbc9211baec2335b788bf3174ecdfa
@@ -207,8 +231,8 @@ stages:
       size: 42587
     - path: reports/figures/eda_3_force_years.png
       hash: md5
-      md5: 0e534b23fa0ef4e1f9959715b9f331c3
-      size: 47155
+      md5: 37e0724e807b9ce49ab99c32b8c31bfb
+      size: 42913
     - path: reports/figures/eda_4_reporting_regime.png
       hash: md5
       md5: 43089b3a572103b65d86c8e1b831a52b
@@ -219,5 +243,5 @@ stages:
       size: 45013
     - path: reports/metrics/eda.json
       hash: md5
-      md5: bbebe050e240d8d57a4961fbca3b3aaf
-      size: 115476
+      md5: eeac1c9bddab6c394c30bb0668de0061
+      size: 175397

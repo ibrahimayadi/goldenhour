@@ -26,6 +26,7 @@ CONFIG = eda.EdaConfig(
     new_format_columns=("junction_detail", "not_in_table"),
     condition_columns=("speed_limit", "urban_or_rural_area"),
     figure_dpi=40,
+    switch_window_months=6,
 )
 # Force "1" adopted before the data; "2" switches in March 2021; "3" never; "8" merged into "1".
 ADOPTION: eda.Adoption = {
@@ -68,7 +69,7 @@ def _row(
 
 def _frame() -> pd.DataFrame:
     rows = []
-    for year in (2019, 2020, 2021, 2023):
+    for year in (2019, 2020, 2021, 2022, 2023):  # 2022 is the test year, 2023 the drift year
         # Alpha is injury-based by DfT's date, but its records are not flagged (as for the Met).
         rows += [_row(year, "1", ksi=True, flag=False), _row(year, "8", ksi=False, flag=False)]
         rows += [
@@ -145,11 +146,60 @@ def test_dft_adjusted_share_marks_adjusted_records() -> None:
     assert rates.loc[2019, "dft_adjusted_share"] == pytest.approx(5 / 7)
 
 
+def test_only_labels_strictly_between_0_and_1_count_as_adjusted() -> None:
+    """0 and 1 are unadjusted (injury-based slight and serious); only probabilities count."""
+    frame = pd.DataFrame(
+        {
+            "group": ["g"] * 4,
+            "ksi": [False, False, True, True],
+            "fatal": [False, False, False, True],
+            "injury_based": [True] * 4,
+            "ksi_adjusted": [0.0, 0.25, 1.0, 1.0],
+        }
+    )
+    assert eda.label_rates(frame, "group").loc["g", "dft_adjusted_share"] == 0.25
+
+
+def test_switch_months_list_month_level_mismatches() -> None:
+    frame = eda.with_regime(_frame(), ADOPTION)
+    population = frame[frame["in_population"]]
+    months = eda.switch_months(population, ADOPTION, (2019, 2020, 2021), CONFIG)
+    # Only Beta switches within the years; Alpha's date is outside them, Gamma has none.
+    assert set(months.index.get_level_values("force")) == {"Beta"}
+    beta = months.loc["Beta"]
+    assert beta["months_from_adoption"].to_dict() == {"2021-01": -2, "2021-06": 3}
+    assert beta.loc["2021-06", "regime"] == eda.INJURY_BASED
+    # In January 2021 the records are flagged although DfT's date is March.
+    assert beta.loc["2021-01", ["regime", "flag_regime"]].tolist() == [
+        eda.SEVERITY_BASED,
+        eda.INJURY_BASED,
+    ]
+    mismatches = eda.month_mismatches(months)
+    assert mismatches.loc["Beta"].to_dict() == {
+        "months": 1,
+        "collisions": 1,
+        "first_month": "2021-01",
+        "last_month": "2021-01",
+    }
+
+
+def test_rates_by_adoption_group_leave_out_switchers() -> None:
+    frame = eda.with_regime(_frame(), ADOPTION)
+    rates = eda.rates_by_adoption_group(frame[frame["in_population"]], ADOPTION, (2019, 2020))
+    assert set(rates.index.get_level_values("group")) == {
+        "injury-based throughout",
+        "severity-based throughout",
+    }
+    assert rates.loc[("injury-based throughout", 2019), "collisions"] == 2
+
+
 def test_new_format_coverage_splits_population_and_exclusions() -> None:
     coverage = eda.new_format_coverage(_frame(), ["junction_detail", "absent"])
     assert list(coverage.columns) == ["junction_detail"]
     assert coverage.loc[(2019, True), "junction_detail"] == 0.0
     assert coverage.loc[(2019, False), "junction_detail"] == pytest.approx(0.5)
+    counts = eda.new_format_coverage(_frame(), ["junction_detail"], count=True)
+    assert counts.loc[(2019, False), "junction_detail"] == 1
 
 
 def test_run_reads_only_development_years_and_writes_outputs(tmp_path: Path) -> None:
@@ -165,7 +215,7 @@ def test_run_reads_only_development_years_and_writes_outputs(tmp_path: Path) -> 
     )
     assert metrics["development_years"] == [2019, 2020, 2021]
     years = {row["collision_year"] for row in metrics["rows_per_year"]}
-    assert years == {2019, 2020, 2021}, "the drift year 2023 must not be read"
+    assert years == {2019, 2020, 2021}, "the test year 2022 and drift year 2023 must not be read"
     assert json.loads((tmp_path / "eda.json").read_text(encoding="utf-8")) == metrics
     assert sorted(p.name for p in (tmp_path / "figures").glob("*.png")) == [
         "eda_1_rows_per_year.png",
@@ -180,6 +230,23 @@ def test_run_reads_only_development_years_and_writes_outputs(tmp_path: Path) -> 
         "severity-based throughout": 1,
     }
     assert metrics["severity_based_population_share"]["2019"] == pytest.approx(3 / 5)
+
+
+def test_run_refuses_a_non_development_year(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defence in depth: even if the year filter failed, a sealed or drift year stops the EDA."""
+    monkeypatch.setattr(eda.pd, "read_parquet", lambda *args, **kwargs: _frame())
+    with pytest.raises(RuntimeError, match="non-development year"):
+        eda.run(
+            processed_path=tmp_path / "unused.parquet",
+            metrics_path=tmp_path / "eda.json",
+            figures_dir=tmp_path / "figures",
+            config=CONFIG,
+            splits=SPLITS,
+            adoption=ADOPTION,
+        )
+    assert not (tmp_path / "eda.json").exists()
 
 
 def test_repository_config_is_valid() -> None:

@@ -24,10 +24,13 @@ truth:
 * **Instances.** Reported road collisions involving personal injury, with their vehicles and
   casualties. Three tables join on `collision_index`.
 * **Years held.**
-  * 2019–2023: development years, used for training and validation;
+  * 2019–2023: development years. The recommended split (`docs/EVALUATION_PROTOCOL.md`) trains
+    on 2019–2022 and validates on 2023;
   * 2025: an out-of-time drift check;
   * **2024 is the sealed test year and is not part of this extract until the final M3
     evaluation** (ADR-0005).
+* **Is it self-contained?** No. The pipeline rebuilds it from DfT's published files, pinned by
+  hash; the raw data is not redistributed here.
 * **Counts.** See `contracts.json` → `years.<year>.rows` and `population`.
 
   | Year | Collisions | Vehicles | Casualties | Self-completion reports | Other self-reported codes | Population |
@@ -55,9 +58,10 @@ truth:
   (`eda.json` → `new_format_missing_share`, split by population membership).
   * In the population, the converted columns are at most 0.3% missing per year in 2019–2022 and
     2.6% in 2023.
-  * `junction_detail` −1 never occurs in the population in 2019–2023, but in 10–17% of the
-    excluded records. It marks self-completion reports, so its share in 2025 is a drift signal
-    for the drift check, not a feature value to trust.
+  * `junction_detail` −1 occurs in only 3 population collisions in 2019–2023 (1 in 2019, 2 in
+    2021), against 10–17% of the excluded records (`eda.json` → `new_format_missing_rows`). It
+    occurs almost only in excluded records, so its share in 2025 is a drift signal for the
+    drift check, not a feature value to trust.
 * **Population used for modelling (ADR-0008).** Two exclusions, the same in every split:
   * self-completion reports, which members of the public file later on a form. They are not
     emergency calls. They grew from 8.5% of collisions (2019) to 22.7% (2025), with a KSI rate of
@@ -81,25 +85,34 @@ truth:
   injury-based systems (CRASH, COPA and others). That raises the recorded share of serious
   injuries for the same injuries, so DfT publishes a severity adjustment.
   * Each collision's regime follows DfT's published adoption date for its force (Table 2 of
-    DfT's severity-adjustment guide, read by code and pinned: `ml/configs/reporting_systems.yaml`).
-    DfT calls these dates indicative.
+    DfT's severity-adjustment guide, read by code and pinned: `ml/configs/reporting_systems.yaml`,
+    ADR-0010). The whole adoption month counts as injury-based. DfT calls the dates indicative.
   * Over 2019–2023, 22 of the 44 forces were injury-based throughout, 16 severity-based
     throughout, and 6 switched (Sussex and Police Scotland in 2019; Greater Manchester,
     Nottinghamshire and West Yorkshire in 2021; Dyfed-Powys in 2023).
   * The severity-based share of the population fell from 38.0% (2019) to 27.8% (2023).
-  * In 2023, recorded KSI was 29.2% under injury-based reporting against 24.3% under
-    severity-based reporting. DfT's adjustment brings both to 29.2%.
-  * DfT's own adjustments confirm the dates: it adjusts 66–72% of records in severity-based
-    periods, and 0.0–2.3% in injury-based periods.
-  * The record-level flag `collision_injury_based` is unreliable. The Metropolitan Police, the
-    largest force, is injury-based by DfT's date (COPA) and DfT never adjusts its records, yet
-    its flag is almost always 0.
-  * Table 2 dates Nottinghamshire's switch to February 2021, but in 2021 only 6% of its records
-    are flagged and DfT adjusts 76%. In effect it switched at the start of 2022.
+  * **Switching forces show the effect on the recorded label directly.** Recorded KSI went
+    19.2% → 30.8% → 38.4% in Greater Manchester (2020–2022), 21.2% → 26.6% → 28.9% in West
+    Yorkshire (2020–2022), and 20.5% → 27.4% in Nottinghamshire (2021–2022). Comparing regimes
+    across forces is confounded with region; for what it is worth, in 2023 recorded KSI was
+    29.2% under injury-based reporting against 24.3% under severity-based reporting.
+  * **Checks of DfT's dates**, both from DfT's own data: the record-level flag
+    `collision_injury_based`, and the share of records DfT adjusts.
+    * At the year level, outside switch years, the dates agree with both checks, except for the
+      Metropolitan Police. It is injury-based by DfT's date (COPA) and DfT never adjusts its
+      records, yet its flag is almost always 0.
+    * At the month level (`eda.json` → `switch_months`, `switch_month_mismatches`), the date
+      is off by at least a month for 4 of the 6 switchers: Sussex (April–May 2019), Police
+      Scotland (June 2019), Nottinghamshire (February–December 2021: in effect it switched in
+      January 2022) and Dyfed-Powys (May 2023, a month early). In those months the flag and
+      DfT's adjustments agree with each other, against the date. 2,886 population collisions
+      fall in them.
+    * DfT adjusts 66–72% of records in severity-based periods by date. The 0.0–2.3% it adjusts
+      in injury-based periods are mostly these mis-dated months.
   * Scotland is recorded under eight legacy force codes in 2019 and as Police Scotland from 2020.
     DfT groups them as Police Scotland, and so does the EDA.
-* DfT revises the severity adjustments for the whole back series at each release, and corrects
-  other fields occasionally (ADR-0005).
+* DfT revises the severity adjustments for the whole back series each time new data is added
+  (its severity adjustment guidance), and corrects other fields occasionally (ADR-0005).
 
 ## Preprocessing, cleaning and labelling
 
@@ -138,8 +151,9 @@ truth:
   * Collisions reported only by self-completion are outside the modelled population.
   * Reporting regimes are confounded with region: in 2019–2022 every Welsh force, and several
     English regions, were severity-based.
-  * The base rate drifts upward over time, under both regimes: recorded KSI under injury-based
-    reporting rose from 23.0% (2019) to 29.2% (2023).
+  * The base rate drifts upward over time, even for forces whose regime never changed: from
+    21.9% (2019) to 27.3% (2023) for the 22 forces injury-based throughout, and from 21.4% to
+    24.2% for the 16 severity-based throughout (`eda.json` → `rates_by_adoption_group`).
 
 ## Distribution
 

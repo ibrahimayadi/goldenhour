@@ -27,3 +27,6 @@ condition_columns:
   - weather_conditions
 
 figure_dpi: 120
+
+# Months before and after each adoption date in the month-level check of DfT's dates.
+switch_window_months: 12
