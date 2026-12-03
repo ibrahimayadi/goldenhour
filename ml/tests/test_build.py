@@ -418,12 +418,7 @@ SPLITS = Splits(
     inner_train_years=(YEAR,),
     inner_validation_years=(2020,),
 )
-PARAMS = Params(
-    seeds=(0,),
-    splits=SPLITS,
-    evaluation=load_params().evaluation,
-    data=load_params().data,
-)
+PARAMS = load_params().model_copy(update={"seeds": (0,), "splits": SPLITS})
 
 
 @dataclass(frozen=True)

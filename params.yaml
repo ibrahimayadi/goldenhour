@@ -14,10 +14,42 @@ splits:
   inner_train_years: [2019, 2020, 2021]
   inner_validation_years: [2022]
 
+# Everything below is fixed by docs/EVALUATION_PROTOCOL.md before any model code existed; changing
+# a value is a protocol deviation and needs an ADR. A test pins every value the protocol quotes.
+tuning:
+  # Optuna trials on the inner split (train 2019-2021, validate 2022), maximising 2022 PR-AUC.
+  optuna_trials: 100
+  # LightGBM stops when 2022 PR-AUC has not improved for this many rounds. The final model is
+  # refit on 2019-2022 with the best number of rounds found.
+  early_stopping_rounds: 100
+
 evaluation:
   bootstrap_resamples: 2000
   confidence_level: 0.95
   alert_budgets: [0.10, 0.20, 0.30]
+  # The single pre-specified primary comparison: KSI recall at this budget, model vs heuristic.
+  primary_alert_budget: 0.20
+  # Equal-frequency bins of predicted risk for the calibration curve and ECE.
+  calibration_bins: 10
+  # Threshold probabilities, both ends included: from a fifth to twice the population's base rate
+  # (about 25% in 2019-2023, reports/metrics/eda.json).
+  decision_curve: {min_threshold: 0.05, max_threshold: 0.50, step: 0.01}
+  # A subgroup is reported only with at least this many collisions and KSI collisions.
+  subgroup_min_collisions: 500
+  subgroup_min_ksi: 50
+  calibration:
+    # Isotonic vs Platt is chosen by cross-fitted log loss within 2023 (stratified folds, shuffled
+    # with the first seed); the chosen calibrator is then refit on all of 2023.
+    cv_folds: 5
+    # Probabilities are clipped to [epsilon, 1 - epsilon] before any log or logit.
+    probability_epsilon: 1.0e-6
+
+baselines:
+  # Rule heuristic: pedestrian casualty or motorcycle involved, OR speed limit >= this, OR darkness
+  # with no street lighting (spec section 4 example, fixed in the protocol).
+  heuristic_min_speed_limit_mph: 60
+  # Logistic regression baseline: L2 penalty with this inverse regularisation strength, untuned.
+  logistic_regression_c: 1.0
 
 data:
   # Reconciliation with DfT's published RAS0101 totals (data contracts, issue #5). Collision, fatal
