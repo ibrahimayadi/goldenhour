@@ -9,7 +9,6 @@ stages:
     cmd: python -m goldenhour.data.download
     deps:
       - ml/src/goldenhour/data/download.py
-      - ml/src/goldenhour/params.py
       - ml/configs/data_sources.yaml
     params:
       - splits.train_years
@@ -33,7 +32,7 @@ stages:
   build:
     desc: >-
       Check the raw shards against the data contracts, join them to one row per collision, add
-      the labels and the population flag, and reconcile the counts with RAS0101.
+      the labels and the population flags (ADR-0008), and reconcile the counts with RAS0101.
     cmd: python -m goldenhour.data.build
     deps:
       - data/raw
@@ -43,13 +42,19 @@ stages:
       - ml/src/goldenhour/data/contracts.py
       - ml/src/goldenhour/data/codebook.py
       - ml/src/goldenhour/data/reference.py
+      - ml/src/goldenhour/data/download.py
+      - ml/src/goldenhour/params.py
       - ml/configs/raw_columns.yaml
       - ml/configs/contracts.yaml
       - ml/configs/codebook.yaml
       - ml/configs/involvement.yaml
-      - ml/configs/features_allowlist.yaml
+      - ml/configs/reference_counts.yaml
     params:
       - data
+      - splits.train_years
+      - splits.validation_years
+      - splits.test_years
+      - splits.drift_years
     outs:
       - data/processed/collisions.parquet
     metrics:

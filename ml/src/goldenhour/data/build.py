@@ -2,19 +2,23 @@
 
 For each unsealed year in the manifest:
 
-1. re-check every raw file against the manifest hashes;
-2. validate the three raw tables against their contracts (:mod:`goldenhour.data.contracts`) and
-   check referential integrity;
+1. re-check every raw file against the manifest hashes, and the manifest's years against the
+   split definition (the sealed test year must not be there);
+2. validate the three raw tables against their contracts (:mod:`goldenhour.data.contracts`),
+   including referential integrity and the cross-table invariants;
 3. aggregate vehicles and casualties to collision level (``any row`` flags and row counts, from
    ``ml/configs/involvement.yaml``) and join them one-to-one, so no collision is duplicated or lost;
 4. derive the labels: ``ksi`` (fatal or serious, as recorded), ``fatal``, and ``ksi_adjusted``
    (DfT's probability that the collision would be KSI under injury-based reporting; 1 for fatal
    collisions, which DfT does not adjust);
-5. reconcile counts with DfT's published totals (RAS0101).
+5. flag the modelling population (ADR-0008): not a self-completion report, and no code that the
+   data guide labels as self-reported in any table; check that no such code is left in it;
+6. validate the processed rows and reconcile the counts with DfT's published totals (RAS0101).
 
 Outputs ``data/processed/collisions.parquet`` and the data-quality report
-``reports/data_quality/contracts.json``. The report is always written, and the stage fails after
-writing it if any contract failed. Run with ``python -m goldenhour.data.build``.
+``reports/data_quality/contracts.json``. The report is always written. If any contract failed, the
+stage fails after writing it, and no processed table is left behind. Run with
+``python -m goldenhour.data.build``.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -40,10 +45,10 @@ from goldenhour.data.download import (
     DEFAULT_MANIFEST_PATH,
     DEFAULT_RAW_DIR,
     read_manifest,
+    unsealed_years,
     verify_raw,
 )
-from goldenhour.features.allowlist import load_allowlist
-from goldenhour.params import DEFAULT_PARAMS_PATH, load_params
+from goldenhour.params import DEFAULT_PARAMS_PATH, Params, load_params
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +64,9 @@ SELF_COMPLETION = "3"
 """Attendance code of a self-completion report: not in the modelling population (ADR-0008)."""
 SELF_REPORT_LABEL = re.compile(r"self rep", re.IGNORECASE)
 """Guide labels "... (self rep only)" and "... (self reported)" mark codes used by self-reports."""
+COUNT_TOTALS = ("collisions", "fatal", "fsc_unadjusted")
+"""RAS0101 totals that are counts of collisions, so they must match exactly."""
+ADJUSTED_TOTAL = "fsc_adjusted"
 
 CodeGroups = Mapping[str, Mapping[str, Sequence[int]]]
 """source column -> aggregate name -> codes."""
@@ -71,6 +79,10 @@ class InvolvementConfig(BaseModel):
 
     vehicle: dict[str, dict[str, list[int]]]
     casualty: dict[str, dict[str, list[int]]]
+
+    def flag_names(self) -> list[str]:
+        """Names of every aggregate flag, vehicle flags first."""
+        return [*_flag_names(self.vehicle), *_flag_names(self.casualty)]
 
 
 def load_involvement(path: Path = DEFAULT_INVOLVEMENT_PATH) -> InvolvementConfig:
@@ -122,10 +134,6 @@ def collision_level(
         ValueError: If the join would duplicate or drop a collision.
     """
     by_vehicle = aggregate(vehicles, involvement.vehicle, rows_name="vehicle_rows")
-    manoeuvres = vehicles.groupby("collision_index")["vehicle_manoeuvre"].agg(
-        lambda codes: "|".join(sorted(set(codes), key=_code_order))
-    )
-    by_vehicle["vehicle_manoeuvre_codes"] = manoeuvres.reindex(by_vehicle.index)
     by_casualty = aggregate(casualties, involvement.casualty, rows_name="casualty_rows")
     joined = collisions.merge(
         by_vehicle, left_on="collision_index", right_index=True, how="left", validate="one_to_one"
@@ -134,18 +142,11 @@ def collision_level(
     )
     if len(joined) != len(collisions) or not joined.index.equals(collisions.index):
         raise ValueError("joining vehicles and casualties changed the collision rows")
-    for name in [*_flag_names(involvement.vehicle), *_flag_names(involvement.casualty)]:
+    for name in involvement.flag_names():
         joined[name] = joined[name].astype("boolean").fillna(False).astype(bool)
     for name in ("vehicle_rows", "casualty_rows"):
         joined[name] = joined[name].fillna(0).astype("int64")
     return _with_labels(joined)
-
-
-def _code_order(code: str) -> tuple[int, str]:
-    try:
-        return (int(code), code)
-    except ValueError:
-        return (0, code)
 
 
 def _flag_names(groups: CodeGroups) -> list[str]:
@@ -157,109 +158,202 @@ def _with_labels(frame: pd.DataFrame) -> pd.DataFrame:
     out = frame.copy()
     out["fatal"] = severity == SEVERITY_FATAL
     out["ksi"] = severity.isin([SEVERITY_FATAL, SEVERITY_SERIOUS])
-    adjusted = pd.to_numeric(frame["collision_adjusted_severity_serious"].replace("", None))
-    out["ksi_adjusted"] = adjusted.astype("Float64").mask(out["fatal"], 1.0)
+    # DfT leaves fatal collisions unadjusted and records their adjusted values as 0; a fatal
+    # collision is certainly KSI, so its adjusted label is 1 (this reproduces RAS0101 exactly).
+    adjusted = pd.to_numeric(frame["collision_adjusted_severity_serious"], errors="coerce")
+    out["ksi_adjusted"] = adjusted.astype("float64").mask(out["fatal"], 1.0)
     out["injury_based"] = frame["collision_injury_based"] == INJURY_BASED
     out["self_completion_report"] = frame[ATTENDANCE_COLUMN] == SELF_COMPLETION
     out["collision_year"] = frame["collision_year"].astype("int64")
     return out
 
 
-def processed_schema(years: Sequence[int]) -> pa.DataFrameSchema:
-    """Contract of the processed collision table."""
-    return pa.DataFrameSchema(
-        {
-            "collision_index": pa.Column(str, unique=True),
-            "collision_year": pa.Column("int64", pa.Check.isin(list(years))),
-            "ksi": pa.Column(bool),
-            "fatal": pa.Column(bool),
-            "ksi_adjusted": pa.Column("Float64", pa.Check.in_range(0.0, 1.0), nullable=True),
-            "vehicle_rows": pa.Column("int64", pa.Check.ge(1)),
-            "casualty_rows": pa.Column("int64", pa.Check.ge(1)),
-        },
-        checks=[
-            pa.Check(lambda f: ~f["fatal"] | f["ksi"], name="fatal_implies_ksi"),
-            pa.Check(
-                lambda f: ~f["fatal"] | (f["ksi_adjusted"] == 1.0).fillna(False),
-                name="fatal_is_certainly_ksi",
-            ),
-        ],
-        strict=False,
-        name="processed_collisions",
-    )
-
-
-def reconcile(
-    frame: pd.DataFrame, published: Mapping[str, float], *, year: int, tolerance: float
-) -> tuple[dict[str, float], list[Failure]]:
-    """Compare one year's counts with DfT's published totals.
+def self_report_codes(
+    codebook: Codebook, columns: Mapping[str, Sequence[str]]
+) -> dict[str, frozenset[str]]:
+    """Codes the data guide labels as self-reported, per raw source ``table.column``.
 
     Args:
-        frame: Processed collisions of one year.
-        published: RAS0101 totals for that year.
-        year: The year.
-        tolerance: Allowed relative difference.
+        codebook: Codes and labels from the data guide.
+        columns: The verified raw headers.
 
     Returns:
-        The observed totals and any failures.
+        ``{source: codes}`` for every categorical column that has such codes.
     """
-    observed = {
-        "collisions": float(len(frame)),
-        "fatal": float(frame["fatal"].sum()),
-        "fsc_unadjusted": float(frame["ksi"].sum()),
-        "fsc_adjusted": float(frame["ksi_adjusted"].sum()),
-    }
-    failures = []
-    for name, value in observed.items():
-        expected = published[name]
-        if abs(value - expected) > tolerance * expected:
-            failures.append(
-                Failure(
-                    table="collision",
-                    year=year,
-                    column=name,
-                    check=f"matches_ras0101_within_{tolerance:g}",
-                    count=1,
-                    examples=(f"observed {value:g}, published {expected:g}",),
-                )
+    found: dict[str, frozenset[str]] = {}
+    for table, names in columns.items():
+        for name in names:
+            spec = codebook.field(table, name)
+            if spec.kind != "categorical":
+                continue
+            codes = frozenset(
+                c for c, label in spec.codes.items() if SELF_REPORT_LABEL.search(label)
             )
-    return observed, failures
+            if codes:
+                found[f"{table}.{name}"] = codes
+    return found
+
+
+def collisions_with_codes(
+    frames: Mapping[str, pd.DataFrame], codes: Mapping[str, frozenset[str]]
+) -> dict[str, set[str]]:
+    """For each source ``table.column``, the collisions with at least one row holding a code."""
+    found: dict[str, set[str]] = {}
+    for source, listed in codes.items():
+        table, column = source.split(".", 1)
+        frame = frames[table]
+        found[source] = set(frame.loc[frame[column].isin(listed), "collision_index"])
+    return found
+
+
+def add_population(processed: pd.DataFrame, flagged: Mapping[str, set[str]]) -> pd.DataFrame:
+    """Add ``self_report_coded`` and ``in_population`` (ADR-0008).
+
+    Args:
+        processed: Collision-level rows with ``self_completion_report``.
+        flagged: Collisions carrying a self-report code, per source column.
+
+    Returns:
+        A copy with both flags. The population is every collision that is not a self-completion
+        report and carries no self-report code in any table.
+    """
+    out = processed.copy()
+    coded = set().union(*flagged.values())
+    out["self_report_coded"] = out["collision_index"].isin(coded)
+    out["in_population"] = ~out["self_completion_report"] & ~out["self_report_coded"]
+    return out
 
 
 def self_report_codes_in_population(
     frames: Mapping[str, pd.DataFrame],
     population: pd.Series,
-    codebook: Codebook,
-    sources: Sequence[str],
-) -> dict[str, int]:
-    """Count self-report codes left in the population, per feature source column.
+    codes: Mapping[str, frozenset[str]],
+    *,
+    year: int,
+) -> list[Failure]:
+    """Check, row by row, that no self-report code is left in the population.
 
-    The guide labels some codes "(self rep only)" or "(self reported)". Such a code in a collision
-    of the population would carry the police-attendance information that ADR-0008 removes, so the
-    counts are reported per year and the M2 feature builder masks these codes to missing.
+    This is the guard ADR-0008 and the allowlist rely on: such a code would carry the
+    police-attendance information that the population definition removes.
 
     Args:
         frames: Raw tables of one year.
         population: ``collision_index`` values of the collisions in the population.
-        codebook: Codes and labels from the data guide.
-        sources: Raw columns (``table.column``) that feed a feature.
+        codes: Self-report codes per source column.
+        year: Year, for the report.
 
     Returns:
-        ``{source: rows of population collisions with a self-report code}`` for every categorical
-        source that has such codes.
+        One failure per source column whose codes occur in population rows.
     """
     members = set(population)
-    counts: dict[str, int] = {}
-    for source in sorted(set(sources)):
+    failures = []
+    for source, listed in sorted(codes.items()):
         table, column = source.split(".", 1)
-        spec = codebook.field(table, column)
-        codes = {code for code, label in spec.codes.items() if SELF_REPORT_LABEL.search(label)}
-        if not codes:
-            continue
         frame = frames[table]
-        in_population = frame["collision_index"].isin(members)
-        counts[source] = int((in_population & frame[column].isin(codes)).sum())
-    return counts
+        hits = frame.loc[frame["collision_index"].isin(members) & frame[column].isin(listed)]
+        if len(hits):
+            failures.append(
+                Failure(
+                    table=table,
+                    year=year,
+                    column=column,
+                    check="no_self_report_code_in_population",
+                    count=len(hits),
+                    examples=tuple(sorted(set(hits[column])))[: contracts.MAX_EXAMPLES],
+                )
+            )
+    return failures
+
+
+def processed_schema(
+    year: int, *, raw_columns: Sequence[str], involvement: InvolvementConfig
+) -> pa.DataFrameSchema:
+    """Contract of the processed collision table of one year.
+
+    Every raw collision column is carried through as text; every derived column has its type and
+    range, and the label and population rules hold row by row.
+    """
+    derived = {
+        "collision_year": pa.Column("int64", pa.Check.isin([year])),
+        "ksi": pa.Column(bool),
+        "fatal": pa.Column(bool),
+        "ksi_adjusted": pa.Column("float64", pa.Check.in_range(0.0, 1.0), nullable=False),
+        "injury_based": pa.Column(bool),
+        "self_completion_report": pa.Column(bool),
+        "self_report_coded": pa.Column(bool),
+        "in_population": pa.Column(bool),
+        "vehicle_rows": pa.Column("int64", pa.Check.ge(1)),
+        "casualty_rows": pa.Column("int64", pa.Check.ge(1)),
+        **{name: pa.Column(bool) for name in involvement.flag_names()},
+    }
+    raw = {name: pa.Column(str) for name in raw_columns if name not in derived}
+    return pa.DataFrameSchema(
+        {**raw, **derived},
+        checks=[
+            pa.Check(lambda f: ~f["fatal"] | f["ksi"], name="fatal_implies_ksi"),
+            pa.Check(lambda f: ~f["fatal"] | (f["ksi_adjusted"] == 1.0), name="fatal_is_ksi"),
+            pa.Check(
+                lambda f: (
+                    f["in_population"] == (~f["self_completion_report"] & ~f["self_report_coded"])
+                ),
+                name="population_rule",
+            ),
+        ],
+        strict=True,
+        unique=["collision_index"],
+        name=f"processed_{year}",
+    )
+
+
+def reconcile(
+    frame: pd.DataFrame, published: Mapping[str, float], *, year: int, adjusted_tolerance: float
+) -> tuple[dict[str, float], list[Failure]]:
+    """Compare one year's totals with DfT's published RAS0101 totals.
+
+    Counts (collisions, fatal, KSI as recorded) must match exactly. The adjusted KSI total is a
+    sum of probabilities, so it may differ by at most ``adjusted_tolerance`` (absolute).
+
+    Args:
+        frame: Processed collisions of one year.
+        published: RAS0101 totals for that year.
+        year: The year.
+        adjusted_tolerance: Allowed absolute difference of the adjusted total.
+
+    Returns:
+        The observed totals and any failures. A missing adjusted label is a failure, never
+        skipped in the sum.
+    """
+    failures = []
+    missing = int(frame["ksi_adjusted"].isna().sum())
+    if missing:
+        failures.append(
+            Failure("collision", year, "ksi_adjusted", "not_missing", missing, ("<missing>",))
+        )
+    observed = {
+        "collisions": float(len(frame)),
+        "fatal": float(frame["fatal"].sum()),
+        "fsc_unadjusted": float(frame["ksi"].sum()),
+        ADJUSTED_TOTAL: float(frame["ksi_adjusted"].sum(skipna=False)),
+    }
+    for name in COUNT_TOTALS:
+        if observed[name] != published[name]:
+            failures.append(_mismatch(year, name, "equals_ras0101", observed, published))
+    difference = abs(observed[ADJUSTED_TOTAL] - published[ADJUSTED_TOTAL])
+    if not difference <= adjusted_tolerance:  # also catches NaN
+        check = f"matches_ras0101_within_{adjusted_tolerance:g}"
+        failures.append(_mismatch(year, ADJUSTED_TOTAL, check, observed, published))
+    return observed, failures
+
+
+def _mismatch(
+    year: int,
+    name: str,
+    check: str,
+    observed: Mapping[str, float],
+    published: Mapping[str, float],
+) -> Failure:
+    example = f"observed {observed[name]:.6f}, published {published[name]:.6f}"
+    return Failure("collision", year, name, check, 1, (example,))
 
 
 def build_year(
@@ -270,13 +364,12 @@ def build_year(
     codebook: Codebook,
     config: ContractsConfig,
     involvement: InvolvementConfig,
-    sources: Sequence[str],
 ) -> tuple[pd.DataFrame | None, dict[str, Any], list[Failure]]:
-    """Validate, join and label one year.
+    """Validate, join, label and flag the population of one year.
 
     Returns:
-        The processed rows (``None`` if a raw contract failed), per-table row counts and
-        count-consistency figures, and the failures.
+        The processed rows (``None`` if a contract failed), the year's figures for the report,
+        and the failures.
     """
     frames = {t: contracts.read_shard(raw_dir / t / f"{year}.csv") for t in contracts.TABLES}
     failures: list[Failure] = []
@@ -288,32 +381,48 @@ def build_year(
     failures += contracts.referential_failures(
         frames["collision"], frames["vehicle"], frames["casualty"], year=year
     )
-    stats: dict[str, Any] = {"rows": {t: len(f) for t, f in frames.items()}}
+    stats: dict[str, Any] = {
+        "rows": {t: len(f) for t, f in frames.items()},
+        "accepted_exceptions": {
+            source: counts
+            for table, frame in frames.items()
+            for source, counts in contracts.accepted_exceptions(
+                frame, table, codebook=codebook, config=config
+            ).items()
+        },
+    }
     if failures:
         return None, stats, failures
+    # Only after referential integrity holds: the invariants join the tables.
+    failures += contracts.cross_table_failures(
+        frames["collision"], frames["vehicle"], frames["casualty"], config=config, year=year
+    )
     processed = collision_level(
         frames["collision"], frames["vehicle"], frames["casualty"], involvement
     )
-    stats["declared_count_mismatches"] = {
-        "number_of_vehicles": int(
-            (processed["number_of_vehicles"].astype("int64") != processed["vehicle_rows"]).sum()
-        ),
-        "number_of_casualties": int(
-            (processed["number_of_casualties"].astype("int64") != processed["casualty_rows"]).sum()
-        ),
-    }
-    population = processed.loc[~processed["self_completion_report"], "collision_index"]
+    codes = self_report_codes(codebook, columns)
+    flagged = collisions_with_codes(frames, codes)
+    processed = add_population(processed, flagged)
+    reported_to_police = set(processed.loc[~processed["self_completion_report"], "collision_index"])
     stats["population"] = {
-        "collisions": len(population),
+        "collisions": int(processed["in_population"].sum()),
         "self_completion_reports_excluded": int(processed["self_completion_report"].sum()),
+        "self_report_coded_excluded": int(
+            (~processed["self_completion_report"] & processed["self_report_coded"]).sum()
+        ),
     }
-    # Measured, not enforced: a few population records carry codes the guide labels as
-    # self-reported (2026-12-03 build: 4-25 a year in 2019-2022, about 3,000 in 2023, 356 in 2025).
-    # The M2 feature builder masks them to missing before any model sees them (ADR-0008, #49).
-    stats["self_report_codes_in_population"] = self_report_codes_in_population(
-        frames, population, codebook, sources
-    )
-    return processed, stats, failures
+    # Distinct collisions, not self-completion reports, excluded because of each source column
+    # (a collision with codes in several columns counts once per column).
+    stats["self_report_coded_by_source"] = {
+        source: len(hits & reported_to_police)
+        for source, hits in sorted(flagged.items())
+        if hits & reported_to_police
+    }
+    population = processed.loc[processed["in_population"], "collision_index"]
+    failures += self_report_codes_in_population(frames, population, codes, year=year)
+    schema = processed_schema(year, raw_columns=columns["collision"], involvement=involvement)
+    failures += contracts.validate(processed, schema, table="processed", year=year)
+    return (None if failures else processed), stats, failures
 
 
 def run(
@@ -323,21 +432,41 @@ def run(
     reference_path: Path,
     output_path: Path,
     report_path: Path,
+    params: Params | None = None,
 ) -> ContractReport:
-    """Build the processed table and the data-quality report for every unsealed year."""
+    """Build the processed table and the data-quality report for every unsealed year.
+
+    Args:
+        raw_dir: Downloaded raw shards and data guide.
+        manifest_path: The download manifest.
+        reference_path: DfT's RAS0101 table.
+        output_path: Where the processed Parquet table goes.
+        report_path: Where the data-quality report goes.
+        params: Pipeline parameters (``params.yaml`` when omitted).
+
+    Raises:
+        ContractError: If the raw files or the manifest's years are not the expected ones
+            (before anything is read), or, after the report is written, if any contract failed.
+    """
+    output_path.unlink(missing_ok=True)  # a failed build never leaves a stale table behind
     manifest = read_manifest(manifest_path)
     problems = verify_raw(manifest, raw_dir)
     if problems:
         raise contracts.ContractError(
             "raw data does not match the manifest: " + "; ".join(problems)
         )
-    params = load_params()
-    years = manifest.kept_years
+    params = params or load_params()
+    years = tuple(manifest.kept_years)
+    expected = unsealed_years(params.splits)
+    if years != expected:
+        raise contracts.ContractError(
+            f"manifest years {list(years)} differ from the unsealed years {list(expected)} "
+            "of params.yaml; rerun the download stage"
+        )
     codebook = read_codebook(raw_dir / DATA_GUIDE_FILENAME)
     columns = contracts.load_raw_columns()
     config = contracts.load_contracts()
     involvement = load_involvement()
-    sources = sorted(load_allowlist().sources())
     published = reference.read_reference(reference_path, reference.load_config(), years)
 
     report = ContractReport()
@@ -351,13 +480,15 @@ def run(
             codebook=codebook,
             config=config,
             involvement=involvement,
-            sources=sources,
         )
         for failure in failures:
             report.add(failure)
         if processed is not None:
             observed, mismatches = reconcile(
-                processed, published[year], year=year, tolerance=params.data.reference_tolerance
+                processed,
+                published[year],
+                year=year,
+                adjusted_tolerance=params.data.adjusted_total_tolerance,
             )
             for failure in mismatches:
                 report.add(failure)
@@ -368,14 +499,18 @@ def run(
         logger.info("%d: %s", year, stats)
 
     if report.ok:
-        table = pd.concat(processed_years, ignore_index=True)
-        processed_schema(years).validate(table, lazy=True)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        table.to_parquet(output_path, index=False)
-        logger.info("Wrote %d collisions to %s", len(table), output_path)
+        _write_parquet(pd.concat(processed_years, ignore_index=True), output_path)
     _write_report(report_path, manifest_path, per_year, report)
     report.raise_if_failed()
     return report
+
+
+def _write_parquet(table: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    table.to_parquet(partial, index=False)
+    os.replace(partial, path)
+    logger.info("Wrote %d collisions to %s", len(table), path)
 
 
 def _write_report(

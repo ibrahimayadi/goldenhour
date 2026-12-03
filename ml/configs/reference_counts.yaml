@@ -1,7 +1,8 @@
 # DfT's published totals, an independent check on the downloaded data (issue #5).
 # Table RAS0101 "Reported road collisions, by severity, Great Britain", first published 30 July 2026
-# (the same final release as the data). The `reference` stage downloads it, checks the pinned
-# SHA-256, and reads the rows of the unsealed years by code; the sealed test year is never read.
+# (the same final release as the data). The `reference` stage downloads it and checks the pinned
+# SHA-256. DfT publishes one table for all years, so the file also holds the sealed test year's
+# national totals: the build parses the sheet, keeps the unsealed years' rows and drops the rest.
 url: https://assets.publishing.service.gov.uk/media/6a6398df9a419980593b2bdf/ras0101.ods
 sha256: 42bd995c22367a9ef45e4679d85f6dcd4bf91330e9498ed336cade69e4085f2a
 verified_on: 2026-12-02

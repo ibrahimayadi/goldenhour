@@ -42,6 +42,7 @@ CONFLICTS: Mapping[tuple[str, str], Mapping[int, str]] = {
 LABELS: Mapping[tuple[str, str, int], str] = {
     ("casualty", "casualty_type", 23): "Electric motorcycle rider or passenger",
     ("collision", "light_conditions", 9): "unknown (self reported)",
+    ("vehicle", "vehicle_manoeuvre", 99): "unknown (self reported)",
 }
 # Codes the repository config expects to be unlabelled.
 UNLABELLED: Mapping[tuple[str, str], Sequence[int]] = {
@@ -121,10 +122,9 @@ def collision_row(
         local_authority_highway="E09000007",
         local_authority_highway_current="E09000007",
         collision_injury_based="1",
-        collision_adjusted_severity_serious=""
-        if severity == 1
-        else ("1" if severity == 2 else "0"),
-        collision_adjusted_severity_slight="" if severity == 1 else ("0" if severity == 2 else "1"),
+        # As in DfT's data: fatal collisions are not adjusted and carry 0 and 0.
+        collision_adjusted_severity_serious="1" if severity == 2 else "0",
+        collision_adjusted_severity_slight="1" if severity == 3 else "0",
     )
     return row
 
@@ -155,8 +155,9 @@ def casualty_row(
     vehicle: int = 1,
     casualty_class: int = 1,
     age_band: int = 6,
+    severity: int | None = None,
 ) -> dict[str, str]:
-    """A valid casualty row of ``collision``."""
+    """A valid casualty row of ``collision``, with the collision's severity unless given."""
     row = dict.fromkeys(COLUMNS["casualty"], "0")
     row.update(
         collision_index=collision["collision_index"],
@@ -167,6 +168,7 @@ def casualty_row(
         casualty_class=str(casualty_class),
         age_of_casualty="30",
         age_band_of_casualty=str(age_band),
+        casualty_severity=collision["collision_severity"] if severity is None else str(severity),
         casualty_adjusted_severity_serious="0",
         casualty_adjusted_severity_slight="1",
     )

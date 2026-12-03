@@ -1,8 +1,10 @@
 """DfT's published collision totals (table RAS0101), an independent check on the raw data.
 
 The table is downloaded once, its SHA-256 is checked against the pinned value in
-``ml/configs/reference_counts.yaml``, and only the rows of the unsealed years are read. Rows of
-any other year, including the sealed test year, are dropped as soon as the year column is parsed.
+``ml/configs/reference_counts.yaml``, and only the rows of the unsealed years are kept. DfT
+publishes one table for all years, so the downloaded file also holds the sealed test year's
+national totals; the whole sheet is parsed and every other year's row is dropped as soon as the
+year column is read. Those totals are never used.
 
 Run with ``python -m goldenhour.data.reference`` (the DVC ``reference`` stage).
 """
@@ -92,7 +94,8 @@ def read_reference(
         ``{year: {name: value}}`` with the names from ``config.columns`` (except ``year``).
 
     Raises:
-        ReferenceError: If the header row or a configured column is missing, or a year is absent.
+        ReferenceError: If the header row or a configured column is missing, or a year is absent
+            or listed twice.
     """
     raw = pd.read_excel(path, sheet_name=config.sheet, header=None, engine="odf")
     first = raw.iloc[:, 0].astype("string").str.strip()
@@ -108,10 +111,13 @@ def read_reference(
     wanted = sorted(set(years))
     year = pd.to_numeric(body[YEAR_HEADER], errors="coerce")
     body = body.loc[year.isin(wanted), list(config.columns)].rename(columns=config.columns)
-    found = {int(value) for value in body["year"]}
-    if found != set(wanted):
+    found = [int(value) for value in body["year"]]
+    duplicated = sorted({value for value in found if found.count(value) > 1})
+    if duplicated:
+        raise ReferenceError(f"years listed more than once in the reference table: {duplicated}")
+    if set(found) != set(wanted):
         raise ReferenceError(
-            f"years missing from the reference table: {sorted(set(wanted) - found)}"
+            f"years missing from the reference table: {sorted(set(wanted) - set(found))}"
         )
     return {
         int(row["year"]): {name: float(row[name]) for name in body.columns if name != "year"}

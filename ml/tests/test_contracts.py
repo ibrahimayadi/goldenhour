@@ -69,7 +69,10 @@ def test_valid_tables_pass(codebook: Codebook, config: ContractsConfig) -> None:
         ("latitude", "40.1", "float_in_range"),
         ("collision_adjusted_severity_serious", "1.2", "float_in_range"),
         ("time", "25:00", "hh_mm"),
+        ("time", "", "hh_mm"),
         ("date", "01/02/2018", "dd_mm_yyyy_of_year"),
+        ("date", "31/02/2019", "real_calendar_date"),
+        ("date", "00/13/2019", "real_calendar_date"),
         ("collision_year", "2018", "year_of_shard"),
     ],
 )
@@ -81,6 +84,17 @@ def test_each_column_contract_is_enforced(
     failures = _check("collision", frame, codebook, config)
     assert any(f.column == column and f.check == check for f in failures), failures
     assert all(f.year == YEAR and f.table == "collision" for f in failures)
+
+
+@pytest.mark.parametrize("value", ["31/02/2019", "00/13/2019"])
+def test_an_impossible_date_also_fails_the_day_of_week_check(
+    codebook: Codebook, config: ContractsConfig, value: str
+) -> None:
+    """An unparseable date must not pass the day-of-week check as missing (pandera skips NA)."""
+    frame = _valid_tables()["collision"]
+    frame.loc[0, "date"] = value
+    checks = {f.check for f in _check("collision", frame, codebook, config)}
+    assert "day_of_week_matches_date" in checks
 
 
 def test_frame_level_contracts(codebook: Codebook, config: ContractsConfig) -> None:
@@ -164,18 +178,90 @@ def test_integer_range_needs_one_form() -> None:
     ("value", "ok"),
     [
         ("E06000065", True),
+        ("E09000007", True),
+        ("E10000023", True),
+        ("S12000033", True),
         ("W06000001", True),
         ("-1", True),
         ("0", False),
         ("E0600006", False),
+        ("E01000959", False),  # an LSOA, not an authority
+        ("N09000003", False),  # Northern Ireland is outside STATS19
         ("EHEATHROW", False),
     ],
 )
-def test_ons_code_columns_are_checked_by_format(
+def test_highway_authority_codes_are_checked_by_pattern(
     codebook: Codebook, config: ContractsConfig, value: str, ok: bool
 ) -> None:
-    """New authorities (2023 reorganisations) are missing from the guide's snapshot of ONS codes."""
+    """The guide gives no code list for local_authority_highway_current; the pattern is narrow."""
     frame = _valid_tables()["collision"]
-    frame.loc[0, "local_authority_highway"] = value
+    frame.loc[0, "local_authority_highway_current"] = value
     failures = _check("collision", frame, codebook, config)
-    assert (not any(f.column == "local_authority_highway" for f in failures)) == ok
+    assert (not any(f.column == "local_authority_highway_current" for f in failures)) == ok
+
+
+def test_repository_config_lists_each_unlisted_ons_code_with_a_reason(
+    config: ContractsConfig,
+) -> None:
+    accepted = config.accepted_unlisted_codes["collision"]
+    assert set(accepted["local_authority_ons_district"]) == {"E07000246", "E08000038", "E08000039"}
+    assert set(accepted["local_authority_highway"]) == {
+        "E06000063",
+        "E06000064",
+        "E06000065",
+        "E06000066",
+        "E08000038",
+        "E08000039",
+    }
+    assert all(reason.strip() for codes in accepted.values() for reason in codes.values())
+    assert set(config.code_patterns["collision"]) == {"local_authority_highway_current"}
+
+
+def test_accepted_exceptions_are_counted(codebook: Codebook, config: ContractsConfig) -> None:
+    frame = _valid_tables()["collision"]
+    frame.loc[0, "collision_severity"] = "8"
+    accepting = config.model_copy(
+        update={"accepted_unlisted_codes": {"collision": {"collision_severity": {"8": "reviewed"}}}}
+    )
+    counts = contracts.accepted_exceptions(frame, "collision", codebook=codebook, config=accepting)
+    assert counts["collision.collision_severity"] == {"8": 1}
+    # The fixture guide lists no highway codes, so every value passes by pattern only.
+    assert counts["collision.local_authority_highway_current"] == {"rows": 2, "distinct": 1}
+
+
+# --- cross-table invariants ----------------------------------------------------------------------
+
+
+def _cross(tables: dict[str, pd.DataFrame], config: ContractsConfig) -> set[tuple[str, str]]:
+    failures = contracts.cross_table_failures(
+        tables["collision"], tables["vehicle"], tables["casualty"], config=config, year=YEAR
+    )
+    return {(f.column, f.check) for f in failures}
+
+
+def test_cross_table_invariants_hold_on_valid_tables(config: ContractsConfig) -> None:
+    assert _cross(_valid_tables(), config) == set()
+
+
+def test_declared_counts_must_equal_the_joined_rows(config: ContractsConfig) -> None:
+    tables = _valid_tables()
+    tables["collision"].loc[0, "number_of_vehicles"] = "3"
+    tables["collision"].loc[1, "number_of_casualties"] = "2"
+    assert _cross(tables, config) == {
+        ("number_of_vehicles", "equals_vehicle_rows"),
+        ("number_of_casualties", "equals_casualty_rows"),
+    }
+
+
+def test_collision_severity_is_the_worst_casualty_severity(config: ContractsConfig) -> None:
+    tables = _valid_tables()
+    tables["casualty"].loc[1, "casualty_severity"] = "2"  # the collision is fatal
+    assert _cross(tables, config) == {("collision_severity", "is_worst_casualty_severity")}
+
+
+def test_a_ppt_rider_casualty_must_belong_to_a_ppt_vehicle(config: ContractsConfig) -> None:
+    tables = _valid_tables()
+    tables["casualty"].loc[0, "casualty_type"] = "33"
+    assert _cross(tables, config) == {("casualty_type", "linked_vehicle_type")}
+    tables["vehicle"].loc[0, "vehicle_type"] = "33"
+    assert _cross(tables, config) == set()

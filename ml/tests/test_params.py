@@ -25,7 +25,7 @@ VALID_EVALUATION: dict[str, Any] = {
     "confidence_level": 0.9,
     "alert_budgets": [0.5],
 }
-VALID_DATA: dict[str, Any] = {"reference_tolerance": 0.001}
+VALID_DATA: dict[str, Any] = {"adjusted_total_tolerance": 0.01}
 
 
 def _splits(**overrides: list[int]) -> dict[str, list[int]]:
@@ -128,9 +128,9 @@ def test_any_shared_year_between_main_splits_is_rejected(
         Splits.model_validate(corrupted)
 
 
-@pytest.mark.parametrize("tolerance", [-0.1, 0.1, 1])
-def test_reference_tolerance_must_be_a_small_fraction(tolerance: float) -> None:
-    data = {"reference_tolerance": tolerance}
+@pytest.mark.parametrize("tolerance", [-0.1, 1.0, 2.5])
+def test_adjusted_total_tolerance_is_below_one_collision(tolerance: float) -> None:
+    data = {"adjusted_total_tolerance": tolerance}
     with pytest.raises(ValidationError):
         Params.model_validate(
             {"seeds": [0], "splits": VALID_SPLITS, "evaluation": VALID_EVALUATION, "data": data}

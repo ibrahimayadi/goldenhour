@@ -20,7 +20,8 @@ evaluation:
   alert_budgets: [0.10, 0.20, 0.30]
 
 data:
-  # Relative tolerance when reconciling row and label counts with DfT's published RAS0101 totals
-  # (data contracts, issue #5). Both come from the same final release, so they should agree almost
-  # exactly; the tolerance absorbs rounding of the adjusted totals.
-  reference_tolerance: 0.001
+  # Reconciliation with DfT's published RAS0101 totals (data contracts, issue #5). Collision, fatal
+  # and KSI counts must match exactly. The severity-adjusted KSI total is a sum of probabilities,
+  # published to 5 decimals, so it may differ by at most this absolute amount (floating-point
+  # summation and the published rounding; the 2026-12-03 build matched to about 1e-11).
+  adjusted_total_tolerance: 0.01
