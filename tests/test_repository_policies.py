@@ -7,7 +7,7 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
-* The first release is v0.1.0 (spec §9: v0.x releases for M1-M6, v1.0.0 only at M7).
+* Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 """
 
 from __future__ import annotations
@@ -198,12 +198,32 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
 
 
-def test_releases_stay_below_1_0_until_the_last_milestone() -> None:
-    """Without `initial-version`, release-please makes the first release 1.0.0 (issue #56)."""
+def _release_option(config: dict[str, Any], name: str) -> Any:
+    """The value release-please uses for the root package: per-package first, then root."""
+    return config["packages"]["."].get(name, config.get(name))
+
+
+def test_release_versions_follow_the_milestones() -> None:
+    """Spec section 9: v0.1.0 at M1, a minor per milestone to v0.5.0, then v1.0.0-rc.1 at M6.
+
+    Without `initial-version`, release-please makes the first release 1.0.0 (issue #56).
+    """
     config = json.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
     manifest = json.loads(RELEASE_MANIFEST.read_text(encoding="utf-8"))
-    package = config["packages"]["."]
     if manifest["."] == "0.0.0":  # no release yet
-        assert package["initial-version"] == "0.1.0"
-    assert config["bump-minor-pre-major"] is True
-    assert int(manifest["."].split(".")[0]) == 0, "v1.0.0 is reserved for M7 (spec section 9)"
+        assert _release_option(config, "initial-version") == "0.1.0", "first release is v0.1.0"
+    assert _release_option(config, "release-as") is None, "no forced version in the config"
+    assert _release_option(config, "bump-minor-pre-major") is True, "breaking change: 0.x minor"
+    assert _release_option(config, "bump-patch-for-minor-pre-major") is False, "feat: 0.x minor"
+    assert int(manifest["."].split(".")[0]) == 0, (
+        "1.x is for M6 (v1.0.0-rc.1) and M7 (v1.0.0, spec section 9): update this test in the "
+        "M6 release PR"
+    )
+
+
+def test_documentation_commits_appear_in_the_changelog() -> None:
+    """The protocol and the ADRs are `docs:` commits and milestone deliverables."""
+    config = json.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
+    sections = {s["type"]: s for s in _release_option(config, "changelog-sections")}
+    assert not sections["docs"].get("hidden", False)
+    assert not sections["feat"].get("hidden", False)
