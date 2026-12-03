@@ -1,0 +1,41 @@
+# Upstream STATS19 sources (ADR-0005). Every URL below was read from the live gov.uk page on
+# `verified_on`, not guessed. Re-verify them whenever DfT publishes a new release.
+page: https://www.gov.uk/government/statistical-data-sets/road-safety-open-data
+verified_on: 2026-12-02
+release: >-
+  Final data for 1979-2025 (2025 added 2026-07-30; page last updated 2026-11-26, when the
+  2025 age_of_vehicle fix and the 2026 January-June provisional files were published).
+
+# DfT no longer publishes per-year files for 2019 and 2020. The only official files that contain
+# them are these "1979 - latest published year" files, which also contain the sealed 2024 test
+# year. The download stage therefore filters rows on `year_column` while streaming and writes only
+# the unsealed years from params.yaml to disk (goldenhour.data.download).
+#
+# `sha256` pins the reviewed release: SHA-256 of every byte of the upstream file. A download whose
+# hash differs stops unless --allow-new-release is given; after reviewing DfT's revision notes, pin
+# the new hash here in a reviewed commit. The collision hash was identical in two independent
+# complete downloads (2026-12-02); the others come from the download recorded in data/manifest.json.
+tables:
+  collision:
+    url: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-collision-1979-latest-published-year.csv
+    sha256: 7b80a3a8d9df7b54633a4019e73c8512ca052b166ca2afac0fff4d1448565edc
+  vehicle:
+    url: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-vehicle-1979-latest-published-year.csv
+    sha256: 5acdb7e77bb15fc8d823fea5d24acd8cc3c7ad0a41dd38c0844cf5343119146f
+  casualty:
+    url: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-casualty-1979-latest-published-year.csv
+    sha256: c7d390b571131e3e3262c8a1721abff167b2a68b030bbd371494038e8c57db83
+year_column: collision_year
+
+# Codebook for decoding every coded field (issue #4).
+data_guide:
+  url: https://assets.publishing.service.gov.uk/media/6ab2a71d997a4b2950cced58/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx
+  sha256: 51b08606ef3dad1ae5d4c8726241b022fc8e4bbdc910ef0e5cc2fb92b054fc12
+
+http:
+  user_agent: research-data-pipeline/1.0
+  timeout_seconds: 120
+  chunk_bytes: 1048576
+  # A dropped connection restarts that file; each file is streamed whole (the server ignores Range).
+  attempts: 4
+  retry_wait_seconds: 60

@@ -49,7 +49,8 @@ jobs:
               - '.dockerignore'
               - 'pyproject.toml'
               - 'uv.lock'
-              - 'ml/pyproject.toml'
+              - 'ml/**'
+              - 'params.yaml'
               - 'dvc.yaml'
               - '.dvc/**'
               - '.github/workflows/ci.yml'
@@ -127,7 +128,7 @@ jobs:
           retention-days: 14
 
   docker:
-    name: Docker image builds and runs the pipeline
+    name: Docker image builds and validates the pipeline
     needs: changes
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-24.04
@@ -138,8 +139,14 @@ jobs:
           persist-credentials: false
       - name: Build image
         run: docker build --tag goldenhour:ci .
-      - name: Run the default command (dvc repro)
-        run: docker run --rm goldenhour:ci
+      # A full `dvc repro` streams about 4.3 GB from DfT (ADR-0005), too much for every PR, and a
+      # dry run fails on stages whose inputs are produced by earlier stages. `dvc dag` checks that
+      # the image can load dvc.yaml and resolve the whole stage graph without any data, and each
+      # stage's entry point must at least start (--help, no network).
+      - name: Resolve the pipeline graph (dvc dag)
+        run: docker run --rm goldenhour:ci uv run --no-sync dvc dag
+      - name: Stage entry points start
+        run: docker run --rm goldenhour:ci uv run --no-sync python -m goldenhour.data.download --help
 
   # Publishes the coverage badge from this run's own coverage total (ADR-0004). Pushes to main
   # only, and only when the Python job ran and passed: otherwise the last measured badge stays.

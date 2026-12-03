@@ -8,7 +8,7 @@ splits:
   train_years: [2019, 2020, 2021, 2022]
   validation_years: [2023]
   test_years: [2024]
-  # 2025 provisional data: out-of-time drift and robustness check only.
+  # 2025 final data (the spec expected provisional; ADR-0005): out-of-time drift check only.
   drift_years: [2025]
   # Inner time split used only for hyperparameter tuning.
   inner_train_years: [2019, 2020, 2021]
