@@ -25,6 +25,7 @@ VALID_EVALUATION: dict[str, Any] = {
     "confidence_level": 0.9,
     "alert_budgets": [0.5],
 }
+VALID_DATA: dict[str, Any] = {"adjusted_total_tolerance": 0.01}
 
 
 def _splits(**overrides: list[int]) -> dict[str, list[int]]:
@@ -38,7 +39,12 @@ def test_repository_params_file_is_valid() -> None:
 
 
 def test_load_params_from_custom_path(tmp_path: Path) -> None:
-    content = {"seeds": [1], "splits": VALID_SPLITS, "evaluation": VALID_EVALUATION}
+    content = {
+        "seeds": [1],
+        "splits": VALID_SPLITS,
+        "evaluation": VALID_EVALUATION,
+        "data": VALID_DATA,
+    }
     path = tmp_path / "params.yaml"
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
     assert load_params(path).evaluation.bootstrap_resamples == 10
@@ -98,7 +104,9 @@ def test_validated_splits_cannot_be_mutated() -> None:
 def test_invalid_alert_budgets_are_rejected(budget: float) -> None:
     evaluation = {**VALID_EVALUATION, "alert_budgets": [budget]}
     with pytest.raises(ValidationError, match="alert budgets"):
-        Params.model_validate({"seeds": [0], "splits": VALID_SPLITS, "evaluation": evaluation})
+        Params.model_validate(
+            {"seeds": [0], "splits": VALID_SPLITS, "evaluation": evaluation, "data": VALID_DATA}
+        )
 
 
 SPLIT_PAIRS = [(a, b) for i, a in enumerate(MAIN_SPLITS) for b in MAIN_SPLITS[i + 1 :]]
@@ -118,3 +126,12 @@ def test_any_shared_year_between_main_splits_is_rejected(
     corrupted = _splits(**{target: [*VALID_SPLITS[target], year]})
     with pytest.raises(ValidationError, match="share years"):
         Splits.model_validate(corrupted)
+
+
+@pytest.mark.parametrize("tolerance", [-0.1, 1.0, 2.5])
+def test_adjusted_total_tolerance_is_below_one_collision(tolerance: float) -> None:
+    data = {"adjusted_total_tolerance": tolerance}
+    with pytest.raises(ValidationError):
+        Params.model_validate(
+            {"seeds": [0], "splits": VALID_SPLITS, "evaluation": VALID_EVALUATION, "data": data}
+        )

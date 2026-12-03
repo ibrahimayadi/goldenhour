@@ -14,10 +14,10 @@
 # collisions are more severe than expected given their conditions, so its expected-risk model drops
 # the `location` group; otherwise the model would absorb the very place effects RQ4 looks for.
 #
-# Population (ADR-0008, owner's decision 2026-12-02): self-completion reports (police attendance
-# code 3) are not in the modelling population. Several "unknown (self reported)" codes of allowed
-# columns occur only in those reports, so they would leak police attendance; excluding the reports
-# removes them, and the data contracts check that none remain.
+# Population (ADR-0008, owner's decisions of 2026-12-02 and 2026-12-03): self-completion reports
+# (police attendance code 3), and any collision carrying a code the data guide labels as
+# self-reported in any table, are not in the modelling population. Those codes would leak police
+# attendance through allowed columns; the build checks that none remain in the population.
 #
 # Every column of the three raw tables must appear exactly once: as a source of a feature, or under
 # `excluded` with its reason (tested against ml/configs/raw_columns.yaml).

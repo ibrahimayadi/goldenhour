@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-02
+date: 2026-12-03
 decision-makers: Claude Code (proposed; for the owner's review at the M1 STOP)
 ---
 
@@ -30,6 +30,17 @@ has these defects, each checked by hand on 2026-12-02:
    * `pedestrian_road_maintenance_worker` 2011 code 1 maps to 2024 code 3, which the code list
      still labels "Probable" (its 2011 meaning);
    * also `car_passenger` and `vehicle_type`.
+
+The first real build (2026-12-03) found two more, in the data rather than in the guide's own
+structure:
+
+7. **`casualty_type` 33 (PPT rider) occurs in every year from 2020**, although the code list
+   omits it (see 2). Every such casualty belongs to a `vehicle_type` 33 (PPT) vehicle.
+8. **The guide's ONS area codes are a stale snapshot.**
+   * Seven codes used in the data are missing: E07000246 (Somerset West and Taunton, 2019–2022);
+     E06000063–E06000066 (the unitary authorities of 2023) in `local_authority_highway`; and
+     E08000038–E08000039 (new codes of Barnsley and Sheffield, 2025).
+   * The guide gives no code list at all for `local_authority_highway_current`.
 
 The question: how do we decode programmatically without absorbing these errors silently?
 
@@ -66,6 +77,14 @@ Chosen option: **the reviewed-defect list**.
   validation and exploration only; models use codes harmonised per specification (M2).
 
 A listed defect that disappears from the guide also fails parsing, so the list never goes stale.
+
+The data contracts (`goldenhour.data.contracts`, `ml/configs/contracts.yaml`) handle 7 and 8 the
+same way:
+* each code the guide omits is listed one by one, with its reason;
+* `reports/data_quality/contracts.json` counts every accepted value per year;
+* code 33 must link to a PPT vehicle, a cross-table check that makes the exception verify itself;
+* `local_authority_highway_current` is checked against a narrow pattern of ONS authority codes
+  (E06–E10, S12, W06, or −1), which rejects area codes of other kinds.
 
 ### Consequences
 

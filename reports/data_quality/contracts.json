@@ -1,0 +1,383 @@
+{
+  "release": {
+    "collision": "7b80a3a8d9df7b54633a4019e73c8512ca052b166ca2afac0fff4d1448565edc",
+    "vehicle": "5acdb7e77bb15fc8d823fea5d24acd8cc3c7ad0a41dd38c0844cf5343119146f",
+    "casualty": "c7d390b571131e3e3262c8a1721abff167b2a68b030bbd371494038e8c57db83"
+  },
+  "kept_years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2025
+  ],
+  "years": {
+    "2019": {
+      "rows": {
+        "collision": 117536,
+        "vehicle": 216381,
+        "casualty": 153158
+      },
+      "accepted_exceptions": {
+        "collision.local_authority_ons_district": {
+          "E07000246": 278,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway": {
+          "E06000063": 0,
+          "E06000064": 0,
+          "E06000065": 1024,
+          "E06000066": 994,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway_current": {
+          "rows": 117536,
+          "distinct": 208
+        },
+        "casualty.casualty_type": {
+          "33": 0
+        }
+      },
+      "population": {
+        "collisions": 107125,
+        "self_completion_reports_excluded": 9942,
+        "self_report_coded_excluded": 469
+      },
+      "self_report_coded_by_source": {
+        "casualty.sex_of_casualty": 3,
+        "vehicle.first_point_of_impact": 19,
+        "vehicle.vehicle_direction_from": 452,
+        "vehicle.vehicle_direction_to": 452,
+        "vehicle.vehicle_type": 4
+      },
+      "observed": {
+        "collisions": 117536.0,
+        "fatal": 1658.0,
+        "fsc_unadjusted": 24638.0,
+        "fsc_adjusted": 27046.888830000004
+      },
+      "published": {
+        "fatal": 1658.0,
+        "fsc_unadjusted": 24638.0,
+        "fsc_adjusted": 27046.88883,
+        "collisions": 117536.0
+      }
+    },
+    "2020": {
+      "rows": {
+        "collision": 91199,
+        "vehicle": 167375,
+        "casualty": 115584
+      },
+      "accepted_exceptions": {
+        "collision.local_authority_ons_district": {
+          "E07000246": 131,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway": {
+          "E06000063": 0,
+          "E06000064": 0,
+          "E06000065": 913,
+          "E06000066": 637,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway_current": {
+          "rows": 91199,
+          "distinct": 207
+        },
+        "casualty.casualty_type": {
+          "33": 384
+        }
+      },
+      "population": {
+        "collisions": 82064,
+        "self_completion_reports_excluded": 9118,
+        "self_report_coded_excluded": 17
+      },
+      "self_report_coded_by_source": {
+        "casualty.sex_of_casualty": 1,
+        "vehicle.first_point_of_impact": 2,
+        "vehicle.junction_location": 1,
+        "vehicle.vehicle_direction_from": 7,
+        "vehicle.vehicle_direction_to": 7,
+        "vehicle.vehicle_leaving_carriageway": 6,
+        "vehicle.vehicle_manoeuvre": 4,
+        "vehicle.vehicle_manoeuvre_historic": 4
+      },
+      "observed": {
+        "collisions": 91199.0,
+        "fatal": 1391.0,
+        "fsc_unadjusted": 19746.0,
+        "fsc_adjusted": 21305.37835
+      },
+      "published": {
+        "fatal": 1391.0,
+        "fsc_unadjusted": 19746.0,
+        "fsc_adjusted": 21305.37835,
+        "collisions": 91199.0
+      }
+    },
+    "2021": {
+      "rows": {
+        "collision": 101087,
+        "vehicle": 186443,
+        "casualty": 128209
+      },
+      "accepted_exceptions": {
+        "collision.local_authority_ons_district": {
+          "E07000246": 194,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway": {
+          "E06000063": 0,
+          "E06000064": 0,
+          "E06000065": 1012,
+          "E06000066": 735,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway_current": {
+          "rows": 101087,
+          "distinct": 207
+        },
+        "casualty.casualty_type": {
+          "33": 1102
+        }
+      },
+      "population": {
+        "collisions": 86698,
+        "self_completion_reports_excluded": 14364,
+        "self_report_coded_excluded": 25
+      },
+      "self_report_coded_by_source": {
+        "casualty.sex_of_casualty": 1,
+        "collision.carriageway_hazards_historic": 1,
+        "collision.road_surface_conditions": 1,
+        "vehicle.first_point_of_impact": 12,
+        "vehicle.vehicle_direction_from": 11,
+        "vehicle.vehicle_direction_to": 11,
+        "vehicle.vehicle_leaving_carriageway": 1,
+        "vehicle.vehicle_manoeuvre": 6,
+        "vehicle.vehicle_manoeuvre_historic": 6
+      },
+      "observed": {
+        "collisions": 101087.0,
+        "fatal": 1474.0,
+        "fsc_unadjusted": 22758.0,
+        "fsc_adjusted": 24132.075080000002
+      },
+      "published": {
+        "fatal": 1474.0,
+        "fsc_unadjusted": 22758.0,
+        "fsc_adjusted": 24132.07508,
+        "collisions": 101087.0
+      }
+    },
+    "2022": {
+      "rows": {
+        "collision": 106004,
+        "vehicle": 193545,
+        "casualty": 135480
+      },
+      "accepted_exceptions": {
+        "collision.local_authority_ons_district": {
+          "E07000246": 176,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway": {
+          "E06000063": 0,
+          "E06000064": 0,
+          "E06000065": 877,
+          "E06000066": 739,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway_current": {
+          "rows": 106004,
+          "distinct": 208
+        },
+        "casualty.casualty_type": {
+          "33": 1154
+        }
+      },
+      "population": {
+        "collisions": 88030,
+        "self_completion_reports_excluded": 17944,
+        "self_report_coded_excluded": 30
+      },
+      "self_report_coded_by_source": {
+        "casualty.car_passenger": 3,
+        "casualty.casualty_type": 1,
+        "casualty.sex_of_casualty": 6,
+        "vehicle.first_point_of_impact": 7,
+        "vehicle.skidding_and_overturning": 1,
+        "vehicle.towing_and_articulation": 1,
+        "vehicle.vehicle_direction_from": 6,
+        "vehicle.vehicle_direction_to": 6,
+        "vehicle.vehicle_leaving_carriageway": 1,
+        "vehicle.vehicle_manoeuvre": 4,
+        "vehicle.vehicle_manoeuvre_historic": 4,
+        "vehicle.vehicle_type": 5
+      },
+      "observed": {
+        "collisions": 106004.0,
+        "fatal": 1602.0,
+        "fsc_unadjusted": 24935.0,
+        "fsc_adjusted": 26229.329
+      },
+      "published": {
+        "fatal": 1602.0,
+        "fsc_unadjusted": 24935.0,
+        "fsc_adjusted": 26229.329,
+        "collisions": 106004.0
+      }
+    },
+    "2023": {
+      "rows": {
+        "collision": 104258,
+        "vehicle": 189815,
+        "casualty": 132977
+      },
+      "accepted_exceptions": {
+        "collision.local_authority_ons_district": {
+          "E07000246": 0,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway": {
+          "E06000063": 427,
+          "E06000064": 436,
+          "E06000065": 1129,
+          "E06000066": 791,
+          "E08000038": 0,
+          "E08000039": 0
+        },
+        "collision.local_authority_highway_current": {
+          "rows": 104258,
+          "distinct": 208
+        },
+        "casualty.casualty_type": {
+          "33": 1117
+        }
+      },
+      "population": {
+        "collisions": 82468,
+        "self_completion_reports_excluded": 21233,
+        "self_report_coded_excluded": 557
+      },
+      "self_report_coded_by_source": {
+        "casualty.car_passenger": 3,
+        "casualty.sex_of_casualty": 2,
+        "collision.carriageway_hazards": 492,
+        "collision.carriageway_hazards_historic": 492,
+        "collision.pedestrian_crossing": 492,
+        "collision.pedestrian_crossing_human_control_historic": 492,
+        "collision.pedestrian_crossing_physical_facilities_historic": 493,
+        "collision.road_surface_conditions": 1,
+        "collision.special_conditions_at_site": 492,
+        "vehicle.first_point_of_impact": 25,
+        "vehicle.hit_object_in_carriageway": 1,
+        "vehicle.junction_location": 1,
+        "vehicle.skidding_and_overturning": 2,
+        "vehicle.towing_and_articulation": 15,
+        "vehicle.vehicle_direction_from": 4,
+        "vehicle.vehicle_direction_to": 4,
+        "vehicle.vehicle_leaving_carriageway": 6,
+        "vehicle.vehicle_location_restricted_lane": 3,
+        "vehicle.vehicle_location_restricted_lane_historic": 3,
+        "vehicle.vehicle_manoeuvre": 10,
+        "vehicle.vehicle_manoeuvre_historic": 10,
+        "vehicle.vehicle_type": 9
+      },
+      "observed": {
+        "collisions": 104258.0,
+        "fatal": 1522.0,
+        "fsc_unadjusted": 24960.0,
+        "fsc_adjusted": 26166.02427
+      },
+      "published": {
+        "fatal": 1522.0,
+        "fsc_unadjusted": 24960.0,
+        "fsc_adjusted": 26166.02427,
+        "collisions": 104258.0
+      }
+    },
+    "2025": {
+      "rows": {
+        "collision": 101525,
+        "vehicle": 183948,
+        "casualty": 127883
+      },
+      "accepted_exceptions": {
+        "collision.local_authority_ons_district": {
+          "E07000246": 0,
+          "E08000038": 364,
+          "E08000039": 838
+        },
+        "collision.local_authority_highway": {
+          "E06000063": 388,
+          "E06000064": 393,
+          "E06000065": 1159,
+          "E06000066": 856,
+          "E08000038": 364,
+          "E08000039": 838
+        },
+        "collision.local_authority_highway_current": {
+          "rows": 101525,
+          "distinct": 208
+        },
+        "casualty.casualty_type": {
+          "33": 1227
+        }
+      },
+      "population": {
+        "collisions": 78143,
+        "self_completion_reports_excluded": 23013,
+        "self_report_coded_excluded": 369
+      },
+      "self_report_coded_by_source": {
+        "casualty.bus_or_coach_passenger": 2,
+        "casualty.car_passenger": 5,
+        "casualty.casualty_type": 5,
+        "casualty.sex_of_casualty": 16,
+        "collision.carriageway_hazards": 124,
+        "collision.junction_control": 8,
+        "collision.junction_detail": 1,
+        "collision.road_surface_conditions": 13,
+        "vehicle.first_point_of_impact": 56,
+        "vehicle.hit_object_in_carriageway": 11,
+        "vehicle.hit_object_off_carriageway": 13,
+        "vehicle.junction_location": 3,
+        "vehicle.skidding_and_overturning": 14,
+        "vehicle.towing_and_articulation": 24,
+        "vehicle.vehicle_direction_from": 16,
+        "vehicle.vehicle_direction_to": 16,
+        "vehicle.vehicle_leaving_carriageway": 18,
+        "vehicle.vehicle_location_restricted_lane": 8,
+        "vehicle.vehicle_manoeuvre": 24,
+        "vehicle.vehicle_manoeuvre_historic": 4,
+        "vehicle.vehicle_type": 110
+      },
+      "observed": {
+        "collisions": 101525.0,
+        "fatal": 1453.0,
+        "fsc_unadjusted": 26644.0,
+        "fsc_adjusted": 27195.78012
+      },
+      "published": {
+        "fatal": 1453.0,
+        "fsc_unadjusted": 26644.0,
+        "fsc_adjusted": 27195.78012,
+        "collisions": 101525.0
+      }
+    }
+  },
+  "failures": []
+}
