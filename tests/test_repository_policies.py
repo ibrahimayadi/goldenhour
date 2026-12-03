@@ -7,10 +7,12 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
+* Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -28,6 +30,8 @@ WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 LOCAL_ACTIONS = REPO_ROOT / ".github" / "actions"
 CI_WORKFLOW = WORKFLOWS / "ci.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
+RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
+RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
 PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
@@ -192,3 +196,34 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert not uses or uses.lower().startswith("actions/"), f"third-party action: {uses}"
         # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
+
+
+def _release_option(config: dict[str, Any], name: str) -> Any:
+    """The value release-please uses for the root package: per-package first, then root."""
+    return config["packages"]["."].get(name, config.get(name))
+
+
+def test_release_versions_follow_the_milestones() -> None:
+    """Spec section 9: v0.1.0 at M1, a minor per milestone to v0.5.0, then v1.0.0-rc.1 at M6.
+
+    Without `initial-version`, release-please makes the first release 1.0.0 (issue #56).
+    """
+    config = json.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
+    manifest = json.loads(RELEASE_MANIFEST.read_text(encoding="utf-8"))
+    if manifest["."] == "0.0.0":  # no release yet
+        assert _release_option(config, "initial-version") == "0.1.0", "first release is v0.1.0"
+    assert _release_option(config, "release-as") is None, "no forced version in the config"
+    assert _release_option(config, "bump-minor-pre-major") is True, "breaking change: 0.x minor"
+    assert _release_option(config, "bump-patch-for-minor-pre-major") is False, "feat: 0.x minor"
+    assert int(manifest["."].split(".")[0]) == 0, (
+        "1.x is for M6 (v1.0.0-rc.1) and M7 (v1.0.0, spec section 9): update this test in the "
+        "M6 release PR"
+    )
+
+
+def test_documentation_commits_appear_in_the_changelog() -> None:
+    """The protocol and the ADRs are `docs:` commits and milestone deliverables."""
+    config = json.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
+    sections = {s["type"]: s for s in _release_option(config, "changelog-sections")}
+    assert not sections["docs"].get("hidden", False)
+    assert not sections["feat"].get("hidden", False)
