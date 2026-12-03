@@ -1,0 +1,40 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m goldenhour.data.download
+    deps:
+    - path: ml/configs/data_sources.yaml
+      hash: md5
+      md5: 906678dd58d5519fc4657d387da9c8cb
+      size: 2451
+    - path: ml/src/goldenhour/data/download.py
+      hash: md5
+      md5: 8d0d802ca270b903f5a2ae3e67caa16c
+      size: 27016
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 722aa37ed8d1fef5424191bf8a8c8939
+      size: 4232
+    params:
+      params.yaml:
+        splits.drift_years:
+        - 2025
+        splits.test_years:
+        - 2024
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: data/manifest.json
+      hash: md5
+      md5: 0e16d12dffb1557b44d005f4693b3508
+      size: 5310
+    - path: data/raw
+      hash: md5
+      md5: d27bb9eae1fcd80345cef8df127b7c04.dir
+      size: 309772247
+      nfiles: 19
