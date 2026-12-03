@@ -27,6 +27,7 @@ import json
 import logging
 import shutil
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Buffer, Callable, Iterable, Sequence
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, TextIO
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, NonNegativeInt, PositiveInt
 
 from goldenhour.params import DEFAULT_PARAMS_PATH, Splits, load_params
 
@@ -83,6 +84,8 @@ class HttpSettings(BaseModel):
     timeout_seconds: PositiveInt
     chunk_bytes: PositiveInt
     attempts: PositiveInt
+    retry_wait_seconds: NonNegativeInt
+    """Wait before try n+1 is n times this, so a network that is briefly down can come back."""
     """Tries per file; a failed or incomplete transfer restarts that file from the beginning."""
 
 
@@ -398,13 +401,23 @@ def check_complete(url: str, *, received: int, declared: int | None) -> None:
 _RETRYABLE = (IncompleteDownloadError, urllib.error.URLError, http.client.HTTPException, OSError)
 
 
-def with_retries[T](action: Callable[[], T], *, attempts: int, what: str) -> T:
+def with_retries[T](
+    action: Callable[[], T],
+    *,
+    attempts: int,
+    what: str,
+    wait_seconds: float = 0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> T:
     """Run ``action``, retrying transfer failures (but not HTTP errors such as 404).
 
     Args:
         action: The download to run; it must restart from scratch when called again.
         attempts: Maximum number of tries.
         what: Description for the log.
+        wait_seconds: Before try ``n + 1``, wait ``n * wait_seconds`` (a DNS failure right after
+            the computer wakes resolves in seconds; immediate retries would all fail).
+        sleep: Waits; injectable for tests.
 
     Returns:
         The result of the first successful try.
@@ -417,7 +430,16 @@ def with_retries[T](action: Callable[[], T], *, attempts: int, what: str) -> T:
         except _RETRYABLE as error:
             if attempt == attempts:
                 raise
-            logger.warning("%s failed (try %d of %d): %s; retrying", what, attempt, attempts, error)
+            delay = attempt * wait_seconds
+            logger.warning(
+                "%s failed (try %d of %d): %s; retrying in %g s",
+                what,
+                attempt,
+                attempts,
+                error,
+                delay,
+            )
+            sleep(delay)
     raise AssertionError("unreachable")  # pragma: no cover
 
 
@@ -498,6 +520,7 @@ def run(
     manifest_path: Path,
     fetch: Fetch,
     allow_new_release: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> Manifest:
     """Download every source into a staging directory, then swap it in and write the manifest.
 
@@ -508,6 +531,7 @@ def run(
         manifest_path: Manifest location.
         fetch: Opens a URL as a binary stream.
         allow_new_release: Accept upstream files whose hash changed since the last manifest.
+        sleep: Waits between retries; injectable for tests.
 
     Returns:
         The new manifest.
@@ -517,9 +541,18 @@ def run(
     raw_dir.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".download-", dir=raw_dir.parent))
     try:
-        attempts = sources.http.attempts
+
+        def retry[T](action: Callable[[], T], what: str) -> T:
+            return with_retries(
+                action,
+                attempts=sources.http.attempts,
+                what=what,
+                wait_seconds=sources.http.retry_wait_seconds,
+                sleep=sleep,
+            )
+
         tables = tuple(
-            with_retries(
+            retry(
                 functools.partial(
                     download_table,
                     name,
@@ -530,12 +563,11 @@ def run(
                     chunk_bytes=chunk,
                     raw_dir=staging,
                 ),
-                attempts=attempts,
-                what=name,
+                name,
             )
             for name, url in sources.tables.items()
         )
-        guide = with_retries(
+        guide = retry(
             functools.partial(
                 download_file,
                 DATA_GUIDE_NAME,
@@ -545,8 +577,7 @@ def run(
                 raw_dir=staging,
                 filename=DATA_GUIDE_FILENAME,
             ),
-            attempts=attempts,
-            what=DATA_GUIDE_NAME,
+            DATA_GUIDE_NAME,
         )
         manifest = Manifest(
             manifest_version=MANIFEST_VERSION,

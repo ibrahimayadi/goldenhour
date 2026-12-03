@@ -82,7 +82,9 @@ def _sources(tables: dict[str, str] | None = None) -> DataSources:
         tables=tables or {"collision": "https://example.test/collision.csv"},
         year_column="collision_year",
         data_guide="https://example.test/guide.xlsx",
-        http=HttpSettings(user_agent="test", timeout_seconds=5, chunk_bytes=7, attempts=2),
+        http=HttpSettings(
+            user_agent="test", timeout_seconds=5, chunk_bytes=7, attempts=2, retry_wait_seconds=0
+        ),
     )
 
 
@@ -257,7 +259,9 @@ def test_failed_download_leaves_previous_data_untouched(tmp_path: Path) -> None:
 
 def test_make_fetch_refuses_non_https() -> None:
     fetch = download.make_fetch(
-        HttpSettings(user_agent="t", timeout_seconds=1, chunk_bytes=1, attempts=1)
+        HttpSettings(
+            user_agent="t", timeout_seconds=1, chunk_bytes=1, attempts=1, retry_wait_seconds=0
+        )
     )
     with pytest.raises(ValueError, match="non-HTTPS"):
         fetch("file:///etc/passwd")
@@ -275,7 +279,8 @@ def test_main_downloads_then_verifies(tmp_path: Path, monkeypatch: pytest.Monkey
         "page: https://www.gov.uk/x\nverified_on: 2026-12-02\nrelease: t\n"
         "tables: {collision: 'https://example.test/collision.csv'}\nyear_column: collision_year\n"
         "data_guide: https://example.test/guide.xlsx\n"
-        "http: {user_agent: t, timeout_seconds: 5, chunk_bytes: 64, attempts: 1}\n",
+        "http: {user_agent: t, timeout_seconds: 5, chunk_bytes: 64,"
+        " attempts: 1, retry_wait_seconds: 0}\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(download, "make_fetch", lambda _http: _fetcher(_bodies()))
@@ -432,3 +437,20 @@ def test_a_missing_content_length_is_logged(
             fetch=_fetcher(_bodies()),
         )
     assert "declared no Content-Length" in caplog.text
+
+
+def test_retries_wait_longer_after_each_failure() -> None:
+    waits: list[float] = []
+    outcomes: list[object] = [OSError("dns"), IncompleteDownloadError("cut"), "done"]
+
+    def action() -> str:
+        item = outcomes.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return str(item)
+
+    result = download.with_retries(
+        action, attempts=3, what="t", wait_seconds=60, sleep=waits.append
+    )
+    assert result == "done"
+    assert waits == [60, 120]
