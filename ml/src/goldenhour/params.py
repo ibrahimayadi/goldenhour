@@ -69,20 +69,52 @@ class Splits(BaseModel):
         return self
 
 
+class DecisionCurve(BaseModel):
+    """Threshold probabilities of the decision curve analysis."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    min_threshold: StrictFloat = Field(gt=0.0, lt=1.0)
+    max_threshold: StrictFloat = Field(gt=0.0, lt=1.0)
+    step: StrictFloat = Field(gt=0.0, lt=1.0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.min_threshold >= self.max_threshold:
+            raise ValueError("min_threshold must be below max_threshold")
+        return self
+
+
 class Evaluation(BaseModel):
-    """Evaluation settings from the evaluation protocol."""
+    """Evaluation settings fixed by ``docs/EVALUATION_PROTOCOL.md``."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     bootstrap_resamples: StrictInt = Field(gt=0)
     confidence_level: StrictFloat = Field(gt=0.0, lt=1.0)
     alert_budgets: tuple[StrictFloat, ...] = Field(min_length=1)
+    primary_alert_budget: StrictFloat
+    calibration_bins: StrictInt = Field(ge=2)
+    decision_curve: DecisionCurve
+    subgroup_min_collisions: StrictInt = Field(gt=0)
+    subgroup_min_ksi: StrictInt = Field(gt=0)
 
     @model_validator(mode="after")
     def _check_budgets(self) -> Self:
         if any(not 0.0 < b < 1.0 for b in self.alert_budgets):
             raise ValueError("alert budgets must be fractions strictly between 0 and 1")
+        if self.primary_alert_budget not in self.alert_budgets:
+            raise ValueError("the primary alert budget must be one of the alert budgets")
         return self
+
+
+class Baselines(BaseModel):
+    """Pre-specified baselines (``docs/EVALUATION_PROTOCOL.md`` section 5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    heuristic_min_speed_limit_mph: StrictInt = Field(gt=0)
+    """The rule heuristic flags collisions on roads with at least this speed limit."""
 
 
 class Params(BaseModel):
@@ -93,6 +125,7 @@ class Params(BaseModel):
     seeds: tuple[StrictInt, ...] = Field(min_length=1)
     splits: Splits
     evaluation: Evaluation
+    baselines: Baselines
 
 
 def load_params(path: Path = DEFAULT_PARAMS_PATH) -> Params:

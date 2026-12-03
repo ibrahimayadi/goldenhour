@@ -24,7 +24,13 @@ VALID_EVALUATION: dict[str, Any] = {
     "bootstrap_resamples": 10,
     "confidence_level": 0.9,
     "alert_budgets": [0.5],
+    "primary_alert_budget": 0.5,
+    "calibration_bins": 10,
+    "decision_curve": {"min_threshold": 0.05, "max_threshold": 0.5, "step": 0.01},
+    "subgroup_min_collisions": 500,
+    "subgroup_min_ksi": 50,
 }
+VALID_BASELINES: dict[str, Any] = {"heuristic_min_speed_limit_mph": 60}
 
 
 def _splits(**overrides: list[int]) -> dict[str, list[int]]:
@@ -38,7 +44,12 @@ def test_repository_params_file_is_valid() -> None:
 
 
 def test_load_params_from_custom_path(tmp_path: Path) -> None:
-    content = {"seeds": [1], "splits": VALID_SPLITS, "evaluation": VALID_EVALUATION}
+    content = {
+        "seeds": [1],
+        "splits": VALID_SPLITS,
+        "evaluation": VALID_EVALUATION,
+        "baselines": VALID_BASELINES,
+    }
     path = tmp_path / "params.yaml"
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
     assert load_params(path).evaluation.bootstrap_resamples == 10
@@ -98,7 +109,14 @@ def test_validated_splits_cannot_be_mutated() -> None:
 def test_invalid_alert_budgets_are_rejected(budget: float) -> None:
     evaluation = {**VALID_EVALUATION, "alert_budgets": [budget]}
     with pytest.raises(ValidationError, match="alert budgets"):
-        Params.model_validate({"seeds": [0], "splits": VALID_SPLITS, "evaluation": evaluation})
+        Params.model_validate(
+            {
+                "seeds": [0],
+                "splits": VALID_SPLITS,
+                "evaluation": evaluation,
+                "baselines": VALID_BASELINES,
+            }
+        )
 
 
 SPLIT_PAIRS = [(a, b) for i, a in enumerate(MAIN_SPLITS) for b in MAIN_SPLITS[i + 1 :]]
@@ -118,3 +136,40 @@ def test_any_shared_year_between_main_splits_is_rejected(
     corrupted = _splits(**{target: [*VALID_SPLITS[target], year]})
     with pytest.raises(ValidationError, match="share years"):
         Splits.model_validate(corrupted)
+
+
+def test_primary_budget_must_be_a_listed_budget() -> None:
+    evaluation = {**VALID_EVALUATION, "primary_alert_budget": 0.2}
+    with pytest.raises(ValidationError, match="primary alert budget"):
+        Params.model_validate(
+            {
+                "seeds": [0],
+                "splits": VALID_SPLITS,
+                "evaluation": evaluation,
+                "baselines": VALID_BASELINES,
+            }
+        )
+
+
+def test_decision_curve_range_must_be_ordered() -> None:
+    curve = {"min_threshold": 0.5, "max_threshold": 0.05, "step": 0.01}
+    evaluation = {**VALID_EVALUATION, "decision_curve": curve}
+    with pytest.raises(ValidationError, match="below max_threshold"):
+        Params.model_validate(
+            {
+                "seeds": [0],
+                "splits": VALID_SPLITS,
+                "evaluation": evaluation,
+                "baselines": VALID_BASELINES,
+            }
+        )
+
+
+def test_repository_protocol_values() -> None:
+    """The protocol document quotes these values; changing them is a protocol deviation."""
+    params = load_params()
+    assert params.evaluation.alert_budgets == (0.10, 0.20, 0.30)
+    assert params.evaluation.primary_alert_budget == 0.20
+    assert params.evaluation.bootstrap_resamples == 2000
+    assert params.evaluation.calibration_bins == 10
+    assert params.baselines.heuristic_min_speed_limit_mph == 60
