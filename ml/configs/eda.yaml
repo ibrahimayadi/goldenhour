@@ -1,0 +1,28 @@
+# Settings of the exploratory data analysis (goldenhour.eda, issue #6).
+
+# A police force-year is classed as using injury-based severity reporting (CRaSH/COPA) when at least
+# this share of its population records has collision_injury_based = 1 (a simple majority).
+injury_based_majority: 0.5
+
+# Groups with fewer collisions than this are left out of the plots (their numbers stay in the JSON).
+min_group_collisions: 200
+
+# 2024-format columns: the share of -1 per year shows how far DfT's conversion covers earlier years.
+new_format_columns:
+  - junction_detail
+  - pedestrian_crossing
+  - carriageway_hazards
+  - junction_detail_historic
+  - pedestrian_crossing_physical_facilities_historic
+  - carriageway_hazards_historic
+
+# KSI rate by code is tabulated for these columns.
+condition_columns:
+  - speed_limit
+  - light_conditions
+  - urban_or_rural_area
+  - road_type
+  - road_surface_conditions
+  - weather_conditions
+
+figure_dpi: 120
