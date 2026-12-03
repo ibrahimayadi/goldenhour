@@ -172,4 +172,12 @@ def test_repository_protocol_values() -> None:
     assert params.evaluation.primary_alert_budget == 0.20
     assert params.evaluation.bootstrap_resamples == 2000
     assert params.evaluation.calibration_bins == 10
+    assert params.evaluation.confidence_level == 0.95
+    curve = params.evaluation.decision_curve
+    assert (curve.min_threshold, curve.max_threshold, curve.step) == (0.05, 0.50, 0.01)
+    assert (params.evaluation.subgroup_min_collisions, params.evaluation.subgroup_min_ksi) == (
+        500,
+        50,
+    )
     assert params.baselines.heuristic_min_speed_limit_mph == 60
+    assert params.seeds == (0, 1, 2, 3, 4)
