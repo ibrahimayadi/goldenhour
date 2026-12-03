@@ -119,3 +119,69 @@ stages:
       hash: md5
       md5: 953da4ee524a8a5467f30c64c18593be
       size: 10161
+  eda:
+    cmd:
+    - python -m goldenhour.eda
+    - jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+    deps:
+    - path: data/processed/collisions.parquet
+      hash: md5
+      md5: 00f8f10cefce41b752b326ba1f242d25
+      size: 42721594
+    - path: ml/configs/eda.yaml
+      hash: md5
+      md5: 72bd6d517f12a8fb926bc277b25c36f8
+      size: 939
+    - path: ml/src/goldenhour/eda.py
+      hash: md5
+      md5: 90611e92888a4206d39c1638018f30d1
+      size: 14191
+    params:
+      params.yaml:
+        splits:
+          train_years:
+          - 2019
+          - 2020
+          - 2021
+          - 2022
+          validation_years:
+          - 2023
+          test_years:
+          - 2024
+          drift_years:
+          - 2025
+          inner_train_years:
+          - 2019
+          - 2020
+          - 2021
+          inner_validation_years:
+          - 2022
+    outs:
+    - path: notebooks/01_eda.ipynb
+      hash: md5
+      md5: 8eabeae686f55d077420fa441c24b148
+      size: 368588
+    - path: reports/figures/eda_1_rows_per_year.png
+      hash: md5
+      md5: 46ebdeb3ab802b1173ace5baef8abae1
+      size: 23963
+    - path: reports/figures/eda_2_ksi_rate_per_year.png
+      hash: md5
+      md5: 73f6c9027230fb80ad73dcaba41629c4
+      size: 41470
+    - path: reports/figures/eda_3_force_years.png
+      hash: md5
+      md5: a1dd6a99185e2be6d8ba50559987cd66
+      size: 51597
+    - path: reports/figures/eda_4_reporting_regime.png
+      hash: md5
+      md5: b29f4d134fae5dfe5343fb7f6fc94cd5
+      size: 53776
+    - path: reports/figures/eda_5_speed_and_area.png
+      hash: md5
+      md5: c3cd1a69364068bbf22a867143d0f19a
+      size: 45268
+    - path: reports/metrics/eda.json
+      hash: md5
+      md5: 1cd83f49fc5aea133de84dca8e248a83
+      size: 99956
