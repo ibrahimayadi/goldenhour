@@ -1,10 +1,10 @@
 ---
 status: accepted
-date: 2026-12-02
+date: 2026-12-03
 decision-makers: project owner (Ibrahim Ayadi), Claude Code
 ---
 
-# The modelling population excludes self-completion reports
+# The modelling population excludes self-completion reports and self-reported codes
 
 ## Context and Problem Statement
 
@@ -51,39 +51,75 @@ Which collisions form the modelling population?
 
 ## Decision Outcome
 
-Chosen option: **exclude self-completion reports**. The owner decided this on 2026-12-02.
+Chosen option: **exclude self-completion reports**. The owner decided this on 2026-12-02, and
+extended it on 2026-12-03 (amendment below).
 
-* The modelling population is collisions with attendance code 1, 2 or −1, in every split. The
-  processed table keeps every collision and a flag, so the data card and EDA can describe what
-  was excluded.
-* The build counts, per year and per feature source column, the population records that still
-  carry a code the guide labels as self-reported. The first real build (2026-12-03) found:
-  * 4–25 records a year in 2019–2022;
-  * about 3,000 in 2023, mostly about 490 collisions with several such codes at once;
-  * 356 in 2025.
+* The modelling population is every collision that:
+  * is not a self-completion report (attendance code 1, 2 or −1), **and**
+  * carries **no code that the data guide labels as self-reported** ("… (self reported)",
+    "… (self rep only)") in any column of the collision, vehicle or casualty tables.
 
-  These are reported, not a build failure. M2's feature builder applies the population filter
-  and then **masks these codes to missing** before any feature is built (#49).
+  The same rule applies to every split. The processed table keeps every collision with three
+  flags (`self_completion_report`, `self_report_coded`, `in_population`), so the data card and
+  EDA can describe what was excluded.
+* The build checks, row by row, that no self-report code is left in the population, and fails
+  if one is (`no_self_report_code_in_population`).
 * Attendance stays an excluded column. It is used only to define the population, never as a
   feature.
+
+### Amendment (2026-12-03, owner's decision)
+
+The first real build showed that self-report codes also occur outside self-completion reports.
+The PR #52 review found a coherent batch in 2023: about 490 collisions with police attendance
+code 2, mostly in November and December, carrying several collision-table self-report codes at
+once, with a KSI rate well below the population's. In 2019–2022, by contrast, at most one
+police-reported collision a year carries a collision-table self-report code (`contracts.json`,
+`self_report_coded_by_source`). The batch sits in 2023, the year used to fit calibration and
+choose thresholds.
+
+Masking the codes to missing was rejected for the reason given below: missingness itself would
+mark the records. The owner chose to **exclude these collisions too**.
+
+The rule covers every column, not only feature columns, so the population does not change when
+the feature list changes. The build's counts (`reports/data_quality/contracts.json`, per year:
+`population.self_report_coded_excluded`, and `self_report_coded_by_source` for each column):
+
+| Year | Self-completion reports excluded | Other collisions with a self-report code, excluded | Population |
+|---|---|---|---|
+| 2019 | 9,942 | 469 | 107,125 |
+| 2020 | 9,118 | 17 | 82,064 |
+| 2021 | 14,364 | 25 | 86,698 |
+| 2022 | 17,944 | 30 | 88,030 |
+| 2023 | 21,233 | 557 | 82,468 |
+| 2025 | 23,013 | 369 | 78,143 |
+
+In 2019, 452 of the 469 carry the self-report code of `vehicle_direction_from` and
+`vehicle_direction_to`, which are not features. When the owner decided, the counts quoted to them
+were the narrower count over feature columns: 4, 10, 8, 11, 518 and 292. The rule is the one the
+owner chose; the corrected counts go back to the owner at the M1 STOP.
 
 ### Consequences
 
 * Good, because the population matches the call-time use case.
-* Good, because the self-report leakage path disappears by construction, and a check guards it.
+* Good, because the self-report leakage path disappears by construction, and a failing check
+  guards it.
+* Good, because the population is the same whatever features a model uses.
 * Bad, because population membership is itself decided after the event. At deployment, though,
   every call *is* in the population, because self-completion reports never arrive as calls. The
   model card must say that the model does not apply to collisions reported later.
 * Bad, because the base rate of the population is higher than that of all reported collisions.
   The rate on all collisions is not comparable with DfT's published headline figures, and the
   EDA reports both.
+* Bad, because a few police-reported collisions are excluded although only a non-feature column
+  carries the code.
 
 ### Confirmation
 
-* The processed table carries `self_completion_report`.
-* `reports/data_quality/contracts.json` shows, per year, the number of self-completion reports
-  excluded and the count of self-report codes left in the population (masked in M2).
-* #49 must include a test that no self-report code reaches a model input.
+* The processed table carries `self_completion_report`, `self_report_coded` and
+  `in_population`; its contract checks that `in_population` follows the rule above.
+* `reports/data_quality/contracts.json` shows, per year, both exclusion counts, the counts per
+  source column, and no `no_self_report_code_in_population` failure.
+* #49: the feature builder keeps only `in_population` rows, with a test.
 * `EVALUATION_PROTOCOL.md` states the population.
 
 ## Pros and Cons of the Options

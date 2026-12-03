@@ -90,8 +90,9 @@ class DataParams(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    reference_tolerance: StrictFloat = Field(ge=0.0, lt=0.1)
-    """Relative difference allowed between our counts and DfT's published totals."""
+    adjusted_total_tolerance: StrictFloat = Field(ge=0.0, lt=1.0)
+    """Absolute difference allowed between our adjusted KSI total and DfT's published one (less
+    than one collision). Counts must match exactly."""
 
 
 class Params(BaseModel):

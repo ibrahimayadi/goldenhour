@@ -23,28 +23,58 @@ float_ranges:
     # Great Britain, with a margin; DfT leaves coordinates empty when unknown.
     latitude: {min: 49.5, max: 61.5, nullable: true}
     longitude: {min: -8.5, max: 2.5, nullable: true}
-    # Probabilities; empty for fatal collisions, which DfT does not adjust.
-    collision_adjusted_severity_serious: {min: 0.0, max: 1.0, nullable: true}
-    collision_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: true}
+    # Probabilities. DfT does not adjust fatal collisions and records them as 0 and 0, so a value
+    # is always present (2026-12-03 build: no empty value in any year).
+    collision_adjusted_severity_serious: {min: 0.0, max: 1.0, nullable: false}
+    collision_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: false}
   casualty:
-    casualty_adjusted_severity_serious: {min: 0.0, max: 1.0, nullable: true}
-    casualty_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: true}
+    casualty_adjusted_severity_serious: {min: 0.0, max: 1.0, nullable: false}
+    casualty_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: false}
 
-# Codes found in the data that the guide's code list omits, after review. Each needs a reason.
+# Codes found in the data that the guide's code list omits, after review (ADR-0009). Each needs a
+# reason. The build counts every accepted value per year in reports/data_quality/contracts.json.
 accepted_unlisted_codes:
   casualty:
     casualty_type:
       "33": >-
         Personal powered transporter (e-scooter) rider. Found in every year from 2020 (2026-12-03
         build). The guide's own conversion sheet maps PPT riders to 33 and vehicle_type lists 33 as
-        PPT; the casualty code list omits it and puts PPT on 23 instead (ADR-0009).
+        PPT; the casualty code list omits it and puts PPT on 23 instead. Every such casualty must
+        belong to a vehicle_type 33 vehicle (casualty_type_requires_vehicle_type below).
+  # ONS area codes missing from the guide's snapshot of ONS codes. Years and areas are from the
+  # 2026-12-03 build: the rows' other, labelled area columns name the area.
+  collision:
+    local_authority_ons_district:
+      E07000246: >-
+        Somerset West and Taunton (created 2019): every row's district is Taunton Deane or West
+        Somerset. In the data 2019-2022.
+      E08000038: >-
+        Barnsley's new code: in 2025 it replaces E08000016 (Barnsley in the guide), which no 2025
+        row uses.
+      E08000039: >-
+        Sheffield's new code: in 2025 it replaces E08000019 (Sheffield in the guide), which no
+        2025 row uses.
+    local_authority_highway:
+      E06000063: >-
+        Cumberland (the guide lists it for local_authority_ons_district, not here). From 2023.
+      E06000064: Westmorland and Furness (as for E06000063). From 2023.
+      E06000065: >-
+        North Yorkshire (as for E06000063). In this column it appears from 2019, on rows of
+        Harrogate, Hambleton, Scarborough, Selby and the other former districts.
+      E06000066: >-
+        Somerset (as for E06000063). In this column it appears from 2019, on rows of South
+        Somerset, Sedgemoor, Taunton Deane, Mendip and the other former districts.
+      E08000038: Barnsley's new code (see local_authority_ons_district). From 2025.
+      E08000039: Sheffield's new code (see local_authority_ons_district). From 2025.
 
-# ONS geography codes: DfT's guide lists a snapshot that misses authorities created by the 2019 and
-# 2023 reorganisations (for example E06000063-E06000066, which DfT applies even to 2019 rows of the
-# highway-authority column). A value passes if the guide lists it (for example the special code
-# EHEATHROW) or if it has the format of an ONS code; -1 is missing.
+# Coded columns for which the guide gives no code list. A value passes if it matches the pattern:
+# an English local authority code (E06 to E10), a Scottish council area (S12), a Welsh unitary
+# authority (W06), or -1 for missing. Every value of the 2026-12-03 build matches.
 code_patterns:
   collision:
-    local_authority_ons_district: '^([EWSN]\d{8}|-1)$'
-    local_authority_highway: '^([EWSN]\d{8}|-1)$'
-    local_authority_highway_current: '^([EWSN]\d{8}|-1)$'
+    local_authority_highway_current: '^((E0[6-9]|E10|S12|W06)\d{6}|-1)$'
+
+# Cross-table links that hold exactly in the data and make an exception above self-verifying:
+# casualty_type code -> the vehicle_type of the vehicle that casualty belongs to.
+casualty_type_requires_vehicle_type:
+  "33": "33"

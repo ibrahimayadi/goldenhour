@@ -5,8 +5,12 @@ Raw shards are read as text, exactly as DfT published them, and checked before a
 * the header is exactly the verified one (``ml/configs/raw_columns.yaml``), in order;
 * every categorical field holds only codes listed in the data guide (plus reviewed exceptions);
 * value fields parse and fall in their valid range (``ml/configs/contracts.yaml``);
-* keys are unique, the year and the date agree, and ``collision_index`` is year + reference number;
-* every vehicle and casualty joins to a collision, and every casualty to a vehicle.
+* keys are unique, dates are real calendar dates of the shard's year, the day of week matches the
+  date, and ``collision_index`` is year + reference number;
+* every vehicle and casualty joins to a collision, and every casualty to a vehicle;
+* cross-table invariants hold: the declared vehicle and casualty counts equal the joined rows, the
+  collision's severity is its worst casualty's, and reviewed code links hold (for example a PPT
+  rider casualty belongs to a PPT vehicle).
 
 Failures are collected in full (pandera lazy validation) and summarised per column and check, so
 a report shows *every* problem instead of stopping at the first one.
@@ -88,8 +92,10 @@ class ContractsConfig(BaseModel):
     accepted_unlisted_codes: dict[str, dict[str, dict[str, str]]] = Field(default_factory=dict)
     """table -> column -> code -> reason it is accepted although the guide omits it."""
     code_patterns: dict[str, dict[str, str]] = Field(default_factory=dict)
-    """table -> column -> regex. Columns of an external code system (ONS geography codes) whose
-    guide list is a stale snapshot: a value passes if the guide lists it or it has the format."""
+    """table -> column -> regex, for coded columns the guide gives no code list for: a value
+    passes if the guide lists it or it matches the pattern."""
+    casualty_type_requires_vehicle_type: dict[str, str] = Field(default_factory=dict)
+    """casualty_type code -> the vehicle_type its casualty's vehicle must have."""
 
 
 @dataclass(frozen=True)
@@ -232,9 +238,10 @@ def raw_schema(
         if name == "collision_year":
             checks.append(_matches(rf"^{year}$", "year_of_shard"))
         if name == "time":
-            checks.append(_matches(r"^(([01]\d|2[0-3]):[0-5]\d)?$", "hh_mm"))
+            checks.append(_matches(r"^([01]\d|2[0-3]):[0-5]\d$", "hh_mm"))
         if name == "date":
             checks.append(_matches(rf"^\d{{2}}/\d{{2}}/{year}$", "dd_mm_yyyy_of_year"))
+            checks.append(pa.Check(_is_calendar_date, name="real_calendar_date"))
         schema_columns[name] = pa.Column(str, checks=checks, nullable=False)
     frame_checks = [
         pa.Check(
@@ -256,10 +263,20 @@ def raw_schema(
     )
 
 
+def _parse_dates(series: pd.Series) -> pd.Series:
+    return pd.to_datetime(series, format="%d/%m/%Y", errors="coerce")
+
+
+def _is_calendar_date(series: pd.Series) -> pd.Series:
+    return _parse_dates(series).notna()
+
+
 def _day_of_week_matches_date(frame: pd.DataFrame) -> pd.Series:
-    dates = pd.to_datetime(frame["date"], format="%d/%m/%Y", errors="coerce")
+    dates = _parse_dates(frame["date"])
     expected = dates.dt.day_of_week.map(DAY_OF_WEEK_SUNDAY_FIRST).astype("Int64").astype("string")
-    return expected == frame["day_of_week"]
+    # An unparseable date gives <NA>, which pandera would count as a pass: fail it instead.
+    matches: pd.Series = (expected == frame["day_of_week"]).fillna(False)
+    return matches.astype(bool)
 
 
 def validate(
@@ -341,6 +358,86 @@ def referential_failures(
             _failure("casualty", year, "vehicle_reference", "joins_to_vehicle", orphans)
         )
     return failures
+
+
+def cross_table_failures(
+    collisions: pd.DataFrame,
+    vehicles: pd.DataFrame,
+    casualties: pd.DataFrame,
+    *,
+    config: ContractsConfig,
+    year: int,
+) -> list[Failure]:
+    """Check the invariants that tie the three tables together.
+
+    Run after :func:`referential_failures` passes. Each holds exactly in DfT's data:
+
+    * ``number_of_vehicles`` and ``number_of_casualties`` equal the joined row counts;
+    * ``collision_severity`` is the worst ``casualty_severity`` of the collision (this guards the
+      label directly);
+    * a casualty whose type is listed in ``casualty_type_requires_vehicle_type`` belongs to a
+      vehicle of the listed type.
+
+    Returns:
+        Failures (empty when every invariant holds), with the collision indexes as examples.
+    """
+    failures = []
+    collision_index = collisions["collision_index"]
+    for column, table, rows in (
+        ("number_of_vehicles", "vehicle", vehicles),
+        ("number_of_casualties", "casualty", casualties),
+    ):
+        joined = collision_index.map(rows["collision_index"].value_counts()).fillna(0)
+        wrong = collision_index[collisions[column].astype("int64") != joined.astype("int64")]
+        if len(wrong):
+            failures.append(_failure("collision", year, column, f"equals_{table}_rows", wrong))
+    worst = (
+        casualties["casualty_severity"].astype("int64").groupby(casualties["collision_index"]).min()
+    )
+    expected = collision_index.map(worst).astype("Int64").astype("string")
+    wrong = collision_index[~(expected == collisions["collision_severity"]).fillna(False)]
+    if len(wrong):
+        failures.append(
+            _failure("collision", year, "collision_severity", "is_worst_casualty_severity", wrong)
+        )
+    if config.casualty_type_requires_vehicle_type:
+        vehicle_type = vehicles.set_index(["collision_index", "vehicle_reference"])["vehicle_type"]
+        keys = pd.MultiIndex.from_frame(casualties[["collision_index", "vehicle_reference"]])
+        linked = pd.Series(vehicle_type.reindex(keys).to_numpy(), index=casualties.index)
+        required = casualties["casualty_type"].map(config.casualty_type_requires_vehicle_type)
+        wrong_rows = required.notna() & (linked != required).fillna(True)
+        if wrong_rows.any():
+            failures.append(
+                _failure(
+                    "casualty",
+                    year,
+                    "casualty_type",
+                    "linked_vehicle_type",
+                    casualties.loc[wrong_rows, "collision_index"],
+                )
+            )
+    return failures
+
+
+def accepted_exceptions(
+    frame: pd.DataFrame, table: str, *, codebook: Codebook, config: ContractsConfig
+) -> dict[str, dict[str, int]]:
+    """Count the rows that pass only through a reviewed exception (issue #4: surfaced, not hidden).
+
+    Returns:
+        ``{"table.column": {code: rows}}`` for each accepted unlisted code, and
+        ``{"table.column": {"rows": n, "distinct": k}}`` for values passing by pattern only.
+    """
+    counts: dict[str, dict[str, int]] = {}
+    for column, codes in config.accepted_unlisted_codes.get(table, {}).items():
+        found = frame[column].value_counts()
+        counts[f"{table}.{column}"] = {code: int(found.get(code, 0)) for code in sorted(codes)}
+    for column in config.code_patterns.get(table, {}):
+        by_pattern = frame.loc[
+            ~frame[column].isin(frozenset(codebook.field(table, column).codes)), column
+        ]
+        counts[f"{table}.{column}"] = {"rows": len(by_pattern), "distinct": by_pattern.nunique()}
+    return counts
 
 
 def _failure(table: str, year: int, column: str, check: str, values: pd.Series) -> Failure:
