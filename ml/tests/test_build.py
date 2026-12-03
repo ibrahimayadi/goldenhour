@@ -384,7 +384,7 @@ def test_self_report_codes_are_counted_only_in_the_population(tmp_path: Path) ->
     )
 
 
-def test_a_self_report_code_in_the_population_fails_the_build(tmp_path: Path) -> None:
+def test_a_self_report_code_in_the_population_is_reported(tmp_path: Path) -> None:
     rows = {"collision": [fx.collision_row(YEAR, 1)], "vehicle": [], "casualty": []}
     rows["collision"][0]["light_conditions"] = "9"
     rows["vehicle"].append(fx.vehicle_row(rows["collision"][0], 1))
@@ -406,6 +406,5 @@ def test_a_self_report_code_in_the_population_fails_the_build(tmp_path: Path) ->
     )
     assert processed is not None
     assert stats["population"] == {"collisions": 1, "self_completion_reports_excluded": 0}
-    assert [(f.column, f.check) for f in failures] == [
-        ("light_conditions", "no_self_report_code_in_population")
-    ]
+    assert failures == [], "reported, not a contract failure (masked in M2)"
+    assert stats["self_report_codes_in_population"] == {"collision.light_conditions": 1}

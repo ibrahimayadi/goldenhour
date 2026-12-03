@@ -31,4 +31,20 @@ float_ranges:
     casualty_adjusted_severity_slight: {min: 0.0, max: 1.0, nullable: true}
 
 # Codes found in the data that the guide's code list omits, after review. Each needs a reason.
-accepted_unlisted_codes: {}
+accepted_unlisted_codes:
+  casualty:
+    casualty_type:
+      "33": >-
+        Personal powered transporter (e-scooter) rider. Found in every year from 2020 (2026-12-03
+        build). The guide's own conversion sheet maps PPT riders to 33 and vehicle_type lists 33 as
+        PPT; the casualty code list omits it and puts PPT on 23 instead (ADR-0009).
+
+# ONS geography codes: DfT's guide lists a snapshot that misses authorities created by the 2019 and
+# 2023 reorganisations (for example E06000063-E06000066, which DfT applies even to 2019 rows of the
+# highway-authority column). A value passes if the guide lists it (for example the special code
+# EHEATHROW) or if it has the format of an ONS code; -1 is missing.
+code_patterns:
+  collision:
+    local_authority_ons_district: '^([EWSN]\d{8}|-1)$'
+    local_authority_highway: '^([EWSN]\d{8}|-1)$'
+    local_authority_highway_current: '^([EWSN]\d{8}|-1)$'
