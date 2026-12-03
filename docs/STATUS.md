@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ## Current milestone: M1 (Data & evaluation protocol): in progress
 
@@ -25,20 +25,22 @@ owner's post-review decisions.
   - uv pinned in CI.
 - CI on `main` at `6f3113b`: the first run was cancelled by a timeout during GitHub's Actions
   outage; the re-run passed.
+- M1, merged:
+  - #47: decoding from DfT's data guide, with every known guide defect listed (ADR-0009);
+  - #48: the call-time feature allowlist and its gate (ADR-0007);
+  - #51: download with SHA-256 manifest and pinned upstream hashes; 2019–2023 and 2025 kept,
+    2024 never stored (ADR-0005).
 
 ### In progress (M1)
 
-Work order, per the spec (§2, §3, §9) and the backlog (#3–#10):
-
-1. Verify the current DfT STATS19 URLs and the data guide.
-2. Download with a SHA-256 manifest.
-3. Decode, join and validate with pandera contracts.
-4. DVC stages.
-5. EDA, including the reporting-system finding.
-6. Label-handling ADR.
-7. Feature allowlist and leakage test.
-8. `EVALUATION_PROTOCOL.md`.
-9. `DATA_CARD.md` draft.
+- PR #52 (#5, #4): data contracts, one row per collision, labels, the population (ADR-0008,
+  amended by the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101. All contracts
+  pass on the real data (`reports/data_quality/contracts.json`).
+- EDA with the reporting-system finding and the `DATA_CARD.md` draft (#6, #10): to be recomputed
+  on the amended population, with each force's reporting regime taken from DfT's published
+  adoption dates.
+- PR #54 (#9, #7): `EVALUATION_PROTOCOL.md` and the label ADR-0006, with review findings to fix.
+- Then the M1 report and the M1 STOP.
 
 ### Blockers and open items
 
@@ -53,10 +55,11 @@ Work order, per the spec (§2, §3, §9) and the backlog (#3–#10):
 - **Unconfirmed until later:**
   - release-please end to end (ADR-0003). Release PRs will usually need "Update branch" before
     merging (ADR-0004);
-  - the coverage badge's first publish (ADR-0004);
-  - SHA-pinning enforcement on the Release, Scorecard and Dependabot workflows, which have not
-    run since it was enabled;
+  - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
+- **For the owner at the M1 STOP:** the counts quoted when the population was amended were
+  feature-column counts; the rule as decided (any column) excludes 469, 17, 25, 30, 557 and 369
+  police-reported collisions in 2019–2023 and 2025 (ADR-0008).
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
   force push). See ADR-0004, Consequences.
 - **Local tooling:**
@@ -70,6 +73,10 @@ Work order, per the spec (§2, §3, §9) and the backlog (#3–#10):
 - ADR-0002: M0 scope and deviations from the spec.
 - ADR-0003: release-please with `GITHUB_TOKEN` and dispatched CI.
 - ADR-0004: repository settings after the M0 review.
+- ADR-0005: STATS19 sources, filtered while streaming; the 2024 seal.
+- ADR-0007 (proposed): the call-time feature allowlist.
+- ADR-0008: the population excludes self-completion reports and self-reported codes (owner).
+- ADR-0009 (proposed): the data guide's defects, listed and handled explicitly.
 
 ## Test-set evaluation log
 

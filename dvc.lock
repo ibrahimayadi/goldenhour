@@ -11,10 +11,6 @@ stages:
       hash: md5
       md5: 8d0d802ca270b903f5a2ae3e67caa16c
       size: 27016
-    - path: ml/src/goldenhour/params.py
-      hash: md5
-      md5: c85beb1f64a8773d8ba4c4f8842e49d4
-      size: 4525
     params:
       params.yaml:
         splits.drift_years:
@@ -43,12 +39,12 @@ stages:
     deps:
     - path: ml/configs/reference_counts.yaml
       hash: md5
-      md5: 235c12dabd5989f122f86a43c00a1a82
-      size: 784
+      md5: d45892a6cf9a11bc6310414648da496e
+      size: 884
     - path: ml/src/goldenhour/data/reference.py
       hash: md5
-      md5: 6d6e6af3fe435816ec2fa31b4067a9c9
-      size: 5255
+      md5: 6fd94f3732db8749a4bd79a21343960e
+      size: 5624
     outs:
     - path: data/reference/ras0101.ods
       hash: md5
@@ -76,46 +72,65 @@ stages:
       size: 2092
     - path: ml/configs/contracts.yaml
       hash: md5
-      md5: 69e308063679fc6e4614a227f37192bf
-      size: 2641
-    - path: ml/configs/features_allowlist.yaml
-      hash: md5
-      md5: 49c61f0cc72e0336a746dc193b02631d
-      size: 17299
+      md5: b14897ba92331afc3cff9270545a13ca
+      size: 4413
     - path: ml/configs/involvement.yaml
       hash: md5
-      md5: 294d55015734ff06e3febd79db813cfa
-      size: 1178
+      md5: cfa682f778746110adb2a20287f448e6
+      size: 1379
     - path: ml/configs/raw_columns.yaml
       hash: md5
       md5: c3082cb18207605a342dd43afe29b49c
       size: 2546
+    - path: ml/configs/reference_counts.yaml
+      hash: md5
+      md5: d45892a6cf9a11bc6310414648da496e
+      size: 884
     - path: ml/src/goldenhour/data/build.py
       hash: md5
-      md5: 8857e436337ac51a947eafb34c054adb
-      size: 16364
+      md5: eca58702bdcb9453ea9bf3425699afc9
+      size: 22145
     - path: ml/src/goldenhour/data/codebook.py
       hash: md5
       md5: 4a9475fb81ea9fcae21a396990d089f1
       size: 19483
     - path: ml/src/goldenhour/data/contracts.py
       hash: md5
-      md5: dd8ca042c2514e9057fb6454643f56d8
-      size: 13484
+      md5: 0d55017fc08bc69de11acd7680c87310
+      size: 17924
+    - path: ml/src/goldenhour/data/download.py
+      hash: md5
+      md5: 8d0d802ca270b903f5a2ae3e67caa16c
+      size: 27016
     - path: ml/src/goldenhour/data/reference.py
       hash: md5
-      md5: 6d6e6af3fe435816ec2fa31b4067a9c9
-      size: 5255
+      md5: 6fd94f3732db8749a4bd79a21343960e
+      size: 5624
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 9668906e78d46d465f96cda14b4119ed
+      size: 4596
     params:
       params.yaml:
         data:
-          reference_tolerance: 0.001
+          adjusted_total_tolerance: 0.01
+        splits.drift_years:
+        - 2025
+        splits.test_years:
+        - 2024
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
     outs:
     - path: data/processed/collisions.parquet
       hash: md5
-      md5: 00f8f10cefce41b752b326ba1f242d25
-      size: 42721594
+      md5: 5a34452dd10573887e8e69f77477fe82
+      size: 42192823
     - path: reports/data_quality/contracts.json
       hash: md5
-      md5: 953da4ee524a8a5467f30c64c18593be
-      size: 10161
+      md5: 133e139eb5987883a16303a2045788f4
+      size: 11270
