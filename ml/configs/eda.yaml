@@ -1,0 +1,32 @@
+# Settings of the exploratory data analysis (goldenhour.eda, issue #6).
+
+# Each collision's reporting regime comes from DfT's adoption dates (ml/configs/reporting_systems.yaml).
+# For comparison, a force-year's records count as flagged injury-based when at least this share has
+# collision_injury_based = 1 (a simple majority); the EDA lists the force-years where the two disagree.
+injury_based_majority: 0.5
+
+# Groups with fewer collisions than this are left out of the plots (their numbers stay in the JSON).
+min_group_collisions: 200
+
+# 2024-format columns: the share of -1 per year shows how far DfT's conversion covers earlier years.
+new_format_columns:
+  - junction_detail
+  - pedestrian_crossing
+  - carriageway_hazards
+  - junction_detail_historic
+  - pedestrian_crossing_physical_facilities_historic
+  - carriageway_hazards_historic
+
+# KSI rate by code is tabulated for these columns.
+condition_columns:
+  - speed_limit
+  - light_conditions
+  - urban_or_rural_area
+  - road_type
+  - road_surface_conditions
+  - weather_conditions
+
+figure_dpi: 120
+
+# Months before and after each adoption date in the month-level check of DfT's dates.
+switch_window_months: 12

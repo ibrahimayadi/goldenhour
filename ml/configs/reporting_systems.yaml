@@ -1,0 +1,37 @@
+# When each police force adopted injury-based severity reporting (issue #53, ADR-0010).
+# Source: DfT, "Guide to severity adjustments for reported road casualties, Great Britain",
+# Table 2 ("Police Force", "System Used", "Adoption Date"). The `reporting_systems` stage reads the
+# table from the page and saves it as data/reference/reporting_systems.csv. The page's HTML changes
+# on every request, so the pin is the SHA-256 of that canonical CSV: a change to the table stops
+# the stage until it is reviewed. DfT calls the dates indicative.
+url: https://www.gov.uk/government/publications/guide-to-severity-adjustments-for-reported-road-casualty-statistics/guide-to-severity-adjustments-for-reported-road-casualties-great-britain
+verified_on: 2026-12-03
+header: [Police Force, System Used, Adoption Date]
+sha256: 599d6171a8304215fa5e428bc2ad965d6ca572c32593aae80fd8e4627aaa6493
+
+# Table 2 names that differ from the data guide's police_force labels.
+force_aliases:
+  Metropolitan Police Service: Metropolitan Police
+  Thames Valley Police: Thames Valley
+
+# The data guide keeps the eight former Scottish forces as separate codes (91-98; the 2019 data
+# uses them) next to Police Scotland (99). DfT's adjustment model groups them as Police Scotland
+# (the guide's section "Merging of forces"), and Table 2 lists only Police Scotland.
+merged_forces:
+  Northern: Police Scotland
+  Grampian: Police Scotland
+  Tayside: Police Scotland
+  Fife: Police Scotland
+  Lothian and Borders: Police Scotland
+  Central: Police Scotland
+  Strathclyde: Police Scotland
+  Dumfries and Galloway: Police Scotland
+
+# Forces of the data guide that Table 2 does not list. DfT: "By the end of 2025, 39 of 44 forces
+# had adopted injury-based reporting"; Table 2 has 39 rows, and these are the other five.
+not_adopted:
+  - Merseyside
+  - North Yorkshire
+  - Lincolnshire
+  - North Wales
+  - Gwent
