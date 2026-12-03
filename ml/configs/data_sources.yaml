@@ -21,10 +21,10 @@ tables:
     sha256: 7b80a3a8d9df7b54633a4019e73c8512ca052b166ca2afac0fff4d1448565edc
   vehicle:
     url: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-vehicle-1979-latest-published-year.csv
-    sha256: null
+    sha256: 5acdb7e77bb15fc8d823fea5d24acd8cc3c7ad0a41dd38c0844cf5343119146f
   casualty:
     url: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-casualty-1979-latest-published-year.csv
-    sha256: null
+    sha256: c7d390b571131e3e3262c8a1721abff167b2a68b030bbd371494038e8c57db83
 year_column: collision_year
 
 # Codebook for decoding every coded field (issue #4).

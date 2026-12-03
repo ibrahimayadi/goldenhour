@@ -87,6 +87,9 @@ class ContractsConfig(BaseModel):
     float_ranges: dict[str, dict[str, FloatRange]] = Field(default_factory=dict)
     accepted_unlisted_codes: dict[str, dict[str, dict[str, str]]] = Field(default_factory=dict)
     """table -> column -> code -> reason it is accepted although the guide omits it."""
+    code_patterns: dict[str, dict[str, str]] = Field(default_factory=dict)
+    """table -> column -> regex. Columns of an external code system (ONS geography codes) whose
+    guide list is a stale snapshot: a value passes if the guide lists it or it has the format."""
 
 
 @dataclass(frozen=True)
@@ -177,6 +180,15 @@ def _matches(pattern: str, name: str) -> pa.Check:
     )
 
 
+def _code_or_format(listed: frozenset[str], pattern: str) -> pa.Check:
+    regex = re.compile(pattern)
+
+    def check(series: pd.Series) -> pd.Series:
+        return series.isin(listed) | series.map(lambda v: bool(regex.match(v))).astype(bool)
+
+    return pa.Check(check, name="code_in_guide_or_code_format")
+
+
 def _codes_in(allowed: frozenset[str]) -> pa.Check:
     return pa.Check(lambda series: series.isin(allowed), name="code_in_data_guide")
 
@@ -204,11 +216,14 @@ def raw_schema(
     integer_rules = config.integer_ranges.get(table, {})
     float_rules = config.float_ranges.get(table, {})
     accepted = config.accepted_unlisted_codes.get(table, {})
+    patterns = config.code_patterns.get(table, {})
     schema_columns: dict[str, pa.Column] = {}
     for name in columns:
         checks: list[pa.Check] = []
         spec = codebook.field(table, name)
-        if spec.kind == "categorical":
+        if name in patterns:
+            checks.append(_code_or_format(frozenset(spec.codes), patterns[name]))
+        elif spec.kind == "categorical":
             checks.append(_codes_in(frozenset(spec.codes) | frozenset(accepted.get(name, {}))))
         if name in integer_rules:
             checks.append(_integers_in(integer_rules[name]))

@@ -158,3 +158,24 @@ def test_integer_range_needs_one_form() -> None:
         contracts.IntegerRange(min=1)
     with pytest.raises(ValueError, match="either"):
         contracts.IntegerRange(min=1, max=2, values=(1,))
+
+
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [
+        ("E06000065", True),
+        ("W06000001", True),
+        ("-1", True),
+        ("0", False),
+        ("E0600006", False),
+        ("EHEATHROW", False),
+    ],
+)
+def test_ons_code_columns_are_checked_by_format(
+    codebook: Codebook, config: ContractsConfig, value: str, ok: bool
+) -> None:
+    """New authorities (2023 reorganisations) are missing from the guide's snapshot of ONS codes."""
+    frame = _valid_tables()["collision"]
+    frame.loc[0, "local_authority_highway"] = value
+    failures = _check("collision", frame, codebook, config)
+    assert (not any(f.column == "local_authority_highway" for f in failures)) == ok

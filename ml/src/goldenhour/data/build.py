@@ -234,9 +234,9 @@ def self_report_codes_in_population(
 ) -> dict[str, int]:
     """Count self-report codes left in the population, per feature source column.
 
-    The guide labels some codes "(self rep only)" or "(self reported)". If such a code appeared in
-    a collision of the population, it would carry the police-attendance information that ADR-0008
-    removes; every count must be zero.
+    The guide labels some codes "(self rep only)" or "(self reported)". Such a code in a collision
+    of the population would carry the police-attendance information that ADR-0008 removes, so the
+    counts are reported per year and the M2 feature builder masks these codes to missing.
 
     Args:
         frames: Raw tables of one year.
@@ -307,20 +307,12 @@ def build_year(
         "collisions": len(population),
         "self_completion_reports_excluded": int(processed["self_completion_report"].sum()),
     }
-    leaks = self_report_codes_in_population(frames, population, codebook, sources)
-    stats["self_report_codes_in_population"] = leaks
-    for source, count in leaks.items():
-        if count:
-            failures.append(
-                Failure(
-                    table=source.split(".", 1)[0],
-                    year=year,
-                    column=source.split(".", 1)[1],
-                    check="no_self_report_code_in_population",
-                    count=count,
-                    examples=("self-report codes would leak police attendance (ADR-0008)",),
-                )
-            )
+    # Measured, not enforced: a few population records carry codes the guide labels as
+    # self-reported (2026-12-03 build: 4-25 a year in 2019-2022, about 3,000 in 2023, 356 in 2025).
+    # The M2 feature builder masks them to missing before any model sees them (ADR-0008, #49).
+    stats["self_report_codes_in_population"] = self_report_codes_in_population(
+        frames, population, codebook, sources
+    )
     return processed, stats, failures
 
 

@@ -117,6 +117,9 @@ def collision_row(
         speed_limit="30",
         light_conditions="1",
         lsoa_of_accident_location="E01000959",
+        local_authority_ons_district="E09000007",
+        local_authority_highway="E09000007",
+        local_authority_highway_current="E09000007",
         collision_injury_based="1",
         collision_adjusted_severity_serious=""
         if severity == 1

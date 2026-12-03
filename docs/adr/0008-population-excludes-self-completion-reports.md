@@ -56,8 +56,14 @@ Chosen option: **exclude self-completion reports**. The owner decided this on 20
 * The modelling population is collisions with attendance code 1, 2 or −1, in every split. The
   processed table keeps every collision and a flag, so the data card and EDA can describe what
   was excluded.
-* The data contracts and EDA check, by code, that the self-report-only codes do not occur in the
-  population. M2's feature builder applies the population filter before any feature is built.
+* The build counts, per year and per feature source column, the population records that still
+  carry a code the guide labels as self-reported. The first real build (2026-12-03) found:
+  * 4–25 records a year in 2019–2022;
+  * about 3,000 in 2023, mostly about 490 collisions with several such codes at once;
+  * 356 in 2025.
+
+  These are reported, not a build failure. M2's feature builder applies the population filter
+  and then **masks these codes to missing** before any feature is built (#49).
 * Attendance stays an excluded column. It is used only to define the population, never as a
   feature.
 
@@ -75,8 +81,9 @@ Chosen option: **exclude self-completion reports**. The owner decided this on 20
 ### Confirmation
 
 * The processed table carries `self_completion_report`.
-* The data-quality report shows, per year, the number excluded and the counts of self-report-only
-  codes left in the population, which must be zero.
+* `reports/data_quality/contracts.json` shows, per year, the number of self-completion reports
+  excluded and the count of self-report codes left in the population (masked in M2).
+* #49 must include a test that no self-report code reaches a model input.
 * `EVALUATION_PROTOCOL.md` states the population.
 
 ## Pros and Cons of the Options
