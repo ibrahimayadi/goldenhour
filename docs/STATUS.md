@@ -73,5 +73,7 @@ Work order, per the spec (§2, §3, §9) and the backlog (#3–#10):
 
 ## Test-set evaluation log
 
-The 2024 test set has **not** been downloaded or evaluated. It is evaluated exactly once, at the
-M3 final evaluation STOP, and that run is logged here.
+The 2024 test set has **not** been stored, analysed or evaluated. Its rows pass through the download
+stream (DfT's only files with 2019-2020 also contain 2024) and are discarded unstored, uncounted and
+unlogged (ADR-0005). It is evaluated exactly once, at the M3 final evaluation STOP, and that run is
+logged here.
