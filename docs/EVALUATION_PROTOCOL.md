@@ -45,7 +45,9 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
   uses the `allowed` tier. The pre-specified sensitivity run adds the `borderline` tier. Fields
   recoded by the 2024 STATS19 specification are used only through harmonised features (ADR-0009).
 * **Data already seen, before this protocol.**
-  * **2019–2023:** the EDA (`reports/metrics/eda.json`) and the data-quality report.
+  * **2019–2023:** the EDA (`reports/metrics/eda.json`) and the data-quality report. The EDA
+    includes outcomes of the validation year 2023, and it informed the label decision (ADR-0006)
+    and the population (ADR-0008). No model has been fitted or scored on any year.
   * **2025** (`reports/data_quality/contracts.json`):
     * row counts, contract results and the exclusion counts of the population;
     * the national totals: collisions, fatal, and KSI recorded and adjusted. Recorded KSI is
@@ -66,9 +68,9 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
   fatal or serious. Every metric on validation, test and drift is computed against it.
 * **Why recorded and not DfT-adjusted.**
   * DfT's severity adjustments are another model's outputs.
-  * DfT re-estimates that model as years are added, so the published adjustments for earlier
-    years may use data from the sealed 2024.
-  * Training or evaluating on them could bring test-year information in through the labels.
+  * DfT revises the whole back series each time new data is added, so the published
+    adjustments for 2019–2023 come from a model updated with the sealed 2024.
+  * Training or evaluating on them would bring test-year information in through the labels.
 * **Reporting regime.** Police forces recorded severity under two regimes (injury-based or
   officer-judged) during the development years, and recorded KSI differs strongly between them
   (`eda.json`, figure 4).
@@ -78,6 +80,12 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
   * A force's reporting system is known to the force on the day of the call. The same rule
     therefore applies to every year, the test and drift years included. Nothing is carried
     forward from 2023.
+  * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
+    were off by at least a month (`eda.json` → `switch_month_mismatches`; #53 decides any
+    overrides). Five forces switched in 2024 (Leicestershire, Northamptonshire, Cheshire,
+    Cleveland, Derbyshire), and their dates cannot be checked before the test. The regime
+    feature may therefore be wrong for some months of the test year; this is reported with the
+    test result.
 * **Pre-specified sensitivity analyses on the label.** They are reported, and none is used to
   select a model.
   * **S1:** discrimination, calibration and alert rates within each regime.

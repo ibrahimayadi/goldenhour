@@ -27,17 +27,24 @@ All numbers are in `reports/metrics/eda.json`, from `goldenhour.eda`, with figur
 Each collision's regime follows **DfT's published adoption date** for its force: Table 2 of DfT's
 "Guide to severity adjustments for reported road casualties, Great Britain". It is read by code,
 and the parsed table's hash is pinned (`goldenhour.data.reporting_systems`,
-`ml/configs/reporting_systems.yaml`). DfT calls the dates indicative.
+`ml/configs/reporting_systems.yaml`, ADR-0010). The whole adoption month counts as
+injury-based. DfT calls the dates indicative.
 
-* **DfT's own adjustments confirm the dates.** DfT adjusts 66–72% of records in severity-based
-  periods, and 0.0–2.3% in injury-based periods.
-* **The record-level flag is not reliable.** The Metropolitan Police, the largest force, is
-  injury-based by DfT's date (COPA) and DfT never adjusts its records, yet its
-  `collision_injury_based` flag is almost always 0. These are the only force-years, outside switch
-  years, where the flag contradicts DfT's dates.
+* **Checked against DfT's own data** (the record-level flag, and the records DfT adjusts):
+  * At the year level, outside switch years, the dates agree with both. DfT adjusts 66–72% of
+    records in severity-based periods.
+  * The exception is the Metropolitan Police, the largest force. It is injury-based by DfT's
+    date (COPA), and DfT never adjusts its records, yet its `collision_injury_based` flag is
+    almost always 0. The flag alone cannot define the regime.
+  * Month by month, 4 of the 6 switchers are off by at least a month: Sussex, Police Scotland,
+    Nottinghamshire (February–December 2021; in effect it switched in January 2022) and
+    Dyfed-Powys. In those months the flag and DfT's adjustments agree with each other against
+    the date. They hold 2,886 population collisions, and most of the 0.0–2.3% of records DfT
+    adjusts in injury-based periods (`switch_month_mismatches`).
 * **The regime moves the recorded label.** In 2023, recorded KSI was 29.2% of collisions under
-  injury-based reporting and 24.3% under severity-based reporting. DfT's adjustment brings both
-  to 29.2% (figure 4). The gap was smaller in 2019: 23.0% against 21.3%.
+  injury-based reporting and 24.3% under severity-based reporting; DfT's adjustment brings both
+  to 29.2% (figure 4). That comparison is confounded with region; the switching forces show the
+  effect within a force.
 * **Switching forces show the shift directly** (recorded KSI, by year):
   * West Yorkshire, which switched in 2021: 21.2% (2020), 26.6% (2021) and 28.9% (2022), while
     its collision count rose (2,764, 3,885 and 4,397).
@@ -53,13 +60,14 @@ and the parsed table's hash is pinned (`goldenhour.data.reporting_systems`,
     City of London) is injury-based throughout.
 * **DfT's adjustment can also lower a force's rate.** Hampshire, severity-based throughout: 25.3%
   recorded, 23.5% adjusted (2023).
-* **The base rate drifts upward within the injury-based regime too**, from 23.0% (2019) to 29.2%
-  (2023). Police Scotland went from 38.7% (2020) to 44.2% (2023).
-* **DfT re-estimates the adjustment model as years are added.** Its guide reports that adding a
-  year of data changed the adjusted figures (less than 0.5% nationally between its 2019 and 2020
-  models, 2–8% for the forces that joined an IBRS in 2019). So the adjusted values published
-  for 2019–2023 in the 2025-edition release may come from a model fitted on data including
-  2024 and 2025. We cannot rule this out.
+* **The base rate drifts upward even for forces whose regime never changed:** from 21.9% (2019)
+  to 27.3% (2023) for the 22 forces injury-based throughout, and from 21.4% to 24.2% for the 16
+  severity-based throughout (`rates_by_adoption_group`).
+* **DfT revises the adjustments for the whole back series as data is added.** Its severity
+  adjustment guidance (docx) says the adjustments "are updated alongside each publication" and
+  that "the back series of data is revised each time new data is added". The adjusted values
+  published for 2019–2023 in the 2025-edition release therefore come from a model updated with
+  the 2024 and 2025 data.
 
 ## Decision Drivers
 
@@ -91,8 +99,10 @@ Proposed: **(c)**.
   * A force's reporting system is an administrative fact that the force knows on the day of the
     call, so the regime is known at first report. The same rule applies to every year, the test
     and drift years included.
-  * #53 must decide whether to follow Table 2 for Nottinghamshire in 2021 or record a reviewed
-    override.
+  * #53 must decide, for the four mis-dated switchers, whether to follow Table 2 or record
+    dated overrides with their evidence.
+  * The forces that switched in 2024 cannot be checked before the test; the protocol states this
+    as a limitation.
   * It goes into the allowlist (ADR-0007) once this ADR is accepted.
 * **Pre-specified sensitivity analyses** (`docs/EVALUATION_PROTOCOL.md`):
   * **S1:** discrimination, calibration and alert rates within each regime (a subgroup of RQ3).
@@ -109,8 +119,7 @@ Proposed: **(c)**.
 ### Consequences
 
 * Good, because every reported metric is against an observed outcome.
-* Good, because no training label depends on a model that may have been fitted with the sealed
-  year.
+* Good, because no training label depends on a model updated with the sealed year.
 * Good, because the population keeps every force, and the regime effect is measured (S1–S3, key
   secondary) instead of assumed away.
 * Bad, because recorded KSI under-counts serious injuries in severity-based forces. With the
@@ -143,10 +152,9 @@ Proposed: **(c)**.
 
 * Good, because they estimate an IBRS-equivalent severity for every force, which is closest to
   "how badly hurt".
-* Bad, because they are a DfT model's outputs, re-estimated as years are added, possibly with the
-  sealed 2024. Training on them could let test-year information into the labels, and test labels
-  for severity-based forces would themselves be model outputs. That is why they are kept for S2
-  only.
+* Bad, because they are a DfT model's outputs, revised as years are added, including the sealed
+  2024. Training on them would let test-year information into the labels, and test labels for
+  severity-based forces would themselves be model outputs. That is why they are kept for S2 only.
 
 ### (b) Injury-based forces only
 
@@ -174,8 +182,10 @@ Proposed: **(c)**.
   checked 2026-12-03): Table 2 (adoption dates); the adjustment estimates slight and serious
   injuries "as if all police forces were using injury-based reporting systems"; all Scottish
   forces are grouped as Police Scotland in the model.
-* Fatal collisions carry no adjustment in the data: their adjusted values are 0 and 0, and
-  treating them as certainly KSI reproduces RAS0101's adjusted totals exactly
+* DfT, "Road safety open data – severity adjustment guidance" (docx, gov.uk, checked
+  2026-12-03): the back series is revised each time new data is added; fatal casualties and
+  collisions "are not given an adjustment probability". In the data their adjusted values are
+  0 and 0, and treating them as certainly KSI reproduces RAS0101's adjusted totals exactly
   (`reports/data_quality/contracts.json`).
 * `police_force` is harmonised in M2: Scotland is recorded under eight legacy force codes (91–98)
   in 2019 and as Police Scotland (99) from 2020. The regime lookup already maps them
