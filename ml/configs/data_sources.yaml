@@ -24,4 +24,5 @@ http:
   timeout_seconds: 120
   chunk_bytes: 1048576
   # A dropped connection restarts that file; each file is streamed whole (the server ignores Range).
-  attempts: 3
+  attempts: 4
+  retry_wait_seconds: 60
