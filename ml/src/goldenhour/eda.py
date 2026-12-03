@@ -5,6 +5,11 @@ validation years of ``params.yaml`` (2019-2023). Those are the only outcomes all
 decisions such as the label ADR and the evaluation protocol. The drift year (2025) is not used
 here, and the sealed test year (2024) was never downloaded (ADR-0005).
 
+The population is the processed table's ``in_population`` flag (ADR-0008). Each collision's
+reporting regime comes from DfT's published adoption dates
+(:mod:`goldenhour.data.reporting_systems`), not from the record-level ``collision_injury_based``
+flag, which the EDA shows to be unreliable for some forces.
+
 The logic lives here; ``notebooks/01_eda.ipynb`` only calls it. Every number goes to
 ``reports/metrics/eda.json`` and every figure to ``reports/figures/``.
 
@@ -16,7 +21,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +35,8 @@ import yaml
 from matplotlib.figure import Figure
 from pydantic import BaseModel, ConfigDict, Field
 
-from goldenhour.data.codebook import Codebook, read_codebook
+from goldenhour.data import reporting_systems
+from goldenhour.data.codebook import read_codebook
 from goldenhour.data.download import DATA_GUIDE_FILENAME, DEFAULT_RAW_DIR
 from goldenhour.params import DEFAULT_PARAMS_PATH, Splits, load_params
 
@@ -41,6 +48,11 @@ DEFAULT_PROCESSED_PATH = REPO_ROOT / "data" / "processed" / "collisions.parquet"
 DEFAULT_METRICS_PATH = REPO_ROOT / "reports" / "metrics" / "eda.json"
 DEFAULT_FIGURES_DIR = REPO_ROOT / "reports" / "figures"
 MISSING_CODE = "-1"
+INJURY_BASED = "injury-based"
+SEVERITY_BASED = "severity-based"
+SWITCH_YEAR = "switch year"
+Adoption = Mapping[str, tuple[str, date | None]]
+"""police_force code -> (force name, first day of the adoption month, or None)."""
 
 
 class EdaConfig(BaseModel):
@@ -49,7 +61,7 @@ class EdaConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     injury_based_majority: float = Field(gt=0.0, lt=1.0)
-    """A force-year counts as injury-based when at least this share of its records is."""
+    """A force-year's records count as flagged injury-based when at least this share is."""
     min_group_collisions: int = Field(gt=0)
     """Groups smaller than this are not plotted."""
     new_format_columns: tuple[str, ...]
@@ -78,62 +90,97 @@ def development_years(splits: Splits) -> tuple[int, ...]:
 
 
 def rows_per_year(frame: pd.DataFrame) -> pd.DataFrame:
-    """Collisions per year: all, self-completion reports, and the modelling population."""
-    grouped = frame.groupby("collision_year")["self_completion_report"]
-    out = pd.DataFrame({"all": grouped.size(), "self_completion": grouped.sum().astype("int64")})
-    out["population"] = out["all"] - out["self_completion"]
+    """Collisions per year: all, each exclusion of ADR-0008, and the modelling population."""
+    grouped = frame.groupby("collision_year")
+    coded_only = frame["self_report_coded"] & ~frame["self_completion_report"]
+    out = pd.DataFrame(
+        {
+            "all": grouped.size(),
+            "self_completion": grouped["self_completion_report"].sum().astype("int64"),
+            "self_report_coded": coded_only.groupby(frame["collision_year"]).sum().astype("int64"),
+            "population": grouped["in_population"].sum().astype("int64"),
+        }
+    )
     out["self_completion_share"] = out["self_completion"] / out["all"]
     return out
 
 
 def label_rates(frame: pd.DataFrame, by: str | list[str]) -> pd.DataFrame:
-    """Observed KSI, adjusted KSI and fatal rates, and counts, per group."""
-    grouped = frame.groupby(by)
+    """Per group: counts; observed KSI, DfT-adjusted KSI and fatal rates; two regime markers.
+
+    ``injury_based_flag_share`` is the share of records with ``collision_injury_based`` = 1.
+    ``dft_adjusted_share`` is the share whose adjusted label is strictly between 0 and 1, i.e.
+    that DfT treats as recorded by officer judgement and adjusts.
+    """
+    adjusted = frame["ksi_adjusted"]
+    work = frame.assign(_dft_adjusted=(adjusted > 0) & (adjusted < 1))
+    grouped = work.groupby(by)
     return pd.DataFrame(
         {
             "collisions": grouped.size(),
             "ksi_rate": grouped["ksi"].mean(),
             "ksi_adjusted_rate": grouped["ksi_adjusted"].mean().astype("float64"),
             "fatal_rate": grouped["fatal"].mean(),
-            "injury_based_share": grouped["injury_based"].mean(),
+            "injury_based_flag_share": grouped["injury_based"].mean(),
+            "dft_adjusted_share": grouped["_dft_adjusted"].mean(),
         }
     )
 
 
 def self_completion_comparison(frame: pd.DataFrame) -> pd.DataFrame:
-    """KSI rates of self-completion reports against the population, per year (ADR-0008)."""
+    """KSI rates of self-completion reports against everything else, per year (ADR-0008)."""
     return label_rates(frame, ["collision_year", "self_completion_report"])
 
 
-def force_years(population: pd.DataFrame, config: EdaConfig) -> pd.DataFrame:
-    """Per police force and year: rates, injury-based share and the force-year's regime."""
-    table = label_rates(population, ["police_force", "collision_year"])
-    table["regime"] = (table["injury_based_share"] >= config.injury_based_majority).map(
-        {True: "injury-based", False: "severity-based"}
+def with_regime(frame: pd.DataFrame, adoption: Adoption) -> pd.DataFrame:
+    """Add the harmonised ``force`` name and each collision's ``regime`` by DfT's dates."""
+    out = frame.copy()
+    out["force"] = out["police_force"].map({code: force for code, (force, _) in adoption.items()})
+    period = reporting_systems.injury_based_period(out, adoption)
+    out["regime"] = period.map({True: INJURY_BASED, False: SEVERITY_BASED})
+    return out
+
+
+def year_regime(start: date | None, year: int) -> str:
+    """A force-year's regime by DfT's date: injury-based all year, severity-based, or switch."""
+    if start is not None and start <= date(year, 1, 1):
+        return INJURY_BASED
+    if start is not None and start.year == year:
+        return SWITCH_YEAR
+    return SEVERITY_BASED
+
+
+def force_years(population: pd.DataFrame, adoption: Adoption, config: EdaConfig) -> pd.DataFrame:
+    """Per force and year: rates, DfT's regime, and the regime the record flag suggests."""
+    table = label_rates(population, ["force", "collision_year"])
+    starts = {force: start for force, start in adoption.values()}
+    table["regime"] = [
+        year_regime(starts[force], int(year)) for force, year in table.index.to_list()
+    ]
+    table["flag_regime"] = (table["injury_based_flag_share"] >= config.injury_based_majority).map(
+        {True: INJURY_BASED, False: SEVERITY_BASED}
     )
     return table
 
 
-def force_adoption(table: pd.DataFrame) -> pd.Series:
-    """Classify each force over the development years: always, never or switched injury-based."""
-    regimes = table["regime"].unstack("collision_year")
+def force_adoption(adoption: Adoption, years: Sequence[int]) -> pd.Series:
+    """Classify each force over the given years by DfT's dates."""
+    regimes = {}
+    for force, start in {force: start for force, start in adoption.values()}.items():
+        seen = {year_regime(start, year) for year in years}
+        if seen == {INJURY_BASED}:
+            regimes[force] = "injury-based throughout"
+        elif seen == {SEVERITY_BASED}:
+            regimes[force] = "severity-based throughout"
+        else:
+            regimes[force] = "switched"
+    return pd.Series(regimes, name="adoption").sort_index()
 
-    def classify(row: pd.Series) -> str:
-        values = set(row.dropna())
-        if values == {"injury-based"}:
-            return "always injury-based"
-        if values == {"severity-based"}:
-            return "never injury-based"
-        return "switched"
 
-    return regimes.apply(classify, axis=1).rename("adoption")
-
-
-def regime_rates(population: pd.DataFrame, table: pd.DataFrame) -> pd.DataFrame:
-    """Rates per year by the force-year regime (the reporting-system finding)."""
-    regime = table["regime"].rename("regime")
-    joined = population.join(regime, on=["police_force", "collision_year"])
-    return label_rates(joined, ["collision_year", "regime"])
+def regime_disagreements(forces: pd.DataFrame) -> pd.DataFrame:
+    """Force-years outside a switch year whose record flag contradicts DfT's dates."""
+    settled = forces[forces["regime"] != SWITCH_YEAR]
+    return settled[settled["regime"] != settled["flag_regime"]]
 
 
 def _missing_share(series: pd.Series) -> float:
@@ -141,9 +188,9 @@ def _missing_share(series: pd.Series) -> float:
 
 
 def new_format_coverage(frame: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
-    """Share of rows per year whose 2024-format column holds the missing code -1."""
+    """Share of rows per year and population membership whose column holds the code -1."""
     present = [c for c in columns if c in frame.columns]
-    return frame.groupby("collision_year")[present].agg(_missing_share)
+    return frame.groupby(["collision_year", "in_population"])[present].agg(_missing_share)
 
 
 def condition_rates(population: pd.DataFrame, column: str) -> pd.DataFrame:
@@ -159,12 +206,6 @@ def _records(table: pd.DataFrame) -> list[dict[str, Any]]:
     ]
 
 
-def _label(codebook: Codebook | None, table: str, column: str, code: object) -> str:
-    if codebook is None:
-        return str(code)
-    return codebook.field(table, column).codes.get(str(code), str(code))
-
-
 def _save(figure: Figure, path: Path, dpi: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     figure.tight_layout()
@@ -174,16 +215,27 @@ def _save(figure: Figure, path: Path, dpi: int) -> None:
 
 
 def plot_rows_per_year(rows: pd.DataFrame, path: Path, dpi: int) -> None:
-    """Figure 1: collisions per year, population and self-completion reports."""
+    """Figure 1: collisions per year: population and the two exclusions of ADR-0008."""
     figure, axis = plt.subplots(figsize=(7, 4))
     years = [str(y) for y in rows.index]
-    axis.bar(years, rows["population"], label="Population (police told at the time)")
+    axis.bar(years, rows["population"], label="Population")
     axis.bar(
-        years, rows["self_completion"], bottom=rows["population"], label="Self-completion reports"
+        years,
+        rows["self_report_coded"],
+        bottom=rows["population"],
+        label="Excluded: self-reported codes",
+    )
+    axis.bar(
+        years,
+        rows["self_completion"],
+        bottom=rows["population"] + rows["self_report_coded"],
+        label="Excluded: self-completion reports",
     )
     axis.set_ylabel("Reported collisions")
     axis.set_title("Collisions per year, development years")
-    axis.legend()
+    axis.legend(
+        loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3, fontsize="small", frameon=False
+    )
     _save(figure, path, dpi)
 
 
@@ -200,20 +252,21 @@ def plot_ksi_rate_per_year(rates: pd.DataFrame, path: Path, dpi: int) -> None:
 
 
 def plot_force_rates(table: pd.DataFrame, path: Path, dpi: int, min_collisions: int) -> None:
-    """Figure 3: observed KSI rate against the injury-based share, one point per force-year."""
+    """Figure 3: observed KSI rate per force-year, by DfT's regime, against the record flag."""
     shown = table[table["collisions"] >= min_collisions]
     figure, axis = plt.subplots(figsize=(7, 5))
-    axis.scatter(shown["injury_based_share"], shown["ksi_rate"], s=14, alpha=0.6, label="Observed")
-    axis.scatter(
-        shown["injury_based_share"],
-        shown["ksi_adjusted_rate"],
-        s=14,
-        alpha=0.6,
-        marker="x",
-        label="DfT severity-adjusted",
-    )
-    axis.set_xlabel("Share of the force-year's records with injury-based severity")
-    axis.set_ylabel("KSI share of collisions")
+    for regime, marker in ((INJURY_BASED, "o"), (SWITCH_YEAR, "^"), (SEVERITY_BASED, "s")):
+        group = shown[shown["regime"] == regime]
+        axis.scatter(
+            group["injury_based_flag_share"],
+            group["ksi_rate"],
+            s=16,
+            alpha=0.7,
+            marker=marker,
+            label=f"{regime} (DfT dates)",
+        )
+    axis.set_xlabel("Share of the force-year's records flagged injury-based")
+    axis.set_ylabel("Observed KSI share of collisions")
     axis.set_title(f"Police force-years with at least {min_collisions} collisions")
     axis.legend()
     _save(figure, path, dpi)
@@ -233,7 +286,7 @@ def plot_regime_rates(rates: pd.DataFrame, path: Path, dpi: int) -> None:
             label=f"{regime}, adjusted",
         )
     axis.set_ylabel("KSI share of collisions")
-    axis.set_title("KSI rate by the force-year's reporting regime")
+    axis.set_title("KSI rate by the collision's reporting regime (DfT adoption dates)")
     axis.legend(fontsize="small")
     _save(figure, path, dpi)
 
@@ -265,7 +318,7 @@ def run(
     figures_dir: Path,
     config: EdaConfig,
     splits: Splits,
-    codebook: Codebook | None,
+    adoption: Adoption,
 ) -> dict[str, Any]:
     """Compute the EDA tables, write the metrics JSON and the five figures.
 
@@ -275,7 +328,7 @@ def run(
         figures_dir: Where the figures go.
         config: EDA settings.
         splits: Split definition; only development years are read.
-        codebook: For readable police-force names (optional).
+        adoption: Each ``police_force`` code's force and adoption month (DfT Table 2).
 
     Returns:
         The metrics written to ``metrics_path``.
@@ -284,31 +337,36 @@ def run(
     frame = pd.read_parquet(processed_path, filters=[("collision_year", "in", list(years))])
     if set(frame["collision_year"]) - set(years):
         raise RuntimeError("a non-development year reached the EDA")
-    population = frame[~frame["self_completion_report"]]
+    frame = with_regime(frame, adoption)
+    population = frame[frame["in_population"]]
     rows = rows_per_year(frame)
     per_year = label_rates(population, "collision_year")
-    forces = force_years(population, config)
-    adoption = force_adoption(forces)
-    regimes = regime_rates(population, forces)
-    record_level = label_rates(population, ["collision_year", "injury_based"])
+    forces = force_years(population, adoption, config)
+    regimes = label_rates(population, ["collision_year", "regime"])
     conditions = {
         column: _records(condition_rates(population, column)) for column in config.condition_columns
     }
-
-    force_table = forces.reset_index()
-    force_table["police_force_name"] = [
-        _label(codebook, "collision", "police_force", code) for code in force_table["police_force"]
-    ]
+    severity_share = (
+        (population["regime"] == SEVERITY_BASED).groupby(population["collision_year"]).mean()
+    )
     metrics: dict[str, Any] = {
         "development_years": list(years),
         "rows_per_year": _records(rows),
         "population_rates_per_year": _records(per_year),
         "population_rates_pooled": _records(label_rates(population.assign(all="all"), "all")),
-        "self_completion_vs_population": _records(self_completion_comparison(frame)),
-        "rates_by_record_injury_based": _records(record_level),
-        "rates_by_force_year_regime": _records(regimes),
-        "force_adoption_counts": {str(k): int(v) for k, v in adoption.value_counts().items()},
-        "force_years": _records(force_table.set_index(["police_force", "collision_year"])),
+        "self_completion_vs_other": _records(self_completion_comparison(frame)),
+        "rates_by_record_injury_based_flag": _records(
+            label_rates(population, ["collision_year", "injury_based"])
+        ),
+        "rates_by_regime": _records(regimes),
+        "severity_based_population_share": {
+            str(year): float(share) for year, share in severity_share.items()
+        },
+        "force_adoption_counts": {
+            str(k): int(v) for k, v in force_adoption(adoption, years).value_counts().items()
+        },
+        "force_years": _records(forces),
+        "regime_disagreements": _records(regime_disagreements(forces)),
         "new_format_missing_share": _records(new_format_coverage(frame, config.new_format_columns)),
         "rates_by_condition": conditions,
     }
@@ -335,15 +393,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--processed", type=Path, default=DEFAULT_PROCESSED_PATH)
     parser.add_argument("--metrics", type=Path, default=DEFAULT_METRICS_PATH)
     parser.add_argument("--figures", type=Path, default=DEFAULT_FIGURES_DIR)
+    parser.add_argument(
+        "--reporting-systems", type=Path, default=reporting_systems.DEFAULT_TABLE_PATH
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    adoption = reporting_systems.adoption_by_force_code(
+        reporting_systems.read_table(args.reporting_systems),
+        read_codebook(DEFAULT_RAW_DIR / DATA_GUIDE_FILENAME),
+        reporting_systems.load_config(),
+    )
     run(
         processed_path=args.processed,
         metrics_path=args.metrics,
         figures_dir=args.figures,
         config=load_config(),
         splits=load_params().splits,
-        codebook=read_codebook(DEFAULT_RAW_DIR / DATA_GUIDE_FILENAME),
+        adoption=adoption,
     )
     return 0
 

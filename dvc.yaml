@@ -29,6 +29,16 @@ stages:
       - ml/configs/reference_counts.yaml
     outs:
       - data/reference/ras0101.ods
+  reporting_systems:
+    desc: >-
+      DfT's Table 2 of police force adoption dates of injury-based severity reporting, read from
+      the severity-adjustment guide; the parsed table's SHA-256 is pinned (ADR-0006, #53).
+    cmd: python -m goldenhour.data.reporting_systems
+    deps:
+      - ml/src/goldenhour/data/reporting_systems.py
+      - ml/configs/reporting_systems.yaml
+    outs:
+      - data/reference/reporting_systems.csv
   build:
     desc: >-
       Check the raw shards against the data contracts, join them to one row per collision, add
@@ -62,17 +72,23 @@ stages:
           cache: false
   eda:
     desc: >-
-      Exploratory analysis of the development years (labels never read for 2025, 2024 never
-      downloaded): numbers to reports/metrics/eda.json, five figures, and the executed notebook.
+      Exploratory analysis of the development years (2025 is not read, 2024 was never
+      downloaded), with each collision's reporting regime from DfT's adoption dates: numbers to
+      reports/metrics/eda.json, five figures, and the executed notebook.
     cmd:
       - python -m goldenhour.eda
       - jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
     deps:
       - data/processed/collisions.parquet
+      - data/reference/reporting_systems.csv
+      - data/raw/data-guide.xlsx
       - ml/src/goldenhour/eda.py
+      - ml/src/goldenhour/data/reporting_systems.py
       - ml/configs/eda.yaml
+      - ml/configs/reporting_systems.yaml
     params:
-      - splits
+      - splits.train_years
+      - splits.validation_years
     outs:
       - reports/figures/eda_1_rows_per_year.png:
           cache: false

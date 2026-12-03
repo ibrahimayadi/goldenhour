@@ -1,7 +1,8 @@
 # Settings of the exploratory data analysis (goldenhour.eda, issue #6).
 
-# A police force-year is classed as using injury-based severity reporting (CRaSH/COPA) when at least
-# this share of its population records has collision_injury_based = 1 (a simple majority).
+# Each collision's reporting regime comes from DfT's adoption dates (ml/configs/reporting_systems.yaml).
+# For comparison, a force-year's records count as flagged injury-based when at least this share has
+# collision_injury_based = 1 (a simple majority); the EDA lists the force-years where the two disagree.
 injury_based_majority: 0.5
 
 # Groups with fewer collisions than this are left out of the plots (their numbers stay in the JSON).

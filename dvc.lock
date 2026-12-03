@@ -134,3 +134,90 @@ stages:
       hash: md5
       md5: 133e139eb5987883a16303a2045788f4
       size: 11270
+  reporting_systems:
+    cmd: python -m goldenhour.data.reporting_systems
+    deps:
+    - path: ml/configs/reporting_systems.yaml
+      hash: md5
+      md5: 4311a9d0d79b43701469a746c0088269
+      size: 1874
+    - path: ml/src/goldenhour/data/reporting_systems.py
+      hash: md5
+      md5: a3e45a76ac730efa545b391b97eb91f9
+      size: 9945
+    outs:
+    - path: data/reference/reporting_systems.csv
+      hash: md5
+      md5: 6aac409638c162863577860900603e11
+      size: 1063
+  eda:
+    cmd:
+    - python -m goldenhour.eda
+    - jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+    deps:
+    - path: data/processed/collisions.parquet
+      hash: md5
+      md5: 5a34452dd10573887e8e69f77477fe82
+      size: 42192823
+    - path: data/raw/data-guide.xlsx
+      hash: md5
+      md5: 966ba6bb3a016e6fefcb4e45b1730201
+      size: 85112
+    - path: data/reference/reporting_systems.csv
+      hash: md5
+      md5: 6aac409638c162863577860900603e11
+      size: 1063
+    - path: ml/configs/eda.yaml
+      hash: md5
+      md5: e22a7b7837edc4e97e9b52b114316a4d
+      size: 1056
+    - path: ml/configs/reporting_systems.yaml
+      hash: md5
+      md5: 4311a9d0d79b43701469a746c0088269
+      size: 1874
+    - path: ml/src/goldenhour/data/reporting_systems.py
+      hash: md5
+      md5: a3e45a76ac730efa545b391b97eb91f9
+      size: 9945
+    - path: ml/src/goldenhour/eda.py
+      hash: md5
+      md5: d82acf3c9cff2f596a5a54d49e6a8604
+      size: 17150
+    params:
+      params.yaml:
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: notebooks/01_eda.ipynb
+      hash: md5
+      md5: 350afd14f7a27465ef5937d73d5749aa
+      size: 400903
+    - path: reports/figures/eda_1_rows_per_year.png
+      hash: md5
+      md5: 4bfbc9211baec2335b788bf3174ecdfa
+      size: 24451
+    - path: reports/figures/eda_2_ksi_rate_per_year.png
+      hash: md5
+      md5: 665db5eddfb314949fbb0595ed01d4e5
+      size: 42587
+    - path: reports/figures/eda_3_force_years.png
+      hash: md5
+      md5: 0e534b23fa0ef4e1f9959715b9f331c3
+      size: 47155
+    - path: reports/figures/eda_4_reporting_regime.png
+      hash: md5
+      md5: 43089b3a572103b65d86c8e1b831a52b
+      size: 57697
+    - path: reports/figures/eda_5_speed_and_area.png
+      hash: md5
+      md5: 8abb715e37238eb0fc4b82e0e2eef3b5
+      size: 45013
+    - path: reports/metrics/eda.json
+      hash: md5
+      md5: bbebe050e240d8d57a4961fbca3b3aaf
+      size: 115476
