@@ -8,7 +8,7 @@ authors:
     alias: ibrahimayadi
 repository-code: "https://github.com/ibrahimayadi/goldenhour"
 license: MIT
-version: 0.0.0 # x-release-please-version
+version: 0.1.0 # x-release-please-version
 keywords:
   - road safety
   - STATS19
