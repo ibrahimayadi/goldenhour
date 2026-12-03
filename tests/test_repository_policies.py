@@ -7,10 +7,12 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
+* The first release is v0.1.0 (spec §9: v0.x releases for M1-M6, v1.0.0 only at M7).
 """
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -28,6 +30,8 @@ WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 LOCAL_ACTIONS = REPO_ROOT / ".github" / "actions"
 CI_WORKFLOW = WORKFLOWS / "ci.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
+RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
+RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
 PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
@@ -192,3 +196,14 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert not uses or uses.lower().startswith("actions/"), f"third-party action: {uses}"
         # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
+
+
+def test_releases_stay_below_1_0_until_the_last_milestone() -> None:
+    """Without `initial-version`, release-please makes the first release 1.0.0 (issue #56)."""
+    config = json.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
+    manifest = json.loads(RELEASE_MANIFEST.read_text(encoding="utf-8"))
+    package = config["packages"]["."]
+    if manifest["."] == "0.0.0":  # no release yet
+        assert package["initial-version"] == "0.1.0"
+    assert config["bump-minor-pre-major"] is True
+    assert int(manifest["."].split(".")[0]) == 0, "v1.0.0 is reserved for M7 (spec section 9)"
