@@ -116,8 +116,8 @@ stages:
       size: 7058
     - path: ml/src/goldenhour/params.py
       hash: md5
-      md5: ec3d25ef20d8a7cafbea52402fc2ee5d
-      size: 7603
+      md5: c37ec48fd15714d0a70c09f06a64ee03
+      size: 9195
     params:
       params.yaml:
         data:
@@ -213,8 +213,8 @@ stages:
       size: 1944
     - path: ml/src/goldenhour/params.py
       hash: md5
-      md5: ec3d25ef20d8a7cafbea52402fc2ee5d
-      size: 7603
+      md5: c37ec48fd15714d0a70c09f06a64ee03
+      size: 9195
     params:
       params.yaml:
         splits.train_years:
