@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-07_
 
 ## Current milestone: M1 (Data & evaluation protocol): **STOP, awaiting the owner's review**
 
@@ -43,8 +43,14 @@ owner's post-review decisions.
 - Accept or change ADR-0006 (label), ADR-0007 (allowlist), ADR-0009 (guide defects) and
   ADR-0010 (DfT's dates from its HTML guide). Issue #7 closes when ADR-0006 is accepted.
 - Confirm the population counts of ADR-0008 (below).
-- Merge release PR #50 (v0.1.0).
+- Decide on the stored RAS0101 file (`data/reference/ras0101.ods` holds 2024's national totals;
+  the code drops that row on reading): accept it, or keep only the unsealed rows.
+- Release v0.1.0: after this report merges, approve the waiting workflow runs on release PR #50,
+  then merge it. v0.1.0 has no release assets (the asset step, #14, is in M2).
+- Data backup: no DVC remote exists; adding one needs an account.
 - Give the "go" for M2.
+
+The full list, with the reasoning, is in §5 of the M1 report.
 
 ### Blockers and open items
 
@@ -57,7 +63,10 @@ owner's post-review decisions.
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
-  - release-please end to end (ADR-0003): the release PR's CI and its version after #57.
+  - release-please end to end (ADR-0003). Checked on #50 (`b3595ea`): the dispatched CI
+    passed and its `CI OK` check is attached to the head commit; the PR stays blocked while
+    GitHub's `pull_request` runs for the bot's PR await a maintainer's approval. The first
+    release merge is still to come.
     Release PRs will usually need "Update branch" before merging (ADR-0004);
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
@@ -86,7 +95,11 @@ owner's post-review decisions.
 
 ## Test-set evaluation log
 
-The 2024 test set has **not** been stored, analysed or evaluated. Its rows pass through the download
-stream (DfT's only files with 2019-2020 also contain 2024) and are discarded unstored, uncounted and
-unlogged (ADR-0005). It is evaluated exactly once, at the M3 final evaluation STOP, and that run is
+No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows pass
+through the download stream (DfT's only files with 2019-2020 also contain 2024) and are discarded
+unstored, uncounted and unlogged (ADR-0005). One exception awaits the owner's decision: DfT's
+RAS0101 table, stored as published in `data/reference/ras0101.ods`, includes 2024's national
+totals; the code drops that row on reading and has never printed or used it.
+
+The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
