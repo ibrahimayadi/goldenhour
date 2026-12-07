@@ -47,9 +47,12 @@ owner's post-review decisions.
   version 1.2 specifies S2 and S4, with the details the decisions did not fix pending the
   owner's confirmation; v0.1.0 without assets in the data card.
 - #65 (item E): the `reference` stage checks RAS0101 in memory and stores only the unsealed
-  years' rows (`data/reference/ras0101_unsealed.csv`); the build refuses any other year. The old
-  `ras0101.ods`, which held 2024's national totals, is deleted with its copy in the local DVC
-  cache.
+  years' rows (`data/reference/ras0101_unsealed.csv`); the build refuses any other year. 2025
+  is kept, because the drift year's reconciliation is a data contract. The old `ras0101.ods`,
+  which held 2024's national totals, is deleted with its copy in the local DVC cache: that one
+  cache object, not `dvc gc`, which would also delete other cached versions. A third copy, in a
+  scratch directory outside the repository, awaits the owner's approval to delete (CLAUDE.md
+  rule 5).
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -60,7 +63,8 @@ The M1 report, §4, records each decision, its conditions and its state:
   finalisation**;
 - C: ADR-0009 accepted;
 - D: ADR-0010 accepted, with the deviation from "no scraping" documented;
-- E: RAS0101, only the unsealed years stored; done in #65, with the old file deleted;
+- E: RAS0101, only the unsealed years stored; done in #65 (a scratch copy outside the
+  repository awaits the owner's approval to delete);
 - F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
   evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
@@ -80,12 +84,16 @@ The M1 report, §4, records each decision, its conditions and its state:
 3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
    change without it.
 4. H: create the DagsHub account and token, choose the visibility, supply the credentials
-   (#67). Item E is complete (#65), so the remote is configured once the credentials are
-   supplied.
-5. The explicit "go" for M2.
+   (#67). Item E is complete in the repository (#65), so the remote is configured once the
+   credentials are supplied.
+5. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
+   (2024's national totals; downloaded on 2026-12-02 to pin the table's hash).
+6. The explicit "go" for M2.
 
 ### Blockers and open items
 
+- **Do not run the pipeline at a revision before #65.** Its `reference` stage stores RAS0101 as
+  published, 2024's national totals included.
 - **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
@@ -131,11 +139,13 @@ The M1 report, §4, records each decision, its conditions and its state:
 
 No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows pass
 through the download stream (DfT's only files with 2019-2020 also contain 2024) and are discarded
-unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65): until
-then, DfT's RAS0101 table was stored as published in `data/reference/ras0101.ods`, 2024's
-national totals included. The code dropped that row on reading and never printed or used it.
-Since #65 only the unsealed years' rows are stored, and the old file and its cached copy are
-deleted.
+unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65). Until
+then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
+`data/reference/ras0101.ods` with its DVC cache copy, and in a scratch directory outside the
+repository, where it was downloaded on 2026-12-02 to pin its hash. The code dropped the 2024 row
+on reading, and no 2024 total was printed, logged or used (a scan of the session transcripts on
+2026-12-07 found none). Since #65 only the unsealed years' rows are stored. The repository's
+copies are deleted; the scratch copy awaits the owner's approval to delete (CLAUDE.md rule 5).
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

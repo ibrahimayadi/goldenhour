@@ -28,7 +28,9 @@ or a test run.
   no 2024 total was ever printed, logged or used. Since #65 the table is checked in memory and
   only the unsealed years' rows are written (`data/reference/ras0101_unsealed.csv`); the build
   refuses that file if it holds any other year. The old file and its copy in the local DVC cache
-  are deleted.
+  are deleted. A third copy, downloaded on 2026-12-02 to a scratch directory outside the
+  repository to pin the table's hash, awaits your approval to delete (§7). A scan of the session
+  transcripts on 2026-12-07 found no 2024 total printed.
 
 ## 1. Deliverables against the specification (§9, M1)
 
@@ -246,7 +248,7 @@ with):
 | B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions that are not self-completion reports in 2019–2023 (0.25%). **Awaiting your finalisation** |
 | C. ADR-0009, the guide's defects | Accepted as proposed | ADR-0009 (accepted) | Nothing to change |
 | D. ADR-0010, DfT's dates from HTML | Accepted, with the deviation from "no scraping" documented | ADR-0010 (accepted; deviation section) | Nothing to change |
-| E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | Done in #65; the old file and its cached copy are deleted |
+| E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | Done in #65: the old file and its cached copy are deleted; a scratch copy outside the repository awaits your approval (§7) |
 | F1. S4's design | Both analyses. The method is specified and locked before model development. S4b runs only inside the authorised final test evaluation and influences no development decision | Protocol 1.2, §3 and §10; ADR-0006; `params.yaml` → `sensitivity` | Specified in protocol 1.2 (#64); details 1–4 and 6–9 below await your confirmation; run in M3 (#61, #21) |
 | F2. S2's scope | A validation-only secondary analysis, with the 2024-information caveat documented; it must not introduce test-set leakage | Protocol 1.2, §3; ADR-0006 | Specified in protocol 1.2 (#64); details 1, 2 and 5 below await your confirmation; run in M3 (#61) |
 | G. Release v0.1.0 | Without assets, the deviation documented in the data card; ADR-0003 amended after the release. No workflow approval or merge without your explicit authorisation; if a ruleset change is needed, stop and ask | `DATA_CARD.md`; #66 | **Each step awaits your authorisation** (#66) |
@@ -577,6 +579,9 @@ M1 is complete from the implementation side, and you decided items A–J on 2026
 4. **H.** Create the DagsHub account and the token when you choose, decide the repository's
    visibility, and supply the credentials (#67). Item E is complete (#65), so I configure the
    remote once you have supplied them.
-5. **M2.** The explicit "go". **M2 does not start before it.**
+5. **E.** Approve deleting the copy of RAS0101 in my scratch directory, outside the
+   repository. It holds 2024's national totals; I downloaded it on 2026-12-02 to pin the table's
+   hash.
+6. **M2.** The explicit "go". **M2 does not start before it.**
 
 Optional: protect the `badges` branch (ADR-0004).

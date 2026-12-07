@@ -29,7 +29,7 @@ truth:
   * 2025: an out-of-time drift check;
   * **2024 is the sealed test year and is not part of this extract until the final M3
     evaluation** (ADR-0005). Of DfT's national totals (RAS0101), which check the extract, only
-    the other years' rows are stored (#65).
+    the rows of this extract's years are stored (#65).
 * **Is it self-contained?** No. The pipeline rebuilds it from DfT's published files, pinned by
   hash; the raw data is not redistributed here.
 * **Counts.** See `contracts.json` → `years.<year>.rows` and `population`.
