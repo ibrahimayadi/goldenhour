@@ -1,11 +1,12 @@
 # Project status
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-07_
 
-## Current milestone: M1 (Data & evaluation protocol): in progress
+## Current milestone: M1 (Data & evaluation protocol): **STOP, awaiting the owner's review**
 
-The owner gave the explicit "go" for M1 on 2026-12-02. **M2 does not start** without another
-explicit approval after the M1 STOP.
+M1 is complete from the implementation side: [`docs/milestones/M1-report.md`](milestones/M1-report.md)
+gives the evidence, findings, limitations and the decisions the owner needs to make.
+**M2 does not start** without the owner's explicit "go".
 
 M0 is closed: [`docs/milestones/M0-report.md`](milestones/M0-report.md), with an addendum on the
 owner's post-review decisions.
@@ -31,16 +32,25 @@ owner's post-review decisions.
   - #51: download with SHA-256 manifest and pinned upstream hashes; 2019–2023 and 2025 kept,
     2024 never stored (ADR-0005);
   - #52: data contracts, one row per collision, labels, the population (ADR-0008, amended by
-    the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101.
+    the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101;
+  - #55: the EDA, with each collision's reporting regime from DfT's published adoption dates
+    (ADR-0010) checked month by month, and the `DATA_CARD.md` draft;
+  - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006 (proposed), before any model code;
+  - #57: the first release is v0.1.0, not v1.0.0.
 
-### In progress (M1)
+### Waiting for the owner (M1 STOP)
 
-- PR #55 (#6, #10): the EDA on the amended population, with each collision's reporting regime
-  from DfT's published adoption dates (ADR-0010) checked month by month, and the
-  `DATA_CARD.md` draft. Review findings fixed.
-- PR #54 (#9, #7): `EVALUATION_PROTOCOL.md` and the label ADR-0006, review findings fixed; it
-  merges after #55.
-- Then the M1 report and the M1 STOP.
+- Accept or change ADR-0006 (label), ADR-0007 (allowlist), ADR-0009 (guide defects) and
+  ADR-0010 (DfT's dates from its HTML guide). Issue #7 closes when ADR-0006 is accepted.
+- Confirm the population counts of ADR-0008 (below).
+- Decide on the stored RAS0101 file (`data/reference/ras0101.ods` holds 2024's national totals;
+  the code drops that row on reading): accept it, or keep only the unsealed rows.
+- Release v0.1.0: after this report merges, approve the waiting workflow runs on release PR #50,
+  then merge it. v0.1.0 has no release assets (the asset step, #14, is in M2).
+- Data backup: no DVC remote exists; adding one needs an account.
+- Give the "go" for M2.
+
+The full list, with the reasoning, is in §5 of the M1 report.
 
 ### Blockers and open items
 
@@ -53,8 +63,11 @@ owner's post-review decisions.
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
-  - release-please end to end (ADR-0003). Release PRs will usually need "Update branch" before
-    merging (ADR-0004);
+  - release-please end to end (ADR-0003). Checked on #50 (`b3595ea`): the dispatched CI
+    passed and its `CI OK` check is attached to the head commit; the PR stays blocked while
+    GitHub's `pull_request` runs for the bot's PR await a maintainer's approval. The first
+    release merge is still to come.
+    Release PRs will usually need "Update branch" before merging (ADR-0004);
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **For the owner at the M1 STOP:** the counts quoted when the population was amended were
@@ -74,6 +87,7 @@ owner's post-review decisions.
 - ADR-0003: release-please with `GITHUB_TOKEN` and dispatched CI.
 - ADR-0004: repository settings after the M0 review.
 - ADR-0005: STATS19 sources, filtered while streaming; the 2024 seal.
+- ADR-0006 (proposed): the label is KSI as recorded, with the reporting regime as a feature.
 - ADR-0007 (proposed): the call-time feature allowlist.
 - ADR-0008: the population excludes self-completion reports and self-reported codes (owner).
 - ADR-0009 (proposed): the data guide's defects, listed and handled explicitly.
@@ -81,7 +95,11 @@ owner's post-review decisions.
 
 ## Test-set evaluation log
 
-The 2024 test set has **not** been stored, analysed or evaluated. Its rows pass through the download
-stream (DfT's only files with 2019-2020 also contain 2024) and are discarded unstored, uncounted and
-unlogged (ADR-0005). It is evaluated exactly once, at the M3 final evaluation STOP, and that run is
+No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows pass
+through the download stream (DfT's only files with 2019-2020 also contain 2024) and are discarded
+unstored, uncounted and unlogged (ADR-0005). One exception awaits the owner's decision: DfT's
+RAS0101 table, stored as published in `data/reference/ras0101.ods`, includes 2024's national
+totals; the code drops that row on reading and has never printed or used it.
+
+The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
