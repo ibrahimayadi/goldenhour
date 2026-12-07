@@ -15,6 +15,7 @@ from typing import BinaryIO
 
 import pandas as pd
 import pytest
+import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pandera.errors import SchemaErrors
@@ -29,7 +30,7 @@ from goldenhour.data.build import (
     reconcile,
 )
 from goldenhour.data.codebook import DEFAULT_GUIDE_PATH, Codebook, read_codebook
-from goldenhour.data.download import unsealed_years
+from goldenhour.data.download import SealedYearError, unsealed_years
 from goldenhour.data.reference import ReferenceConfig, ReferenceError
 from goldenhour.features.allowlist import load_allowlist
 from goldenhour.params import Params, Splits, load_params
@@ -299,25 +300,77 @@ def test_reference_hash_is_pinned() -> None:
     assert reference.fetch_reference(pinned, _fetch(payload)) == payload
 
 
+def _published(years: list[int]) -> bytes:
+    """A published table with one row per year, as DfT's holds every year, the sealed one too."""
+    return fx.reference_bytes(
+        {
+            year: {"collisions": 3, "fatal": 1, "fsc_unadjusted": 2, "fsc_adjusted": 2.5}
+            for year in years
+        }
+    )
+
+
 def test_reference_stage_writes_only_the_unsealed_years(tmp_path: Path) -> None:
     """The published table holds the sealed year; only the kept years' rows reach the disk."""
-    payload = fx.reference_bytes(TOTALS)
+    payload = _published([2019, 2020, 2023, SEALED, 2025])
     config = _reference_config(hashlib.sha256(payload).hexdigest())
     output = tmp_path / "reference" / "ras0101_unsealed.csv"
-    totals = reference.run(config, [2019, 2025], output, _fetch(payload))
-    assert sorted(totals) == [2019, 2025]
+    totals = reference.run(config, SPLITS, output, _fetch(payload))
+    kept = list(unsealed_years(SPLITS))
+    assert sorted(totals) == kept == [2019, 2020, 2023, 2025]
     assert [p.name for p in tmp_path.rglob("*") if p.is_file()] == ["ras0101_unsealed.csv"]
     stored = pd.read_csv(output)
     assert list(stored.columns) == ["year", "fatal", "fsc_unadjusted", "fsc_adjusted", "collisions"]
-    assert stored["year"].tolist() == [2019, 2025]
-    assert reference.read_unsealed(output, config, [2019, 2025]) == totals
+    assert stored["year"].tolist() == kept
+    assert reference.read_unsealed(output, config, kept) == totals
 
 
 def test_reference_stage_writes_nothing_when_the_hash_changed(tmp_path: Path) -> None:
     output = tmp_path / "ras0101_unsealed.csv"
+    payload = _published([2019, 2020, 2023, SEALED, 2025])
     with pytest.raises(ReferenceError, match="changed"):
-        reference.run(_reference_config(), [2019], output, _fetch(fx.reference_bytes(TOTALS)))
+        reference.run(_reference_config(), SPLITS, output, _fetch(payload))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_reference_stage_refuses_a_sealed_year_even_if_splits_validation_is_bypassed(
+    tmp_path: Path,
+) -> None:
+    """A second check where data is written: a test year in the kept set stops the stage."""
+    leaky = Splits.model_construct(
+        train_years=(2019,),
+        validation_years=(2023,),
+        test_years=(SEALED,),
+        drift_years=(SEALED,),
+        inner_train_years=(2019,),
+        inner_validation_years=(2019,),
+    )
+
+    @contextlib.contextmanager
+    def never(url: str) -> Iterator[BinaryIO]:
+        raise AssertionError("fetched before the seal check")
+        yield io.BytesIO()  # pragma: no cover
+
+    with pytest.raises(SealedYearError):
+        reference.run(_reference_config(), leaky, tmp_path / "ras0101_unsealed.csv", never)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_reference_main_stores_the_repository_unsealed_years(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stage's entry point keeps exactly the unsealed years of ``params.yaml``."""
+    payload = _published(list(range(2019, 2026)))
+    config_path = tmp_path / "reference_counts.yaml"
+    config = _reference_config(hashlib.sha256(payload).hexdigest())
+    config_path.write_text(yaml.safe_dump(config.model_dump(mode="json")), encoding="utf-8")
+    monkeypatch.setattr(reference, "make_fetch", lambda _http: _fetch(payload))
+    output = tmp_path / "ras0101_unsealed.csv"
+    assert reference.main(["--config", str(config_path), "--output", str(output)]) == 0
+    kept = list(unsealed_years(load_params().splits))
+    assert pd.read_csv(output)["year"].tolist() == kept
+    assert SEALED not in kept
+    assert [p.name for p in tmp_path.iterdir()] == sorted([config_path.name, output.name])
 
 
 def _stored(path: Path, rows: list[list[object]], columns: list[str] | None = None) -> Path:
@@ -341,6 +394,13 @@ def _stored(path: Path, rows: list[list[object]], columns: list[str] | None = No
             "more than once",
         ),
         ([[2019, 1, 2, None, 3], [2025, 0, 0, 0.0, 1]], None, "missing values"),
+        ([["2019.0", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
+        ([[" 2019", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
+        ([["+2019", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
+        ([[2019, "inf", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
+        ([[2019, -1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
+        ([[2019, "1e3", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
+        ([[2019, "abc", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
         (
             [[2019, 1, 2, 3], [2025, 0, 0, 1]],
             ["year", "fatal", "fsc_unadjusted", "collisions"],
@@ -352,7 +412,19 @@ def test_build_refuses_a_stored_reference_with_other_years_or_columns(
     tmp_path: Path, rows: list[list[object]], columns: list[str] | None, message: str
 ) -> None:
     path = _stored(tmp_path / "ras0101_unsealed.csv", rows, columns)
-    with pytest.raises(ReferenceError, match=message):
+    with pytest.raises(ReferenceError, match=message) as raised:
+        reference.read_unsealed(path, _reference_config(), [2019, 2025])
+    for value in ("999", "99.5", "inf", "abc", "1e3", "-1"):  # no stored value is quoted
+        assert value not in str(raised.value)
+
+
+@pytest.mark.parametrize("content", ["", 'year,fatal\n"2019,1\n', "\xff\xfe\x00"])
+def test_reference_read_turns_unreadable_files_into_reference_errors(
+    tmp_path: Path, content: str
+) -> None:
+    path = tmp_path / "ras0101_unsealed.csv"
+    path.write_bytes(content.encode("latin-1"))
+    with pytest.raises(ReferenceError):
         reference.read_unsealed(path, _reference_config(), [2019, 2025])
 
 
@@ -575,7 +647,7 @@ def _download(
     config = reference.load_config().model_copy(
         update={"sha256": hashlib.sha256(published).hexdigest()}
     )
-    reference.run(config, unsealed_years(SPLITS), pipeline.reference, _fetch(published))
+    reference.run(config, SPLITS, pipeline.reference, _fetch(published))
     return pipeline
 
 
@@ -595,6 +667,17 @@ def test_download_then_build_end_to_end(tmp_path: Path) -> None:
     assert payload["years"][str(YEAR)]["observed"]["fsc_unadjusted"] == 2.0
     assert payload["failures"] == []
     assert not list(tmp_path.glob("*.partial"))
+
+
+def test_build_refuses_a_stored_reference_that_holds_the_sealed_year(tmp_path: Path) -> None:
+    """End to end: a sealed-year row added to the stored totals stops the build before output."""
+    pipeline = _download(tmp_path)
+    with pipeline.reference.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(f"{SEALED},0,2,2.0,2\n")
+    with pytest.raises(ReferenceError, match=rf"outside the unsealed years: \[{SEALED}\]"):
+        pipeline.build()
+    assert not pipeline.output.exists()
+    assert not pipeline.report.exists()
 
 
 def test_build_reports_feature_column_exclusions_against_the_real_allowlist(

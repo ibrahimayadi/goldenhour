@@ -30,6 +30,7 @@ stages:
     deps:
       - ml/src/goldenhour/data/reference.py
       - ml/src/goldenhour/data/download.py
+      - ml/src/goldenhour/params.py
       - ml/configs/reference_counts.yaml
       - ml/configs/data_sources.yaml
     params:

@@ -43,16 +43,20 @@ stages:
       size: 2451
     - path: ml/configs/reference_counts.yaml
       hash: md5
-      md5: d45892a6cf9a11bc6310414648da496e
-      size: 884
+      md5: 7007a513cf886ff09725a506ef99dd18
+      size: 952
     - path: ml/src/goldenhour/data/download.py
       hash: md5
       md5: 8d0d802ca270b903f5a2ae3e67caa16c
       size: 27016
     - path: ml/src/goldenhour/data/reference.py
       hash: md5
-      md5: e8dc6cbfeae3af58f8653df6614bb1ce
-      size: 8306
+      md5: 2ddfebdc1866c855e822bbf81cd8661b
+      size: 10352
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: b37d47781a99d45923f8755a30982f13
+      size: 10816
     params:
       params.yaml:
         splits.drift_years:
@@ -109,8 +113,8 @@ stages:
       size: 2546
     - path: ml/configs/reference_counts.yaml
       hash: md5
-      md5: d45892a6cf9a11bc6310414648da496e
-      size: 884
+      md5: 7007a513cf886ff09725a506ef99dd18
+      size: 952
     - path: ml/src/goldenhour/data/build.py
       hash: md5
       md5: e148ae2a3bcdda4aabbd8fee01e7e5a3
@@ -129,8 +133,8 @@ stages:
       size: 27016
     - path: ml/src/goldenhour/data/reference.py
       hash: md5
-      md5: e8dc6cbfeae3af58f8653df6614bb1ce
-      size: 8306
+      md5: 2ddfebdc1866c855e822bbf81cd8661b
+      size: 10352
     - path: ml/src/goldenhour/features/allowlist.py
       hash: md5
       md5: 6cda36203b3a167bb71a24db5508f5a2

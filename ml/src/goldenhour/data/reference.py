@@ -20,12 +20,15 @@ import hashlib
 import io
 import logging
 import os
+import re
 from collections.abc import Iterable, Sequence
 from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import pandera.pandas as pa
 import yaml
+from pandera.errors import SchemaErrors
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from goldenhour.data.download import (
@@ -35,7 +38,7 @@ from goldenhour.data.download import (
     make_fetch,
     unsealed_years,
 )
-from goldenhour.params import DEFAULT_PARAMS_PATH, load_params
+from goldenhour.params import DEFAULT_PARAMS_PATH, Splits, load_params
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +47,10 @@ DEFAULT_CONFIG_PATH = REPO_ROOT / "ml" / "configs" / "reference_counts.yaml"
 DEFAULT_REFERENCE_PATH = REPO_ROOT / "data" / "reference" / "ras0101_unsealed.csv"
 YEAR_HEADER = "Year"
 YEAR = "year"
+STORED_YEAR = re.compile(r"^\d{4}$")
+"""A stored year: four digits, nothing else."""
+STORED_TOTAL = re.compile(r"^\d+(\.\d+)?$")
+"""A stored total: a finite, non-negative decimal, as ``write_unsealed`` writes it."""
 
 Totals = dict[int, dict[str, float]]
 """``{year: {name: value}}``, with the names of ``ReferenceConfig.columns`` except ``year``."""
@@ -112,7 +119,8 @@ def parse_reference(payload: bytes, config: ReferenceConfig, years: Iterable[int
     Args:
         payload: The published ODS file, in memory.
         config: Sheet name and column mapping.
-        years: Years to keep; every other row is dropped unread beyond its year.
+        years: Years to keep. The sheet is parsed in memory, then every other row is dropped;
+            nothing is written.
 
     Raises:
         ReferenceError: If the header row or a configured column is missing, or a year is absent
@@ -140,7 +148,7 @@ def parse_reference(payload: bytes, config: ReferenceConfig, years: Iterable[int
 
 
 def write_unsealed(totals: Totals, config: ReferenceConfig, path: Path) -> None:
-    """Write the kept years' totals, atomically, so a failed run leaves no partial file."""
+    """Write the kept years' totals atomically; a failed write leaves no file behind."""
     names = config.names()
     table = pd.DataFrame(
         [[year, *(values[name] for name in names[1:])] for year, values in sorted(totals.items())],
@@ -148,8 +156,26 @@ def write_unsealed(totals: Totals, config: ReferenceConfig, path: Path) -> None:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
-    table.to_csv(partial, index=False, lineterminator="\n")
-    os.replace(partial, path)
+    try:
+        table.to_csv(partial, index=False, lineterminator="\n")
+        os.replace(partial, path)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+
+
+def _matches(regex: re.Pattern[str], name: str) -> pa.Check:
+    return pa.Check(
+        lambda series: series.map(lambda v: bool(regex.match(v))).astype(bool), name=name
+    )
+
+
+def _stored_schema(names: list[str]) -> pa.DataFrameSchema:
+    """The stored file's values, read as text: four-digit years, finite non-negative totals."""
+    columns = {YEAR: pa.Column(str, _matches(STORED_YEAR, "four_digit_year"), nullable=False)}
+    for name in names[1:]:
+        columns[name] = pa.Column(str, _matches(STORED_TOTAL, "non_negative_decimal"))
+    return pa.DataFrameSchema(columns, strict=True, ordered=True)
 
 
 def read_unsealed(path: Path, config: ReferenceConfig, years: Iterable[int]) -> Totals:
@@ -161,15 +187,25 @@ def read_unsealed(path: Path, config: ReferenceConfig, years: Iterable[int]) -> 
         years: The unsealed years; the file must hold these and no other.
 
     Raises:
-        ReferenceError: If the columns differ, a value is missing, a year is absent or listed
-            twice, or the file holds any other year (the sealed year included).
+        ReferenceError: If the file cannot be parsed, the columns differ, a value is missing or
+            malformed, a year is absent or listed twice, or the file holds any other year (the
+            sealed year included). No message quotes a stored value.
     """
-    table = pd.read_csv(path, dtype={YEAR: "int64"})
+    try:
+        table = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError) as error:
+        raise ReferenceError(f"{path.name} cannot be read: {type(error).__name__}") from error
     names = config.names()
     if list(table.columns) != names:
         raise ReferenceError(f"{path.name} has columns {list(table.columns)}, expected {names}")
-    if table.isna().any().any():
+    if (table == "").any().any():
         raise ReferenceError(f"{path.name} has missing values")
+    try:
+        _stored_schema(names).validate(table, lazy=True)
+    except SchemaErrors as errors:  # name the columns and checks, never the values
+        cases = errors.failure_cases[["column", "check"]].astype(str).drop_duplicates()
+        failed = sorted(zip(cases["column"], cases["check"], strict=True))
+        raise ReferenceError(f"{path.name} has malformed values: {failed}") from None
     found = [int(value) for value in table[YEAR]]
     wanted = sorted(set(years))
     extra = sorted(set(found) - set(wanted))
@@ -182,8 +218,14 @@ def read_unsealed(path: Path, config: ReferenceConfig, years: Iterable[int]) -> 
     }
 
 
-def run(config: ReferenceConfig, years: Iterable[int], output: Path, fetch: Fetch) -> Totals:
-    """Download, check, keep the unsealed years, and write them; nothing else reaches the disk."""
+def run(config: ReferenceConfig, splits: Splits, output: Path, fetch: Fetch) -> Totals:
+    """Download, check, keep the unsealed years, and write them; nothing else reaches the disk.
+
+    The kept years are computed here, by ``download.unsealed_years``, which refuses a test year
+    even if ``Splits`` validation was bypassed: a second check where data is written, as in the
+    download stage (ADR-0005). Nothing is fetched before it passes.
+    """
+    years = unsealed_years(splits)
     totals = parse_reference(fetch_reference(config, fetch), config, years)
     write_unsealed(totals, config, output)
     logger.info("Kept RAS0101 rows for %s in %s", sorted(totals), output)
@@ -200,7 +242,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run(
         load_config(args.config),
-        unsealed_years(load_params().splits),
+        load_params().splits,
         args.output,
         make_fetch(load_sources(args.sources).http),
     )
