@@ -8,10 +8,13 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
+* `dvc.lock` matches every file it records that lives in git, so the committed pipeline state is
+  never stale.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import tomllib
@@ -32,6 +35,7 @@ CI_WORKFLOW = WORKFLOWS / "ci.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
 RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
 RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
+DVC_LOCK = REPO_ROOT / "dvc.lock"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
 PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
@@ -227,3 +231,25 @@ def test_documentation_commits_appear_in_the_changelog() -> None:
     sections = {s["type"]: s for s in _release_option(config, "changelog-sections")}
     assert not sections["docs"].get("hidden", False)
     assert not sections["feat"].get("hidden", False)
+
+
+def test_dvc_lock_matches_the_files_in_git() -> None:
+    """Code, configs and uncached reports recorded in `dvc.lock` must be the committed ones.
+
+    DVC 3 hashes a file's raw bytes (`hash: md5`), and `.gitattributes` fixes line endings to LF,
+    so the hashes agree on every platform. Data under `data/` is in DVC's cache, not in git, and
+    is checked only where it exists. A stale lock means `dvc status` is not clean on `main`.
+    """
+    lock = yaml.safe_load(DVC_LOCK.read_text(encoding="utf-8"))
+    stale = []
+    for stage, body in lock["stages"].items():
+        for entry in [*body.get("deps", []), *body.get("outs", [])]:
+            path = REPO_ROOT / entry["path"]
+            if entry["path"].startswith("data/") and not path.exists():
+                continue
+            assert path.exists(), f"{stage}: {entry['path']} is in dvc.lock but missing"
+            if path.is_dir():
+                continue
+            if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
+                stale.append(f"{stage}: {entry['path']}")
+    assert stale == [], f"dvc.lock is stale; run `make repro` and commit dvc.lock: {stale}"

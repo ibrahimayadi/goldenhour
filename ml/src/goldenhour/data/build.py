@@ -12,7 +12,9 @@ For each unsealed year in the manifest:
    (DfT's probability that the collision would be KSI under injury-based reporting; 1 for fatal
    collisions, which DfT does not adjust);
 5. flag the modelling population (ADR-0008): not a self-completion report, and no code that the
-   data guide labels as self-reported in any table; check that no such code is left in it;
+   data guide labels as self-reported in any table; check that no such code is left in it. The
+   report also counts the excluded collisions whose code sits in a column that feeds a feature
+   of the allowlist, the narrower count first quoted to the owner (ADR-0008);
 6. validate the processed rows and reconcile the counts with DfT's published totals (RAS0101).
 
 Outputs ``data/processed/collisions.parquet`` and the data-quality report
@@ -28,7 +30,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +50,7 @@ from goldenhour.data.download import (
     unsealed_years,
     verify_raw,
 )
+from goldenhour.features.allowlist import load_allowlist
 from goldenhour.params import DEFAULT_PARAMS_PATH, Params, load_params
 
 logger = logging.getLogger(__name__)
@@ -364,8 +367,19 @@ def build_year(
     codebook: Codebook,
     config: ContractsConfig,
     involvement: InvolvementConfig,
+    feature_sources: Collection[str],
 ) -> tuple[pd.DataFrame | None, dict[str, Any], list[Failure]]:
     """Validate, join, label and flag the population of one year.
+
+    Args:
+        raw_dir: Downloaded raw shards.
+        year: The year to build.
+        columns: The verified raw headers.
+        codebook: Codes and labels from the data guide.
+        config: The data contracts.
+        involvement: The collision-level flags and counts.
+        feature_sources: Raw ``table.column`` sources of the allowlist's features. Only the
+            report uses them; the population rule covers every column (ADR-0008).
 
     Returns:
         The processed rows (``None`` if a contract failed), the year's figures for the report,
@@ -404,12 +418,19 @@ def build_year(
     flagged = collisions_with_codes(frames, codes)
     processed = add_population(processed, flagged)
     reported_to_police = set(processed.loc[~processed["self_completion_report"], "collision_index"])
+    in_feature_columns = set().union(
+        *(hits for source, hits in flagged.items() if source in set(feature_sources))
+    )
     stats["population"] = {
         "collisions": int(processed["in_population"].sum()),
         "self_completion_reports_excluded": int(processed["self_completion_report"].sum()),
+        # The denominator of the next two counts: collisions not reported by self-completion.
+        "reported_to_police": len(reported_to_police),
         "self_report_coded_excluded": int(
             (~processed["self_completion_report"] & processed["self_report_coded"]).sum()
         ),
+        # Of those, the collisions with a code in a column that feeds a feature (ADR-0008).
+        "self_report_coded_in_feature_columns": len(in_feature_columns & reported_to_police),
     }
     # Distinct collisions, not self-completion reports, excluded because of each source column
     # (a collision with codes in several columns counts once per column).
@@ -467,6 +488,7 @@ def run(
     columns = contracts.load_raw_columns()
     config = contracts.load_contracts()
     involvement = load_involvement()
+    feature_sources = load_allowlist().sources()
     published = reference.read_reference(reference_path, reference.load_config(), years)
 
     report = ContractReport()
@@ -480,6 +502,7 @@ def run(
             codebook=codebook,
             config=config,
             involvement=involvement,
+            feature_sources=feature_sources,
         )
         for failure in failures:
             report.add(failure)

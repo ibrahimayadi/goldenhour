@@ -92,17 +92,18 @@ collisions count 1, others their adjusted-serious probability.
   collision's severity is its worst casualty's; every PPT-rider casualty belongs to a PPT
   vehicle.
 
-**Population** (`contracts.json`; ADR-0008 as amended. **The counts await your confirmation,
-§5, item B.**)
+**Population** (`contracts.json` → `population`; ADR-0008 as amended, reconciled in #63. **The
+counts await your finalisation, §5, item B.**)
 
-| Year | Self-completion reports | Other collisions with a self-reported code | Population |
-|---|---|---|---|
-| 2019 | 9,942 | 469 | 107,125 |
-| 2020 | 9,118 | 17 | 82,064 |
-| 2021 | 14,364 | 25 | 86,698 |
-| 2022 | 17,944 | 30 | 88,030 |
-| 2023 | 21,233 | 557 | 82,468 |
-| 2025 | 23,013 | 369 | 78,143 |
+| Year | Self-completion reports | Reported to the police | Excluded for a self-reported code | Of which, in a feature column | Population |
+|---|---|---|---|---|---|
+| 2019 | 9,942 | 107,594 | 469 | 4 | 107,125 |
+| 2020 | 9,118 | 82,081 | 17 | 10 | 82,064 |
+| 2021 | 14,364 | 86,723 | 25 | 8 | 86,698 |
+| 2022 | 17,944 | 88,060 | 30 | 11 | 88,030 |
+| 2023 | 21,233 | 83,025 | 557 | 518 | 82,468 |
+| **2019–2023** | **72,601** | **447,483** | **1,098** | **551** | **446,385** |
+| 2025 | 23,013 | 78,512 | 369 | 292 | 78,143 |
 
 **Reviews:** every PR had a reviewer-subagent pass, and all findings were fixed or answered on
 the PR (verdicts and findings: the review comments on each PR).
@@ -268,13 +269,17 @@ recommendation where I make one.
   `location`, because RQ4's expected-risk model drops that group but keeps the regime (protocol
   §9). I propose a new group, `reporting`.
 
-**B. ADR-0008, the population counts.**
-* Your stated position: keep the rule as implemented, excluding self-reported codes across all
-  tables, with the corrected counts documented.
-* The counts are already documented: ADR-0008 and §2 of this report. They are 469, 17, 25, 30,
-  557 and 369; the gap against the counts first quoted to you is 547 collisions in 2019–2023
-  (0.12%).
-* Confirming changes nothing in the code or data.
+**B. ADR-0008, the population counts** (reconciled in #63).
+* You confirmed the rule, and asked for the counts to be reconciled first: the per-year figures
+  sum to 1,098 in 2019–2023, while this item gave 547.
+* **The total.** In 2019–2023 the rule excludes **1,098** of the **447,483** collisions reported
+  to the police (0.25%); in 2025, 369 of 78,512 (0.47%). The denominator is every collision that
+  is not a self-completion report, because those are excluded first.
+* **What 547 was.** Not a total: the gap between the rule (1,098) and the narrower count first
+  quoted to you, which covered only feature columns (551). The earlier text did not say so, nor
+  give the denominator.
+* The build's report now gives the denominator and the feature-column count, so every figure
+  comes from `contracts.json` (table in §2, ADR-0008). The rule and the population did not change.
 
 **C. ADR-0009, the data guide's defects** (proposed).
 * Every known defect of DfT's data guide is one reviewed line in `ml/configs/codebook.yaml` or

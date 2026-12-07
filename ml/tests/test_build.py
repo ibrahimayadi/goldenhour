@@ -354,14 +354,16 @@ def _write_year(raw_dir: Path, rows: dict[str, list[dict[str, str]]]) -> None:
 
 
 def test_build_year_reports_who_was_excluded_and_why(tmp_path: Path, codebook: Codebook) -> None:
-    first, second, third = (fx.collision_row(YEAR, n) for n in (1, 2, 3))
-    first["light_conditions"] = "9"  # self-report code, attendance not 3
+    first, second, third, fourth = (fx.collision_row(YEAR, n) for n in (1, 2, 3, 4))
+    first["light_conditions"] = "9"  # self-report code in a feature column, attendance not 3
     second[build.ATTENDANCE_COLUMN] = build.SELF_COMPLETION
     second["light_conditions"] = "9"  # also coded, but excluded as a self-completion report
-    collisions = [first, second, third]
+    collisions = [first, second, third, fourth]
+    vehicles = [fx.vehicle_row(c, 1) for c in collisions]
+    vehicles[3]["vehicle_manoeuvre"] = "99"  # self-report code in a column feeding no feature
     rows = {
         "collision": collisions,
-        "vehicle": [fx.vehicle_row(c, 1) for c in collisions],
+        "vehicle": vehicles,
         "casualty": [fx.casualty_row(c, 1) for c in collisions],
     }
     _write_year(tmp_path, rows)
@@ -372,16 +374,24 @@ def test_build_year_reports_who_was_excluded_and_why(tmp_path: Path, codebook: C
         codebook=codebook,
         config=contracts.load_contracts(),
         involvement=INVOLVEMENT,
+        feature_sources={"collision.light_conditions"},
     )
     assert failures == []
     assert processed is not None
-    assert processed["in_population"].tolist() == [False, False, True]
+    assert processed["in_population"].tolist() == [False, False, True, False]
+    # ADR-0008: the rule excludes both coded police reports; the narrower feature-column count
+    # sees only the first, and the denominator is every collision not reported by self-completion.
     assert stats["population"] == {
         "collisions": 1,
         "self_completion_reports_excluded": 1,
-        "self_report_coded_excluded": 1,
+        "reported_to_police": 3,
+        "self_report_coded_excluded": 2,
+        "self_report_coded_in_feature_columns": 1,
     }
-    assert stats["self_report_coded_by_source"] == {"collision.light_conditions": 1}
+    assert stats["self_report_coded_by_source"] == {
+        "collision.light_conditions": 1,
+        "vehicle.vehicle_manoeuvre": 1,
+    }
     assert stats["accepted_exceptions"]["casualty.casualty_type"] == {"33": 0}
 
 
@@ -400,6 +410,7 @@ def test_build_year_enforces_cross_table_invariants(tmp_path: Path, codebook: Co
         codebook=codebook,
         config=contracts.load_contracts(),
         involvement=INVOLVEMENT,
+        feature_sources=(),
     )
     assert processed is None
     assert [(f.column, f.check) for f in failures] == [

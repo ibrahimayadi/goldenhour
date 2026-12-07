@@ -44,7 +44,9 @@
       "population": {
         "collisions": 107125,
         "self_completion_reports_excluded": 9942,
-        "self_report_coded_excluded": 469
+        "reported_to_police": 107594,
+        "self_report_coded_excluded": 469,
+        "self_report_coded_in_feature_columns": 4
       },
       "self_report_coded_by_source": {
         "casualty.sex_of_casualty": 3,
@@ -97,7 +99,9 @@
       "population": {
         "collisions": 82064,
         "self_completion_reports_excluded": 9118,
-        "self_report_coded_excluded": 17
+        "reported_to_police": 82081,
+        "self_report_coded_excluded": 17,
+        "self_report_coded_in_feature_columns": 10
       },
       "self_report_coded_by_source": {
         "casualty.sex_of_casualty": 1,
@@ -153,7 +157,9 @@
       "population": {
         "collisions": 86698,
         "self_completion_reports_excluded": 14364,
-        "self_report_coded_excluded": 25
+        "reported_to_police": 86723,
+        "self_report_coded_excluded": 25,
+        "self_report_coded_in_feature_columns": 8
       },
       "self_report_coded_by_source": {
         "casualty.sex_of_casualty": 1,
@@ -210,7 +216,9 @@
       "population": {
         "collisions": 88030,
         "self_completion_reports_excluded": 17944,
-        "self_report_coded_excluded": 30
+        "reported_to_police": 88060,
+        "self_report_coded_excluded": 30,
+        "self_report_coded_in_feature_columns": 11
       },
       "self_report_coded_by_source": {
         "casualty.car_passenger": 3,
@@ -270,7 +278,9 @@
       "population": {
         "collisions": 82468,
         "self_completion_reports_excluded": 21233,
-        "self_report_coded_excluded": 557
+        "reported_to_police": 83025,
+        "self_report_coded_excluded": 557,
+        "self_report_coded_in_feature_columns": 518
       },
       "self_report_coded_by_source": {
         "casualty.car_passenger": 3,
@@ -340,7 +350,9 @@
       "population": {
         "collisions": 78143,
         "self_completion_reports_excluded": 23013,
-        "self_report_coded_excluded": 369
+        "reported_to_police": 78512,
+        "self_report_coded_excluded": 369,
+        "self_report_coded_in_feature_columns": 292
       },
       "self_report_coded_by_source": {
         "casualty.bus_or_coach_passenger": 2,
