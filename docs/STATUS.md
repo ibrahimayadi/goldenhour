@@ -92,8 +92,8 @@ Then the owner's explicit "go" for M2.
   - the full dev container in a Codespace.
 - **For the owner at the M1 STOP:** the ADR-0008 counts are reconciled (#63). The rule (any
   column) excludes 1,098 of the 447,483 collisions that are not self-completion reports in
-  2019–2023 (0.25%), and 369 of 78,512 in 2025. The 547 quoted earlier was the gap with the narrower feature-column
-  count (551), not a total.
+  2019–2023 (0.25%), and 369 of 78,512 in 2025. The 547 quoted earlier was the gap with the
+  narrower feature-column count (551), not a total.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
   force push). See ADR-0004, Consequences.
 - **Local tooling:**

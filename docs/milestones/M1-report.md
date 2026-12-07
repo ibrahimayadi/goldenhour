@@ -151,8 +151,8 @@ Both are fixed and covered by regression tests.
    * seven ONS area codes used in the data are missing, and one ONS column has no code list.
 4. **Self-completion reports grew from 8.5% (2019) to 22.7% (2025) of collisions**, with a KSI
    rate of 5.9–9.0% in 2019–2023.
-   * A few police-reported collisions also carry self-reported codes. In 2023, six
-     collision-table columns each carry one for 492–493 of the 557 (`contracts.json` →
+   * A few collisions that are not self-completion reports also carry self-reported codes. In
+     2023, six collision-table columns each carry one for 492–493 of the 557 (`contracts.json` →
      `self_report_coded_by_source`); the PR #52 review found them to be the same collisions.
    * The PR #52 review found that this batch is mostly from November–December; no artefact
      breaks it down by month.
@@ -462,8 +462,8 @@ DVC, medium).
   switchers, and `police_force` harmonisation.
 
 **Open questions:**
-* The cause of the 2023 batch of police-reported collisions with self-reported codes is not
-  documented. The population rule removes it whatever its cause.
+* The cause of the 2023 batch of collisions with self-reported codes that are not
+  self-completion reports is not documented. The population rule removes it whatever its cause.
 * Some severity-based forces are adjusted by DfT far less than others (`eda.json` →
   `force_years`; figure 3):
   * Hampshire 24.2% and Northamptonshire 25.4% of records, pooled over 2019–2023;

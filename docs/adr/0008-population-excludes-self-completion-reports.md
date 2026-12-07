@@ -73,9 +73,9 @@ The first real build showed that self-report codes also occur outside self-compl
 The PR #52 review found a coherent batch in 2023: about 490 collisions with police attendance
 code 2, mostly in November and December, carrying several collision-table self-report codes at
 once, with a KSI rate well below the population's. In 2019–2022, by contrast, at most one
-police-reported collision a year carries a collision-table self-report code (`contracts.json`,
-`self_report_coded_by_source`). The batch sits in 2023, the year used to fit calibration and
-choose thresholds.
+collision a year that is not a self-completion report carries a collision-table self-report code
+(`contracts.json`, `self_report_coded_by_source`). The batch sits in 2023, the year used to fit
+calibration and choose thresholds.
 
 Masking the codes to missing was rejected for the reason given below: missingness itself would
 mark the records. The owner chose to **exclude these collisions too**.
@@ -136,8 +136,8 @@ to 1,098. The figures were right, but the report did not say what 547 was, nor g
 * Bad, because the base rate of the population is higher than that of all reported collisions.
   The rate on all collisions is not comparable with DfT's published headline figures, and the
   EDA reports both.
-* Bad, because a few police-reported collisions are excluded although only a non-feature column
-  carries the code: 547 in 2019–2023 and 77 in 2025.
+* Bad, because a few collisions that are not self-completion reports are excluded although only
+  a non-feature column carries the code: 547 in 2019–2023 and 77 in 2025.
 
 ### Confirmation
 

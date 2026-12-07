@@ -265,7 +265,8 @@ def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
     for name, body in stages.items():
         locked = lock[name]
         assert locked["cmd"] == body["cmd"], name
-        assert {d["path"] for d in locked.get("deps", [])} == set(_dvc_paths(body.get("deps", [])))
+        deps = {d["path"] for d in locked.get("deps", [])}
+        assert deps == set(_dvc_paths(body.get("deps", []))), name
         declared = [p for kind in ("outs", "metrics", "plots") for p in body.get(kind, [])]
         assert {o["path"] for o in locked.get("outs", [])} == set(_dvc_paths(declared)), name
         values = locked.get("params", {}).get("params.yaml", {})
