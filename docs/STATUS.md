@@ -2,11 +2,12 @@
 
 _Last updated: 2026-12-07 (after the owner's M1 STOP confirmations)_
 
-## Current milestone: M1 (Data & evaluation protocol): **STOP, decisions confirmed; owner-only actions remain**
+## Current milestone: M1 (Data & evaluation protocol): **STOP, items A–J decided; open items remain with the owner**
 
-M1 is complete from the implementation side, and the owner confirmed the M1 STOP decisions on
-2026-12-07. [`docs/milestones/M1-report.md`](milestones/M1-report.md) gives the evidence, the
-decision record (§4) and what remains with the owner (§7). **M2 does not start** without the
+M1 is complete from the implementation side, and the owner decided items A–J on 2026-12-07.
+Still open: the ADR-0008 counts (B), the protocol 1.2 details and the owner-only actions.
+[`docs/milestones/M1-report.md`](milestones/M1-report.md) gives the evidence, the decision
+record (§4) and what remains with the owner (§7). **M2 does not start** without the
 owner's separate, explicit "go".
 
 M0 is closed: [`docs/milestones/M0-report.md`](milestones/M0-report.md), with an addendum on the
@@ -43,7 +44,8 @@ owner's post-review decisions.
   #54 changed `params.py` without a re-run. A policy test now checks the lock against
   `dvc.yaml`, `params.yaml` and every git-tracked file it records.
 - #64 records the owner's M1 STOP decisions: ADR-0007, ADR-0009 and ADR-0010 accepted; protocol
-  version 1.2 locks S2 and S4; v0.1.0 without assets in the data card.
+  version 1.2 specifies S2 and S4, with the details the decisions did not fix pending the
+  owner's confirmation; v0.1.0 without assets in the data card.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -55,10 +57,12 @@ The M1 report, §4, records each decision, its conditions and its state:
 - C: ADR-0009 accepted;
 - D: ADR-0010 accepted, with the deviation from "no scraping" documented;
 - E: RAS0101, only the unsealed years stored (#65);
-- F1: S4a and S4b locked in protocol 1.2; S4b only inside the authorised final test evaluation;
+- F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
+  evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
 - G: v0.1.0 without assets (data card); ADR-0003 amended after the release (#66);
-- H: DagsHub as the DVC backup, after E and the owner's credentials (#67);
+- H: DagsHub, the preferred DVC backup; the remote is configured only after E is complete and
+  the owner has supplied the credentials (#67);
 - I: Dependabot alert #1 kept open, reassessed at every milestone STOP (#68);
 - J: DfT's adoption dates used as published, no override from the record flag.
 
@@ -68,11 +72,12 @@ The M1 report, §4, records each decision, its conditions and its state:
    collisions that are not self-completion reports in 2019–2023 (0.25%), and 369 of 78,512 in
    2025. The 547 quoted earlier was the gap with the narrower feature-column count (551), not a
    total.
-2. Confirm or change the five specification details of protocol 1.2 (M1 report, §4).
+2. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
 3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
    change without it.
-4. H: after #65, create the DagsHub account and token, choose the visibility, supply the
-   credentials (#67).
+4. H: create the DagsHub account and token, choose the visibility, supply the credentials
+   (#67). The remote is configured only once item E is complete (#65) and the credentials are
+   supplied.
 5. The explicit "go" for M2.
 
 ### Blockers and open items

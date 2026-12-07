@@ -97,8 +97,7 @@ part of this decision.
 2. **Required sensitivity analyses** (M2/M3), recorded in `docs/EVALUATION_PROTOCOL.md`:
    * performance with and without the reporting-regime feature (S3);
    * discrimination and calibration separately for each reporting regime (S1);
-   * sensitivity to the uncertain adoption dates (S4; its design, S4a and S4b, was accepted by
-     the owner on 2026-12-07 and is locked in protocol version 1.2);
+   * sensitivity to the uncertain adoption dates (S4);
    * where feasible, a comparison against DfT-adjusted severity as a secondary analysis (S2),
      which never replaces the primary target.
 3. **Interpretation.** Recorded KSI reflects both the underlying severity of the collision and
@@ -107,6 +106,10 @@ part of this decision.
 4. **Test-set protection.** No 2024 data may be accessed for feature selection, tuning, the
    design of any sensitivity analysis, or model selection. The sealed-test protocol is kept
    unchanged.
+
+Later the same day (M1 report, §4), the owner accepted both S4 analyses, S4a and S4b (decision
+F1), and S2 as a validation-only analysis (decision F2). Protocol version 1.2 specifies them.
+The details these decisions did not fix await the owner's confirmation.
 
 * **Label.** `ksi` = the collision's recorded severity is fatal or serious. All metrics on
   validation, test and drift are computed against this label.
@@ -136,8 +139,8 @@ part of this decision.
     a validation-only secondary analysis that must not introduce test-set leakage; protocol
     version 1.2 states how.
   * **S3:** the primary model with and without the regime feature.
-  * **S4:** sensitivity of the results to the uncertain adoption dates, accepted by the owner on
-    2026-12-07 and locked in protocol version 1.2 before any model code:
+  * **S4:** sensitivity of the results to the uncertain adoption dates. The owner accepted both
+    analyses on 2026-12-07; protocol version 1.2 specifies them before any model code:
     * **S4a** retrains the primary configuration with the switch months the record flag shows
       for the four mis-dated switchers, and compares it with the primary model;
     * **S4b** re-scores the frozen model with the 2024 switchers' dates shifted, only inside the

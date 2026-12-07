@@ -166,10 +166,11 @@ truth:
   tables are published as GitHub Release assets at milestone releases, starting once #14 has
   added the release-asset step (M2).
 * **Deviation for v0.1.0 (the owner's decision, 2026-12-07).** The M1 release, v0.1.0, ships
-  without assets: the asset step does not exist yet. The processed table can be rebuilt from
-  DfT's pinned files with `make repro`, and its hash is in `dvc.lock`. This departs from the
-  rule that each milestone release carries its artifacts (CLAUDE.md); ADR-0003 is amended after
-  the release (#66).
+  without assets: the asset step does not exist yet. The processed table can be rebuilt with
+  `make repro` while DfT keeps serving the pinned files (ADR-0005), and its hash is in
+  `dvc.lock`; there is no DVC remote yet (#67). This departs from the spec (§2: processed files
+  are published as release assets; §7: `release.yml` attaches the artifacts) and from
+  CLAUDE.md's release rule. ADR-0003 is amended after the release (#66).
 
 ## Maintenance
 

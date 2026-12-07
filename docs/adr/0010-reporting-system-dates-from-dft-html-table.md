@@ -52,9 +52,10 @@ accepted by the owner at the M1 STOP on 2026-12-07.
   entries. Every `police_force` code of the data guide must be accounted for.
 
 This reads one published government table as a document, the way the pipeline downloads DfT's
-CSV and ODS files. We read the non-goal as guarding against harvesting data from many pages or
-from sites without an open licence; the page's footer puts its content under the Open
-Government Licence v3.0.
+CSV and ODS files. The page's footer puts its content under the Open Government Licence v3.0.
+This ADR first argued that the spec's "no scraping" non-goal guards only against harvesting data
+from many pages or from sites without an open licence. The owner accepted the stage as a
+deviation instead (below).
 
 ### Deviation from the specification (accepted by the owner, 2026-12-07)
 
