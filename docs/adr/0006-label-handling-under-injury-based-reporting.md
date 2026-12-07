@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-07
-decision-makers: project owner (accepted option (c) with conditions on 2026-12-07), Claude Code (proposed)
+decision-makers: project owner (accepted (c) with conditions, 2026-12-07); Claude Code (proposed)
 ---
 
 # Label: KSI as recorded, with the reporting regime as a feature and pre-specified sensitivity analyses
@@ -120,18 +120,19 @@ part of this decision.
   * A force's reporting system is an administrative fact that the force knows on the day of the
     call, so the regime is known at first report. The same rule applies to every year, the test
     and drift years included.
-  * #53 must decide, for the four mis-dated switchers, whether to follow Table 2 or record
-    dated overrides with their evidence.
+  * Whether DfT's dates are ever overridden for the four mis-dated switchers is the owner's
+    decision (M1 report, §5, item J). Until then, Table 2 is used as published.
   * The forces that switched in 2024 cannot be checked before the test; the protocol states this
     as a limitation.
   * It goes into the allowlist (ADR-0007) in M2 (#53).
 * **Pre-specified sensitivity analyses** (`docs/EVALUATION_PROTOCOL.md`):
   * **S1:** discrimination, calibration and alert rates within each regime (a subgroup of RQ3).
-  * **S2:** the model trained on DfT-adjusted soft labels (each non-fatal collision weighted by
-    its adjusted probability). It is compared with the primary model on validation, against both
-    recorded and adjusted labels. It is reported, never selected, and never scored on the test
-    year.
-  * **S3:** the primary model without the regime feature.
+  * **S2:** where feasible, the model trained on DfT-adjusted soft labels (each non-fatal
+    collision weighted by its adjusted probability). It is compared with the primary model on
+    validation, against both recorded and adjusted labels. It is reported, never selected, and
+    never scored on the test year. Its training labels carry information from the sealed year
+    (see the evidence), which is stated with its results.
+  * **S3:** the primary model with and without the regime feature.
   * **S4:** sensitivity of the results to the uncertain adoption dates. Its design is pending
     the owner's confirmation (M1 report, §5), and must be fixed before any model code.
   * **Key secondary:** the primary comparison restricted to injury-based periods, where the
@@ -142,11 +143,11 @@ part of this decision.
 ### Consequences
 
 * Good, because every reported metric is against an observed outcome.
-* Bad, because that outcome mixes injury severity with reporting practice. Every report of
-  results must say that a better score on recorded KSI is not, by itself, better identification
-  of actual injury severity (the owner's condition 3).
+* Bad, because that outcome mixes injury severity with reporting practice: a better score on
+  recorded KSI is not, by itself, better identification of actual injury severity (the owner's
+  condition 3).
 * Good, because no training label depends on a model updated with the sealed year.
-* Good, because the population keeps every force, and the regime effect is measured (S1–S3, key
+* Good, because the population keeps every force, and the regime effect is measured (S1–S4, key
   secondary) instead of assumed away.
 * Bad, because recorded KSI under-counts serious injuries in severity-based forces. With the
   regime feature, predictions for those forces partly reproduce their recording practice. The

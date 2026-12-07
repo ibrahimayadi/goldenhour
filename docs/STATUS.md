@@ -53,11 +53,16 @@ The M1 report, §5, prepares each item with the owner's stated position and a re
 - C. ADR-0009 (guide defects);
 - D. ADR-0010 (DfT's dates from its HTML page);
 - E. RAS0101: keep only the unsealed years (the owner's stated position);
-- F. the design of S4 (adoption-date sensitivity); the protocol becomes version 1.2;
-- G. release v0.1.0: exact steps prepared; no workflow approval or release action without the
-  owner's approval;
-- H. DVC backup: options, costs and accounts;
-- I. Dependabot alert #1: kept open, reassessed at each milestone STOP.
+- F. the sensitivity analyses: S4's design (the protocol then becomes version 1.2) and S2's
+  scope and its tension with the seal;
+- G. release v0.1.0: exact steps prepared, with fallbacks; ADR-0003's mechanism did not work as
+  designed; release assets or a documented deviation. No workflow approval or release action
+  without the owner's approval;
+- H. DVC backup: options, costs and accounts (after item E);
+- I. Dependabot alert #1: the owner's stated position is to keep it open until it can be
+  reassessed; proposed: reassess at each milestone STOP;
+- J. whether DfT's dates are ever overridden for the four mis-dated switchers (recommended:
+  no, Table 2 as published, measured by S4).
 
 Then the owner's explicit "go" for M2.
 
@@ -67,16 +72,18 @@ Then the owner's explicit "go" for M2.
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
   - severity: medium (CVSS v4 5.2);
-  - no patched version;
-  - it stays open until the owner decides.
+  - no patched version (checked 2026-12-07; the advisory was last updated 2026-02-12);
+  - the owner's stated position: keep it open until the advisory and remediation can be
+    reassessed (M1 report, §5, item I).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
-  - release-please end to end (ADR-0003). Checked on #50 (`b3595ea`): the dispatched CI
-    passed and its `CI OK` check is attached to the head commit; the PR stays blocked while
-    GitHub's `pull_request` runs for the bot's PR await a maintainer's approval. The first
-    release merge is still to come.
-    Release PRs will usually need "Update branch" before merging (ADR-0004);
+  - release-please end to end. ADR-0003's mechanism did not work as designed. On #50 the
+    dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show
+    it and stays blocked, while GitHub's `pull_request` runs for the bot's PR await a
+    maintainer's approval. The M1 report (§5, item G) gives the steps and fallbacks; ADR-0003
+    is to be amended after the first release. Release PRs will usually need "Update branch"
+    before merging (ADR-0004);
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **For the owner at the M1 STOP:** the counts quoted when the population was amended were

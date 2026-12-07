@@ -173,7 +173,7 @@ Both are fixed and covered by regression tests.
      0, so the flag alone cannot define the regime.
    * Month by month, 4 of the 6 switchers are off by at least a month: Sussex, Police Scotland,
      Nottinghamshire (all of February–December 2021) and Dyfed-Powys, 2,886 collisions in all.
-     #53 decides any overrides.
+     Whether any date is overridden is your decision (§5, item J).
 7. **Recorded KSI in the population rose from 22.4% (2019) to 27.8% (2023).**
    * Three mechanisms contribute (protocol §4): forces switching; a rise even in forces that
      never switched (21.9% → 27.3% for those injury-based throughout, 21.4% → 24.2% for those
@@ -196,8 +196,8 @@ Both are fixed and covered by regression tests.
   closed by the population rule, and the build fails if one is left. The gate is not yet wired
   into any model (#49).
 * The protocol fixes the selection, calibration, metric and test-run rules in advance, with every
-  number in `params.yaml`, pinned by a test. Two things remain open: the label (ADR-0006 is
-  proposed) and the regime overrides (#53).
+  number in `params.yaml`, pinned by a test. Two design choices remain open: S4's design
+  (§5, item F) and whether DfT's dates are ever overridden (§5, item J).
 
 **ADR-0006 in plain language** (you accepted it on 2026-12-07, with conditions; §4):
 * **The problem.** Forces moved at different times from officers judging severity to
@@ -240,10 +240,11 @@ Both are fixed and covered by regression tests.
    * S1, discrimination and calibration per regime;
    * S4, sensitivity to the uncertain adoption dates, whose design is item F below;
    * S2, where feasible, the comparison with DfT-adjusted severity, which never replaces the
-     primary target. S2 stays on validation only, as in protocol 1.0.
+     primary target. Its scope, validation only, is carried over from ADR-0006 as proposed;
+     item F2 below asks you to confirm it.
 3. **Interpretation.** Recorded KSI reflects both injury severity and reporting practice, so a
-   better score is not, by itself, better identification of injury severity. This is in the
-   ADR, the protocol and #61, and every results write-up will say it.
+   better score is not, by itself, better identification of injury severity. This is documented
+   in ADR-0006, the protocol and #61.
 4. **Test-set protection.** No 2024 data for feature selection, tuning, sensitivity-analysis
    design or model selection. The protocol now says so explicitly, and the sealed-test rules
    are unchanged.
@@ -263,6 +264,9 @@ recommendation where I make one.
   else gets through.
 * RQ4's expected-risk model drops the `location` group.
 * Your acceptance of ADR-0006 adds `reporting_regime` to the allowlist in M2 (#53).
+* One consequence to confirm with it: `reporting_regime` must sit in a group other than
+  `location`, because RQ4's expected-risk model drops that group but keeps the regime (protocol
+  §9). I propose a new group, `reporting`.
 
 **B. ADR-0008, the population counts.**
 * Your stated position: keep the rule as implemented, excluding self-reported codes across all
@@ -297,67 +301,145 @@ recommendation where I make one.
   * tests check that no year outside the unsealed years is written;
   * the report and STATUS drop the exception.
 
-**F. The design of S4, sensitivity to the uncertain adoption dates** (new; your condition 2).
-This is a methodological choice, so I set out the options rather than pick one:
-* **Option 1, date shifts:** re-score the frozen models with every adoption date moved by −2,
-  −1, +1 and +2 months, without retraining. Report how much each metric moves, on validation and
-  in the single test run. This covers the 2024 switchers, which cannot be checked in advance, in
-  the same way as all the others.
-* **Option 2, evidence-based dates:** retrain with the dates that DfT's own data supports for
-  the four mis-dated switchers (`switch_months` in `eda.json`), and compare on validation. This
-  depends on #53's override decision and cannot cover the 2024 switchers.
-* **Option 3, exclude the uncertain months:** evaluate without the force-months near each
-  adoption date. Simple, but it removes the collisions in question instead of measuring their
-  effect.
-* **My recommendation: option 1.** It measures the sensitivity directly, needs no retraining,
-  applies equally to every year, and uses no 2024 information in its design.
+**F. The sensitivity analyses: two design questions** (your condition 2).
+
+**F1. The design of S4, sensitivity to the uncertain adoption dates.** This is a methodological
+choice, so I set out the evidence and the options rather than pick one.
+* **The evidence** (`eda.json` → `switch_months`). Comparing DfT's date with the month that
+  DfT's own data shows:
+  * Dyfed-Powys: DfT's date is 1 month late;
+  * Police Scotland: 1 month early;
+  * Sussex: 2 months early;
+  * Nottinghamshire: 11 months early. It holds 1,756 of the 2,886 mis-dated collisions (61%);
+  * Greater Manchester and West Yorkshire: the dates match.
+* **What S4 needs to cover:**
+  * the known errors in the development years, which affect both training and validation;
+  * the unknown errors for the five forces that switched in 2024, which affect only the test
+    run.
+* **Option 1, scoring-time shifts.** Re-score the frozen models with the adoption dates moved,
+  without retraining.
+  * The shifts would cover the observed range, from 1 month late to 11 months early, with all
+    switchers shifted together by the same offset, one run per offset.
+  * Limits: it measures sensitivity at scoring time only, not the effect of wrong regimes in the
+    training years. On validation almost nothing moves, because only three dates are near 2023
+    (Dyfed-Powys, and Leicestershire and Northamptonshire in January 2024). Nearly all its
+    information comes from the single test run.
+* **Option 2, retrain with evidence-based dates.** Retrain with, for the four mis-dated
+  switchers, the switch month that DfT's own data shows, and compare on validation and in the
+  single test run.
+  * It measures the effect of the known errors directly.
+  * It uses the record flag and DfT's adjustments as evidence. That is confined to a sensitivity
+    analysis: the primary feature keeps DfT's dates, as your condition 1 requires. You should
+    still confirm that this use is acceptable.
+  * It cannot cover the 2024 switchers.
+* **Option 3, exclude the uncertain months.** Retrain and evaluate without the force-months
+  within 12 months of each adoption date. Simple, but it removes the collisions in question
+  instead of measuring their effect.
+* **My recommendation: options 2 and 1 together.** Option 2 measures the known errors in the
+  development years. Option 1, applied to the test-year switchers with the range observed in
+  2019–2023, measures exposure to the unknown errors. Neither design uses any 2024 information:
+  the dates in DfT's table are metadata about forces, and the offsets come from 2019–2023.
 * Once you choose, the protocol gets the design as version 1.2, before any model code.
 
+**F2. S2's scope and its tension with the seal.**
+* S2 trains a model on DfT-adjusted labels. DfT revises those labels with each release, so the
+  2019–2023 values carry information from the sealed 2024 (finding 10). That is why ADR-0006
+  keeps them out of the primary model.
+* As accepted, S2 is validation only: never selected, and never scored on 2024 or 2025. Still,
+  its training labels contain 2024 information.
+* Your condition says "where feasible". I propose:
+  * S2 runs as specified, with this tension stated in every result that mentions it;
+  * if S2 turns out not to be feasible, I report why to you, and you decide whether to drop it.
+    It is not dropped silently.
+
 **G. Release v0.1.0.** Nothing has been approved or released.
-* State: release PR #50 proposes 0.1.0.
-  * It updates `.release-please-manifest.json`, `CITATION.cff` and
-    `ml/src/goldenhour/__init__.py` to 0.1.0, and writes the changelog.
-  * The CI dispatched by the release workflow passed, and its `CI OK` check is on the head
-    commit.
-  * The PR is blocked because GitHub waits for a maintainer to approve the workflow runs it
-    started for the bot's PR.
-* The exact steps, once this PR (#62) has merged. Merging it updates #50 again, because docs
+* **State of release PR #50.** It proposes 0.1.0: it updates `.release-please-manifest.json`,
+  `CITATION.cff` and `ml/src/goldenhour/__init__.py`, and writes the changelog. Its head
+  commit changes each time release-please updates it.
+* **ADR-0003's mechanism did not work as designed.**
+  * ADR-0003 assumed a PR created with `GITHUB_TOKEN` gets no `pull_request` CI run, and relied
+    on CI dispatched by the release workflow. In fact GitHub starts `pull_request` runs for the
+    bot's PR, then holds them for a maintainer's approval ("action_required").
+  * The dispatched CI passed, and its `CI OK` check is on the head commit, but the PR does not
+    show it and stays blocked. ADR-0003's confirmation criterion ("the PR shows `CI OK` and can
+    be merged") has therefore failed.
+  * ADR-0003's documented fallback is to close and reopen the PR by hand and to propose a GitHub
+    App. I propose amending ADR-0003 once the first release shows which step works. Every future
+    release PR may need the same manual step.
+* **The steps**, once this PR (#62) has merged. Merging it updates #50 again, because docs
   commits now appear in the changelog.
-  1. Open PR #50 and check its diff: those four files, version 0.1.0 and today's date.
+  1. Open PR #50 and check its diff: the four files and version 0.1.0. The changelog date is
+     the date of release-please's last update.
   2. In the PR's checks area, click **"Approve workflows to run"**.
   3. Wait until `CI OK` is green. If the PR says the branch is out of date, click **"Update
      branch"** and wait again (ADR-0004).
-  4. Click **"Squash and merge"**, as for every other PR.
-  5. release-please then runs on `main`, creates the tag `v0.1.0` and the GitHub release with the
-     changelog as notes.
-  6. I then check the tag and the release, and record them in STATUS.
-* v0.1.0 has no release assets: the asset step (#14) is in M2. Confirming the release accepts
-  this.
+  4. If the PR can now be merged, click **"Squash and merge"**, as for every other PR.
+  5. **If it is still blocked with `CI OK` green**, use ADR-0003's fallback: close the PR and
+     reopen it. That is a person's event, so the normal CI runs. Then repeat steps 3 and 4.
+  6. **If it is still blocked after that, stop.** A possible cause is the ruleset's
+     "additional approval for unattributed changes", which ADR-0004 assumed applies only to
+     Copilot PRs. That is not confirmed, and changing it would be a settings change for you to
+     approve.
+  7. After the merge, release-please creates the tag `v0.1.0` and the GitHub release, with the
+     changelog as notes. I then check both and record them in STATUS.
+* **Release assets.** v0.1.0 would ship without assets: the asset step (#14) is in M2. Two
+  documents expect them: CLAUDE.md ("model and metrics artifacts are attached to each
+  release"), and `DATA_CARD.md`, which says processed tables are published at milestone
+  releases. Choose one:
+  * **accept the deviation for v0.1.0:** I amend the data card to say assets start with #14,
+    and record the deviation in STATUS;
+  * **or ask for the processed table as an asset first:** that is part of #14, done before the
+    release.
 * I take none of these steps without your approval.
 
-**H. DVC backup.** No remote exists. The DVC cache holds 377 MB: the raw shards (296 MB), the
-processed table (41 MB) and the reference files. Any free tier is large enough. The spec rules
-out paid services.
+**H. DVC backup.** No remote exists.
+* **Size.** The current pipeline outputs need about 338 MB: the raw shards 296 MB, the processed
+  table 41 MB and the reference files. The local DVC cache holds 377 MB, because it also keeps
+  a superseded processed table. Any free tier is large enough, and the spec rules out paid
+  services.
+* **Order:** item E comes first. Otherwise a `dvc push` would upload `ras0101.ods`, with 2024's
+  national totals, to a third party.
 
 | Option | Cost | Account and setup | Notes |
 |---|---|---|---|
 | External drive (a local DVC remote) | Free | None: `dvc remote add` with a folder path | Not off-site; protects against a disk failure only if the drive is separate |
-| DagsHub (built for DVC) | Free individual plan; its pages give 10 GB, 100 GB or 200 GB of storage, and even the smallest suffices | DagsHub account (GitHub sign-in possible); an access token kept in `.dvc/config.local`, never committed | Purpose-built DVC remote, created with each DagsHub repository |
-| Cloudflare R2 (S3-compatible) | 10 GB-month free, free egress; usage above that is billed | Cloudflare account; API keys in `.dvc/config.local` | Cloudflare says no credit card is required to start; I could not confirm the sign-up flow |
+| DagsHub (built for DVC) | Free Individual plan: its plan card says 20 GB of DagsHub Storage, its comparison table 200 GB of managed storage | DagsHub account; an access token kept in `.dvc/config.local`, never committed | Each DagsHub repository comes with a DVC remote. Access follows the repository's visibility: a public repository means a public remote |
+| Cloudflare R2 (S3-compatible) | 10 GB-month free, free egress; usage above that is billed | Cloudflare account; API keys in `.dvc/config.local` | The R2 page says "no credit card required" to start building; I could not confirm the sign-up flow |
 | Backblaze B2 (S3-compatible) | First 10 GB free; then $6.95 per TB per month | Backblaze account; keys in `.dvc/config.local` | Whether the free tier needs a card is unclear from its pages |
-| Google Drive (DVC `gdrive` remote) | Free storage with a Google account | Google account plus your own Google Cloud OAuth client: DVC's default Google app is currently blocked | The most setup |
+| Google Drive (DVC `gdrive` remote) | Uses your Google Drive storage | Google account plus your own Google Cloud OAuth client: DVC's documentation says its default Google app is affected by an ongoing issue | The most setup |
 | GitHub release assets (not a DVC remote) | Free; each file under 2 GiB | None beyond GitHub | Restore by download and hash check, not `dvc pull`; publishes OGL data publicly, with attribution |
 
-* **My recommendation:** DagsHub as the DVC remote. It is free and built for DVC, and
-  `dvc pull` restores everything. Add the processed table as a release asset in M2 (#14).
+* **My recommendation:** DagsHub as the DVC remote, after item E. It is free and built for DVC,
+  and `dvc pull` restores everything. You choose whether its repository is public or private.
+  The processed table also becomes a release asset with #14.
 * Whichever you choose, you create the account and the token yourself, and I set up only the
   remote configuration.
+* **Sources** (checked 2026-12-07; prices and terms can change):
+  * [DagsHub plans](https://dagshub.com/plans);
+    [DagsHub storage documentation](https://dagshub.com/docs/feature_guide/dagshub_storage);
+  * [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing);
+    [Cloudflare R2](https://www.cloudflare.com/r2/);
+  * [Backblaze B2 pricing](https://www.backblaze.com/cloud-storage/pricing);
+  * [DVC Google Drive remote](https://doc.dvc.org/user-guide/data-management/remote-storage/google-drive);
+  * [GitHub: about releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
 **I. Dependabot alert #1** (GHSA-w8v5-vhqr-4h9v, `diskcache` ≤ 5.6.3, a transitive dependency of
 DVC, medium).
 * Your stated position: keep it open until the advisory and remediation can be reassessed.
 * State on 2026-12-07: still open, no patched version, advisory last updated 2026-02-12.
 * I propose to reassess it at each milestone STOP.
+
+**J. Overriding DfT's dates for the four mis-dated switchers** (new; bears on your condition 1).
+* ADR-0006 as proposed left #53 to decide whether to follow DfT's Table 2 or record dated
+  overrides. The only evidence for an override is the record flag and DfT's adjustments, and
+  your condition 1 rules out the flag as the regime's source. This is your decision, not #53's.
+* **Option 1, Table 2 as published.** The regime feature and the S1 groups use DfT's dates
+  unchanged. The known mismatches are measured by S4 (item F1).
+* **Option 2, dated overrides** for Sussex, Police Scotland, Nottinghamshire and Dyfed-Powys,
+  with their evidence in `reporting_systems.yaml`. This makes an exception to condition 1, and
+  S1 would have to use the same dates.
+* **My recommendation: option 1.** It follows your condition 1 literally and keeps one source
+  for the feature and for S1, and S4 measures the cost.
 
 **Optional, no decision needed now:**
 * Use the 2026 January–June provisional data as a second drift check.
@@ -411,13 +493,4 @@ DVC, medium).
 ## 7. STOP
 
 M1 is complete from the implementation side. **M2 does not start until you give an explicit
-"go"**, after confirming the items in §5.
-
-**Sources for §5 H** (checked 2026-12-07; prices and terms can change):
-* [DagsHub plans](https://dagshub.com/plans);
-  [DagsHub storage documentation](https://dagshub.com/docs/feature_guide/dagshub_storage);
-* [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing);
-  [Cloudflare R2](https://www.cloudflare.com/r2/);
-* [Backblaze B2 pricing](https://www.backblaze.com/cloud-storage/pricing);
-* [DVC Google Drive remote](https://doc.dvc.org/user-guide/data-management/remote-storage/google-drive);
-* [GitHub: about releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+"go"**, after confirming the items in §5 (A to J).

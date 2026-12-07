@@ -69,8 +69,7 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
   and drift is computed against it.
 * **Interpretation (the owner's condition).** Recorded KSI reflects both the underlying severity
   of the collision and police reporting practice. A gain in predictive performance must not
-  automatically be read as better identification of actual injury severity. Every report of
-  results says so.
+  automatically be read as better identification of actual injury severity.
 * **Why recorded and not DfT-adjusted.**
   * DfT's severity adjustments are another model's outputs.
   * DfT revises the whole back series each time new data is added, so the published
@@ -86,8 +85,9 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
     therefore applies to every year, the test and drift years included. Nothing is carried
     forward from 2023.
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
-    were off by at least a month (`eda.json` → `switch_month_mismatches`; #53 decides any
-    overrides). Five forces switched in 2024 (Leicestershire, Northamptonshire, Cheshire,
+    were off by at least a month (`eda.json` → `switch_month_mismatches`). Whether any date
+    is overridden is the owner's decision (M1 report, §5, item J); until then, DfT's Table 2
+    is used as published. Five forces switched in 2024 (Leicestershire, Northamptonshire, Cheshire,
     Cleveland, Derbyshire), and their dates cannot be checked before the test. The regime
     feature may therefore be wrong for some months of the test year; this is reported with the
     test result.
@@ -333,4 +333,6 @@ Each metric is computed on one evaluation year at a time.
 * **1.0 (2026-12-03).** First version, committed before any model code (PR #54).
 * **1.1 (2026-12-07).** The owner accepted ADR-0006, option (c), with conditions. Added: the
   interpretation statement, S4 (design pending the owner's confirmation), the explicit
-  test-set protection, and S2's "where feasible". Nothing else changed.
+  test-set protection, and S2's "where feasible". S1 and S3 are reworded to match the
+  conditions, with the same meaning, and the override of DfT's dates is now the owner's
+  decision instead of #53's. Nothing else changed.
