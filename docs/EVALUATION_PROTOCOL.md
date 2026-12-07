@@ -93,9 +93,9 @@ unnoticed:
   * **No overrides (the owner's decision J, 2026-12-07).** DfT's Table 2 is used as
     published, for every force and every year. No date is overridden on the evidence of the
     record-level flag. The regime feature, the S1 groups, S2, S3's model with the regime, the
-    key secondary analysis and the drift year all use it unchanged. The one use of the flag's months is the sensitivity
-    analysis S4a (decision F1), which changes nothing in the primary model (this reading of J's
-    scope is pending the owner's confirmation, detail 9).
+    key secondary analysis and the drift year all use it unchanged. The one use of the flag's
+    months is the sensitivity analysis S4a (decision F1), which changes nothing in the primary
+    model (this reading of J's scope is pending the owner's confirmation, detail 9).
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
     were off by at least a month (`eda.json` → `switch_month_mismatches`). Five forces switched
     in 2024 (Leicestershire, Northamptonshire, Cheshire, Cleveland, Derbyshire), and their dates
@@ -145,9 +145,9 @@ unnoticed:
   * **S3:** the primary model with and without the regime feature.
   * **S4: sensitivity to the uncertain adoption dates** (both analyses: the owner's decision
     F1, 2026-12-07). Two analyses, specified here before any model code. Their values are in
-    `params.yaml` (`sensitivity.adoption_dates`), checked against `eda.json` by a test. No 2024 data informs
-    either design: the evidence is the 2019–2023 records, and DfT's table is metadata about
-    forces.
+    `params.yaml` (`sensitivity.adoption_dates`), checked against `eda.json` by a test. No 2024
+    data informs either design: the evidence is the 2019–2023 records, and DfT's table is
+    metadata about forces.
     * **S4a, the known errors of 2019–2023.**
       * For the four switchers whose DfT date disagrees with the record flag (`eda.json` →
         `switch_month_mismatches`), the month from which the flag shows injury-based recording
