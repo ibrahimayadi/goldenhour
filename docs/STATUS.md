@@ -76,19 +76,23 @@ The M1 report, §4, records each decision, its conditions and its state:
 
 ### Next: with the owner (M1 report, §7)
 
-1. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
+1. Merges: authorise merging #70, then #71, which is stacked on it. Both are reviewed and
+   green. Item G says no merge without your explicit authorisation, and I read that as every
+   merge, so both are held. #69 (item B's reconciliation) was merged on 2026-12-07 on a
+   narrower reading, that the condition covered the release only.
+2. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
    collisions that are not self-completion reports in 2019–2023 (0.25%), and 369 of 78,512 in
    2025. The 547 quoted earlier was the gap with the narrower feature-column count (551), not a
    total.
-2. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
-3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
+3. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
+4. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
    change without it.
-4. H: create the DagsHub account and token, choose the visibility, supply the credentials
+5. H: create the DagsHub account and token, choose the visibility, supply the credentials
    (#67). Item E is complete in the repository (#65), so the remote is configured once the
    credentials are supplied.
-5. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
+6. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
    (2024's national totals; downloaded on 2026-12-02 to pin the table's hash).
-6. The explicit "go" for M2.
+7. The explicit "go" for M2.
 
 ### Blockers and open items
 
@@ -143,9 +147,10 @@ unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item 
 then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
 `data/reference/ras0101.ods` with its DVC cache copy, and in a scratch directory outside the
 repository, where it was downloaded on 2026-12-02 to pin its hash. The code dropped the 2024 row
-on reading, and no 2024 total was printed, logged or used (a scan of the session transcripts on
-2026-12-07 found none). Since #65 only the unsealed years' rows are stored. The repository's
-copies are deleted; the scratch copy awaits the owner's approval to delete (CLAUDE.md rule 5).
+on reading, and no 2024 total was printed, logged or used (a scan of the session and subagent
+transcripts on 2026-12-07 found none). Since #65 only the unsealed years' rows are stored. The
+repository's copies are deleted; the scratch copy awaits the owner's approval to delete
+(CLAUDE.md rule 5).
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
