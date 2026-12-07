@@ -370,7 +370,7 @@ def test_reference_main_stores_the_repository_unsealed_years(
     kept = list(unsealed_years(load_params().splits))
     assert pd.read_csv(output)["year"].tolist() == kept
     assert SEALED not in kept
-    assert [p.name for p in tmp_path.iterdir()] == sorted([config_path.name, output.name])
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([config_path.name, output.name])
 
 
 def _stored(path: Path, rows: list[list[object]], columns: list[str] | None = None) -> Path:
@@ -401,6 +401,8 @@ def _stored(path: Path, rows: list[list[object]], columns: list[str] | None = No
         ([[2019, -1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
         ([[2019, "1e3", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
         ([[2019, "abc", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
+        ([["\u0662\u0660\u0661\u0669", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit"),
+        ([[2019, "9" * 400, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "finite_non_negative"),
         (
             [[2019, 1, 2, 3], [2025, 0, 0, 1]],
             ["year", "fatal", "fsc_unadjusted", "collisions"],
@@ -416,6 +418,20 @@ def test_build_refuses_a_stored_reference_with_other_years_or_columns(
         reference.read_unsealed(path, _reference_config(), [2019, 2025])
     for value in ("999", "99.5", "inf", "abc", "1e3", "-1"):  # no stored value is quoted
         assert value not in str(raised.value)
+
+
+def test_reference_write_leaves_nothing_when_it_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(reference.os, "replace", fail)
+    output = tmp_path / "ras0101_unsealed.csv"
+    totals = {2019: {"fatal": 1.0, "fsc_unadjusted": 2.0, "fsc_adjusted": 2.0, "collisions": 3.0}}
+    with pytest.raises(OSError, match="disk full"):
+        reference.write_unsealed(totals, _reference_config(), output)
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("content", ["", 'year,fatal\n"2019,1\n', "\xff\xfe\x00"])

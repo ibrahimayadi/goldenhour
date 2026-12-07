@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import io
 import logging
+import math
 import os
 import re
 from collections.abc import Iterable, Sequence
@@ -47,10 +48,11 @@ DEFAULT_CONFIG_PATH = REPO_ROOT / "ml" / "configs" / "reference_counts.yaml"
 DEFAULT_REFERENCE_PATH = REPO_ROOT / "data" / "reference" / "ras0101_unsealed.csv"
 YEAR_HEADER = "Year"
 YEAR = "year"
-STORED_YEAR = re.compile(r"^\d{4}$")
-"""A stored year: four digits, nothing else."""
-STORED_TOTAL = re.compile(r"^\d+(\.\d+)?$")
-"""A stored total: a finite, non-negative decimal, as ``write_unsealed`` writes it."""
+STORED_YEAR = re.compile(r"[0-9]{4}")
+"""A stored year, matched whole: four ASCII digits, nothing else."""
+STORED_TOTAL = re.compile(r"[0-9]+(\.[0-9]+)?")
+"""A stored total, matched whole: a non-negative ASCII decimal, as ``write_unsealed``
+writes it. It must also be finite as a float."""
 
 Totals = dict[int, dict[str, float]]
 """``{year: {name: value}}``, with the names of ``ReferenceConfig.columns`` except ``year``."""
@@ -164,17 +166,20 @@ def write_unsealed(totals: Totals, config: ReferenceConfig, path: Path) -> None:
         raise
 
 
-def _matches(regex: re.Pattern[str], name: str) -> pa.Check:
-    return pa.Check(
-        lambda series: series.map(lambda v: bool(regex.match(v))).astype(bool), name=name
-    )
+def _matches(regex: re.Pattern[str], name: str, *, finite: bool = False) -> pa.Check:
+    def ok(value: str) -> bool:
+        return regex.fullmatch(value) is not None and (not finite or math.isfinite(float(value)))
+
+    return pa.Check(lambda series: series.map(ok).astype(bool), name=name)
 
 
 def _stored_schema(names: list[str]) -> pa.DataFrameSchema:
     """The stored file's values, read as text: four-digit years, finite non-negative totals."""
     columns = {YEAR: pa.Column(str, _matches(STORED_YEAR, "four_digit_year"), nullable=False)}
     for name in names[1:]:
-        columns[name] = pa.Column(str, _matches(STORED_TOTAL, "non_negative_decimal"))
+        columns[name] = pa.Column(
+            str, _matches(STORED_TOTAL, "finite_non_negative_decimal", finite=True)
+        )
     return pa.DataFrameSchema(columns, strict=True, ordered=True)
 
 

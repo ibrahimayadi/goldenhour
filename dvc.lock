@@ -51,8 +51,8 @@ stages:
       size: 27016
     - path: ml/src/goldenhour/data/reference.py
       hash: md5
-      md5: 2ddfebdc1866c855e822bbf81cd8661b
-      size: 10352
+      md5: 33c74b4c0e8fa1ecf1241bce3cb473ea
+      size: 10594
     - path: ml/src/goldenhour/params.py
       hash: md5
       md5: b37d47781a99d45923f8755a30982f13
@@ -133,8 +133,8 @@ stages:
       size: 27016
     - path: ml/src/goldenhour/data/reference.py
       hash: md5
-      md5: 2ddfebdc1866c855e822bbf81cd8661b
-      size: 10352
+      md5: 33c74b4c0e8fa1ecf1241bce3cb473ea
+      size: 10594
     - path: ml/src/goldenhour/features/allowlist.py
       hash: md5
       md5: 6cda36203b3a167bb71a24db5508f5a2
