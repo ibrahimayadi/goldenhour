@@ -37,6 +37,10 @@ owner's post-review decisions.
     (ADR-0010) checked month by month, and the `DATA_CARD.md` draft;
   - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006, before any model code;
   - #57: the first release is v0.1.0, not v1.0.0.
+- After the owner's review: #63 reconciles ADR-0008's counts, with their denominator and the
+  allowlist used in the build's report. It also made `dvc.lock` current: it had been stale since
+  #54 changed `params.py` without a re-run. A policy test now checks the lock against
+  `dvc.yaml`, `params.yaml` and every git-tracked file it records.
 
 ### Accepted at the M1 STOP
 
@@ -86,9 +90,10 @@ Then the owner's explicit "go" for M2.
     before merging (ADR-0004);
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
-- **For the owner at the M1 STOP:** the counts quoted when the population was amended were
-  feature-column counts; the rule as decided (any column) excludes 469, 17, 25, 30, 557 and 369
-  police-reported collisions in 2019–2023 and 2025 (ADR-0008).
+- **For the owner at the M1 STOP:** the ADR-0008 counts are reconciled (#63). The rule (any
+  column) excludes 1,098 of the 447,483 collisions that are not self-completion reports in
+  2019–2023 (0.25%), and 369 of 78,512 in 2025. The 547 quoted earlier was the gap with the
+  narrower feature-column count (551), not a total.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
   force push). See ADR-0004, Consequences.
 - **Local tooling:**

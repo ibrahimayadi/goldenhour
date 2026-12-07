@@ -68,8 +68,10 @@ truth:
     5.9–9.0% (2019–2023);
   * any other collision carrying a code the data guide labels as self-reported, in any table.
     Such codes would leak police attendance. There are 17–30 a year in 2020–2022, 469 in 2019
-    (mostly `vehicle_direction_from/to`), 557 in 2023 (about 490 carry the same several
-    collision-table codes at once) and 369 in 2025.
+    (mostly `vehicle_direction_from/to`), 557 in 2023 (six collision-table columns each carry
+    one for 492–493 of them; the PR #52 review found them to be the same collisions) and 369 in
+    2025. In 2019–2023 that is 1,098 of the 447,483 collisions that are not self-completion
+    reports (0.25%; `population.not_self_completion_reports`).
 
   The build fails if any self-reported code is left in the population.
 * **Sensitive information.** The open data holds no names or addresses. It includes the age and
