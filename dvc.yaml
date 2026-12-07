@@ -22,13 +22,23 @@ stages:
           cache: false
           persist: true
   reference:
-    desc: DfT's published totals (RAS0101), pinned by SHA-256, used to reconcile the data.
+    desc: >-
+      DfT's published totals (RAS0101), used to reconcile the data. The table is downloaded into
+      memory and checked against its pinned SHA-256. It also holds the sealed year's totals, so
+      only the unsealed years' rows are written to disk (the owner's decision, M1 STOP item E).
     cmd: python -m goldenhour.data.reference
     deps:
       - ml/src/goldenhour/data/reference.py
+      - ml/src/goldenhour/data/download.py
       - ml/configs/reference_counts.yaml
+      - ml/configs/data_sources.yaml
+    params:
+      - splits.train_years
+      - splits.validation_years
+      - splits.test_years
+      - splits.drift_years
     outs:
-      - data/reference/ras0101.ods
+      - data/reference/ras0101_unsealed.csv
   reporting_systems:
     desc: >-
       DfT's Table 2 of police force adoption dates of injury-based severity reporting, read from
@@ -50,7 +60,7 @@ stages:
     deps:
       - data/raw
       - data/manifest.json
-      - data/reference/ras0101.ods
+      - data/reference/ras0101_unsealed.csv
       - ml/src/goldenhour/data/build.py
       - ml/src/goldenhour/data/contracts.py
       - ml/src/goldenhour/data/codebook.py

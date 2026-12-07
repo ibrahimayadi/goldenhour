@@ -464,7 +464,8 @@ def run(
     Args:
         raw_dir: Downloaded raw shards and data guide.
         manifest_path: The download manifest.
-        reference_path: DfT's RAS0101 table.
+        reference_path: DfT's RAS0101 totals of the unsealed years (the ``reference``
+            stage's output; it is refused if it holds any other year).
         output_path: Where the processed Parquet table goes.
         report_path: Where the data-quality report goes.
         params: Pipeline parameters (``params.yaml`` when omitted).
@@ -498,7 +499,7 @@ def run(
         "allowlist_version": allowlist.version,
         "sources_sha256": hashlib.sha256("\n".join(sorted(feature_sources)).encode()).hexdigest(),
     }
-    published = reference.read_reference(reference_path, reference.load_config(), years)
+    published = reference.read_unsealed(reference_path, reference.load_config(), years)
 
     report = ContractReport()
     per_year: dict[str, Any] = {}
