@@ -230,7 +230,7 @@ def test_repository_protocol_values() -> None:
     assert params.baselines.heuristic_min_speed_limit_mph == 60
     assert params.baselines.logistic_regression_c == 1.0
     dates = params.sensitivity.adoption_dates
-    assert dates.evidence_switch_months == {
+    assert dates.evidence_months() == {
         "Sussex": "2019-06",
         "Police Scotland": "2019-07",
         "Nottinghamshire": "2022-01",
@@ -262,12 +262,28 @@ def test_s4b_shifts_skip_dfts_own_date() -> None:
         {"evidence_switch_months": {}},
         {"evidence_switch_months": {"Force A": "2020-13"}},
         {"evidence_switch_months": {"Force A": "2020-3"}},
+        {"evidence_switch_months": {"": "2020-03"}},
+        {"evidence_switch_months": [{"force": "A", "month": "2020-03"}] * 2},
+        {"evidence_switch_months": {"Force A": "2024-03"}},  # the sealed test year
+        {"evidence_switch_months": {"Force A": "2025-03"}},  # the drift year
+        {"evidence_switch_months": {"Force A": "2018-12"}},  # before the data
         {"extra": 1},
     ],
 )
 def test_s4_parameters_are_validated(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         Params.model_validate(_adoption_dates(**overrides))
+
+
+def test_s4_parameters_cannot_be_changed_after_loading() -> None:
+    params = load_params()
+    months = params.sensitivity.adoption_dates.evidence_months()
+    months["Sussex"] = "2030-01"
+    assert params.sensitivity.adoption_dates.evidence_months()["Sussex"] == "2019-06"
+    switch = params.sensitivity.adoption_dates.evidence_switch_months[0]
+    with pytest.raises(ValidationError):
+        switch.month = "2030-01"  # type: ignore[misc]
+    hash(params)
 
 
 def _month(month: str, offset: int) -> str:
@@ -279,8 +295,9 @@ def test_s4_parameters_follow_the_eda_evidence() -> None:
     """S4's values come from 2019-2023 evidence only: the EDA's month-by-month check.
 
     For each switcher whose DfT date disagrees with the record flag, the evidence month is where
-    the flag switches; the flag must show one clean switch there within the EDA's window. The
-    S4b range is the range of those months' offsets from DfT's dates.
+    the flag switches; the flag must show one clean switch there within the EDA's window, with
+    both sides of it observed. The S4b range is the range of those months' offsets from DfT's
+    dates.
     """
     eda = json.loads(
         (DEFAULT_PARAMS_PATH.parent / "reports" / "metrics" / "eda.json").read_text(
@@ -298,12 +315,17 @@ def test_s4_parameters_follow_the_eda_evidence() -> None:
             continue
         assert all(o >= 0 for o in wrong) or all(o < 0 for o in wrong), force
         offset = max(wrong) + 1 if min(wrong) >= 0 else min(wrong)
+        flag_at = {r["months_from_adoption"]: r["flag_regime"] for r in rows}
+        # The switch itself was observed: severity-based the month before, injury-based at it.
+        assert flag_at.get(offset - 1) == "severity-based", force
+        assert flag_at.get(offset) == "injury-based", force
         for row in rows:  # one clean switch of the flag, at the evidence month
             expected = "injury-based" if row["months_from_adoption"] >= offset else "severity-based"
             assert row["flag_regime"] == expected, (force, row["month"])
+            assert int(row["month"][:4]) in eda["development_years"], (force, row["month"])
         dft_month = _month(rows[0]["month"], -rows[0]["months_from_adoption"])
         evidence[force] = _month(dft_month, offset)
         offsets.append(offset)
     dates = load_params().sensitivity.adoption_dates
-    assert dates.evidence_switch_months == evidence
+    assert dates.evidence_months() == evidence
     assert (dates.min_shift_months, dates.max_shift_months) == (min(offsets), max(offsets))
