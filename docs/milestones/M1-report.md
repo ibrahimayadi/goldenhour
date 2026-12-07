@@ -278,7 +278,8 @@ code is a protocol version 1.3, with its history.
    rows: KSI with weight p, not KSI with weight 1 − p. A positive-class weight, if the primary
    model uses one, is computed on these expected counts. S2 is calibrated on 2023 like the
    primary model, against the adjusted label. Against the adjusted label, the §6 metrics use the
-   same weighting; against the recorded label, they are computed as for any model.
+   same weighting; against the recorded label, they are computed as for any model. A
+   collision's two rows stay together in calibration folds and bootstrap resamples.
 6. **S4b's runs.** The five 2024 switchers are shifted together, by every whole month from −1 to
    +11 (12 runs). Only the primary model (first seed) is re-scored, on all of 2024 and on the
    five forces' collisions. The S1 groups keep DfT's dates.
@@ -564,7 +565,7 @@ DVC, medium).
 
 ## 7. STOP
 
-M1 is complete from the implementation side, and you confirmed its decisions on 2026-12-07 (§4).
+M1 is complete from the implementation side, and you decided items A–J on 2026-12-07 (§4).
 
 **What remains with you:**
 1. **B.** Finalise the reconciled ADR-0008 counts (§2; ADR-0008).
@@ -573,7 +574,8 @@ M1 is complete from the implementation side, and you confirmed its decisions on 
    and ask if a ruleset change turns out to be needed.
 4. **H.** Create the DagsHub account and the token when you choose, decide the repository's
    visibility, and supply the credentials (#67). I configure the remote only once item E is
-   complete (#65 merged and the old file gone from the local cache) and you have supplied them.
+   complete (#65's PR merged and the old file gone from the local cache) and you have supplied
+   them.
 5. **M2.** The explicit "go". **M2 does not start before it.**
 
 Optional: protect the `badges` branch (ADR-0004).

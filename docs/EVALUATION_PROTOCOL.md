@@ -12,8 +12,10 @@ population, the label, the splits, the comparisons, the metrics and the statisti
 differently later is a **deviation**. It is recorded in an ADR and reported as such, never silently
 folded into the results. The git history shows that this file predates all model code.
 
-Every number fixed here lives in `params.yaml`. `test_repository_protocol_values` pins each value
-this document quotes, so the protocol and the code cannot drift apart unnoticed:
+Every number fixed here lives in `params.yaml`, except the two EDA settings that S4a's months
+rest on (`ml/configs/eda.yaml`, quoted in §3). `test_repository_protocol_values` pins each
+`params.yaml` value this document quotes, so the protocol and the code cannot drift apart
+unnoticed:
 * `splits.*`: the years;
 * `seeds`;
 * `tuning.*`: trials and early stopping;
@@ -90,8 +92,8 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
     forward from 2023.
   * **No overrides (the owner's decision J, 2026-12-07).** DfT's Table 2 is used as
     published, for every force and every year. No date is overridden on the evidence of the
-    record-level flag. The regime feature, the S1 groups, S2, S3, the key secondary analysis and
-    the drift year all use it unchanged. The one use of the flag's months is the sensitivity
+    record-level flag. The regime feature, the S1 groups, S2, S3's model with the regime, the
+    key secondary analysis and the drift year all use it unchanged. The one use of the flag's months is the sensitivity
     analysis S4a (decision F1), which changes nothing in the primary model (this reading of J's
     scope is pending the owner's confirmation, detail 9).
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
@@ -126,7 +128,9 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
       * against the recorded label, the §6 metrics are computed as for any model. Against the
         adjusted label, the same metrics are computed on the two-row weighting, so that each
         collision counts as p of a KSI and 1 − p of a non-KSI. Both models are compared on both
-        labels.
+        labels;
+      * a collision's two rows always stay together: calibration folds and bootstrap resamples
+        are drawn over collisions, and the folds are stratified on the recorded label.
     * It never replaces the primary target, is never selected, and is never scored on 2024 or
       2025.
     * **The caveat, stated with every S2 result.** DfT revises the adjustments of the whole
@@ -140,8 +144,8 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
       is never dropped silently.
   * **S3:** the primary model with and without the regime feature.
   * **S4: sensitivity to the uncertain adoption dates** (both analyses: the owner's decision
-    F1, 2026-12-07). Two analyses, specified here before any model code. Their values are in `params.yaml`
-    (`sensitivity.adoption_dates`), checked against `eda.json` by a test. No 2024 data informs
+    F1, 2026-12-07). Two analyses, specified here before any model code. Their values are in
+    `params.yaml` (`sensitivity.adoption_dates`), checked against `eda.json` by a test. No 2024 data informs
     either design: the evidence is the 2019–2023 records, and DfT's table is metadata about
     forces.
     * **S4a, the known errors of 2019–2023.**
@@ -189,9 +193,10 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
       * Before the test run, S4b's code is exercised only by unit tests on synthetic data, never
         on real data of any year (pending the owner's confirmation, detail 8). Shifting the
         2019–2023 switchers on real data would be a new analysis of development data.
-      * Scope (pending the owner's confirmation, detail 7): 2024 only. The six forces dated in 2025 (Avon and Somerset, Dorset, Wiltshire,
-        Hampshire, Thames Valley, South Wales) are not shifted, so the one case that would reach
-        back into 2024 (Avon and Somerset, January 2025, at −1) is not covered. The 2025 drift
+      * Scope (pending the owner's confirmation, detail 7): 2024 only. The six forces dated in
+        2025 (Avon and Somerset, Dorset, Wiltshire, Hampshire, Thames Valley, South Wales) are
+        not shifted, so the one case that would reach back into 2024 (Avon and Somerset,
+        January 2025, at −1) is not covered. The 2025 drift
         results use DfT's dates, and their own date uncertainty is a stated limitation.
 * **Key secondary analysis.** The primary comparison (§7), restricted to collisions in
   injury-based periods. There the recorded label equals DfT's adjusted one, so a model advantage
