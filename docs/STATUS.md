@@ -35,22 +35,36 @@ owner's post-review decisions.
     the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101;
   - #55: the EDA, with each collision's reporting regime from DfT's published adoption dates
     (ADR-0010) checked month by month, and the `DATA_CARD.md` draft;
-  - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006 (proposed), before any model code;
+  - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006, before any model code;
   - #57: the first release is v0.1.0, not v1.0.0.
 
-### Waiting for the owner (M1 STOP)
+### Accepted at the M1 STOP
 
-- Accept or change ADR-0006 (label), ADR-0007 (allowlist), ADR-0009 (guide defects) and
-  ADR-0010 (DfT's dates from its HTML guide). Issue #7 closes when ADR-0006 is accepted.
-- Confirm the population counts of ADR-0008 (below).
-- Decide on the stored RAS0101 file (`data/reference/ras0101.ods` holds 2024's national totals;
-  the code drops that row on reading): accept it, or keep only the unsealed rows.
-- Release v0.1.0: after this report merges, approve the waiting workflow runs on release PR #50,
-  then merge it. v0.1.0 has no release assets (the asset step, #14, is in M2).
-- Data backup: no DVC remote exists; adding one needs an account.
-- Give the "go" for M2.
+- ADR-0006, option (c), accepted by the owner on 2026-12-07 with conditions: recorded KSI as the
+  primary target; the regime feature from DfT's dates and the police force; the required
+  sensitivity analyses S1–S4 (#61); the interpretation statement; explicit test-set protection.
+  The protocol is at version 1.1.
 
-The full list, with the reasoning, is in §5 of the M1 report.
+### Waiting for the owner's explicit confirmation (M1 STOP)
+
+The M1 report, §5, prepares each item with the owner's stated position and a recommendation:
+- A. ADR-0007 (allowlist);
+- B. ADR-0008 counts (the owner's stated position: keep the rule as implemented);
+- C. ADR-0009 (guide defects);
+- D. ADR-0010 (DfT's dates from its HTML page);
+- E. RAS0101: keep only the unsealed years (the owner's stated position);
+- F. the sensitivity analyses: S4's design (the protocol then becomes version 1.2) and S2's
+  scope and its tension with the seal;
+- G. release v0.1.0: exact steps prepared, with fallbacks; ADR-0003's mechanism did not work as
+  designed; release assets or a documented deviation. No workflow approval or release action
+  without the owner's approval;
+- H. DVC backup: options, costs and accounts (after item E);
+- I. Dependabot alert #1: the owner's stated position is to keep it open until it can be
+  reassessed; proposed: reassess at each milestone STOP;
+- J. whether DfT's dates are ever overridden for the four mis-dated switchers (recommended:
+  no, Table 2 as published, measured by S4).
+
+Then the owner's explicit "go" for M2.
 
 ### Blockers and open items
 
@@ -58,16 +72,18 @@ The full list, with the reasoning, is in §5 of the M1 report.
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
   - severity: medium (CVSS v4 5.2);
-  - no patched version;
-  - it stays open until the owner decides.
+  - no patched version (checked 2026-12-07; the advisory was last updated 2026-02-12);
+  - the owner's stated position: keep it open until the advisory and remediation can be
+    reassessed (M1 report, §5, item I).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
-  - release-please end to end (ADR-0003). Checked on #50 (`b3595ea`): the dispatched CI
-    passed and its `CI OK` check is attached to the head commit; the PR stays blocked while
-    GitHub's `pull_request` runs for the bot's PR await a maintainer's approval. The first
-    release merge is still to come.
-    Release PRs will usually need "Update branch" before merging (ADR-0004);
+  - release-please end to end. ADR-0003's mechanism did not work as designed. On #50 the
+    dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show
+    it and stays blocked, while GitHub's `pull_request` runs for the bot's PR await a
+    maintainer's approval. The M1 report (§5, item G) gives the steps and fallbacks; ADR-0003
+    is to be amended after the first release. Release PRs will usually need "Update branch"
+    before merging (ADR-0004);
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **For the owner at the M1 STOP:** the counts quoted when the population was amended were
@@ -87,7 +103,8 @@ The full list, with the reasoning, is in §5 of the M1 report.
 - ADR-0003: release-please with `GITHUB_TOKEN` and dispatched CI.
 - ADR-0004: repository settings after the M0 review.
 - ADR-0005: STATS19 sources, filtered while streaming; the 2024 seal.
-- ADR-0006 (proposed): the label is KSI as recorded, with the reporting regime as a feature.
+- ADR-0006: the label is KSI as recorded, with the reporting regime as a feature (owner, with
+  conditions).
 - ADR-0007 (proposed): the call-time feature allowlist.
 - ADR-0008: the population excludes self-completion reports and self-reported codes (owner).
 - ADR-0009 (proposed): the data guide's defects, listed and handled explicitly.

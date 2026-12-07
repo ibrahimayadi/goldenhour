@@ -1,9 +1,9 @@
 # Evaluation protocol
 
-_Status: committed in M1, before any model code exists (spec §3). Version 1.0, 2026-12-03._
-_The label decision (ADR-0006) is proposed for the owner's decision at the M1 STOP. If it
-changes, this protocol is updated **before** any model code is written, and the change is
-recorded in its history._
+_Status: committed in M1, before any model code exists (spec §3). Version 1.1, 2026-12-07,
+with its history at the end. The owner accepted the label decision (ADR-0006) with conditions
+on 2026-12-07. One design choice is still pending (S4, §3): it is fixed here before any model
+code._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
@@ -64,8 +64,12 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
 
 ## 3. Label
 
-* **Label (ADR-0006, proposed).** `ksi` is true when the collision's **recorded** severity is
-  fatal or serious. Every metric on validation, test and drift is computed against it.
+* **Label (ADR-0006, accepted with conditions).** `ksi` is true when the collision's **recorded**
+  severity is fatal or serious. It is the primary target, and every metric on validation, test
+  and drift is computed against it.
+* **Interpretation (the owner's condition).** Recorded KSI reflects both the underlying severity
+  of the collision and police reporting practice. A gain in predictive performance must not
+  automatically be read as better identification of actual injury severity.
 * **Why recorded and not DfT-adjusted.**
   * DfT's severity adjustments are another model's outputs.
   * DfT revises the whole back series each time new data is added, so the published
@@ -81,22 +85,30 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
     therefore applies to every year, the test and drift years included. Nothing is carried
     forward from 2023.
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
-    were off by at least a month (`eda.json` → `switch_month_mismatches`; #53 decides any
-    overrides). Five forces switched in 2024 (Leicestershire, Northamptonshire, Cheshire,
+    were off by at least a month (`eda.json` → `switch_month_mismatches`). Whether any date
+    is overridden is the owner's decision (M1 report, §5, item J); until then, DfT's Table 2
+    is used as published. Five forces switched in 2024 (Leicestershire, Northamptonshire, Cheshire,
     Cleveland, Derbyshire), and their dates cannot be checked before the test. The regime
     feature may therefore be wrong for some months of the test year; this is reported with the
     test result.
-* **Pre-specified sensitivity analyses on the label.** They are reported, and none is used to
-  select a model.
-  * **S1:** discrimination, calibration and alert rates within each regime.
-  * **S2:** a model trained with DfT-adjusted soft labels, compared on validation only, against
-    recorded and adjusted labels.
-  * **S3:** the primary model without the regime feature.
+* **Required sensitivity analyses on the label** (the owner's conditions; #61). They are
+  reported, and none is used to select a model.
+  * **S1:** discrimination, calibration and alert rates separately for each reporting regime.
+  * **S2:** where feasible, a model trained with DfT-adjusted soft labels, compared on
+    validation only, against recorded and adjusted labels. It never replaces the primary
+    target.
+  * **S3:** the primary model with and without the regime feature.
+  * **S4:** sensitivity of the results to the uncertain adoption dates. **Design pending the
+    owner's confirmation** (M1 report, §5). It is fixed in this section, as version 1.2, before
+    any model code. No 2024 data informs that design.
 * **Key secondary analysis.** The primary comparison (§7), restricted to collisions in
   injury-based periods. There the recorded label equals DfT's adjusted one, so a model advantage
   cannot come from learning which forces record more KSI.
 * **Secondary target.** Fatal only (spec §4). It is evaluated in the same way, with the same
   budgets and subgroup minimums, and with the same caveats about its rarity.
+* **Test-set protection (the owner's condition).** No 2024 data may be accessed for feature
+  selection, tuning, the design of any sensitivity analysis, or model selection. §4 and §10
+  apply unchanged.
 
 ## 4. Splits (time-based, never random)
 
@@ -288,6 +300,7 @@ Each metric is computed on one evaluation year at a time.
       seed.
   * Never scored on 2024 or 2025: S2, the run without 2020, tuning models, and any candidate
     not selected on 2023.
+  * S4: as its confirmed design specifies (pending, §3).
   * S1 groups and the key secondary analysis use DfT's adoption dates for each year.
 * **Predictions are saved.** If a metric bug is found after the run, the bug is fixed with a
   test, and the metrics are recomputed from the saved predictions of the same frozen models. No
@@ -314,3 +327,12 @@ Each metric is computed on one evaluation year at a time.
   heel of predictive analytics. *BMC Medicine* 2019;17:230. doi:10.1186/s12916-019-1466-7
 * Vickers AJ, Elkin EB. Decision curve analysis: a novel method for evaluating prediction models.
   *Medical Decision Making* 2006;26(6):565–574. doi:10.1177/0272989X06295361
+
+## History
+
+* **1.0 (2026-12-03).** First version, committed before any model code (PR #54).
+* **1.1 (2026-12-07).** The owner accepted ADR-0006, option (c), with conditions. Added: the
+  interpretation statement, S4 (design pending the owner's confirmation), the explicit
+  test-set protection, and S2's "where feasible". S1 and S3 are reworded to match the
+  conditions, with the same meaning, and the override of DfT's dates is now the owner's
+  decision instead of #53's. Nothing else changed.
