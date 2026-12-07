@@ -8,8 +8,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
-* `dvc.lock` matches every file it records that lives in git, so the committed pipeline state is
-  never stale.
+* `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
+  committed pipeline state is never stale.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ DOCKERFILE = REPO_ROOT / "Dockerfile"
 RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
 RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
 DVC_LOCK = REPO_ROOT / "dvc.lock"
+DVC_YAML = REPO_ROOT / "dvc.yaml"
+PARAMS_YAML = REPO_ROOT / "params.yaml"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
 PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
@@ -233,23 +235,71 @@ def test_documentation_commits_appear_in_the_changelog() -> None:
     assert not sections["feat"].get("hidden", False)
 
 
-def test_dvc_lock_matches_the_files_in_git() -> None:
-    """Code, configs and uncached reports recorded in `dvc.lock` must be the committed ones.
+def _dvc_paths(entries: list[str | dict[str, Any]]) -> list[str]:
+    """Paths of a `dvc.yaml` deps/outs list, whose items are a path or `{path: options}`."""
+    return [entry if isinstance(entry, str) else next(iter(entry)) for entry in entries]
 
-    DVC 3 hashes a file's raw bytes (`hash: md5`), and `.gitattributes` fixes line endings to LF,
-    so the hashes agree on every platform. Data under `data/` is in DVC's cache, not in git, and
-    is checked only where it exists. A stale lock means `dvc status` is not clean on `main`.
+
+def _uncached_outs(stages: dict[str, Any]) -> set[str]:
+    """Outputs DVC leaves to git (`cache: false`)."""
+    return {
+        path
+        for body in stages.values()
+        for kind in ("outs", "metrics", "plots")
+        for entry in body.get(kind, [])
+        if isinstance(entry, dict)
+        for path, options in entry.items()
+        if options and options.get("cache") is False
+    }
+
+
+def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
+    """Every stage of `dvc.lock` has the command, deps, outs and params values of the files.
+
+    A `dvc.yaml` or `params.yaml` edit committed without `make repro` fails here.
     """
-    lock = yaml.safe_load(DVC_LOCK.read_text(encoding="utf-8"))
+    stages = yaml.safe_load(DVC_YAML.read_text(encoding="utf-8"))["stages"]
+    lock = yaml.safe_load(DVC_LOCK.read_text(encoding="utf-8"))["stages"]
+    params = yaml.safe_load(PARAMS_YAML.read_text(encoding="utf-8"))
+    assert set(lock) == set(stages)
+    for name, body in stages.items():
+        locked = lock[name]
+        assert locked["cmd"] == body["cmd"], name
+        assert {d["path"] for d in locked.get("deps", [])} == set(_dvc_paths(body.get("deps", [])))
+        declared = [p for kind in ("outs", "metrics", "plots") for p in body.get(kind, [])]
+        assert {o["path"] for o in locked.get("outs", [])} == set(_dvc_paths(declared)), name
+        values = locked.get("params", {}).get("params.yaml", {})
+        assert set(values) == set(body.get("params", [])), name
+        for key, value in values.items():
+            current: Any = params
+            for part in key.split("."):
+                current = current[part]
+            assert current == value, f"{name}: params.yaml {key} changed without a re-run"
+
+
+def test_dvc_lock_matches_the_files_in_git() -> None:
+    """Code, configs and uncached outputs recorded in `dvc.lock` must be the committed ones.
+
+    DVC 3 hashes a file's raw bytes (`hash: md5`). `.gitattributes` makes git check files out
+    with LF line endings, and every pipeline writer writes LF, so CI sees the bytes DVC hashed. A
+    file written with CRLF on Windows would be hashed as CRLF by DVC and fail here in CI. DVC's
+    cached data (under `data/`, not in git) is checked only where it exists.
+    """
+    stages = yaml.safe_load(DVC_YAML.read_text(encoding="utf-8"))["stages"]
+    in_git = _uncached_outs(stages)
+    lock = yaml.safe_load(DVC_LOCK.read_text(encoding="utf-8"))["stages"]
     stale = []
-    for stage, body in lock["stages"].items():
+    for stage, body in lock.items():
         for entry in [*body.get("deps", []), *body.get("outs", [])]:
-            path = REPO_ROOT / entry["path"]
-            if entry["path"].startswith("data/") and not path.exists():
+            name = entry["path"]
+            path = REPO_ROOT / name
+            cached_data = name.startswith("data/") and name not in in_git
+            if cached_data and not path.exists():
                 continue
-            assert path.exists(), f"{stage}: {entry['path']} is in dvc.lock but missing"
+            assert path.exists(), f"{stage}: {name} is in dvc.lock but missing"
             if path.is_dir():
+                assert cached_data, f"{stage}: {name} is a directory outside DVC's cached data"
                 continue
             if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
-                stale.append(f"{stage}: {entry['path']}")
+                stale.append(f"{stage}: {name}")
     assert stale == [], f"dvc.lock is stale; run `make repro` and commit dvc.lock: {stale}"

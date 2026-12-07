@@ -30,6 +30,7 @@ from goldenhour.data.build import (
 )
 from goldenhour.data.codebook import DEFAULT_GUIDE_PATH, Codebook, read_codebook
 from goldenhour.data.reference import ReferenceConfig, ReferenceError
+from goldenhour.features.allowlist import load_allowlist
 from goldenhour.params import Params, Splits, load_params
 
 YEAR = 2019
@@ -360,7 +361,7 @@ def test_build_year_reports_who_was_excluded_and_why(tmp_path: Path, codebook: C
     second["light_conditions"] = "9"  # also coded, but excluded as a self-completion report
     collisions = [first, second, third, fourth]
     vehicles = [fx.vehicle_row(c, 1) for c in collisions]
-    vehicles[3]["vehicle_manoeuvre"] = "99"  # self-report code in a column feeding no feature
+    vehicles[3]["vehicle_manoeuvre"] = "99"  # a column outside this test's feature sources
     rows = {
         "collision": collisions,
         "vehicle": vehicles,
@@ -379,12 +380,12 @@ def test_build_year_reports_who_was_excluded_and_why(tmp_path: Path, codebook: C
     assert failures == []
     assert processed is not None
     assert processed["in_population"].tolist() == [False, False, True, False]
-    # ADR-0008: the rule excludes both coded police reports; the narrower feature-column count
-    # sees only the first, and the denominator is every collision not reported by self-completion.
+    # ADR-0008: the rule excludes both coded collisions that are not self-completion reports;
+    # the feature-column count sees only the first; the denominator is every such collision.
     assert stats["population"] == {
         "collisions": 1,
         "self_completion_reports_excluded": 1,
-        "reported_to_police": 3,
+        "not_self_completion_reports": 3,
         "self_report_coded_excluded": 2,
         "self_report_coded_in_feature_columns": 1,
     }
@@ -529,6 +530,34 @@ def test_download_then_build_end_to_end(tmp_path: Path) -> None:
     assert payload["years"][str(YEAR)]["observed"]["fsc_unadjusted"] == 2.0
     assert payload["failures"] == []
     assert not list(tmp_path.glob("*.partial"))
+
+
+def test_build_reports_feature_column_exclusions_against_the_real_allowlist(
+    tmp_path: Path,
+) -> None:
+    """`run()` passes the repository allowlist; the report says which one it was."""
+
+    def code_light_conditions(rows: dict[str, list[dict[str, str]]]) -> None:
+        rows["collision"][0]["light_conditions"] = "9"  # a source of an allowlisted feature
+
+    pipeline = _download(tmp_path, code_light_conditions)
+    assert pipeline.build().ok
+    payload = json.loads(pipeline.report.read_text(encoding="utf-8"))
+    assert payload["years"][str(YEAR)]["population"] == {
+        "collisions": 2,
+        "self_completion_reports_excluded": 0,
+        "not_self_completion_reports": 3,
+        "self_report_coded_excluded": 1,
+        "self_report_coded_in_feature_columns": 1,
+    }
+    allowlist = load_allowlist()
+    assert "collision.light_conditions" in allowlist.sources()
+    assert payload["feature_columns"] == {
+        "allowlist_version": allowlist.version,
+        "sources_sha256": hashlib.sha256(
+            "\n".join(sorted(allowlist.sources())).encode()
+        ).hexdigest(),
+    }
 
 
 def test_build_writes_the_report_then_fails_and_removes_a_stale_table(tmp_path: Path) -> None:

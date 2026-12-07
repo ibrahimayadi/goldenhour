@@ -13,8 +13,8 @@ For each unsealed year in the manifest:
    collisions, which DfT does not adjust);
 5. flag the modelling population (ADR-0008): not a self-completion report, and no code that the
    data guide labels as self-reported in any table; check that no such code is left in it. The
-   report also counts the excluded collisions whose code sits in a column that feeds a feature
-   of the allowlist, the narrower count first quoted to the owner (ADR-0008);
+   report also counts the excluded collisions whose code sits in a column that feeds an
+   allowlisted feature, and records which allowlist that count used (ADR-0008);
 6. validate the processed rows and reconcile the counts with DfT's published totals (RAS0101).
 
 Outputs ``data/processed/collisions.parquet`` and the data-quality report
@@ -26,6 +26,7 @@ stage fails after writing it, and no processed table is left behind. Run with
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -378,8 +379,9 @@ def build_year(
         codebook: Codes and labels from the data guide.
         config: The data contracts.
         involvement: The collision-level flags and counts.
-        feature_sources: Raw ``table.column`` sources of the allowlist's features. Only the
-            report uses them; the population rule covers every column (ADR-0008).
+        feature_sources: Raw ``table.column`` sources of the allowlisted features. Only the
+            report's feature-column count uses them; the population rule covers every column
+            (ADR-0008).
 
     Returns:
         The processed rows (``None`` if a contract failed), the year's figures for the report,
@@ -417,27 +419,29 @@ def build_year(
     codes = self_report_codes(codebook, columns)
     flagged = collisions_with_codes(frames, codes)
     processed = add_population(processed, flagged)
-    reported_to_police = set(processed.loc[~processed["self_completion_report"], "collision_index"])
-    in_feature_columns = set().union(
-        *(hits for source, hits in flagged.items() if source in set(feature_sources))
+    not_self_completion = set(
+        processed.loc[~processed["self_completion_report"], "collision_index"]
     )
+    in_feature_columns = set().union(*(flagged[s] for s in flagged.keys() & set(feature_sources)))
     stats["population"] = {
         "collisions": int(processed["in_population"].sum()),
         "self_completion_reports_excluded": int(processed["self_completion_report"].sum()),
-        # The denominator of the next two counts: collisions not reported by self-completion.
-        "reported_to_police": len(reported_to_police),
+        # The denominator of the next two counts: police attended (code 1), were told at the time
+        # (2), or attendance is missing (-1); that is, every collision but a self-completion report.
+        "not_self_completion_reports": len(not_self_completion),
         "self_report_coded_excluded": int(
             (~processed["self_completion_report"] & processed["self_report_coded"]).sum()
         ),
-        # Of those, the collisions with a code in a column that feeds a feature (ADR-0008).
-        "self_report_coded_in_feature_columns": len(in_feature_columns & reported_to_police),
+        # Of those, the collisions with a code in a column that feeds an allowlisted feature; the
+        # report's `feature_columns` says which allowlist (ADR-0008).
+        "self_report_coded_in_feature_columns": len(in_feature_columns & not_self_completion),
     }
     # Distinct collisions, not self-completion reports, excluded because of each source column
     # (a collision with codes in several columns counts once per column).
     stats["self_report_coded_by_source"] = {
-        source: len(hits & reported_to_police)
+        source: len(hits & not_self_completion)
         for source, hits in sorted(flagged.items())
-        if hits & reported_to_police
+        if hits & not_self_completion
     }
     population = processed.loc[processed["in_population"], "collision_index"]
     failures += self_report_codes_in_population(frames, population, codes, year=year)
@@ -488,7 +492,12 @@ def run(
     columns = contracts.load_raw_columns()
     config = contracts.load_contracts()
     involvement = load_involvement()
-    feature_sources = load_allowlist().sources()
+    allowlist = load_allowlist()
+    feature_sources = allowlist.sources()
+    feature_columns = {  # which allowlist the feature-column counts used (ADR-0008)
+        "allowlist_version": allowlist.version,
+        "sources_sha256": hashlib.sha256("\n".join(sorted(feature_sources)).encode()).hexdigest(),
+    }
     published = reference.read_reference(reference_path, reference.load_config(), years)
 
     report = ContractReport()
@@ -523,7 +532,7 @@ def run(
 
     if report.ok:
         _write_parquet(pd.concat(processed_years, ignore_index=True), output_path)
-    _write_report(report_path, manifest_path, per_year, report)
+    _write_report(report_path, manifest_path, per_year, report, feature_columns)
     report.raise_if_failed()
     return report
 
@@ -537,12 +546,17 @@ def _write_parquet(table: pd.DataFrame, path: Path) -> None:
 
 
 def _write_report(
-    path: Path, manifest_path: Path, per_year: Mapping[str, Any], report: ContractReport
+    path: Path,
+    manifest_path: Path,
+    per_year: Mapping[str, Any],
+    report: ContractReport,
+    feature_columns: Mapping[str, Any],
 ) -> None:
     manifest = read_manifest(manifest_path)
     payload = {
         "release": {t.name: t.sha256 for t in manifest.tables},
         "kept_years": list(manifest.kept_years),
+        "feature_columns": dict(feature_columns),
         "years": per_year,
         "failures": contracts.failure_records(report.failures),
     }

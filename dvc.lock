@@ -92,8 +92,8 @@ stages:
       size: 884
     - path: ml/src/goldenhour/data/build.py
       hash: md5
-      md5: d5a071dc94a47c917638cf6b342a0959
-      size: 23440
+      md5: b97442ba0fad2d7bf95dbc157ffb470c
+      size: 24047
     - path: ml/src/goldenhour/data/codebook.py
       hash: md5
       md5: 4a9475fb81ea9fcae21a396990d089f1
@@ -140,8 +140,8 @@ stages:
       size: 42192823
     - path: reports/data_quality/contracts.json
       hash: md5
-      md5: f877cbacb9e3ed708de8da7df9d566e6
-      size: 11805
+      md5: 3e2fcdba1f19f55af40c8a757b962b5a
+      size: 12004
   reporting_systems:
     cmd: python -m goldenhour.data.reporting_systems
     deps:

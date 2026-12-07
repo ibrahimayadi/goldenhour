@@ -95,7 +95,7 @@ collisions count 1, others their adjusted-serious probability.
 **Population** (`contracts.json` → `population`; ADR-0008 as amended, reconciled in #63. **The
 counts await your finalisation, §5, item B.**)
 
-| Year | Self-completion reports | Reported to the police | Excluded for a self-reported code | Of which, in a feature column | Population |
+| Year | Self-completion reports | Not self-completion reports | Excluded for a self-reported code | Of which, in a feature column (allowlist v1) | Population |
 |---|---|---|---|---|---|
 | 2019 | 9,942 | 107,594 | 469 | 4 | 107,125 |
 | 2020 | 9,118 | 82,081 | 17 | 10 | 82,064 |
@@ -151,9 +151,9 @@ Both are fixed and covered by regression tests.
    * seven ONS area codes used in the data are missing, and one ONS column has no code list.
 4. **Self-completion reports grew from 8.5% (2019) to 22.7% (2025) of collisions**, with a KSI
    rate of 5.9–9.0% in 2019–2023.
-   * A few police-reported collisions also carry self-reported codes. In 2023, about 490 of the
-     557 carry the same several collision-table codes at once (per-column counts in
-     `contracts.json`).
+   * A few police-reported collisions also carry self-reported codes. In 2023, six
+     collision-table columns each carry one for 492–493 of the 557 (`contracts.json` →
+     `self_report_coded_by_source`); the PR #52 review found them to be the same collisions.
    * The PR #52 review found that this batch is mostly from November–December; no artefact
      breaks it down by month.
    * Both groups are excluded (ADR-0008).
@@ -272,14 +272,16 @@ recommendation where I make one.
 **B. ADR-0008, the population counts** (reconciled in #63).
 * You confirmed the rule, and asked for the counts to be reconciled first: the per-year figures
   sum to 1,098 in 2019–2023, while this item gave 547.
-* **The total.** In 2019–2023 the rule excludes **1,098** of the **447,483** collisions reported
-  to the police (0.25%); in 2025, 369 of 78,512 (0.47%). The denominator is every collision that
-  is not a self-completion report, because those are excluded first.
+* **The total.** In 2019–2023 the rule excludes **1,098** of the **447,483** collisions that are
+  not self-completion reports (0.25%); in 2025, 369 of 78,512 (0.47%). That denominator is every
+  collision the police attended or were told about at the time (or whose attendance is
+  missing), because self-completion reports are excluded first.
 * **What 547 was.** Not a total: the gap between the rule (1,098) and the narrower count first
   quoted to you, which covered only feature columns (551). The earlier text did not say so, nor
   give the denominator.
-* The build's report now gives the denominator and the feature-column count, so every figure
-  comes from `contracts.json` (table in §2, ADR-0008). The rule and the population did not change.
+* The build's report now gives the denominator, the feature-column count and the allowlist it
+  used, so every figure comes from `contracts.json` (table in §2, ADR-0008). The rule and the
+  population did not change.
 
 **C. ADR-0009, the data guide's defects** (proposed).
 * Every known defect of DfT's data guide is one reviewed line in `ml/configs/codebook.yaml` or

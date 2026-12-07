@@ -84,7 +84,7 @@ The rule covers every column, not only feature columns, so the population does n
 the feature list changes. The build's counts (`reports/data_quality/contracts.json`, per year under
 `population`; `self_report_coded_by_source` gives the count for each column):
 
-| Year | Self-completion reports excluded | Reported to the police (`reported_to_police`) | Excluded for a self-report code (`self_report_coded_excluded`) | Share of those reported to the police | Of which, the code is in a feature column (`self_report_coded_in_feature_columns`) | Population |
+| Year | Self-completion reports excluded | Not self-completion reports (`not_self_completion_reports`) | Excluded for a self-report code (`self_report_coded_excluded`) | Share of the not-self-completion reports | Of which, the code is in a feature column (`self_report_coded_in_feature_columns`) | Population |
 |---|---|---|---|---|---|---|
 | 2019 | 9,942 | 107,594 | 469 | 0.44% | 4 | 107,125 |
 | 2020 | 9,118 | 82,081 | 17 | 0.02% | 10 | 82,064 |
@@ -94,29 +94,34 @@ the feature list changes. The build's counts (`reports/data_quality/contracts.js
 | **2019–2023** | **72,601** | **447,483** | **1,098** | **0.25%** | **551** | **446,385** |
 | 2025 | 23,013 | 78,512 | 369 | 0.47% | 292 | 78,143 |
 
-* **The denominator** of the exclusion is every collision reported to the police, that is, every
-  collision that is not a self-completion report (attendance code 1, 2 or −1). Self-completion
-  reports are excluded first, whatever codes they carry.
+* **The denominator** of the exclusion is every collision that is not a self-completion report:
+  police attended (attendance code 1), were told at the time (2), or attendance is missing (−1).
+  Self-completion reports reach the police too, but later and on a form; they are excluded
+  first, whatever codes they carry.
 * **The narrower count.** When the owner decided, the counts quoted to them covered only columns
-  that feed a feature of the allowlist (version 1, allowed or borderline): 4, 10, 8, 11, 518 and
-  292. The owner chose the rule over every column.
+  that feed an allowlisted feature (allowed or borderline): 4, 10, 8, 11, 518 and 292. These are
+  the figures under allowlist version 1, whose feature sources `contracts.json` identifies
+  (`feature_columns`: the allowlist's version and the SHA-256 of its sorted source columns). If
+  the allowlist's sources change in M2, the build recomputes the count, and the report shows
+  that it used another list. The owner chose the rule over every column.
 * **The 2019 batch.** 465 of the 469 exclusions in 2019 carry a code only in columns that feed no
-  feature; 452 of the 469 carry the self-report code of `vehicle_direction_from` and
-  `vehicle_direction_to`.
+  feature. 452 carry the self-report code of `vehicle_direction_from`, and 452 that of
+  `vehicle_direction_to` (`self_report_coded_by_source`).
 
 ### Reconciliation (2026-12-07, #63)
 
 At the M1 STOP the owner confirmed the rule but not the counts. The M1 report gave the per-year
 figures and "a gap of 547 collisions in 2019–2023", and 547 read as a total, while the figures sum
 to 1,098. The figures were right, but the report did not say what 547 was, nor give a denominator:
-* **The total.** In 2019–2023 the rule excludes **1,098** collisions reported to the police, out
-  of **447,483** (0.25%). In 2025, 369 out of 78,512 (0.47%).
+* **The total.** In 2019–2023 the rule excludes **1,098** of the **447,483** collisions that are
+  not self-completion reports (0.25%). In 2025, 369 of 78,512 (0.47%).
 * **What 547 was.** The gap between the rule and the narrower count first quoted:
   1,098 − 551 = 547 collisions excluded although no feature column carries their code (in 2025:
   369 − 292 = 77).
-* **What changed.** Only the documentation. The build's report now also gives the denominator and
-  the feature-column count, so every figure above comes from `contracts.json`. The rule and the
-  population are unchanged (the processed table's hash is unchanged).
+* **What changed.** Only the documentation and the report. The build's report now also gives
+  the denominator, the feature-column count and the allowlist it used, so every figure above
+  comes from `contracts.json`. The rule and the population are unchanged (the processed table's
+  hash is unchanged).
 * **Status.** The counts are reconciled. The owner finalises them at the M1 STOP.
 
 ### Consequences
