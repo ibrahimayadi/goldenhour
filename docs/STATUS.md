@@ -46,6 +46,10 @@ owner's post-review decisions.
 - #64 records the owner's M1 STOP decisions: ADR-0007, ADR-0009 and ADR-0010 accepted; protocol
   version 1.2 specifies S2 and S4, with the details the decisions did not fix pending the
   owner's confirmation; v0.1.0 without assets in the data card.
+- #65 (item E): the `reference` stage checks RAS0101 in memory and stores only the unsealed
+  years' rows (`data/reference/ras0101_unsealed.csv`); the build refuses any other year. The old
+  `ras0101.ods`, which held 2024's national totals, is deleted with its copy in the local DVC
+  cache.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -56,7 +60,7 @@ The M1 report, §4, records each decision, its conditions and its state:
   finalisation**;
 - C: ADR-0009 accepted;
 - D: ADR-0010 accepted, with the deviation from "no scraping" documented;
-- E: RAS0101, only the unsealed years stored (#65);
+- E: RAS0101, only the unsealed years stored; done in #65, with the old file deleted;
 - F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
   evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
@@ -76,7 +80,7 @@ The M1 report, §4, records each decision, its conditions and its state:
 3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
    change without it.
 4. H: create the DagsHub account and token, choose the visibility, supply the credentials
-   (#67). The remote is configured only once item E is complete (#65) and the credentials are
+   (#67). Item E is complete (#65), so the remote is configured once the credentials are
    supplied.
 5. The explicit "go" for M2.
 
@@ -127,10 +131,11 @@ The M1 report, §4, records each decision, its conditions and its state:
 
 No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows pass
 through the download stream (DfT's only files with 2019-2020 also contain 2024) and are discarded
-unstored, uncounted and unlogged (ADR-0005). One exception, being removed (item E, accepted by
-the owner on 2026-12-07; #65): DfT's RAS0101 table, stored as published in
-`data/reference/ras0101.ods`, includes 2024's national totals; the code drops that row on
-reading and has never printed or used it.
+unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65): until
+then, DfT's RAS0101 table was stored as published in `data/reference/ras0101.ods`, 2024's
+national totals included. The code dropped that row on reading and never printed or used it.
+Since #65 only the unsealed years' rows are stored, and the old file and its cached copy are
+deleted.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
