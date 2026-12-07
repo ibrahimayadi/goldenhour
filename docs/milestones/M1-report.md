@@ -93,7 +93,7 @@ collisions count 1, others their adjusted-serious probability.
   vehicle.
 
 **Population** (`contracts.json` → `population`; ADR-0008 as amended, reconciled in #63. **The
-counts await your finalisation, §5, item B.**)
+counts await your finalisation, §4, item B.**)
 
 | Year | Self-completion reports | Not self-completion reports | Excluded for a self-reported code | Of which, in a feature column (allowlist v1) | Population |
 |---|---|---|---|---|---|
@@ -239,7 +239,7 @@ with):
 | Item | Your decision | Recorded in | State |
 |---|---|---|---|
 | A. ADR-0007, the allowlist | Accepted. The regime feature goes into a separate `reporting` group | ADR-0007 (accepted, amendment) | The feature and the group are added in M2 (#53); nothing changes before |
-| B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions reported to the police in 2019–2023 (0.25%). **Awaiting your finalisation** |
+| B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions that are not self-completion reports in 2019–2023 (0.25%). **Awaiting your finalisation** |
 | C. ADR-0009, the guide's defects | Accepted as proposed | ADR-0009 (accepted) | Nothing to change |
 | D. ADR-0010, DfT's dates from HTML | Accepted, with the deviation from "no scraping" documented | ADR-0010 (accepted; deviation section) | Nothing to change |
 | E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | #65 |
