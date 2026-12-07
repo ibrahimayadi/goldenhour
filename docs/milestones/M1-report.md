@@ -21,8 +21,8 @@ or a test run.
   * `python -m goldenhour.data.download --verify-only` checks that `data/raw` matches the
     manifest and holds no other file.
   * A one-off scan of the kept shards found 0 rows of another year (PR #51 review response).
-* **One exception, for your decision (§5):** the `reference` stage stores DfT's table RAS0101
-  as published (`data/reference/ras0101.ods`). It holds national totals for every year,
+* **One exception, for your decision (§5, item E):** the `reference` stage stores DfT's table
+  RAS0101 as published (`data/reference/ras0101.ods`). It holds national totals for every year,
   including 2024. The code drops the 2024 row as soon as it reads the table, and no 2024 total
   has been printed, logged or used. But the file is on disk, which goes beyond the letter of
   ADR-0005.
@@ -38,8 +38,8 @@ or a test run.
 | DVC stages | Done | `download`, `reference`, `reporting_systems`, `build`, `eda` (`dvc.yaml`, `dvc.lock`). Two consecutive runs of the `eda` stage gave identical bytes (PR #55). |
 | EDA notebook (rows/year, KSI per year and force, reporting-system finding, 5 plots) | Done | PR #55: `goldenhour.eda`, `notebooks/01_eda.ipynb`, and the five figures below |
 | Feature allowlist | Done | PR #48: `ml/configs/features_allowlist.yaml`, ADR-0007 |
-| Label-handling ADR | Done, **proposed** | PR #54: ADR-0006, which needs your decision |
-| `EVALUATION_PROTOCOL.md` | Done | PR #54, committed before any model code |
+| Label-handling ADR | Done, **accepted with conditions** (2026-12-07) | PR #54: ADR-0006; your conditions recorded in PR #62 |
+| `EVALUATION_PROTOCOL.md` | Done | PR #54, committed before any model code; version 1.1 records your conditions (S4's design pending) |
 | `DATA_CARD.md` draft | Done | PR #55 |
 | Release v0.1.0 | Ready for you | PR #57 fixed the first version (release-please had proposed 1.0.0); release PR #50 now proposes 0.1.0 |
 
@@ -93,7 +93,7 @@ collisions count 1, others their adjusted-serious probability.
   vehicle.
 
 **Population** (`contracts.json`; ADR-0008 as amended. **The counts await your confirmation,
-§5 item 3.**)
+§5, item B.**)
 
 | Year | Self-completion reports | Other collisions with a self-reported code | Population |
 |---|---|---|---|
@@ -199,7 +199,7 @@ Both are fixed and covered by regression tests.
   number in `params.yaml`, pinned by a test. Two things remain open: the label (ADR-0006 is
   proposed) and the regime overrides (#53).
 
-**ADR-0006 in plain language** (the main decision for you):
+**ADR-0006 in plain language** (you accepted it on 2026-12-07, with conditions; §4):
 * **The problem.** Forces moved at different times from officers judging severity to
   injury-based systems, which record more injuries as serious. The recorded label therefore
   depends on the force's system.
@@ -221,74 +221,156 @@ Both are fixed and covered by regression tests.
 * **What accepting it implies:** #53 adds `reporting_regime` to the allowlist, which is a change
   under ADR-0007.
 
-## 4. Decisions recorded
+## 4. Accepted decisions
 
-| ADR | Decision | Status |
+| Decision | Accepted | What it fixes |
 |---|---|---|
-| 0004 | Repository settings after the M0 review | Accepted (owner) |
-| 0005 | All years from DfT's complete files, filtered while streaming; pinned upstream hashes | Accepted (owner chose the filter) |
-| 0006 | Label: recorded KSI; regime feature from DfT's dates; sensitivity analyses S1–S3 and a key secondary | **Proposed** |
-| 0007 | Call-time feature allowlist with three tiers, enforced at the model input | **Proposed** |
-| 0008 | Population excludes self-completion reports and self-reported codes | Accepted (owner, amended 2026-12-03); counts await confirmation |
-| 0009 | Data-guide defects listed and handled explicitly | **Proposed** |
-| 0010 | DfT's adoption dates read from its HTML guide, pinned by content (a departure from the letter of "no scraping") | **Proposed** |
+| ADR-0004 | By you, after M0 | Repository settings |
+| ADR-0005 | By you (you chose the filter) | All years from DfT's complete files, filtered while streaming; pinned upstream hashes; the 2024 seal |
+| ADR-0006, option (c) | **By you, 2026-12-07, with conditions** | The label is recorded KSI; the reporting regime is a feature; the sensitivity analyses |
+| ADR-0008, the rule | By you, 2026-12-02 and 2026-12-03 | The population excludes self-completion reports and collisions with a self-reported code in any table. The counts are item B below. |
 
-## 5. Owner decisions, limitations and open items
+**Your conditions on ADR-0006**, recorded in ADR-0006 and in the protocol (version 1.1):
+1. **Label.** Recorded KSI stays the primary target. The regime is a feature in the M2
+   allowlist, derived from DfT's adoption dates and the police force, never from the
+   record-level flag. The known date inaccuracies and their limitations are documented
+   (protocol §3; this report, finding 6).
+2. **Required sensitivity analyses** (protocol §3; issue #61 in M3):
+   * S3, with and without the regime feature;
+   * S1, discrimination and calibration per regime;
+   * S4, sensitivity to the uncertain adoption dates, whose design is item F below;
+   * S2, where feasible, the comparison with DfT-adjusted severity, which never replaces the
+     primary target. S2 stays on validation only, as in protocol 1.0.
+3. **Interpretation.** Recorded KSI reflects both injury severity and reporting practice, so a
+   better score is not, by itself, better identification of injury severity. This is in the
+   ADR, the protocol and #61, and every results write-up will say it.
+4. **Test-set protection.** No 2024 data for feature selection, tuning, sensitivity-analysis
+   design or model selection. The protocol now says so explicitly, and the sealed-test rules
+   are unchanged.
 
-**Owner decisions needed before M2:**
-1. **Accept or change ADR-0006 (label).** If it changes, the protocol is updated before any
-   model code. Accepting it also adds `reporting_regime` to the allowlist in M2 (#53).
-2. **Accept or change ADR-0007 (allowlist), ADR-0009 (guide defects) and ADR-0010** (reading
-   DfT's Table 2 from its HTML page; the alternative is copying its 39 rows by hand).
-3. **Confirm the population counts (ADR-0008).**
-   * **What you chose.** You chose the option "no guide 'self reported' code in any table". Its
-     description quoted the counts 4–11 a year in 2019–2022, 518 in 2023 and 292 in 2025. I had
-     passed on the PR #52 reviewer's counts, which covered feature columns only.
-   * **What the rule as worded excludes:** 469, 17, 25, 30, 557 and 369 collisions. Against what
-     you were told, the gap is +465, +7, +17, +19 and +39 in 2019–2023 (547 in all, 0.12% of the
-     446,385-collision population), and +77 in 2025. In 2019 it is 469 against 4: 452 of them
-     come from `vehicle_direction_from/to`, which are not features.
-   * **The alternative:** restrict the rule to feature columns. That needs a rebuild and a rerun
-     of the EDA, and re-quoting numbers in ADR-0006, ADR-0008, `DATA_CARD.md` and protocol §4.
-     The population would then change whenever the feature list does. "Feature columns" would
-     also include the `borderline` tier of the still-proposed ADR-0007.
-   * **My recommendation:** keep the rule as worded.
-4. **The stored RAS0101 file.** `data/reference/ras0101.ods` holds 2024's national totals.
-   * Either accept the file as published by DfT, with the 2024 row dropped on reading,
-   * or have the `reference` stage keep only the unsealed years' rows and discard the file.
-   * I recommend the second: a small change, made first thing after the STOP.
-5. **Release v0.1.0.** First merge this report (PR #59), so it appears in the release notes;
-   release-please then updates #50. Then approve #50's waiting workflow runs (below) and merge
-   it.
-   * v0.1.0 ships **without release assets**. CLAUDE.md says releases carry model and metrics
-     artefacts, and `DATA_CARD.md` says processed tables are published at milestone releases.
-     The asset step (#14) arrives in M2. Accept this as a deviation, or ask for it before the
-     release.
-6. **Data backup.** There is no DVC remote. The kept shards and the processed table exist only
-   in this machine's DVC cache. They can be rebuilt from DfT only while DfT serves the same
-   release (the pinned hashes). Without a release asset (item 5), a lost machine could mean a
-   new release and a new seal review. Adding a remote needs an account, which is your decision.
-7. **Dependabot alert #1** (`diskcache`, medium, no patched version; `docs/STATUS.md`) stays open
-   until you decide.
+## 5. Decisions awaiting your explicit confirmation
 
-**Optional:**
-8. Use the 2026 January–June provisional data as a second drift check.
-9. Commit DfT's data guide (OGL documentation) as a test fixture, so the real-guide tests run in
-   CI.
-10. Protect the `badges` branch with a ruleset (carried over from ADR-0004).
+Nothing below has been acted on. Each item states your position where you gave one, and my
+recommendation where I make one.
+
+**A. ADR-0007, the feature allowlist** (proposed).
+* Every raw column is classified as one of:
+  * a source of an `allowed` feature (25 features, used by the primary model);
+  * a source of a `borderline` feature (5 features: plausible at first report but recorded
+    after the event; used only in the pre-specified "with borderline" run);
+  * `excluded`, with a reason (62 columns).
+* One gate between the feature table and any model enforces it, and a test fails if anything
+  else gets through.
+* RQ4's expected-risk model drops the `location` group.
+* Your acceptance of ADR-0006 adds `reporting_regime` to the allowlist in M2 (#53).
+
+**B. ADR-0008, the population counts.**
+* Your stated position: keep the rule as implemented, excluding self-reported codes across all
+  tables, with the corrected counts documented.
+* The counts are already documented: ADR-0008 and §2 of this report. They are 469, 17, 25, 30,
+  557 and 369; the gap against the counts first quoted to you is 547 collisions in 2019–2023
+  (0.12%).
+* Confirming changes nothing in the code or data.
+
+**C. ADR-0009, the data guide's defects** (proposed).
+* Every known defect of DfT's data guide is one reviewed line in `ml/configs/codebook.yaml` or
+  `ml/configs/contracts.yaml`, with its reason. Everything else is validated strictly.
+* A new guide edition with different defects stops the pipeline until it is reviewed.
+* The defects are listed in finding 3.
+
+**D. ADR-0010, retrieving DfT's adoption dates** (proposed).
+* The pipeline reads Table 2 from one DfT HTML page and pins the parsed table by its SHA-256.
+  Every later read checks the pin.
+* This departs from the letter of the spec's "no scraping" non-goal. DfT publishes the dates
+  nowhere else; its docx guidance has no table.
+* The alternative is copying the 39 rows into the config by hand, with the risk of
+  transcription errors.
+
+**E. The stored RAS0101 file.**
+* Your stated position: keep only the unsealed years in the stored file, excluding 2024.
+* What confirming triggers (one PR, reviewed like any other):
+  * the `reference` stage checks the downloaded table's pinned hash in memory;
+  * it writes only the unsealed years' rows, as `data/reference/ras0101_unsealed.csv`, and
+    never writes the full table to disk;
+  * the build reads that file;
+  * the old `.ods` file is deleted, with its copy in the local DVC cache (`dvc gc`);
+  * tests check that no year outside the unsealed years is written;
+  * the report and STATUS drop the exception.
+
+**F. The design of S4, sensitivity to the uncertain adoption dates** (new; your condition 2).
+This is a methodological choice, so I set out the options rather than pick one:
+* **Option 1, date shifts:** re-score the frozen models with every adoption date moved by −2,
+  −1, +1 and +2 months, without retraining. Report how much each metric moves, on validation and
+  in the single test run. This covers the 2024 switchers, which cannot be checked in advance, in
+  the same way as all the others.
+* **Option 2, evidence-based dates:** retrain with the dates that DfT's own data supports for
+  the four mis-dated switchers (`switch_months` in `eda.json`), and compare on validation. This
+  depends on #53's override decision and cannot cover the 2024 switchers.
+* **Option 3, exclude the uncertain months:** evaluate without the force-months near each
+  adoption date. Simple, but it removes the collisions in question instead of measuring their
+  effect.
+* **My recommendation: option 1.** It measures the sensitivity directly, needs no retraining,
+  applies equally to every year, and uses no 2024 information in its design.
+* Once you choose, the protocol gets the design as version 1.2, before any model code.
+
+**G. Release v0.1.0.** Nothing has been approved or released.
+* State: release PR #50 proposes 0.1.0.
+  * It updates `.release-please-manifest.json`, `CITATION.cff` and
+    `ml/src/goldenhour/__init__.py` to 0.1.0, and writes the changelog.
+  * The CI dispatched by the release workflow passed, and its `CI OK` check is on the head
+    commit.
+  * The PR is blocked because GitHub waits for a maintainer to approve the workflow runs it
+    started for the bot's PR.
+* The exact steps, once this PR (#62) has merged. Merging it updates #50 again, because docs
+  commits now appear in the changelog.
+  1. Open PR #50 and check its diff: those four files, version 0.1.0 and today's date.
+  2. In the PR's checks area, click **"Approve workflows to run"**.
+  3. Wait until `CI OK` is green. If the PR says the branch is out of date, click **"Update
+     branch"** and wait again (ADR-0004).
+  4. Click **"Squash and merge"**, as for every other PR.
+  5. release-please then runs on `main`, creates the tag `v0.1.0` and the GitHub release with the
+     changelog as notes.
+  6. I then check the tag and the release, and record them in STATUS.
+* v0.1.0 has no release assets: the asset step (#14) is in M2. Confirming the release accepts
+  this.
+* I take none of these steps without your approval.
+
+**H. DVC backup.** No remote exists. The DVC cache holds 377 MB: the raw shards (296 MB), the
+processed table (41 MB) and the reference files. Any free tier is large enough. The spec rules
+out paid services.
+
+| Option | Cost | Account and setup | Notes |
+|---|---|---|---|
+| External drive (a local DVC remote) | Free | None: `dvc remote add` with a folder path | Not off-site; protects against a disk failure only if the drive is separate |
+| DagsHub (built for DVC) | Free individual plan; its pages give 10 GB, 100 GB or 200 GB of storage, and even the smallest suffices | DagsHub account (GitHub sign-in possible); an access token kept in `.dvc/config.local`, never committed | Purpose-built DVC remote, created with each DagsHub repository |
+| Cloudflare R2 (S3-compatible) | 10 GB-month free, free egress; usage above that is billed | Cloudflare account; API keys in `.dvc/config.local` | Cloudflare says no credit card is required to start; I could not confirm the sign-up flow |
+| Backblaze B2 (S3-compatible) | First 10 GB free; then $6.95 per TB per month | Backblaze account; keys in `.dvc/config.local` | Whether the free tier needs a card is unclear from its pages |
+| Google Drive (DVC `gdrive` remote) | Free storage with a Google account | Google account plus your own Google Cloud OAuth client: DVC's default Google app is currently blocked | The most setup |
+| GitHub release assets (not a DVC remote) | Free; each file under 2 GiB | None beyond GitHub | Restore by download and hash check, not `dvc pull`; publishes OGL data publicly, with attribution |
+
+* **My recommendation:** DagsHub as the DVC remote. It is free and built for DVC, and
+  `dvc pull` restores everything. Add the processed table as a release asset in M2 (#14).
+* Whichever you choose, you create the account and the token yourself, and I set up only the
+  remote configuration.
+
+**I. Dependabot alert #1** (GHSA-w8v5-vhqr-4h9v, `diskcache` ≤ 5.6.3, a transitive dependency of
+DVC, medium).
+* Your stated position: keep it open until the advisory and remediation can be reassessed.
+* State on 2026-12-07: still open, no patched version, advisory last updated 2026-02-12.
+* I propose to reassess it at each milestone STOP.
+
+**Optional, no decision needed now:**
+* Use the 2026 January–June provisional data as a second drift check.
+* Commit DfT's data guide (OGL documentation) as a test fixture, so the real-guide tests run in
+  CI.
+* Protect the `badges` branch with a ruleset (carried over from ADR-0004).
+
+## 6. Limitations and open items
 
 **Carried into M2:**
 * #49: wire the allowlist gate into every model entry point; filter on `in_population`.
 * #53: the `reporting_regime` feature from DfT's dates, the decision on the four mis-dated
   switchers, and `police_force` harmonisation.
-
-**Release PR #50: ADR-0003's confirmation step.**
-* The CI that the release workflow dispatches passed on #50's head commit (`b3595ea`).
-* Its `CI OK` check is attached to that commit, from the integration the ruleset requires.
-* The branch contains `main`.
-* The PR still shows as blocked. The `pull_request` runs that GitHub started for the bot's PR
-  wait for a maintainer's approval ("action_required"). Approving them on the PR ("Approve
-  workflows to run") is your step.
 
 **Open questions:**
 * The cause of the 2023 batch of police-reported collisions with self-reported codes is not
@@ -304,12 +386,13 @@ Both are fixed and covered by regression tests.
   regime feature may be wrong for some test-year months.
 
 **Still unconfirmed:**
-* release-please end to end (ADR-0003): the first release merge;
+* release-please end to end (ADR-0003): the first release merge (item G);
 * SHA-pinning enforcement on Dependabot's own workflows;
 * the full dev container in a Codespace.
 
 **Limitations:**
 * Police-reported data undercounts injuries.
+* Recorded KSI mixes injury severity with reporting practice (your condition 3).
 * There is no traffic-exposure data.
 * The fixed road attributes used as features are police-recorded values, standing in for what
   dispatch would look up.
@@ -325,7 +408,16 @@ Both are fixed and covered by regression tests.
   §10). If DfT republishes before M3, the 2024 rows can no longer be taken from it, and the M3
   STOP must decide how to proceed.
 
-## 6. STOP
+## 7. STOP
 
-M1 is complete from the implementation side. Per the specification, **M2 does not start until
-you give an explicit "go"**, after deciding on ADR-0006 and the items in §5.
+M1 is complete from the implementation side. **M2 does not start until you give an explicit
+"go"**, after confirming the items in §5.
+
+**Sources for §5 H** (checked 2026-12-07; prices and terms can change):
+* [DagsHub plans](https://dagshub.com/plans);
+  [DagsHub storage documentation](https://dagshub.com/docs/feature_guide/dagshub_storage);
+* [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing);
+  [Cloudflare R2](https://www.cloudflare.com/r2/);
+* [Backblaze B2 pricing](https://www.backblaze.com/cloud-storage/pricing);
+* [DVC Google Drive remote](https://doc.dvc.org/user-guide/data-management/remote-storage/google-drive);
+* [GitHub: about releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).

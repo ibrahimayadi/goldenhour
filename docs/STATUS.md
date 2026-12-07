@@ -35,22 +35,31 @@ owner's post-review decisions.
     the owner on 2026-12-03) and exact reconciliation with DfT's RAS0101;
   - #55: the EDA, with each collision's reporting regime from DfT's published adoption dates
     (ADR-0010) checked month by month, and the `DATA_CARD.md` draft;
-  - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006 (proposed), before any model code;
+  - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006, before any model code;
   - #57: the first release is v0.1.0, not v1.0.0.
 
-### Waiting for the owner (M1 STOP)
+### Accepted at the M1 STOP
 
-- Accept or change ADR-0006 (label), ADR-0007 (allowlist), ADR-0009 (guide defects) and
-  ADR-0010 (DfT's dates from its HTML guide). Issue #7 closes when ADR-0006 is accepted.
-- Confirm the population counts of ADR-0008 (below).
-- Decide on the stored RAS0101 file (`data/reference/ras0101.ods` holds 2024's national totals;
-  the code drops that row on reading): accept it, or keep only the unsealed rows.
-- Release v0.1.0: after this report merges, approve the waiting workflow runs on release PR #50,
-  then merge it. v0.1.0 has no release assets (the asset step, #14, is in M2).
-- Data backup: no DVC remote exists; adding one needs an account.
-- Give the "go" for M2.
+- ADR-0006, option (c), accepted by the owner on 2026-12-07 with conditions: recorded KSI as the
+  primary target; the regime feature from DfT's dates and the police force; the required
+  sensitivity analyses S1–S4 (#61); the interpretation statement; explicit test-set protection.
+  The protocol is at version 1.1.
 
-The full list, with the reasoning, is in §5 of the M1 report.
+### Waiting for the owner's explicit confirmation (M1 STOP)
+
+The M1 report, §5, prepares each item with the owner's stated position and a recommendation:
+- A. ADR-0007 (allowlist);
+- B. ADR-0008 counts (the owner's stated position: keep the rule as implemented);
+- C. ADR-0009 (guide defects);
+- D. ADR-0010 (DfT's dates from its HTML page);
+- E. RAS0101: keep only the unsealed years (the owner's stated position);
+- F. the design of S4 (adoption-date sensitivity); the protocol becomes version 1.2;
+- G. release v0.1.0: exact steps prepared; no workflow approval or release action without the
+  owner's approval;
+- H. DVC backup: options, costs and accounts;
+- I. Dependabot alert #1: kept open, reassessed at each milestone STOP.
+
+Then the owner's explicit "go" for M2.
 
 ### Blockers and open items
 
@@ -87,7 +96,8 @@ The full list, with the reasoning, is in §5 of the M1 report.
 - ADR-0003: release-please with `GITHUB_TOKEN` and dispatched CI.
 - ADR-0004: repository settings after the M0 review.
 - ADR-0005: STATS19 sources, filtered while streaming; the 2024 seal.
-- ADR-0006 (proposed): the label is KSI as recorded, with the reporting regime as a feature.
+- ADR-0006: the label is KSI as recorded, with the reporting regime as a feature (owner, with
+  conditions).
 - ADR-0007 (proposed): the call-time feature allowlist.
 - ADR-0008: the population excludes self-completion reports and self-reported codes (owner).
 - ADR-0009 (proposed): the data guide's defects, listed and handled explicitly.
