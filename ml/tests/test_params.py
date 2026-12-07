@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from goldenhour.params import MAIN_SPLITS, Params, Splits, load_params
+from goldenhour.params import DEFAULT_PARAMS_PATH, MAIN_SPLITS, Params, Splits, load_params
 
 VALID_SPLITS: dict[str, list[int]] = {
     "train_years": [2019, 2020, 2021, 2022],
@@ -37,6 +38,13 @@ VALID_PARAMS: dict[str, Any] = {
     "tuning": {"optuna_trials": 50, "early_stopping_rounds": 10},
     "evaluation": VALID_EVALUATION,
     "baselines": {"heuristic_min_speed_limit_mph": 60, "logistic_regression_c": 1.0},
+    "sensitivity": {
+        "adoption_dates": {
+            "evidence_switch_months": {"Force A": "2020-03"},
+            "min_shift_months": -1,
+            "max_shift_months": 2,
+        }
+    },
     "data": {"adjusted_total_tolerance": 0.01},
 }
 
@@ -221,3 +229,81 @@ def test_repository_protocol_values() -> None:
     )
     assert params.baselines.heuristic_min_speed_limit_mph == 60
     assert params.baselines.logistic_regression_c == 1.0
+    dates = params.sensitivity.adoption_dates
+    assert dates.evidence_switch_months == {
+        "Sussex": "2019-06",
+        "Police Scotland": "2019-07",
+        "Nottinghamshire": "2022-01",
+        "Dyfed-Powys": "2023-05",
+    }
+    assert (dates.min_shift_months, dates.max_shift_months) == (-1, 11)
+
+
+# --- S4, the uncertain adoption dates (protocol section 3, version 1.2) --------------------------
+
+
+def _adoption_dates(**overrides: Any) -> dict[str, Any]:
+    dates = {**VALID_PARAMS["sensitivity"]["adoption_dates"], **overrides}
+    return {**VALID_PARAMS, "sensitivity": {"adoption_dates": dates}}
+
+
+def test_s4b_shifts_skip_dfts_own_date() -> None:
+    dates = Params.model_validate(VALID_PARAMS).sensitivity.adoption_dates
+    assert dates.shifts() == (-1, 1, 2)
+    assert load_params().sensitivity.adoption_dates.shifts() == (-1, *range(1, 12))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"min_shift_months": 1},
+        {"max_shift_months": -1},
+        {"min_shift_months": 0, "max_shift_months": 0},
+        {"evidence_switch_months": {}},
+        {"evidence_switch_months": {"Force A": "2020-13"}},
+        {"evidence_switch_months": {"Force A": "2020-3"}},
+        {"extra": 1},
+    ],
+)
+def test_s4_parameters_are_validated(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        Params.model_validate(_adoption_dates(**overrides))
+
+
+def _month(month: str, offset: int) -> str:
+    year, number = divmod(int(month[:4]) * 12 + int(month[5:]) - 1 + offset, 12)
+    return f"{year:04d}-{number + 1:02d}"
+
+
+def test_s4_parameters_follow_the_eda_evidence() -> None:
+    """S4's values come from 2019-2023 evidence only: the EDA's month-by-month check.
+
+    For each switcher whose DfT date disagrees with the record flag, the evidence month is where
+    the flag switches; the flag must show one clean switch there within the EDA's window. The
+    S4b range is the range of those months' offsets from DfT's dates.
+    """
+    eda = json.loads(
+        (DEFAULT_PARAMS_PATH.parent / "reports" / "metrics" / "eda.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    rows_by_force: dict[str, list[dict[str, Any]]] = {}
+    for row in eda["switch_months"]:
+        rows_by_force.setdefault(row["force"], []).append(row)
+    evidence: dict[str, str] = {}
+    offsets = []
+    for force, rows in rows_by_force.items():
+        wrong = [r["months_from_adoption"] for r in rows if r["regime"] != r["flag_regime"]]
+        if not wrong:
+            continue
+        assert all(o >= 0 for o in wrong) or all(o < 0 for o in wrong), force
+        offset = max(wrong) + 1 if min(wrong) >= 0 else min(wrong)
+        for row in rows:  # one clean switch of the flag, at the evidence month
+            expected = "injury-based" if row["months_from_adoption"] >= offset else "severity-based"
+            assert row["flag_regime"] == expected, (force, row["month"])
+        dft_month = _month(rows[0]["month"], -rows[0]["months_from_adoption"])
+        evidence[force] = _month(dft_month, offset)
+        offsets.append(offset)
+    dates = load_params().sensitivity.adoption_dates
+    assert dates.evidence_switch_months == evidence
+    assert (dates.min_shift_months, dates.max_shift_months) == (min(offsets), max(offsets))

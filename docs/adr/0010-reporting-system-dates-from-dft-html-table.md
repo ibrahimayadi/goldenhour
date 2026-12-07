@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-03
-decision-makers: Claude Code (proposed; for the owner's decision at the M1 STOP)
+status: accepted
+date: 2026-12-07
+decision-makers: project owner (accepted at the M1 STOP, 2026-12-07, with the deviation from the spec documented); Claude Code (proposed 2026-12-03)
 ---
 
 # Read DfT's adoption dates of injury-based reporting from its HTML guide, pinned by content
@@ -37,8 +37,9 @@ How should the pipeline get the dates?
 
 ## Decision Outcome
 
-Proposed: **parse Table 2 from the one page, pinned by content** (`goldenhour.data.reporting_systems`,
-DVC stage `reporting_systems`).
+Chosen option: **parse Table 2 from the one page, pinned by content**
+(`goldenhour.data.reporting_systems`, DVC stage `reporting_systems`). Proposed on 2026-12-03,
+accepted by the owner at the M1 STOP on 2026-12-07.
 
 * One URL, fetched once per pipeline run with the project's HTTP settings (HTTPS only, the
   generic user agent). No crawling, no following links, no other page.
@@ -53,8 +54,29 @@ DVC stage `reporting_systems`).
 This reads one published government table as a document, the way the pipeline downloads DfT's
 CSV and ODS files. We read the non-goal as guarding against harvesting data from many pages or
 from sites without an open licence; the page's footer puts its content under the Open
-Government Licence v3.0. Because this still departs from the letter of §11, it is recorded here
-for the owner's decision.
+Government Licence v3.0.
+
+### Deviation from the specification (accepted by the owner, 2026-12-07)
+
+* **What the spec says.** §11 lists "No scraping" among the non-goals.
+* **What the pipeline does.** It fetches one gov.uk HTML page and parses one table from it.
+  That is scraping in the literal sense, so this is a deviation, not an interpretation.
+* **Why.** DfT publishes the adoption dates nowhere else (no file, and the docx guidance has no
+  table), and the alternative, typing 39 rows by hand, risks transcription errors that nothing
+  would catch.
+* **Its limits.** One URL, one request per pipeline run, no crawling or link-following, OGL
+  content, and a content pin that stops the pipeline on any change. Any further scraping needs a
+  new ADR.
+* **The owner's decision.** Accepted, with this deviation documented.
+
+### Use of the dates (the owner's decision J, 2026-12-07)
+
+DfT's dates are used **as published**. No date is overridden on the evidence of the
+record-level flag, even for the four switchers whose dates the EDA found to be off by at least a
+month in 2019–2023. The primary regime feature, the S1 groups and the key secondary analysis all
+use Table 2 unchanged. The effect of the dates' errors is measured by the sensitivity analysis
+S4 instead (`docs/EVALUATION_PROTOCOL.md` §3, version 1.2), whose S4a uses the flag's evidence
+only inside that analysis.
 
 ### Consequences
 
@@ -64,13 +86,14 @@ for the owner's decision.
   the parser or the config is updated.
 * Bad, because DfT calls the dates indicative. The EDA checks them month by month against the
   record flag and the records DfT adjusts: 4 of the 6 switchers in 2019–2023 are off by at least
-  a month (`reports/metrics/eda.json`). #53 decides how the feature handles this.
+  a month (`reports/metrics/eda.json`). The owner decided not to override them (decision J
+  above); S4 measures the effect.
 
 ### Confirmation
 
 * `ml/tests/test_reporting_systems.py`: parsing, fail-closed cases, the pin, reading only a
   pinned table, the force mapping, and a real-data test over all 44 forces.
-* The owner accepts this ADR or chooses the hand-copied option at the M1 STOP.
+* The owner accepted this ADR at the M1 STOP (2026-12-07), rather than the hand-copied option.
 
 ## Pros and Cons of the Options
 

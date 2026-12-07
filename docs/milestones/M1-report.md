@@ -1,7 +1,7 @@
 # M1 (Data & evaluation protocol): completion report
 
-_Date: 2026-12-07 · Milestone: M1 · Status: **complete, awaiting the owner's review** ·
-M2 has **not** started._
+_Date: 2026-12-07 · Milestone: M1 · Status: **complete; the owner confirmed the M1 STOP
+decisions on 2026-12-07 (§4); owner-only actions remain (§7)** · M2 has **not** started._
 
 M1 builds the data foundation and fixes the evaluation protocol before any model exists. There
 is no model and no model metric in this report.
@@ -21,11 +21,11 @@ or a test run.
   * `python -m goldenhour.data.download --verify-only` checks that `data/raw` matches the
     manifest and holds no other file.
   * A one-off scan of the kept shards found 0 rows of another year (PR #51 review response).
-* **One exception, for your decision (§5, item E):** the `reference` stage stores DfT's table
-  RAS0101 as published (`data/reference/ras0101.ods`). It holds national totals for every year,
-  including 2024. The code drops the 2024 row as soon as it reads the table, and no 2024 total
-  has been printed, logged or used. But the file is on disk, which goes beyond the letter of
-  ADR-0005.
+* **One exception, being removed (item E, accepted on 2026-12-07; #65):** the `reference` stage
+  stores DfT's table RAS0101 as published (`data/reference/ras0101.ods`). It holds national
+  totals for every year, including 2024. The code drops the 2024 row as soon as it reads the
+  table, and no 2024 total has been printed, logged or used. But the file is on disk, which goes
+  beyond the letter of ADR-0005.
 
 ## 1. Deliverables against the specification (§9, M1)
 
@@ -222,7 +222,9 @@ Both are fixed and covered by regression tests.
 * **What accepting it implies:** #53 adds `reporting_regime` to the allowlist, which is a change
   under ADR-0007.
 
-## 4. Accepted decisions
+## 4. Decision record
+
+**Decided before the M1 STOP:**
 
 | Decision | Accepted | What it fixes |
 |---|---|---|
@@ -231,7 +233,45 @@ Both are fixed and covered by regression tests.
 | ADR-0006, option (c) | **By you, 2026-12-07, with conditions** | The label is recorded KSI; the reporting regime is a feature; the sensitivity analyses |
 | ADR-0008, the rule | By you, 2026-12-02 and 2026-12-03 | The population excludes self-completion reports and collisions with a self-reported code in any table. The counts are item B below. |
 
-**Your conditions on ADR-0006**, recorded in ADR-0006 and in the protocol (version 1.1):
+**Decided by you at the M1 STOP on 2026-12-07** (§5 keeps the evidence each item was put to you
+with):
+
+| Item | Your decision | Recorded in | State |
+|---|---|---|---|
+| A. ADR-0007, the allowlist | Accepted. The regime feature goes into a separate `reporting` group | ADR-0007 (accepted, amendment) | The feature and the group are added in M2 (#53); nothing changes before |
+| B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions reported to the police in 2019–2023 (0.25%). **Awaiting your finalisation** |
+| C. ADR-0009, the guide's defects | Accepted as proposed | ADR-0009 (accepted) | Nothing to change |
+| D. ADR-0010, DfT's dates from HTML | Accepted, with the deviation from "no scraping" documented | ADR-0010 (accepted; deviation section) | Nothing to change |
+| E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | #65 |
+| F1. S4's design | Both analyses. The method is specified and locked before model development. S4b runs only inside the authorised final test evaluation and influences no development decision | Protocol 1.2, §3 and §10; ADR-0006; `params.yaml` → `sensitivity` | Locked in #64; run in M3 (#61, #21) |
+| F2. S2's scope | A validation-only secondary analysis, with the 2024-information caveat documented; it must not introduce test-set leakage | Protocol 1.2, §3; ADR-0006 | Locked in #64; run in M3 (#61) |
+| G. Release v0.1.0 | Without assets, the deviation documented in the data card; ADR-0003 amended after the release. No workflow approval or merge without your explicit authorisation; if a ruleset change is needed, stop and ask | `DATA_CARD.md`; #66 | **Each step awaits your authorisation** (#66) |
+| H. DVC backup | DagsHub. You create the account and the token. Nothing is configured before item E is complete and you have supplied the credentials | #67 | Blocked on #65 and your credentials |
+| I. Dependabot alert #1 | Kept open, and reassessed at every milestone STOP | STATUS; #68 | Next reassessment: the M2 STOP |
+| J. DfT's dates | Used as published, with no override based on the record-level flag | ADR-0010; ADR-0006; protocol 1.2, §3 | Applies to #53 in M2 |
+
+**Specification details of protocol 1.2, for your confirmation.** Locking F1 and F2 needed some
+details that your decisions did not fix. Each follows from what you accepted, but each is a
+choice, so it is listed here rather than assumed. A change to any of them before model code is a
+protocol version 1.3, with its history.
+1. **No influence on development, for every sensitivity analysis.** S2, S3 and S4 run only after
+   the primary model, its calibrator and its thresholds are frozen on 2023. This extends your
+   conditions on S4b and S2 to S3 and S4a.
+2. **Same configuration.** S2 and S4a reuse the primary model's tuned hyperparameters, without
+   tuning of their own, and the first seed.
+3. **S4a's months.** For each of the four mis-dated switchers, the month from which the record
+   flag's injury-based share is at least one half (`ml/configs/eda.yaml`,
+   `injury_based_majority`). A test checks that the flag switches once, cleanly, at that month
+   within the EDA's 12-month window: Sussex 2019-06, Police Scotland 2019-07, Nottinghamshire
+   2022-01, Dyfed-Powys 2023-05.
+4. **S4b's runs.** The five 2024 switchers are shifted together, by every whole month from −1 to
+   +11 (12 runs). Only the primary model (first seed) is re-scored, on all of 2024 and on the
+   five forces' collisions. The S1 groups keep DfT's dates.
+5. **S4b's scope.** 2024 only. The six forces dated in 2025 are not shifted. So Avon and
+   Somerset (January 2025) at −1, the only case that would reach back into 2024, is not covered,
+   and the 2025 drift results use DfT's dates, with their uncertainty stated.
+
+**Your conditions on ADR-0006**, recorded in ADR-0006 and in the protocol (version 1.2):
 1. **Label.** Recorded KSI stays the primary target. The regime is a feature in the M2
    allowlist, derived from DfT's adoption dates and the police force, never from the
    record-level flag. The known date inaccuracies and their limitations are documented
@@ -239,10 +279,9 @@ Both are fixed and covered by regression tests.
 2. **Required sensitivity analyses** (protocol §3; issue #61 in M3):
    * S3, with and without the regime feature;
    * S1, discrimination and calibration per regime;
-   * S4, sensitivity to the uncertain adoption dates, whose design is item F below;
+   * S4, sensitivity to the uncertain adoption dates: S4a and S4b (item F1);
    * S2, where feasible, the comparison with DfT-adjusted severity, which never replaces the
-     primary target. Its scope, validation only, is carried over from ADR-0006 as proposed;
-     item F2 below asks you to confirm it.
+     primary target: validation only (item F2).
 3. **Interpretation.** Recorded KSI reflects both injury severity and reporting practice, so a
    better score is not, by itself, better identification of injury severity. This is documented
    in ADR-0006, the protocol and #61.
@@ -250,12 +289,13 @@ Both are fixed and covered by regression tests.
    design or model selection. The protocol now says so explicitly, and the sealed-test rules
    are unchanged.
 
-## 5. Decisions awaiting your explicit confirmation
+## 5. The items as prepared for your decision
 
-Nothing below has been acted on. Each item states your position where you gave one, and my
-recommendation where I make one.
+You decided these on 2026-12-07; §4 records each decision and its state. The text below is how
+each item was put to you, kept as the evidence behind the decisions. Item B was corrected in #63;
+the rest is unchanged.
 
-**A. ADR-0007, the feature allowlist** (proposed).
+**A. ADR-0007, the feature allowlist** (accepted, §4).
 * Every raw column is classified as one of:
   * a source of an `allowed` feature (25 features, used by the primary model);
   * a source of a `borderline` feature (5 features: plausible at first report but recorded
@@ -283,13 +323,13 @@ recommendation where I make one.
   used, so every figure comes from `contracts.json` (table in §2, ADR-0008). The rule and the
   population did not change.
 
-**C. ADR-0009, the data guide's defects** (proposed).
+**C. ADR-0009, the data guide's defects** (accepted, §4).
 * Every known defect of DfT's data guide is one reviewed line in `ml/configs/codebook.yaml` or
   `ml/configs/contracts.yaml`, with its reason. Everything else is validated strictly.
 * A new guide edition with different defects stops the pipeline until it is reviewed.
 * The defects are listed in finding 3.
 
-**D. ADR-0010, retrieving DfT's adoption dates** (proposed).
+**D. ADR-0010, retrieving DfT's adoption dates** (accepted, §4).
 * The pipeline reads Table 2 from one DfT HTML page and pins the parsed table by its SHA-256.
   Every later read checks the pin.
 * This departs from the letter of the spec's "no scraping" non-goal. DfT publishes the dates
@@ -458,8 +498,11 @@ DVC, medium).
 
 **Carried into M2:**
 * #49: wire the allowlist gate into every model entry point; filter on `in_population`.
-* #53: the `reporting_regime` feature from DfT's dates, the decision on the four mis-dated
-  switchers, and `police_force` harmonisation.
+* #53: the `reporting_regime` feature from DfT's dates as published (decision J), in the
+  `reporting` group (decision A), and `police_force` harmonisation.
+* #68: reassess Dependabot alert #1 at the M2 STOP (decision I).
+
+**Carried into M3:** #61 and #21, S1–S4 as locked in protocol 1.2.
 
 **Open questions:**
 * The cause of the 2023 batch of collisions with self-reported codes that are not
@@ -475,7 +518,7 @@ DVC, medium).
   regime feature may be wrong for some test-year months.
 
 **Still unconfirmed:**
-* release-please end to end (ADR-0003): the first release merge (item G);
+* release-please end to end (ADR-0003): the first release merge (item G, #66);
 * SHA-pinning enforcement on Dependabot's own workflows;
 * the full dev container in a Codespace.
 
@@ -499,5 +542,15 @@ DVC, medium).
 
 ## 7. STOP
 
-M1 is complete from the implementation side. **M2 does not start until you give an explicit
-"go"**, after confirming the items in §5 (A to J).
+M1 is complete from the implementation side, and you confirmed its decisions on 2026-12-07 (§4).
+
+**What remains with you:**
+1. **B.** Finalise the reconciled ADR-0008 counts (§2; ADR-0008).
+2. **Protocol 1.2.** Confirm or change its five specification details (§4).
+3. **G.** Authorise each step of the v0.1.0 release (#66). I take none without it, and I stop
+   and ask if a ruleset change turns out to be needed.
+4. **H.** Once #65 has merged: create the DagsHub account and the token, choose the
+   repository's visibility, and supply the credentials (#67).
+5. **M2.** The explicit "go". **M2 does not start before it.**
+
+Optional: protect the `badges` branch (ADR-0004).

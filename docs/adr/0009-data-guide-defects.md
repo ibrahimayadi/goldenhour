@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-03
-decision-makers: Claude Code (proposed; for the owner's review at the M1 STOP)
+status: accepted
+date: 2026-12-07
+decision-makers: project owner (accepted at the M1 STOP, 2026-12-07); Claude Code (proposed 2026-12-03)
 ---
 
 # Treat DfT's data guide as authoritative but fallible: list every known defect, fail on new ones
@@ -61,7 +61,8 @@ The question: how do we decode programmatically without absorbing these errors s
 
 ## Decision Outcome
 
-Chosen option: **the reviewed-defect list**.
+Chosen option: **the reviewed-defect list**. Proposed on 2026-12-03, accepted as proposed by the
+owner at the M1 STOP on 2026-12-07.
 
 `goldenhour.data.codebook` enforces the following:
 

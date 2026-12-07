@@ -97,8 +97,8 @@ part of this decision.
 2. **Required sensitivity analyses** (M2/M3), recorded in `docs/EVALUATION_PROTOCOL.md`:
    * performance with and without the reporting-regime feature (S3);
    * discrimination and calibration separately for each reporting regime (S1);
-   * sensitivity to the uncertain adoption dates (S4; its design is still to be confirmed by
-     the owner);
+   * sensitivity to the uncertain adoption dates (S4; its design, S4a and S4b, was accepted by
+     the owner on 2026-12-07 and is locked in protocol version 1.2);
    * where feasible, a comparison against DfT-adjusted severity as a secondary analysis (S2),
      which never replaces the primary target.
 3. **Interpretation.** Recorded KSI reflects both the underlying severity of the collision and
@@ -120,8 +120,9 @@ part of this decision.
   * A force's reporting system is an administrative fact that the force knows on the day of the
     call, so the regime is known at first report. The same rule applies to every year, the test
     and drift years included.
-  * Whether DfT's dates are ever overridden for the four mis-dated switchers is the owner's
-    decision (M1 report, §5, item J). Until then, Table 2 is used as published.
+  * DfT's dates are used as published, with no override based on the record-level flag, even
+    for the four mis-dated switchers (the owner's decision J, 2026-12-07; ADR-0010). S4
+    measures the effect of their errors.
   * The forces that switched in 2024 cannot be checked before the test; the protocol states this
     as a limitation.
   * It goes into the allowlist (ADR-0007) in M2 (#53).
@@ -131,10 +132,16 @@ part of this decision.
     collision weighted by its adjusted probability). It is compared with the primary model on
     validation, against both recorded and adjusted labels. It is reported, never selected, and
     never scored on the test year. Its training labels carry information from the sealed year
-    (see the evidence), which is stated with its results.
+    (see the evidence), which is stated with its results. The owner accepted it on 2026-12-07 as
+    a validation-only secondary analysis that must not introduce test-set leakage; protocol
+    version 1.2 states how.
   * **S3:** the primary model with and without the regime feature.
-  * **S4:** sensitivity of the results to the uncertain adoption dates. Its design is pending
-    the owner's confirmation (M1 report, §5), and must be fixed before any model code.
+  * **S4:** sensitivity of the results to the uncertain adoption dates, accepted by the owner on
+    2026-12-07 and locked in protocol version 1.2 before any model code:
+    * **S4a** retrains the primary configuration with the switch months the record flag shows
+      for the four mis-dated switchers, and compares it with the primary model;
+    * **S4b** re-scores the frozen model with the 2024 switchers' dates shifted, only inside the
+      authorised final test evaluation, with no influence on any development decision.
   * **Key secondary:** the primary comparison restricted to injury-based periods, where the
     recorded label equals DfT's adjusted one.
 * **RQ4.** The expected-risk model includes the regime, so "more severe than expected" is not
@@ -170,9 +177,9 @@ part of this decision.
 
 * M2 builds the regime feature with a test that reproduces the EDA's regimes, including the Met
   (injury-based) and the switch years (#53).
-* The protocol (version 1.1) pre-specifies the label, S1–S4, the key secondary analysis, the
-  interpretation statement and the test-set protection. S4's design is fixed there once the
-  owner confirms it, before any model code.
+* The protocol (version 1.2) pre-specifies the label, S1–S4 (S4's design included), the key
+  secondary analysis, the interpretation statement and the test-set protection, before any
+  model code.
 * #61 tracks the label sensitivity analyses in M3.
 
 ## Pros and Cons of the Options

@@ -163,7 +163,13 @@ truth:
   public sector information licensed under the Open Government Licence v3.0" (see
   `DATA_LICENSE.md`).
 * Raw data is never committed. It is downloaded by the pipeline and pinned by hash. Processed
-  tables are published as GitHub Release assets at milestone releases.
+  tables are published as GitHub Release assets at milestone releases, starting once #14 has
+  added the release-asset step (M2).
+* **Deviation for v0.1.0 (the owner's decision, 2026-12-07).** The M1 release, v0.1.0, ships
+  without assets: the asset step does not exist yet. The processed table can be rebuilt from
+  DfT's pinned files with `make repro`, and its hash is in `dvc.lock`. This departs from the
+  rule that each milestone release carries its artifacts (CLAUDE.md); ADR-0003 is amended after
+  the release (#66).
 
 ## Maintenance
 
