@@ -212,6 +212,10 @@ def test_the_regime_checks_its_own_inputs() -> None:
         features.build_table(_processed({"date": None}), {}, only)
     with pytest.raises(features.FeatureBuildError, match="without a regime"):
         features.build_table(_processed({"police_force": "7"}), {}, only)
+    with pytest.raises(features.FeatureBuildError, match="police_force is missing"):
+        features.build_table(_processed({"police_force": None}, {"police_force": "7"}), {}, only)
+    with pytest.raises(features.FeatureBuildError, match="reporting_regime"):
+        features.build_table(_processed({"date": "31/02/2021"}), {}, only)
 
 
 def test_the_committed_reports_count_the_same_injury_based_collisions() -> None:

@@ -117,11 +117,11 @@ names only, so the builder must make sure that each feature really comes from it
   these forces separately is a question for the owner at the M2 STOP.
 * Neutral, for RQ4: `reporting_regime` is false only for the forces without an injury-based
   system on the date. By Table 2, that is 17 of the 44 forces in early 2023 (16 after
-  Dyfed-Powys switched in June), and in 2025 mainly the five that never adopted. A model without
-  `location` can therefore use it to tell those forces apart. That is what keeping the regime
-  intends (excess severity must not come from how a force records it), but it also absorbs any
-  genuine place effect shared by those forces. RQ4's write-up must say so (owner's question,
-  M2 STOP).
+  Dyfed-Powys switched in June), and in 2025 from 10 forces in January down to the five that
+  never adopted by December. A model without `location` can therefore use it to tell those
+  forces apart. That is what keeping the regime intends (excess severity must not come from how
+  a force records it), but it also absorbs any genuine place effect shared by those forces.
+  RQ4's write-up must say so (owner's question, M2 STOP).
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The
   logistic regression will be configured to ignore them; LightGBM's handling is set in M3.
 

@@ -108,7 +108,8 @@ The M1 report, §4, records each decision, its conditions and its state:
    Two questions from #53's review: (a) all 2024 switchers use a system DfT lists as "Other",
    never seen in training: should M3 report those forces separately, and should the protocol's
    limitation say so? (b) in RQ4, `reporting_regime` also marks the forces without an
-   injury-based system on the date (17 of 44 in early 2023, mainly five in 2025): is that
+   injury-based system on the date (17 of 44 in early 2023; 10 in January 2025, 5 by
+   December): is that
    accepted, with the write-up saying so?
 
 ### Blockers and open items

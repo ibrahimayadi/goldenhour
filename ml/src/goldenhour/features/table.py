@@ -206,6 +206,8 @@ def _regime(adoption: Mapping[str, tuple[str, date | None]]) -> Spec:
 
     def derive(frame: pd.DataFrame) -> pd.Series:
         dates = _matching(frame, "date", DATE)
+        if frame["police_force"].isna().any():
+            raise FeatureBuildError("reporting_regime: police_force is missing")
         try:
             return reporting_systems.injury_based_period(frame.assign(date=dates), adoption)
         except (reporting_systems.ReportingSystemsError, ValueError) as error:
