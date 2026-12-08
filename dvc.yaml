@@ -86,6 +86,34 @@ stages:
     metrics:
       - reports/data_quality/contracts.json:
           cache: false
+  features:
+    desc: >-
+      The model feature table: one row per population collision (ADR-0008) with its keys, labels
+      and every allowed feature, each read only from its allowlisted sources (ADR-0007, ADR-0011).
+      Fails if DfT's 2024-format coding has a gap or a self-reported code is left. The report gives
+      each feature's missing share per year and each categorical feature's shift from the
+      training years.
+    cmd: python -m goldenhour.features.table
+    deps:
+      - data/processed/collisions.parquet
+      - data/raw/data-guide.xlsx
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/data/build.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/data/contracts.py
+      - ml/src/goldenhour/data/download.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/raw_columns.yaml
+      - ml/configs/codebook.yaml
+    params:
+      - splits.train_years
+    outs:
+      - data/features/collisions.parquet
+    metrics:
+      - reports/data_quality/features.json:
+          cache: false
   eda:
     desc: >-
       Exploratory analysis of the development years (2025 is not read, 2024 was never

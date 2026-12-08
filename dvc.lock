@@ -278,3 +278,70 @@ stages:
       hash: md5
       md5: eeac1c9bddab6c394c30bb0668de0061
       size: 175397
+  features:
+    cmd: python -m goldenhour.features.table
+    deps:
+    - path: data/processed/collisions.parquet
+      hash: md5
+      md5: 5a34452dd10573887e8e69f77477fe82
+      size: 42192823
+    - path: data/raw/data-guide.xlsx
+      hash: md5
+      md5: 966ba6bb3a016e6fefcb4e45b1730201
+      size: 85112
+    - path: ml/configs/codebook.yaml
+      hash: md5
+      md5: b252a19a1008d2d589fda56b39238945
+      size: 2092
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 67ed21d23e47d6b58d37fa5d1d7df7b6
+      size: 17316
+    - path: ml/configs/raw_columns.yaml
+      hash: md5
+      md5: c3082cb18207605a342dd43afe29b49c
+      size: 2546
+    - path: ml/src/goldenhour/data/build.py
+      hash: md5
+      md5: e148ae2a3bcdda4aabbd8fee01e7e5a3
+      size: 24158
+    - path: ml/src/goldenhour/data/codebook.py
+      hash: md5
+      md5: 4a9475fb81ea9fcae21a396990d089f1
+      size: 19483
+    - path: ml/src/goldenhour/data/contracts.py
+      hash: md5
+      md5: 0d55017fc08bc69de11acd7680c87310
+      size: 17924
+    - path: ml/src/goldenhour/data/download.py
+      hash: md5
+      md5: 8d0d802ca270b903f5a2ae3e67caa16c
+      size: 27016
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: 6cda36203b3a167bb71a24db5508f5a2
+      size: 7058
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 29a2dc2e0f096d15beaf16c01b8e9c2b
+      size: 15296
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: b37d47781a99d45923f8755a30982f13
+      size: 10816
+    params:
+      params.yaml:
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+    outs:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 6aeae0c742e60816ac928187b8bfe37c
+      size: 18228051
+    - path: reports/data_quality/features.json
+      hash: md5
+      md5: e8990fc862ae08099b6b1e153d1ba8c3
+      size: 9911
