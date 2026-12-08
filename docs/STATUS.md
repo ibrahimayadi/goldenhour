@@ -57,7 +57,8 @@ owner's post-review decisions.
   which held 2024's national totals, is deleted with its copy in the local DVC cache: that one
   cache object, not `dvc gc`, which would also delete other cached versions. A third copy, in a
   scratch directory outside the repository, was deleted on 2026-12-08 with the owner's approval
-  (CLAUDE.md rule 5); a sweep of the C: drive by size and md5 then found no other copy.
+  (CLAUDE.md rule 5). Sweeps of the C: and D: drives by size and MD5 then found no other copy;
+  folders they could not read (`System Volume Information`, recycle bins) were not searched.
 - #49: the feature table, one row per population collision with every allowed feature, each
   read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
   `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
@@ -82,8 +83,8 @@ The M1 report, §4, records each decision, its conditions and its state:
   finalisation**;
 - C: ADR-0009 accepted;
 - D: ADR-0010 accepted, with the deviation from "no scraping" documented;
-- E: RAS0101, only the unsealed years stored; done in #65, and every copy of the old file is
-  deleted;
+- E: RAS0101, only the unsealed years stored; done in #65, and every known copy of the old file
+  is deleted;
 - F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
   evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
@@ -115,8 +116,8 @@ The M1 report, §4, records each decision, its conditions and its state:
 
 ### Blockers and open items
 
-- **Do not run the pipeline at a revision before #65.** Its `reference` stage stores RAS0101 as
-  published, 2024's national totals included.
+- **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
+  stores RAS0101 as published, 2024's national totals included.
 - **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
@@ -169,7 +170,9 @@ repository, where it was downloaded on 2026-12-02 to pin its hash. The code drop
 on reading, and no 2024 total was printed, logged or used: pattern scans of the session
 transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08) found none.
 Since #65 only the unsealed years' rows are stored. The repository's copies are deleted, and
-the scratch copy was deleted on 2026-12-08 with the owner's approval (CLAUDE.md rule 5).
+the scratch copy was deleted on 2026-12-08 with the owner's approval (CLAUDE.md rule 5). Sweeps
+of the C: and D: drives by size and MD5 then found no other copy; folders they could not read
+were not searched. The table was identified by its size and checksum only, never opened.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

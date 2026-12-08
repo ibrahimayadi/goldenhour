@@ -2,7 +2,10 @@
 
 _Date: 2026-12-07 · Milestone: M1 · Status: **complete; the owner decided items A–J on
 2026-12-07 (§4). Still open: the ADR-0008 counts (B), the protocol 1.2 details and the
-owner-only actions (§7)** · M2 has **not** started._
+owner-only actions (§7)** · M2 started on 2026-12-08, after the owner's "go" (§7, item 5)._
+
+_Since the STOP, only item E's state, the merge notes and M2's start have been updated here;
+everything else is as at the STOP. `docs/STATUS.md` has the current state._
 
 M1 builds the data foundation and fixes the evaluation protocol before any model exists. There
 is no model and no model metric in this report.
@@ -29,10 +32,10 @@ or a test run.
   only the unsealed years' rows are written (`data/reference/ras0101_unsealed.csv`); the build
   refuses that file if it holds any other year. The old file and its copy in the local DVC cache
   are deleted. A third copy, downloaded on 2026-12-02 to a scratch directory outside the
-  repository to pin the table's hash, was deleted on 2026-12-08 with your approval; a sweep of
-  the C: drive by size and md5 then found no other copy. Pattern scans of the
-  session transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08) found
-  no 2024 total printed.
+  repository to pin the table's hash, was deleted on 2026-12-08 with your approval; sweeps of
+  the C: and D: drives by size and MD5 then found no other copy (folders they could not read
+  were not searched). Pattern scans of the session transcripts (2026-12-07) and of the session
+  and subagent transcripts (2026-12-08) found no 2024 total printed.
 
 ## 1. Deliverables against the specification (§9, M1)
 
@@ -585,6 +588,6 @@ reading of item G's condition, that it covered the release only.
 4. **H.** Create the DagsHub account and the token when you choose, decide the repository's
    visibility, and supply the credentials (#67). Item E is complete (#65), so I configure the
    remote once you have supplied them.
-5. **M2.** The explicit "go". **M2 does not start before it.**
+5. **M2.** The explicit "go": given on 2026-12-08.
 
 Optional: protect the `badges` branch (ADR-0004).
