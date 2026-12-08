@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import warnings
 from collections.abc import Mapping
 from datetime import date, timedelta
 from pathlib import Path
@@ -14,6 +15,7 @@ import pytest
 import yaml
 from hypothesis import given
 from hypothesis import strategies as st
+from sklearn.exceptions import ConvergenceWarning
 
 from goldenhour import eda
 from goldenhour.data import reporting_systems as rs
@@ -22,7 +24,7 @@ from goldenhour.data.codebook import DEFAULT_GUIDE_PATH, read_codebook
 from goldenhour.data.contracts import load_raw_columns
 from goldenhour.features import table as features
 from goldenhour.features.allowlist import LeakageError, load_allowlist
-from goldenhour.models import gate
+from goldenhour.models import baselines, gate
 from stats19_fixtures import write_guide
 
 ALLOWLIST = load_allowlist()
@@ -382,6 +384,40 @@ def test_the_gate_fits_and_predicts_on_the_permitted_features() -> None:
     model = gate.fit(StubModel(), model_input, table["ksi"], ALLOWLIST)
     assert model.fitted_on == list(ALLOWLIST.permitted())
     assert gate.predict_risk(model, model_input, ALLOWLIST).values.tolist() == [0.25, 0.25]
+
+
+class UnconvergedModel(StubModel):
+    """Warns, as scikit-learn's solvers do, that its fit did not converge."""
+
+    def fit(self, frame: pd.DataFrame, target: pd.Series, /) -> UnconvergedModel:
+        warnings.warn("lbfgs failed to converge", ConvergenceWarning, stacklevel=2)
+        return self
+
+
+def test_the_gate_refuses_a_fit_that_does_not_converge() -> None:
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    with pytest.raises(ConvergenceWarning, match="converge"):
+        gate.fit(UnconvergedModel(), features.select(table, ALLOWLIST), table["ksi"], ALLOWLIST)
+
+
+class NotingModel(StubModel):
+    """Warns of something that is not a convergence failure."""
+
+    def fit(self, frame: pd.DataFrame, target: pd.Series, /) -> NotingModel:
+        warnings.warn("a note, not a failure", UserWarning, stacklevel=2)
+        return self
+
+
+def test_the_gate_turns_only_convergence_warnings_into_errors() -> None:
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    with pytest.warns(UserWarning, match="a note"):
+        gate.fit(NotingModel(), features.select(table, ALLOWLIST), table["ksi"], ALLOWLIST)
+
+
+def test_the_baselines_read_each_feature_kind_from_the_table() -> None:
+    table = features.build_table(_processed(), {}, SPECS)
+    kinds = baselines.feature_kinds(features.select(table, ALLOWLIST))
+    assert kinds == {name: SPECS[name].kind for name in ALLOWLIST.permitted()}
 
 
 def test_read_processed_reads_only_what_the_features_need(tmp_path: Path) -> None:

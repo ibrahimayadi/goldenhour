@@ -37,7 +37,11 @@ VALID_PARAMS: dict[str, Any] = {
     "splits": VALID_SPLITS,
     "tuning": {"optuna_trials": 50, "early_stopping_rounds": 10},
     "evaluation": VALID_EVALUATION,
-    "baselines": {"heuristic_min_speed_limit_mph": 60, "logistic_regression_c": 1.0},
+    "baselines": {
+        "heuristic_min_speed_limit_mph": 60,
+        "logistic_regression_c": 1.0,
+        "logistic_regression_max_iter": 1000,
+    },
     "sensitivity": {
         "adoption_dates": {
             "evidence_switch_months": {"Force A": "2020-03"},
@@ -187,6 +191,7 @@ def test_decision_curve_includes_both_ends() -> None:
         ("tuning", {"early_stopping_rounds": 0}),
         ("baselines", {"heuristic_min_speed_limit_mph": 0}),
         ("baselines", {"logistic_regression_c": 0.0}),
+        ("baselines", {"logistic_regression_max_iter": 0}),
         ("baselines", {"extra": 1}),
         ("tuning", {"extra": 1}),
     ],
@@ -203,7 +208,8 @@ def test_adjusted_total_tolerance_is_below_one_collision(tolerance: float) -> No
 
 
 def test_repository_protocol_values() -> None:
-    """docs/EVALUATION_PROTOCOL.md quotes every one of these; changing one is a deviation."""
+    """docs/EVALUATION_PROTOCOL.md quotes every one of these, except the logistic regression's
+    iteration limit, which ADR-0012 sets; changing one is a deviation."""
     params = load_params()
     splits = params.splits
     assert (splits.train_years, splits.validation_years) == ((2019, 2020, 2021, 2022), (2023,))
@@ -229,6 +235,7 @@ def test_repository_protocol_values() -> None:
     )
     assert params.baselines.heuristic_min_speed_limit_mph == 60
     assert params.baselines.logistic_regression_c == 1.0
+    assert params.baselines.logistic_regression_max_iter == 1000
     dates = params.sensitivity.adoption_dates
     assert dates.evidence_months() == {
         "Sussex": "2019-06",

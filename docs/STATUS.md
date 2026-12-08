@@ -76,6 +76,9 @@ owner's post-review decisions.
   ADR-0013 (proposed, for review at the M2 STOP). A calibrator takes only a `gate.Risk`, which
   only the gate makes, from a model whose columns it has checked (a new note in ADR-0007, also
   for the owner's review at the M2 STOP).
+- #12, baselines: `goldenhour.models.baselines`, the protocol's prior rate, rule heuristic and
+  logistic regression, with what the protocol leaves open in ADR-0012 (proposed, for review
+  at the M2 STOP). The gate now turns a solver's convergence warning into an error.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.

@@ -16,12 +16,14 @@ applied here, by :func:`calibrate`.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Collection
 from typing import Protocol
 
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+from sklearn.exceptions import ConvergenceWarning
 
 from goldenhour.features.allowlist import Allowlist, Group, LeakageError, enforce
 
@@ -60,11 +62,18 @@ def fit[ModelT: Classifier](
 
     Raises:
         LeakageError: If any column is not permitted for this run.
+        ConvergenceWarning: If the model's solver warns that it did not converge: an unconverged
+            fit is an error, not a warning. Other warnings stay warnings.
+
+    Not thread-safe: Python's warning filters are global to the process, so do not call this
+    from several threads at once.
     """
     enforce(
         features.columns, allowlist, include_borderline=include_borderline, drop_groups=drop_groups
     )
-    model.fit(features, target)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ConvergenceWarning)
+        model.fit(features, target)
     return model
 
 
