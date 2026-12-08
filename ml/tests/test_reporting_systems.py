@@ -126,6 +126,36 @@ def test_inconsistent_configs_fail(tmp_path: Path, update: dict[str, object], me
         rs.adoption_by_force_code(rs.parse_table(PAGE, HEADER), codebook, _config(**update))
 
 
+def test_former_forces_take_their_successor_s_code(tmp_path: Path) -> None:
+    codebook = _codebook(tmp_path, {1: "Alpha", 2: "Beta", 3: "Gamma", 9: "Old Alpha"})
+    codes = rs.harmonised_force_codes(codebook, _config())
+    assert codes == {"1": "1", "2": "2", "3": "3", "9": "1"}
+
+
+def test_harmonisation_fails_on_an_unknown_successor_or_a_shared_label(tmp_path: Path) -> None:
+    codebook = _codebook(tmp_path, {1: "Alpha", 2: "Beta"})
+    with pytest.raises(rs.ReportingSystemsError, match="Delta"):
+        rs.harmonised_force_codes(codebook, _config(merged_forces={"Old Alpha": "Delta"}))
+    shared = _codebook(tmp_path, {1: "Alpha", 2: "Alpha"})
+    with pytest.raises(rs.ReportingSystemsError, match="share a label"):
+        rs.harmonised_force_codes(shared, _config())
+
+
+def test_no_date_can_be_overridden_in_the_config() -> None:
+    """DfT's Table 2 is used as published (decision J): the config has no override field."""
+    assert set(rs.ReportingSystemsConfig.model_fields) == {
+        "url",
+        "verified_on",
+        "header",
+        "sha256",
+        "force_aliases",
+        "merged_forces",
+        "not_adopted",
+    }
+    with pytest.raises(ValueError, match="overrides"):
+        _config(overrides={"Sussex": "2019-06"})
+
+
 def test_a_force_code_without_a_regime_fails() -> None:
     collisions = pd.DataFrame({"police_force": ["1", "7"], "date": ["01/01/2021"] * 2})
     with pytest.raises(rs.ReportingSystemsError, match="7"):
@@ -153,6 +183,11 @@ def test_the_real_table_maps_every_force_of_the_real_guide() -> None:
     assert sum(start is not None for _, start in set(adoption.values())) == 39
     assert adoption["1"] == ("Metropolitan Police", date(2015, 11, 1))
     assert {adoption[str(code)][0] for code in range(91, 100)} == {"Police Scotland"}
+    codes = rs.harmonised_force_codes(read_codebook(), config)
+    assert {code: codes[code] for code in map(str, range(91, 100))} == dict.fromkeys(
+        map(str, range(91, 100)), "99"
+    )
+    assert all(codes[code] == code for code in codes if not 91 <= int(code) <= 98)
 
 
 def test_repository_config_is_valid() -> None:
