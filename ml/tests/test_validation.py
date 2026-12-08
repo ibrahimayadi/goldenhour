@@ -332,7 +332,10 @@ def test_the_table_states_its_caveats(stage: tuple[dict[str, Any], dict[str, Pat
     assert "expected average precision under random tie-breaking" in table
     assert "zero-width" in table
     assert "point estimates only" in table
-    assert "Platt scaling" in table or "isotonic regression" in table
+    for name, model in stage[0]["models"].items():
+        if "calibration" in model:
+            method = validation.METHODS[model["calibration"]["method"]]
+            assert f"{validation.MODELS[name]}, {method}" in table
 
 
 def test_the_score_distribution_refuses_scores_it_would_leave_out() -> None:
@@ -443,3 +446,24 @@ def test_the_metrics_file_refuses_a_nan(tmp_path: Path) -> None:
     # json.dumps would write NaN, which is not JSON; the stage refuses it instead.
     with pytest.raises(ValueError, match="JSON compliant"):
         validation._write_json(tmp_path / "metrics.json", {"ece": float("nan")})
+
+
+def test_every_model_is_fitted_on_the_training_rows_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every fit goes through the gate's `fit`; each must see the training rows and no others.
+    path = tmp_path / "features.parquet"
+    _write_table(path, ALL_YEARS)
+    frame = validation.read_years(path, YEARS)
+    train = frame[frame["collision_year"] != VALIDATION_YEAR].reset_index(drop=True)
+    held_out = frame[frame["collision_year"] == VALIDATION_YEAR].reset_index(drop=True)
+    sizes: list[int] = []
+    original = validation.fit
+
+    def spy(model: Any, features: pd.DataFrame, *args: Any, **kwargs: Any) -> Any:
+        sizes.append(len(features))
+        return original(model, features, *args, **kwargs)
+
+    monkeypatch.setattr(validation, "fit", spy)
+    validation.score_baselines(train, held_out, SMALL, PARAMS)
+    assert sizes == [len(BASE.splits.train_years) * ROWS_PER_YEAR] * 2

@@ -161,19 +161,25 @@ scikit-learn's average precision.
 
 * the stage asks for the training and validation years only, with a year filter, and keeps their
   rows in `collision_index` order. It fails on a missing or an unexpected year;
+* every model is fitted on the training rows only: each call to the gate's `fit` sees exactly
+  them, and the frozen prior's rate is theirs, not the validation year's;
 * the results table is generated from the metrics file alone, with the models in a fixed order;
 * the metrics file follows this ADR: the prior's no-skill values and undefined metrics, the
   heuristic ranked only, and the solver's iterations;
-* the decision curve holds the protocol's list, with the heuristic as "score ≥ 1";
-* the frozen baselines reproduce the saved predictions, and their file names no class from the
-  stage's module: DVC runs it as `__main__`, and such a class could not be loaded elsewhere;
-* a Platt calibrator whose slope is not positive is refused, because it would reverse the
-  test year's ranking;
-* the results table states ECE's upward bias;
+* the decision curve holds the protocol's list, with the heuristic as "score ≥ 1", and each curve
+  equals the metric function on the predictions this ADR names;
+* the frozen baselines reproduce the saved predictions; their calibrators, speed limit and
+  heuristic scores are the ones the stage used; and their file names no class from the stage's
+  module: DVC runs it as `__main__`, and such a class could not be loaded elsewhere;
+* a Platt calibrator whose slope is not positive is refused, inside the stage too, because it
+  would reverse the test year's ranking;
+* the stage refuses a NaN in the metrics file and a heuristic score outside 0 to 3;
+* the results table states its caveats: the intervals' limits (protocol §7), the PR-AUC tie
+  rule, the prior's zero-width intervals and ECE's upward bias;
 * the calibration folds, the cross-fitted predictions and the intervals use the first seed;
 * the number of processes changes no output.
 
-Each of these mutants fails a test (the last five, the stage's tests):
+Each of these mutants fails a test (the last twelve, the stage's tests):
 
 * ranking on the calibrated predictions;
 * PR-AUC with scikit-learn's tie convention;
@@ -184,7 +190,14 @@ Each of these mutants fails a test (the last five, the stage's tests):
 * leaving the rows in file order;
 * the decision rule "score ≥ 2";
 * the calibration folds drawn with the second seed;
-* a pickled class defined in the stage's module.
+* a pickled class defined in the stage's module;
+* a fit on 2019–2023, of every model or of the logistic regression alone;
+* the prior's calibrator frozen for the logistic regression;
+* a hard-coded speed limit, frozen or used to score the heuristic;
+* the curves computed on the uncalibrated score, or treat-all with no one treated;
+* the stage not calling the slope check;
+* the heuristic's score range or NaN in the metrics file left unchecked;
+* the intervals' limits left out of the results table.
 
 ## More Information
 

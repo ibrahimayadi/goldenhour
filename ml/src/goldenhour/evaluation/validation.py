@@ -364,11 +364,11 @@ def results_table(payload: Mapping[str, Any]) -> str:
         "`reports/metrics/baselines.json`; do not edit by hand.",
         "",
         f"{payload['collisions']:,} collisions, of which {payload['ksi']:,} KSI "
-        f"({payload['ksi_rate']:.1%}). In the first three tables, each cell is the estimate "
-        f"with its {level}% percentile bootstrap interval ({bootstrap['resamples']:,} "
-        f"resamples of the year's collisions, seed {bootstrap['seed']}); the table before "
-        "calibration has point estimates only. ADR-0014 says which predictions each metric "
-        "uses.",
+        f"({payload['ksi_rate']:.1%}). Each estimate comes with its {level}% percentile "
+        f"bootstrap interval ({bootstrap['resamples']:,} resamples of the year's collisions, "
+        f"seed {bootstrap['seed']}), except in the table before calibration, which has point "
+        "estimates only, and in the score distribution, which counts collisions. ADR-0014 says "
+        "which predictions each metric uses.",
         "",
         "The intervals resample collisions only. They hold the fitted models and the "
         "calibrators fixed, and ignore clustering by police force and over time, so they are "
