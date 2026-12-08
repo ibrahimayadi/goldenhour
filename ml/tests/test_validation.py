@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import json
 import pickle
-import pickletools
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -40,6 +40,11 @@ SMALL = ALLOWLIST.model_copy(
     }
 )
 ROWS_PER_YEAR = 400
+# Every year in the synthetic table: the stage's years plus a (synthetic) test year and the
+# drift year, which it must not read.
+ALL_YEARS = [*YEARS, *BASE.splits.test_years, *BASE.splits.drift_years]
+VALIDATION_SHIFT = 1.0
+"""Added to the validation year's log-odds, so a fit that saw that year would show it."""
 
 
 def _write_table(path: Path, years: list[int], seed: int = 0) -> None:
@@ -53,6 +58,7 @@ def _write_table(path: Path, years: list[int], seed: int = 0) -> None:
         speed = generator.choice([20.0, 30.0, 40.0, 60.0, 70.0, np.nan], ROWS_PER_YEAR)
         light = generator.choice(["1", "4", "5", "6", "7", "-1"], ROWS_PER_YEAR)
         eta = -1.6 + 1.2 * pedestrian + 0.9 * motorcycle + 0.02 * np.nan_to_num(speed, nan=30.0)
+        eta += VALIDATION_SHIFT if year == VALIDATION_YEAR else 0.0
         frames.append(
             pd.DataFrame(
                 {
@@ -72,7 +78,7 @@ def _write_table(path: Path, years: list[int], seed: int = 0) -> None:
 
 def _run(directory: Path, workers: int = 1) -> tuple[dict[str, Any], dict[str, Path]]:
     features = directory / "features.parquet"
-    _write_table(features, [*YEARS, *BASE.splits.drift_years])
+    _write_table(features, ALL_YEARS)
     paths = {
         "features": features,
         "metrics": directory / "baselines.json",
@@ -104,7 +110,7 @@ def test_the_stage_reads_only_the_years_it_needs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "features.parquet"
-    _write_table(path, [*YEARS, *BASE.splits.drift_years])
+    _write_table(path, ALL_YEARS)
     calls: list[dict[str, Any]] = []
     original = pd.read_parquet
 
@@ -114,7 +120,7 @@ def test_the_stage_reads_only_the_years_it_needs(
 
     monkeypatch.setattr(pd, "read_parquet", spy)
     frame = validation.read_years(path, YEARS)
-    # The filter keeps the drift year's rows in the file; they are never loaded.
+    # The reader drops the test and drift years' rows as it decodes the file.
     assert calls == [{"filters": [("collision_year", "in", sorted(YEARS))]}]
     assert sorted(frame["collision_year"].unique().tolist()) == YEARS
     assert frame["collision_index"].is_monotonic_increasing
@@ -127,7 +133,7 @@ def test_reading_fails_on_a_missing_or_an_unexpected_year(
     _write_table(path, YEARS[:-1])
     with pytest.raises(RuntimeError, match="expected the years"):
         validation.read_years(path, YEARS)
-    _write_table(path, [*YEARS, *BASE.splits.drift_years])
+    _write_table(path, ALL_YEARS)
     original = pd.read_parquet
     monkeypatch.setattr(pd, "read_parquet", lambda source, **_: original(source))
     with pytest.raises(RuntimeError, match="expected the years"):
@@ -215,7 +221,17 @@ def test_the_curves_cover_the_protocols_list(
     rule = (predictions["heuristic_score"] >= 1).to_numpy(dtype=np.float64)
     assert decision["heuristic"] == [metrics.net_benefit(y, rule, t) for t in grid]
     assert decision["treat_none"] == [0.0] * len(grid)
+    assert decision["treat_all"] == [metrics.net_benefit(y, np.ones_like(y), t) for t in grid]
+    calibrated = predictions["logistic_regression_calibrated"].to_numpy()
+    expected = metrics.decision_curve(y, calibrated, grid).tolist()
+    assert decision["logistic_regression"] == expected
     assert list(curves["calibration_curve"]) == ["logistic_regression"]
+    curve = metrics.calibration_curve(y, calibrated, PARAMS.evaluation.calibration_bins)
+    assert curves["calibration_curve"]["logistic_regression"] == {
+        "count": curve.count.tolist(),
+        "predicted": curve.predicted.tolist(),
+        "observed": curve.observed.tolist(),
+    }
 
 
 def test_the_frozen_baselines_reproduce_the_validation_predictions(
@@ -276,13 +292,17 @@ def test_the_frozen_baselines_load_outside_the_stage(
 ) -> None:
     # DVC runs the stage as `python -m goldenhour.evaluation.validation`: a class defined in that
     # module would be pickled as __main__.<class>, which the test-year run could not load.
-    strings = {
-        argument
-        for _, argument, _ in pickletools.genops(stage[1]["models"].read_bytes())
-        if isinstance(argument, str)
-    }
-    assert validation.__name__ not in strings
-    assert "__main__" not in strings
+    modules: set[str] = set()
+
+    class Recorder(pickle.Unpickler):
+        def find_class(self, module: str, name: str) -> Any:
+            modules.add(module)
+            return super().find_class(module, name)
+
+    Recorder(io.BytesIO(stage[1]["models"].read_bytes())).load()
+    assert validation.__name__ not in modules
+    assert "__main__" not in modules
+    assert "goldenhour.models.baselines" in modules
 
 
 def test_the_predictions_file_refuses_calibrators_with_different_folds() -> None:
@@ -305,8 +325,21 @@ def test_a_calibrator_that_reverses_the_ranking_is_refused() -> None:
     validation.check_order_preserving("m", isotonic)
 
 
-def test_the_table_states_the_ece_bias(stage: tuple[dict[str, Any], dict[str, Path]]) -> None:
-    assert "ECE is a mean of absolute gaps" in stage[1]["table"].read_text(encoding="utf-8")
+def test_the_table_states_its_caveats(stage: tuple[dict[str, Any], dict[str, Path]]) -> None:
+    table = stage[1]["table"].read_text(encoding="utf-8")
+    assert "ECE is a mean of absolute gaps" in table
+    assert "likely too narrow (protocol §7)" in table
+    assert "expected average precision under random tie-breaking" in table
+    assert "zero-width" in table
+    assert "point estimates only" in table
+    assert "Platt scaling" in table or "isotonic regression" in table
+
+
+def test_the_score_distribution_refuses_scores_it_would_leave_out() -> None:
+    y = np.array([1.0, 0.0])
+    for score in ([0, baselines.HEURISTIC_MAX_SCORE + 1], [-1, 0]):
+        with pytest.raises(RuntimeError, match="outside"):
+            validation.score_distribution(y, score)
 
 
 def test_calibration_and_intervals_use_the_first_seed(
@@ -340,3 +373,73 @@ def test_calibration_and_intervals_use_the_first_seed(
         seed=seed,
     )
     assert payload["models"]["logistic_regression"]["metrics"]["pr_auc"] == asdict(expected)
+
+
+def _frozen(paths: dict[str, Path]) -> Any:
+    with paths["models"].open("rb") as handle:
+        return pickle.load(handle)  # noqa: S301 - written by this test's own stage run
+
+
+def test_the_fit_sees_only_the_training_years(
+    stage: tuple[dict[str, Any], dict[str, Path]],
+) -> None:
+    payload, paths = stage
+    table = pd.read_parquet(paths["features"])
+    train = table[table["collision_year"].isin(BASE.splits.train_years)]
+    # The validation year's rate is shifted, so a fit that included it would differ here.
+    assert abs(payload["ksi_rate"] - train["ksi"].mean()) > 0.05
+    assert _frozen(paths).prior_rate.class_prior_[1] == pytest.approx(train["ksi"].mean())
+
+
+def _same_calibrator(left: Any, right: Any) -> bool:
+    if isinstance(left, Isotonic) and isinstance(right, Isotonic):
+        return np.array_equal(left.knots, right.knots) and np.array_equal(left.values, right.values)
+    return bool(left == right)
+
+
+def test_the_frozen_calibrators_and_rule_are_the_ones_the_stage_used(
+    stage: tuple[dict[str, Any], dict[str, Path]],
+) -> None:
+    _, paths = stage
+    frozen = _frozen(paths)
+    predictions = pd.read_parquet(paths["predictions"])
+    y = predictions["ksi"].to_numpy(dtype=np.float64)
+    settings = PARAMS.evaluation.calibration
+    held_out = select(validation.read_years(paths["features"], [VALIDATION_YEAR]), SMALL)
+    for name in ("prior_rate", "logistic_regression"):
+        choice = choose_calibrator(
+            y,
+            gate.predict_risk(getattr(frozen, name), held_out, SMALL),
+            folds=settings.cv_folds,
+            seed=BASE.seeds[0],
+            epsilon=settings.probability_epsilon,
+        )
+        assert _same_calibrator(getattr(frozen, f"{name}_calibrator"), choice.calibrator), name
+    assert frozen.min_speed_limit == PARAMS.baselines.heuristic_min_speed_limit_mph
+    rule = baselines.heuristic_score(held_out, SMALL, frozen.min_speed_limit)
+    assert np.array_equal(rule.astype(np.float64), predictions["heuristic_score"].to_numpy())
+
+
+def test_the_stage_refuses_a_calibrator_that_reverses_the_ranking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "features.parquet"
+    _write_table(path, ALL_YEARS)
+    frame = validation.read_years(path, YEARS)
+    train = frame[frame["collision_year"] != VALIDATION_YEAR]
+    held_out = frame[frame["collision_year"] == VALIDATION_YEAR].reset_index(drop=True)
+    original = validation.choose_calibrator
+
+    def reversed_platt(*args: Any, **kwargs: Any) -> Any:
+        reverse = Platt(intercept=0.0, slope=-1.0, epsilon=1e-6)
+        return replace(original(*args, **kwargs), calibrator=reverse)
+
+    monkeypatch.setattr(validation, "choose_calibrator", reversed_platt)
+    with pytest.raises(RuntimeError, match="reverses the ranking"):
+        validation.score_baselines(train, held_out, SMALL, PARAMS)
+
+
+def test_the_metrics_file_refuses_a_nan(tmp_path: Path) -> None:
+    # json.dumps would write NaN, which is not JSON; the stage refuses it instead.
+    with pytest.raises(ValueError, match="JSON compliant"):
+        validation._write_json(tmp_path / "metrics.json", {"ece": float("nan")})

@@ -40,6 +40,18 @@ DVC_YAML = REPO_ROOT / "dvc.yaml"
 PARAMS_YAML = REPO_ROOT / "params.yaml"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
+PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
+REQUIRED_FIELDS = (
+    "Advisory",
+    "Package",
+    "Affected versions",
+    "Version in `uv.lock`",
+    "Dependency path",
+    "Issue",
+    "Why it is accepted",
+    "Accepted",
+    "Revisit when",
+)
 
 
 class _DvcLoader(yaml.SafeLoader):
@@ -58,22 +70,12 @@ _DvcLoader.add_implicit_resolver(
 
 
 def _load_dvc_file(path: Path) -> Any:
-    """`dvc.yaml`, `dvc.lock` or `params.yaml`, parsed as DVC parses them."""
+    """`dvc.yaml`, `dvc.lock` or `params.yaml`, with YAML 1.2's exponent floats as DVC writes them.
+
+    The loader is otherwise YAML 1.1 (`on` is true, `012` is 10), unlike DVC; none of these files
+    relies on that difference.
+    """
     return yaml.load(path.read_text(encoding="utf-8"), Loader=_DvcLoader)  # noqa: S506 - safe loader
-
-
-PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
-REQUIRED_FIELDS = (
-    "Advisory",
-    "Package",
-    "Affected versions",
-    "Version in `uv.lock`",
-    "Dependency path",
-    "Issue",
-    "Why it is accepted",
-    "Accepted",
-    "Revisit when",
-)
 
 
 def _pip_audit_job_and_step() -> tuple[dict[str, Any], dict[str, Any]]:
@@ -290,6 +292,8 @@ def test_dvc_files_are_read_with_yaml_1_2_floats() -> None:
         "g": 1.5,
     }
     assert isinstance(loaded["a"], float)
+    # The extra resolver is the subclass's own: PyYAML's safe loader is unchanged.
+    assert yaml.safe_load("a: 1e-06") == {"a": "1e-06"}
 
 
 def test_dvc_lock_matches_dvc_yaml_and_params() -> None:

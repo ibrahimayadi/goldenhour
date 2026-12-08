@@ -16,8 +16,9 @@ Outputs:
 * ``models/baselines.pkl``: the fitted baselines and their refit calibrators, frozen for the test
   run (protocol §10).
 
-Only the training and validation years are read, with a year filter: the drift year's rows never
-leave the file, and no row of the sealed year was ever stored (ADR-0005).
+Only the training and validation years are read. The parquet reader applies a year filter, so
+the drift year's rows are dropped as the file is decoded and never reach the stage. No row of
+the sealed year was ever stored (ADR-0005).
 
 Run with ``python -m goldenhour.evaluation.validation``.
 """
@@ -70,6 +71,14 @@ MODELS = {
     "logistic_regression": "Logistic regression",
 }
 """Each baseline's key and display name, in the order of every table."""
+METHODS = {
+    "constant": "constant (the year's KSI rate)",
+    "platt": "Platt scaling",
+    "isotonic": "isotonic regression",
+}
+"""Each calibration method's name in the results table."""
+DECIMALS = 3
+"""Decimals shown in the results table; the metrics file keeps full precision."""
 
 
 def comparison(params: Params) -> suite.Comparison:
@@ -185,8 +194,15 @@ def score_baselines(
 
 
 def score_distribution(y: npt.NDArray[np.float64], score: npt.ArrayLike) -> list[dict[str, Any]]:
-    """For each heuristic score, its collisions, their share, and their KSI count and rate."""
+    """For each heuristic score, its collisions, their share, and their KSI count and rate.
+
+    Raises:
+        RuntimeError: If a score lies outside 0 to the heuristic's maximum, which the counts
+            would otherwise leave out.
+    """
     scores = np.asarray(score, dtype=np.int64)
+    if scores.min() < 0 or scores.max() > baselines.HEURISTIC_MAX_SCORE:
+        raise RuntimeError(f"heuristic scores outside 0-{baselines.HEURISTIC_MAX_SCORE}")
     rows = []
     for value in range(baselines.HEURISTIC_MAX_SCORE + 1):
         chosen = scores == value
@@ -287,10 +303,6 @@ def curves_payload(
     }
 
 
-DECIMALS = 3
-"""Decimals shown in the results table; the metrics file keeps full precision."""
-
-
 def _number(value: float) -> str:
     """``value`` to :data:`DECIMALS` places, never as a negative zero."""
     return f"{round(value, DECIMALS) + 0.0:.{DECIMALS}f}"
@@ -352,9 +364,22 @@ def results_table(payload: Mapping[str, Any]) -> str:
         "`reports/metrics/baselines.json`; do not edit by hand.",
         "",
         f"{payload['collisions']:,} collisions, of which {payload['ksi']:,} KSI "
-        f"({payload['ksi_rate']:.1%}). Each cell is the estimate with its {level}% percentile "
-        f"bootstrap interval ({bootstrap['resamples']:,} resamples of the year's collisions, "
-        f"seed {bootstrap['seed']}). ADR-0014 says which predictions each metric uses.",
+        f"({payload['ksi_rate']:.1%}). In the first three tables, each cell is the estimate "
+        f"with its {level}% percentile bootstrap interval ({bootstrap['resamples']:,} "
+        f"resamples of the year's collisions, seed {bootstrap['seed']}); the table before "
+        "calibration has point estimates only. ADR-0014 says which predictions each metric "
+        "uses.",
+        "",
+        "The intervals resample collisions only. They hold the fitted models and the "
+        "calibrators fixed, and ignore clustering by police force and over time, so they are "
+        "likely too narrow (protocol §7).",
+        "",
+        "PR-AUC is the expected average precision under random tie-breaking (ADR-0014). For a "
+        "score with many ties, such as the heuristic's four values, it differs from "
+        "scikit-learn's `average_precision_score`, which takes each tied group's precision "
+        "at its end. The prior rate ties every collision, so its ROC-AUC and its recall at "
+        "each budget are the no-skill values in every resample: hence their zero-width "
+        "intervals.",
         "",
         "## Ranking (each model's uncalibrated score)",
         "",
@@ -370,12 +395,14 @@ def results_table(payload: Mapping[str, Any]) -> str:
         "",
         "Calibration method: "
         + "; ".join(
-            f"{MODELS[name]}, {payload['models'][name]['calibration']['method']}"
+            f"{MODELS[name]}, {METHODS[payload['models'][name]['calibration']['method']]}"
             for name in MODELS
             if "calibration" in payload["models"][name]
         )
         + ". Platt scaling fits an intercept and a slope on logit(p), so a Platt-calibrated "
-        "model's cross-fitted intercept and slope are close to 0 and 1 by construction; the "
+        "model's cross-fitted intercept and slope are close to 0 and 1 by construction, and "
+        "the prior's cross-fitted predictions are leave-fold-out KSI rates, so its intercept "
+        "is close to 0 by construction too; the "
         "rows before calibration show how far the training years' fit was off. ECE is a mean "
         "of absolute gaps, so sampling noise only adds to it: the estimate and its interval "
         "are biased upward, and the interval can exclude 0 even for a perfectly calibrated "
@@ -421,7 +448,8 @@ def _write_text(path: Path, text: str) -> None:
 
 
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
-    _write_text(path, json.dumps(payload, indent=2) + "\n")
+    # A NaN would be written as invalid JSON; refuse it instead.
+    _write_text(path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
 
 
 def predictions_frame(validation: pd.DataFrame, scored: Scored) -> pd.DataFrame:
