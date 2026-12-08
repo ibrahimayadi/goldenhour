@@ -319,13 +319,15 @@ def test_time_and_date_in_another_format_are_refused(column: str, value: str) ->
 
 @given(hour=st.integers(0, 23), minute=st.integers(0, 59))
 def test_hour_of_day_is_the_hour_of_the_reported_time(hour: int, minute: int) -> None:
-    table = features.build_table(_processed({"time": f"{hour:02d}:{minute:02d}"}), {}, SPECS)
+    only = {"hour_of_day": SPECS["hour_of_day"]}  # one feature keeps each example fast
+    table = features.build_table(_processed({"time": f"{hour:02d}:{minute:02d}"}), {}, only)
     assert table["hour_of_day"].tolist() == [str(hour)]
 
 
 @given(day=st.integers(1, 28), month=st.integers(1, 12), year=st.integers(2019, 2025))
 def test_month_is_the_month_of_the_date(day: int, month: int, year: int) -> None:
-    table = features.build_table(_processed({"date": f"{day:02d}/{month:02d}/{year}"}), {}, SPECS)
+    only = {"month": SPECS["month"]}
+    table = features.build_table(_processed({"date": f"{day:02d}/{month:02d}/{year}"}), {}, only)
     assert table["month"].tolist() == [str(month)]
 
 
