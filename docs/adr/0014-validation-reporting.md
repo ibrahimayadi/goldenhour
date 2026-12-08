@@ -125,7 +125,8 @@ Information).
 ### Consequences
 
 * Good, because every 2023 number is out of sample, and no ranking depends on the folds.
-* Good, because the prior's ranking metrics are exactly the no-skill values a reader expects.
+* Good, because the prior's ranking metrics are exactly the no-skill values (PR-AUC by the
+  formula above).
 * Good, because the before-calibration diagnostic shows the base-rate drift the calibration
   corrects, without presenting it as a result.
 * Bad, because if isotonic regression is chosen, the 2023 ranking metrics and the test-year
@@ -133,8 +134,8 @@ Information).
   reports which method each model gets.
 * Bad, because 2,000 resamples of about a dozen metrics per model take about half an hour in one
   process on the development machine (6 cores, 12 threads). The stage runs the bootstrap tasks
-  in parallel processes. Each task draws from its own
-  generator, seeded with the first seed, so the results do not depend on the number of processes.
+  in parallel processes. Each task draws from its own generator, seeded with the first seed,
+  so the results do not depend on the number of processes.
 
 ### Confirmation
 
@@ -185,7 +186,10 @@ Each of these mutants fails a test (the last four, the stage's tests):
 * ADR-0012 (baselines) and ADR-0013 (calibration).
 * Issues #11 and #12.
 * History: the first full run on 2023, made while this ADR was in review, used
-  scikit-learn's average precision for PR-AUC. Its numbers were not published. The reviewer
-  found that this does not follow the protocol's tie rule, and the definition was changed
-  before any 2023 metric was reported. The review also added the test-year ranking rule and
+  scikit-learn's average precision for PR-AUC. The author saw its numbers; they were not
+  published, and its outputs are not committed. The reviewer found that this convention does
+  not follow the tie rule the protocol sets for the budget metrics, and the definition was
+  changed before any 2023 metric was reported. The change raises the heuristic's PR-AUC, so it
+  narrows the logistic regression's lead over it rather than widening it; the logistic
+  regression's own score has almost no ties. The review also added the test-year ranking rule and
   the ECE caveat, which change no 2023 number. No other choice was changed after that run.

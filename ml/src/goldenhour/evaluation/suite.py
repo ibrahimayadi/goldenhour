@@ -52,7 +52,11 @@ class Predictions:
     """One model's predictions for the collisions of one evaluation year."""
 
     score: Array
-    """Ranks the collisions (ADR-0014): on the validation year, the uncalibrated score."""
+    """Ranks the collisions (ADR-0014): on the validation year, the uncalibrated score.
+
+    If ``calibrated`` is given, the score must be a probability in [0, 1]: whether the model is
+    constant is read from it, as the calibrator read it.
+    """
     calibrated: Array | None
     """Calibrated probabilities (on the validation year, cross-fitted); ``None`` if the score
     is not a probability, as for the heuristic."""
@@ -160,8 +164,8 @@ def _run(
 ) -> dict[TaskKey, Interval]:
     """Each task's interval, in parallel processes if ``workers`` > 1; same result either way.
 
-    The processes are spawned on every platform, never forked. If a task fails, the tasks not
-    yet started are cancelled before the error is raised.
+    The processes are spawned on every platform, never forked. If a task fails, the error is
+    raised, and ``Executor.map`` cancels the tasks not yet started.
     """
     if workers < 1:
         raise ValueError("at least one worker is needed")
@@ -170,14 +174,9 @@ def _run(
     )
     if workers == 1:
         return {key: run_one(task) for key, task in tasks.items()}
-    pool = ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))
-    try:
-        results = dict(zip(tasks, pool.map(run_one, tasks.values()), strict=True))
-    except BaseException:
-        pool.shutdown(wait=True, cancel_futures=True)
-        raise
-    pool.shutdown(wait=True)
-    return results
+    spawn = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=workers, mp_context=spawn) as pool:
+        return dict(zip(tasks, pool.map(run_one, tasks.values()), strict=True))
 
 
 @dataclass(frozen=True)
