@@ -14,14 +14,21 @@ way:
 Platt scaling is an unpenalised logistic regression of the outcome on logit(p), with an
 intercept. Isotonic regression is the non-decreasing function of p fitted by pool-adjacent-
 violators (scikit-learn), linear between its knots and flat beyond them. It is stored as its
-knots, so applying it needs only NumPy. Like every model, a calibrator is fitted and applied
-only through :mod:`goldenhour.models.gate`, which refuses anything but one model's
-probabilities.
+knots, so applying it needs only NumPy.
 
-A model whose scores are all equal, such as the prior rate, has only its level to calibrate. Both
-calibrators then reduce to the calibration rows' KSI rate, so they are not compared and the
-method is ``"constant"``: for the prior model this gives the 2023 rate, as protocol §5 states.
-Otherwise an exact tie in log loss keeps Platt, the calibrator with fewer parameters.
+A calibrator takes one model's risk as a :class:`goldenhour.models.gate.Risk`, which only the
+gate makes, from a model whose input columns it has checked. :func:`fit_platt`,
+:func:`fit_isotonic` and :func:`choose_calibrator` refuse anything else, so neither a feature
+column nor the label can reach a calibrator (ADR-0007). Isotonic regression, a scikit-learn
+model, is fitted inside the gate; Platt's two parameters come from the unpenalised logistic fit
+of :mod:`goldenhour.evaluation.metrics`; every calibrator is applied by
+:func:`goldenhour.models.gate.calibrate`.
+
+A model whose clipped scores are all equal, such as the prior rate, has only its level to
+calibrate. Both calibrators then reduce to the calibration rows' KSI rate, so they are not
+compared and the method is ``"constant"``: for the prior model this gives the 2023 rate, as
+protocol §5 states. Otherwise isotonic regression must lower Platt's pooled log loss by more than
+:data:`TIE_TOLERANCE` to be chosen; a tie keeps Platt, which has fewer parameters (ADR-0013).
 """
 
 from __future__ import annotations
@@ -49,13 +56,13 @@ from goldenhour.models import gate
 
 Method = Literal["platt", "isotonic", "constant"]
 
+TIE_TOLERANCE = 1e-9
+"""Isotonic is chosen only if its pooled log loss is lower than Platt's by more than this share.
 
-def _probabilities(p: npt.ArrayLike) -> Array:
-    values = np.asarray(p, dtype=np.float64)
-    if values.ndim != 1 or not np.isfinite(values).all():
-        raise MetricError("probabilities must be a finite 1-D array")
-    clipped(values, 0.0)
-    return values
+A smaller difference is floating-point rounding. When a model has only two distinct scores, for
+example, both calibrators fit each score's KSI rate exactly and make the same predictions, and
+their losses differ in the last digits only (ADR-0013).
+"""
 
 
 @dataclass(frozen=True)
@@ -64,9 +71,9 @@ class Constant:
 
     rate: float
 
-    def predict(self, p: npt.ArrayLike) -> Array:
+    def predict(self, p: Array) -> Array:
         """The rate, once per collision."""
-        return np.full(_probabilities(p).size, self.rate)
+        return np.full(p.size, self.rate)
 
 
 @dataclass(frozen=True)
@@ -77,10 +84,9 @@ class Platt:
     slope: float
     epsilon: float
 
-    def predict(self, p: npt.ArrayLike) -> Array:
+    def predict(self, p: Array) -> Array:
         """The calibrated probability of each collision."""
-        q = clipped(_probabilities(p), self.epsilon)
-        return sigmoid(self.intercept + self.slope * logit(q))
+        return sigmoid(self.intercept + self.slope * logit(clipped(p, self.epsilon)))
 
 
 @dataclass(frozen=True, eq=False)
@@ -92,35 +98,41 @@ class Isotonic:
     values: Array
     """The calibrated probability at each knot."""
 
-    def predict(self, p: npt.ArrayLike) -> Array:
+    def predict(self, p: Array) -> Array:
         """The calibrated probability of each collision."""
-        return np.interp(_probabilities(p), self.knots, self.values)
+        return np.interp(p, self.knots, self.values)
 
 
 Calibrator = Constant | Platt | Isotonic
 
 
-def _inputs(y: npt.ArrayLike, p: npt.ArrayLike) -> tuple[Array, Array]:
-    outcomes, probabilities = checked(y, p)
-    clipped(probabilities, 0.0)
-    return outcomes, probabilities
+def _inputs(y: npt.ArrayLike, risk: gate.Risk) -> tuple[Array, Array]:
+    return checked(y, gate.require_risk(risk).values)
 
 
-def fit_platt(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> Platt | Constant:
-    """Platt scaling: the unpenalised logistic regression of ``y`` on logit(``p``).
+def _constant(probabilities: Array, epsilon: float) -> bool:
+    """Whether the probabilities are all equal once clipped, as before any logit or log."""
+    return bool(np.ptp(clipped(probabilities, epsilon)) == 0.0)
 
-    If the clipped logits are all equal the slope is undefined, and the maximum-likelihood
+
+def fit_platt(y: npt.ArrayLike, risk: gate.Risk, epsilon: float) -> Platt | Constant:
+    """Platt scaling: the unpenalised logistic regression of ``y`` on logit(p).
+
+    If the clipped probabilities are all equal the slope is undefined, and the maximum-likelihood
     prediction is the rows' KSI rate. Otherwise the fit uses the standardised logit, for a
     well-conditioned Hessian when the logits barely vary, and converts its coefficients back.
 
     Raises:
-        MetricError: If the inputs are invalid, ``y`` has one class, or the fit fails.
+        LeakageError: If ``risk`` is not a :class:`~goldenhour.models.gate.Risk`.
+        MetricError: If ``y`` is invalid or has one class, or the fit fails, as it does when the
+            outcome is completely separated by p. Under quasi-complete separation the fit can
+            instead return a very steep slope.
     """
-    outcomes, probabilities = _inputs(y, p)
-    logits = logit(clipped(probabilities, epsilon))
-    if np.ptp(logits) == 0.0:
+    outcomes, probabilities = _inputs(y, risk)
+    if _constant(probabilities, epsilon):
         return Constant(rate=float(outcomes.mean()))
     require_both_classes(outcomes)
+    logits = logit(clipped(probabilities, epsilon))
     centre, spread = float(logits.mean()), float(np.std(logits))
     design = np.column_stack([np.ones(outcomes.size), (logits - centre) / spread])
     level, scaled = logistic_fit(design, outcomes, np.zeros(outcomes.size))
@@ -128,18 +140,19 @@ def fit_platt(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> Platt | Con
     return Platt(intercept=float(level) - slope * centre, slope=slope, epsilon=epsilon)
 
 
-def fit_isotonic(y: npt.ArrayLike, p: npt.ArrayLike) -> Isotonic | Constant:
-    """Isotonic regression of ``y`` on ``p``: non-decreasing, within [0, 1].
+def fit_isotonic(y: npt.ArrayLike, risk: gate.Risk) -> Isotonic | Constant:
+    """Isotonic regression of ``y`` on p: non-decreasing, within [0, 1].
 
     Raises:
-        MetricError: If the inputs are invalid.
+        LeakageError: If ``risk`` is not a :class:`~goldenhour.models.gate.Risk`.
+        MetricError: If ``y`` is invalid.
     """
-    outcomes, probabilities = _inputs(y, p)
+    outcomes, probabilities = _inputs(y, risk)
     if np.ptp(probabilities) == 0.0:
         return Constant(rate=float(outcomes.mean()))
     model = gate.fit_calibrator(
         IsotonicRegression(y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip"),
-        probabilities,
+        risk,
         outcomes,
     )
     return Isotonic(
@@ -173,48 +186,58 @@ class CalibrationChoice:
     folds: npt.NDArray[np.int64]
     """Each collision's fold."""
     cross_fitted: Array
-    """The chosen method's out-of-fold predictions: report the year's calibration from these."""
+    """The chosen method's out-of-fold predictions: report the year's calibration from these.
+
+    For ``"constant"`` they are each fold's leave-fold-out KSI rate. They differ only by
+    sampling noise, so a calibration slope or curve computed from them is an artefact of the
+    folds: report both as undefined for a constant model (ADR-0013). Calibration in the large,
+    the Brier score and the log loss remain meaningful.
+    """
     calibrator: Calibrator
     """The chosen method, refit on every collision: apply it to other years."""
 
 
 def choose_calibrator(
-    y: npt.ArrayLike, p: npt.ArrayLike, *, folds: int, seed: int, epsilon: float
+    y: npt.ArrayLike, risk: gate.Risk, *, folds: int, seed: int, epsilon: float
 ) -> CalibrationChoice:
     """Compare Platt and isotonic by cross-fitted log loss, and refit the better on every row.
 
+    The folds depend on the order of the rows: pass them in a fixed order, so that a run can be
+    reproduced.
+
     Args:
         y: The validation year's outcomes.
-        p: One model's uncalibrated probabilities for the same collisions.
+        risk: One model's uncalibrated probabilities for the same collisions.
         folds: The number of stratified folds (``evaluation.calibration.cv_folds``).
         seed: The fold shuffle's seed (the first of ``seeds``).
         epsilon: The clipping bound (``evaluation.calibration.probability_epsilon``).
 
     Raises:
-        MetricError: If the inputs are invalid, a fold would lack a class, or a fit fails.
+        LeakageError: If ``risk`` is not a :class:`~goldenhour.models.gate.Risk`.
+        MetricError: If ``y`` is invalid, a fold would lack a class, or a fit fails.
     """
-    outcomes, probabilities = _inputs(y, p)
+    outcomes, probabilities = _inputs(y, risk)
     fold = _fold_ids(outcomes, folds, seed)
     platt = np.empty(outcomes.size)
     isotonic = np.empty(outcomes.size)
     for k in range(folds):
         held_out = fold == k
-        rows, scores = outcomes[~held_out], probabilities[~held_out]
-        platt[held_out] = gate.calibrate(fit_platt(rows, scores, epsilon), probabilities[held_out])
-        isotonic[held_out] = gate.calibrate(fit_isotonic(rows, scores), probabilities[held_out])
+        rows, fitted_on, scored = outcomes[~held_out], risk.rows(~held_out), risk.rows(held_out)
+        platt[held_out] = gate.calibrate(fit_platt(rows, fitted_on, epsilon), scored).values
+        isotonic[held_out] = gate.calibrate(fit_isotonic(rows, fitted_on), scored).values
     platt_loss = log_loss(outcomes, platt, epsilon)
     isotonic_loss = log_loss(outcomes, isotonic, epsilon)
     method: Method
     calibrator: Calibrator
-    if np.ptp(probabilities) == 0.0:
+    if _constant(probabilities, epsilon):
         method, cross_fitted = "constant", platt
         calibrator = Constant(rate=float(outcomes.mean()))
-    elif isotonic_loss < platt_loss:
+    elif isotonic_loss < platt_loss * (1.0 - TIE_TOLERANCE):
         method, cross_fitted = "isotonic", isotonic
-        calibrator = fit_isotonic(outcomes, probabilities)
+        calibrator = fit_isotonic(outcomes, risk)
     else:
         method, cross_fitted = "platt", platt
-        calibrator = fit_platt(outcomes, probabilities, epsilon)
+        calibrator = fit_platt(outcomes, risk, epsilon)
     return CalibrationChoice(
         method=method,
         platt_log_loss=platt_loss,

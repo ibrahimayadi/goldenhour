@@ -154,6 +154,23 @@ def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
     assert offenders == []
 
 
+def test_only_the_gate_makes_a_risk() -> None:
+    """A calibrator takes only a Risk, so no other module may make one from an array or a
+    column: the gate makes it from a model whose input columns it has checked (ADR-0007)."""
+    package = Path(features.__file__).parents[1]
+    gate = package / "models" / "gate.py"
+    repo = package.parents[2]
+    roots = [package, *(root for root in [repo / "api"] if root.is_dir())]
+    construct = re.compile(r"\bRisk\(")
+    offenders = [
+        str(path.relative_to(repo))
+        for root in roots
+        for path in sorted(root.rglob("*.py"))
+        if path != gate and construct.search(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
+
+
 def test_police_force_maps_former_forces_to_their_successor() -> None:
     table = features.build_table(_processed({"police_force": "91"}, {}), {}, SPECS)
     assert table["police_force"].tolist() == ["1", "1"]
@@ -364,7 +381,7 @@ def test_the_gate_fits_and_predicts_on_the_permitted_features() -> None:
     model_input = features.select(table, ALLOWLIST)
     model = gate.fit(StubModel(), model_input, table["ksi"], ALLOWLIST)
     assert model.fitted_on == list(ALLOWLIST.permitted())
-    assert gate.predict_risk(model, model_input, ALLOWLIST).tolist() == [0.25, 0.25]
+    assert gate.predict_risk(model, model_input, ALLOWLIST).values.tolist() == [0.25, 0.25]
 
 
 def test_read_processed_reads_only_what_the_features_need(tmp_path: Path) -> None:
