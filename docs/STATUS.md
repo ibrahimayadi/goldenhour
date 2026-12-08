@@ -62,6 +62,10 @@ owner's post-review decisions.
   read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
   `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
   Borderline features follow in M3 (#72).
+- #53: `reporting_regime`, from DfT's adoption dates used as published (decision J), in the new
+  allowlist group `reporting`, which RQ4 keeps when it drops `location`; and `police_force` with
+  the former Scottish codes (91–98, 2019) mapped to Police Scotland. Its yearly injury-based
+  counts equal the EDA's (ADR-0011, extended).
 - Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
   lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.

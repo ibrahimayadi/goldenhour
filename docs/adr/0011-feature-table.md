@@ -1,7 +1,7 @@
 ---
 status: proposed
 date: 2026-12-08
-decision-makers: Claude Code (proposed and implemented in #49); for the owner's review at the M2 STOP
+decision-makers: Claude Code (proposed in #49, extended in #53); for the owner's review at the M2 STOP
 ---
 
 # The feature table: DfT's 2024-format columns, STATS19 codes as categories, one gate per model call
@@ -39,18 +39,29 @@ names only, so the builder must make sure that each feature really comes from it
   2024-format column is missing. The builder checks this on every run and fails if it breaks, so
   a future release with a gap stops the pipeline. Converting the historic columns ourselves would
   only reproduce DfT's own conversion, with the guide's reviewed defects (ADR-0009) to handle.
-* **Encodings** (`goldenhour.features.table.SPECS`, one `Spec` per feature):
+* **Encodings** (`goldenhour.features.table.feature_specs`, one `Spec` per feature):
   * categorical: the STATS19 code as text, `-1` kept as its own category. This covers
     `hour_of_day` (from `time`), `month` (from `date`), and every coded field;
   * numeric: `latitude`, `longitude`, `speed_limit` and `number_of_vehicles`. A blank or `-1`
     is missing (NaN), and any other non-number stops the build;
-  * binary: the involvement flags the build aggregates from `vehicle_type` and `casualty_class`.
+  * binary: the involvement flags the build aggregates from `vehicle_type` and `casualty_class`,
+    and `reporting_regime`.
+* **Police forces (#53).** Two features need facts about forces, read once per run from the data
+  guide and DfT's pinned adoption table (`Forces`):
+  * `police_force` maps the eight former Scottish forces (codes 91–98, used only in 2019) to
+    Police Scotland (99), as `reporting_systems.yaml` already does for the regime. Otherwise
+    2019's Scottish collisions would sit in eight categories that no later year uses;
+  * `reporting_regime` is true when the force recorded the collision under injury-based
+    reporting: from the first day of its adoption month in DfT's Table 2, used as published for
+    every force and year (the owner's decision J; ADR-0010). The record-level flag is never
+    read. The feature is in its own allowlist group, `reporting`, so RQ4's expected-risk model
+    keeps it when it drops `location` (ADR-0007 amendment).
 * **Coordinates: latitude and longitude only.** The OSGR easting and northing are missing in
   exactly the same rows (checked on the processed table in 2019–2023 and 2025 for this ADR and
   in the PR #73 review; not recorded in an artifact), so they add nothing.
 * **Report:** `reports/data_quality/features.json` gives, per year, each feature's missing share
   and each categorical feature's shift from the training years (total variation distance
-  between the category shares).
+  between the category shares), and the rows where each binary feature is true.
 * **Rows:** population only (ADR-0008), every unsealed year (2019–2023 and the 2025 drift year).
   2024 is not in the processed table (ADR-0005).
 * **Sources:** each `Spec` lists the processed columns it reads, and its derivation receives
@@ -93,6 +104,11 @@ names only, so the builder must make sure that each feature really comes from it
   is over-represented there.
 * Neutral: `junction_control` is −1 in 44–46% and `trunk_road_flag` in 8–9% of rows,
   stable across years (`features.json`); −1 stays its own category.
+* Bad, because DfT calls its adoption dates indicative. In 2019–2023, 4 of the 6 switchers'
+  dates disagree with the record flag by at least a month, for 2,886 population collisions
+  (`eda.json` → `switch_month_mismatches`), and the five 2024 switchers cannot be checked before
+  the test. `reporting_regime` uses the dates as published all the same (decision J); the
+  protocol reports this limitation and S4 (#61) measures its effect.
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The
   logistic regression will be configured to ignore them; LightGBM's handling is set in M3.
 
@@ -102,8 +118,16 @@ names only, so the builder must make sure that each feature really comes from it
   population, self-reported codes (unit and through the stage with the guide's labels), the
   conversion check, encodings (with hypothesis tests for time and date), the gate with a stub
   model, no model call outside the gate, and the stage end to end.
+* The same file, for the forces (#53): the former Scottish codes map to Police Scotland; the
+  regime switches on the first day of each force's adoption month in the pinned table; a saved
+  table that is not the pinned one stops the stage; `features.json` counts the EDA's
+  injury-based collisions in every development year (`eda.json`); and, where the data guide and
+  the adoption table are present, the regime reproduces the EDA's switch months and counts the
+  Metropolitan Police as injury-based. `test_reporting_systems.py` checks that the config has no
+  field that could override a date.
 * The `features` DVC stage runs on the real data, which includes the conversion check.
 
 ## More Information
 
-* ADR-0005 (seal), ADR-0007 (allowlist), ADR-0008 (population), ADR-0009 (guide defects), #49, #72.
+* ADR-0005 (seal), ADR-0006 (label and reporting regime), ADR-0007 (allowlist), ADR-0008
+  (population), ADR-0009 (guide defects), ADR-0010 (adoption dates), #49, #53, #72.
