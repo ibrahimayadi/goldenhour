@@ -109,6 +109,19 @@ names only, so the builder must make sure that each feature really comes from it
   (`eda.json` → `switch_month_mismatches`), and the five 2024 switchers cannot be checked before
   the test. `reporting_regime` uses the dates as published all the same (decision J); the
   protocol reports this limitation and S4 (#61) measures its effect.
+* Bad, because the regime is one flag for different systems. In DfT's Table 2
+  (`data/reference/reporting_systems.csv`), every force that adopted by 2023 uses CRASH or COPA,
+  while all five 2024 switchers and five of the six 2025 switchers use "Other". The models learn
+  the regime's effect from CRASH and COPA forces only and apply it to these forces in the test
+  and drift years. Neither the protocol's limitation nor S4 covers this; whether M3 reports
+  these forces separately is a question for the owner at the M2 STOP.
+* Neutral, for RQ4: `reporting_regime` is false only for the forces without an injury-based
+  system on the date. By Table 2, that is 17 of the 44 forces in early 2023 (16 after
+  Dyfed-Powys switched in June), and in 2025 mainly the five that never adopted. A model without
+  `location` can therefore use it to tell those forces apart. That is what keeping the regime
+  intends (excess severity must not come from how a force records it), but it also absorbs any
+  genuine place effect shared by those forces. RQ4's write-up must say so (owner's question,
+  M2 STOP).
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The
   logistic regression will be configured to ignore them; LightGBM's handling is set in M3.
 
@@ -119,11 +132,13 @@ names only, so the builder must make sure that each feature really comes from it
   conversion check, encodings (with hypothesis tests for time and date), the gate with a stub
   model, no model call outside the gate, and the stage end to end.
 * The same file, for the forces (#53): the former Scottish codes map to Police Scotland; the
-  regime switches on the first day of each force's adoption month in the pinned table; a saved
-  table that is not the pinned one stops the stage; `features.json` counts the EDA's
-  injury-based collisions in every development year (`eda.json`); and, where the data guide and
-  the adoption table are present, the regime reproduces the EDA's switch months and counts the
-  Metropolitan Police as injury-based. `test_reporting_systems.py` checks that the config has no
+  regime agrees with the EDA's separate year and month logic on every month of 2019–2025; it
+  switches, through the stage, on the first day of each force's month in the saved table, and a
+  saved table that is not the pinned one stops the stage; it rejects a bad date or an unknown
+  force itself; the committed `features.json` and `eda.json` count the same injury-based
+  collisions in every development year; and, where the data guide and the adoption table are
+  present, the regime reproduces the EDA's switch months and counts the Metropolitan Police as
+  injury-based. `test_reporting_systems.py` checks that the config has no
   field that could override a date.
 * The `features` DVC stage runs on the real data, which includes the conversion check.
 
