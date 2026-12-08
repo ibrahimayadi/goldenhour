@@ -4,7 +4,15 @@ Every function takes the year's outcomes ``y`` (1 = KSI) and one model's scores 
 as 1-D arrays of the same length. The protocol fixes the definitions; the parameters (budgets,
 bins, thresholds, epsilon) come from ``params.yaml`` through the caller.
 
-* PR-AUC is average precision; ROC-AUC is the usual rank statistic (both from scikit-learn).
+* Tied scores are resolved by expected value under random tie-breaking, for every ranking metric
+  and every model (protocol §6, ADR-0014):
+
+  * PR-AUC is the average precision's expected value over the random orders of tied scores.
+    Without ties it equals scikit-learn's ``average_precision_score``. With ties, scikit-learn
+    credits a whole tied group at the precision reached at its end, which understates a coarse
+    score such as the heuristic's;
+  * ROC-AUC is the usual rank statistic (scikit-learn), which counts a tied pair as half
+    correctly ordered: its expected value under random tie-breaking.
 * Calibration uses equal-frequency bins of predicted risk, from that year's quantiles. Tied
   predictions always share a bin, so bins can be unequal and a constant prediction gives one bin.
 * The calibration intercept and slope are unpenalised maximum-likelihood logistic fits (Van
@@ -29,7 +37,7 @@ from fractions import Fraction
 
 import numpy as np
 import numpy.typing as npt
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import roc_auc_score
 
 Array = npt.NDArray[np.float64]
 
@@ -88,10 +96,30 @@ def sigmoid(eta: Array) -> Array:
 
 
 def pr_auc(y: npt.ArrayLike, score: npt.ArrayLike) -> float:
-    """PR-AUC, computed as average precision: the protocol's primary metric."""
+    """PR-AUC, the protocol's primary metric: average precision, ties by expected value.
+
+    Average precision is the mean, over KSI collisions, of the precision at each one's rank.
+    Within a group of ``n`` tied scores holding ``m`` KSI collisions, after ``r`` collisions and
+    ``h`` KSI collisions ranked above it, every order is equally likely. Position ``j`` of the
+    group is then KSI with probability ``m / n``, and given that, the expected number of KSI
+    collisions before it within the group is ``(j - 1)(m - 1)/(n - 1)``. Its expected precision
+    is ``(h + 1 + (j - 1)(m - 1)/(n - 1)) / (r + j)``, exactly, because the rank ``r + j`` is
+    fixed. Without ties every group has one collision, and this is the usual average precision.
+    """
     outcomes, scores = checked(y, score)
     require_both_classes(outcomes)
-    return float(average_precision_score(outcomes, scores))
+    order = np.argsort(-scores, kind="stable")
+    ranked, hits = scores[order], outcomes[order]
+    starts = np.flatnonzero(np.r_[True, ranked[1:] != ranked[:-1]])
+    sizes = np.diff(np.r_[starts, ranked.size])
+    ksi = np.add.reduceat(hits, starts)
+    ksi_above = np.cumsum(ksi) - ksi
+    group = np.repeat(np.arange(starts.size), sizes)
+    n, m, h, r = sizes[group], ksi[group], ksi_above[group], starts[group]
+    j = np.arange(ranked.size) - r + 1
+    others = np.where(n > 1, (m - 1.0) / np.maximum(n - 1, 1), 0.0)
+    precision = (h + 1.0 + (j - 1) * others) / (r + j)
+    return float(np.sum(m / n * precision) / outcomes.sum())
 
 
 def roc_auc(y: npt.ArrayLike, score: npt.ArrayLike) -> float:
