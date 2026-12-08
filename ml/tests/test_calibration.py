@@ -42,6 +42,18 @@ def test_platt_fits_two_groups_exactly() -> None:
     assert platt.slope == pytest.approx(slope, rel=1e-9)
 
 
+def test_platt_calibrates_barely_varying_predictions_as_it_does_their_spread() -> None:
+    """Shrinking every logit towards their mean changes nothing but the scale: the calibrated
+    probabilities stay the same, even at a spread where the raw likelihood is almost flat."""
+    rng = np.random.default_rng(6)
+    logits = rng.normal(-1.0, 1.0, 20_000)
+    y = (rng.random(logits.size) < sigmoid(0.2 + 0.7 * logits)).astype(np.float64)
+    shrunk = sigmoid(logits.mean() + 1e-10 * (logits - logits.mean()))
+    wide = c.fit_platt(y, sigmoid(logits), EPSILON).predict(sigmoid(logits))
+    narrow = c.fit_platt(y, shrunk, EPSILON).predict(shrunk)
+    np.testing.assert_allclose(narrow, wide, rtol=1e-4)
+
+
 def test_isotonic_pools_adjacent_violators() -> None:
     # 0.2 (KSI) and 0.3 (not) violate the order and pool to 1/2; beyond the knots it is flat.
     isotonic = c.fit_isotonic([0, 1, 0, 1], [0.1, 0.2, 0.3, 0.4])

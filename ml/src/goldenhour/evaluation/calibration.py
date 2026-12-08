@@ -110,7 +110,8 @@ def fit_platt(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> Platt | Con
     """Platt scaling: the unpenalised logistic regression of ``y`` on logit(``p``).
 
     If the clipped logits are all equal the slope is undefined, and the maximum-likelihood
-    prediction is the rows' KSI rate.
+    prediction is the rows' KSI rate. Otherwise the fit uses the standardised logit, for a
+    well-conditioned Hessian when the logits barely vary, and converts its coefficients back.
 
     Raises:
         MetricError: If the inputs are invalid, ``y`` has one class, or the fit fails.
@@ -120,9 +121,11 @@ def fit_platt(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> Platt | Con
     if np.ptp(logits) == 0.0:
         return Constant(rate=float(outcomes.mean()))
     require_both_classes(outcomes)
-    design = np.column_stack([np.ones(outcomes.size), logits])
-    intercept, slope = logistic_fit(design, outcomes, np.zeros(outcomes.size))
-    return Platt(intercept=float(intercept), slope=float(slope), epsilon=epsilon)
+    centre, spread = float(logits.mean()), float(np.std(logits))
+    design = np.column_stack([np.ones(outcomes.size), (logits - centre) / spread])
+    level, scaled = logistic_fit(design, outcomes, np.zeros(outcomes.size))
+    slope = float(scaled) / spread
+    return Platt(intercept=float(level) - slope * centre, slope=slope, epsilon=epsilon)
 
 
 def fit_isotonic(y: npt.ArrayLike, p: npt.ArrayLike) -> Isotonic | Constant:
