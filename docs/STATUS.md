@@ -69,6 +69,10 @@ owner's post-review decisions.
 - #11, first part: `goldenhour.evaluation`, the protocol's §6 metrics (each unit-tested against
   hand-worked values) and §7's bootstrap and paired bootstrap. The figures and the DVC metrics
   output follow with the baselines (#12), which produce the first predictions.
+- #12, calibration: `goldenhour.evaluation.calibration` chooses isotonic or Platt by
+  cross-fitted log loss on 2023 (protocol §5), keeps the chosen method's out-of-fold
+  predictions for reporting, and refits it on all of 2023. Calibrators are fitted and applied
+  only through the gate, which refuses anything but one model's probabilities.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
   lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
