@@ -56,8 +56,9 @@ owner's post-review decisions.
   is kept, because the drift year's reconciliation is a data contract. The old `ras0101.ods`,
   which held 2024's national totals, is deleted with its copy in the local DVC cache: that one
   cache object, not `dvc gc`, which would also delete other cached versions. A third copy, in a
-  scratch directory outside the repository, awaits the owner's approval to delete (CLAUDE.md
-  rule 5).
+  scratch directory outside the repository, was deleted on 2026-12-08 with the owner's approval
+  (CLAUDE.md rule 5). Sweeps of the C: and D: drives by size and MD5 then found no other copy;
+  folders they could not read (such as `System Volume Information`) were not searched.
 - #49: the feature table, one row per population collision with every allowed feature, each
   read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
   `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
@@ -72,8 +73,8 @@ owner's post-review decisions.
 - #12, baselines: `goldenhour.models.baselines`, the protocol's prior rate, rule heuristic and
   logistic regression, with what the protocol leaves open in ADR-0012 (proposed, for review
   at the M2 STOP). The gate now turns a solver's convergence warning into an error.
-- Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
-  lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
+- Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
+  `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
 
 ### Decided at the M1 STOP (2026-12-07)
@@ -85,8 +86,8 @@ The M1 report, §4, records each decision, its conditions and its state:
   finalisation**;
 - C: ADR-0009 accepted;
 - D: ADR-0010 accepted, with the deviation from "no scraping" documented;
-- E: RAS0101, only the unsealed years stored; done in #65 (a scratch copy outside the
-  repository awaits the owner's approval to delete);
+- E: RAS0101, only the unsealed years stored; done in #65, and every known copy of the old file
+  is deleted;
 - F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
   evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
@@ -106,11 +107,9 @@ The M1 report, §4, records each decision, its conditions and its state:
 3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
    change without it.
 4. H: create the DagsHub account and token, choose the visibility, supply the credentials
-   (#67). Item E is complete in the repository (#65), so the remote is configured once the
-   credentials are supplied.
-5. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
-   (2024's national totals; downloaded on 2026-12-02 to pin the table's hash).
-6. Review ADR-0011 (the feature table), proposed in #49 and extended in #53, at the M2 STOP.
+   (#67). Item E is complete (#65), so the remote is configured once the credentials are
+   supplied.
+5. Review ADR-0011 (the feature table), proposed in #49 and extended in #53, at the M2 STOP.
    Two questions from #53's review: (a) all 2024 switchers use a system DfT lists as "Other",
    never seen in training: should M3 report those forces separately, and should the protocol's
    limitation say so? (b) in RQ4, `reporting_regime` also marks the forces without an
@@ -120,8 +119,8 @@ The M1 report, §4, records each decision, its conditions and its state:
 
 ### Blockers and open items
 
-- **Do not run the pipeline at a revision before #65.** Its `reference` stage stores RAS0101 as
-  published, 2024's national totals included.
+- **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
+  stores RAS0101 as published, 2024's national totals included.
 - **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
@@ -173,8 +172,11 @@ then, DfT's RAS0101 table was stored as published, 2024's national totals includ
 repository, where it was downloaded on 2026-12-02 to pin its hash. The code dropped the 2024 row
 on reading, and no 2024 total was printed, logged or used: pattern scans of the session
 transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08) found none.
-Since #65 only the unsealed years' rows are stored. The repository's copies are deleted; the
-scratch copy awaits the owner's approval to delete (CLAUDE.md rule 5).
+Since #65 only the unsealed years' rows are stored. The repository's copies are deleted, and
+the scratch copy was deleted on 2026-12-08 with the owner's approval (CLAUDE.md rule 5). Sweeps
+of the C: and D: drives by size and MD5 then found no other copy; folders they could not read
+were not searched. The sweeps matched files by size and MD5 only; no file's content was parsed
+or displayed.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
