@@ -208,7 +208,8 @@ def test_adjusted_total_tolerance_is_below_one_collision(tolerance: float) -> No
 
 
 def test_repository_protocol_values() -> None:
-    """docs/EVALUATION_PROTOCOL.md quotes every one of these; changing one is a deviation."""
+    """docs/EVALUATION_PROTOCOL.md quotes every one of these, except the logistic regression's
+    iteration limit, which ADR-0012 sets; changing one is a deviation."""
     params = load_params()
     splits = params.splits
     assert (splits.train_years, splits.validation_years) == ((2019, 2020, 2021, 2022), (2023,))

@@ -186,6 +186,22 @@ def test_the_logistic_regression_scores_a_category_unseen_in_training() -> None:
     assert 0.0 < risk[0] < 1.0
 
 
+def test_a_value_missing_only_after_training_gets_the_median_and_no_indicator() -> None:
+    # number_of_vehicles is never missing in 2019-2022: a later year's missing value must not
+    # stop the model, which has no indicator column for it.
+    frame, ksi = _training()
+    complete = frame.assign(speed_limit=frame["speed_limit"].fillna(30.0))
+    model = baselines.logistic_regression(
+        baselines.feature_kinds(complete),
+        c=PARAMS.logistic_regression_c,
+        max_iter=PARAMS.logistic_regression_max_iter,
+    )
+    model = gate.fit(model, complete, ksi, ALLOWLIST)
+    assert not [n for n in model[0].get_feature_names_out() if n.startswith("missing__")]
+    risk = gate.predict_risk(model, complete.head(1).assign(speed_limit=math.nan), ALLOWLIST)
+    assert 0.0 < risk[0] < 1.0
+
+
 def test_an_unconverged_logistic_regression_fails_at_the_gate() -> None:
     with pytest.raises(ConvergenceWarning):
         _fitted_regression(max_iter=1)

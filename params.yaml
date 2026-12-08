@@ -50,8 +50,9 @@ baselines:
   heuristic_min_speed_limit_mph: 60
   # Logistic regression baseline: L2 penalty with this inverse regularisation strength, untuned.
   logistic_regression_c: 1.0
-  # Iteration limit of its lbfgs solver. A fit that converges stops earlier, at the solver's
-  # tolerance, so the limit changes no converged fit; an unconverged fit is an error (ADR-0012).
+  # Iteration limit of its lbfgs solver. The protocol does not quote it: ADR-0012 (proposed, for
+  # the M2 STOP) sets it before any baseline is scored. A fit that converges stops earlier, at the
+  # solver's tolerance, so the limit changes no converged fit; an unconverged fit is an error.
   logistic_regression_max_iter: 1000
 
 sensitivity:
