@@ -200,8 +200,8 @@ def csv_bytes(table: str, rows: Sequence[Mapping[str, str]]) -> bytes:
     return buffer.getvalue().encode("utf-8")
 
 
-def write_reference(path: Path, totals: Mapping[int, Mapping[str, float]]) -> Path:
-    """An RAS0101-like ODS with a title row above the header."""
+def reference_bytes(totals: Mapping[int, Mapping[str, float]]) -> bytes:
+    """An RAS0101-like ODS, in memory, with a title row above the header."""
     rows: list[list[object]] = [["Reported road collisions, by severity", None, None, None, None]]
     rows.append(["Year", "Fatal", "FSC (unadjusted)", "FSC (adjusted)\n[note 2]", "All collisions"])
     for year, values in sorted(totals.items()):
@@ -214,6 +214,7 @@ def write_reference(path: Path, totals: Mapping[int, Mapping[str, float]]) -> Pa
                 values["collisions"],
             ]
         )
-    with pd.ExcelWriter(path, engine="odf") as writer:
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="odf") as writer:
         pd.DataFrame(rows).to_excel(writer, sheet_name="Collisions", header=False, index=False)
-    return path
+    return buffer.getvalue()

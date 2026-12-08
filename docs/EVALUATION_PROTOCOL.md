@@ -63,8 +63,9 @@ unnoticed:
     * The PR #52 review reported one 2025 subgroup rate: collisions with `junction_detail` −1
       in the population (24.7% KSI).
     * No 2025 model score has been computed.
-  * **2024:** nothing. Its rows were never stored, and its row of DfT's RAS0101 table is dropped
-    when the table is read.
+  * **2024:** nothing. Its rows were never stored. Until #65, DfT's RAS0101 table was stored
+    as published, 2024's national totals included; the code dropped that row on reading and
+    never printed, logged or used it. Since #65 only the unsealed years' rows are written.
 
   None of these informed a modelling decision, and none may.
 
@@ -446,3 +447,5 @@ Each metric is computed on one evaluation year at a time.
   of S2 and S4, S4's values in `params.yaml` with their tests, and S4a and S4b in the test run
   (§10). The details that the owner's decisions did not fix are marked in §3 as pending the
   owner's confirmation and listed in the M1 report (§4). Nothing else changed.
+* **1.2, editorial (2026-12-07, #65).** §2 describes how RAS0101 is now stored. No rule
+  changed.

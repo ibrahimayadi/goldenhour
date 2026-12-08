@@ -22,11 +22,16 @@ or a test run.
   * `python -m goldenhour.data.download --verify-only` checks that `data/raw` matches the
     manifest and holds no other file.
   * A one-off scan of the kept shards found 0 rows of another year (PR #51 review response).
-* **One exception, being removed (item E, accepted on 2026-12-07; #65):** the `reference` stage
-  stores DfT's table RAS0101 as published (`data/reference/ras0101.ods`). It holds national
-  totals for every year, including 2024. The code drops the 2024 row as soon as it reads the
-  table, and no 2024 total has been printed, logged or used. But the file is on disk, which goes
-  beyond the letter of ADR-0005.
+* **The one exception is removed (item E, #65).** Until #65, the `reference` stage stored
+  DfT's table RAS0101 as published (`data/reference/ras0101.ods`), which holds national totals
+  for every year, 2024 included. The code dropped the 2024 row as soon as it read the table, and
+  no 2024 total was ever printed, logged or used. Since #65 the table is checked in memory and
+  only the unsealed years' rows are written (`data/reference/ras0101_unsealed.csv`); the build
+  refuses that file if it holds any other year. The old file and its copy in the local DVC cache
+  are deleted. A third copy, downloaded on 2026-12-02 to a scratch directory outside the
+  repository to pin the table's hash, awaits your approval to delete (§7). Pattern scans of the
+  session transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08) found
+  no 2024 total printed.
 
 ## 1. Deliverables against the specification (§9, M1)
 
@@ -244,11 +249,11 @@ with):
 | B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions that are not self-completion reports in 2019–2023 (0.25%). **Awaiting your finalisation** |
 | C. ADR-0009, the guide's defects | Accepted as proposed | ADR-0009 (accepted) | Nothing to change |
 | D. ADR-0010, DfT's dates from HTML | Accepted, with the deviation from "no scraping" documented | ADR-0010 (accepted; deviation section) | Nothing to change |
-| E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | #65 |
+| E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | Done in #65: the old file and its cached copy are deleted; a scratch copy outside the repository awaits your approval (§7) |
 | F1. S4's design | Both analyses. The method is specified and locked before model development. S4b runs only inside the authorised final test evaluation and influences no development decision | Protocol 1.2, §3 and §10; ADR-0006; `params.yaml` → `sensitivity` | Specified in protocol 1.2 (#64); details 1–4 and 6–9 below await your confirmation; run in M3 (#61, #21) |
 | F2. S2's scope | A validation-only secondary analysis, with the 2024-information caveat documented; it must not introduce test-set leakage | Protocol 1.2, §3; ADR-0006 | Specified in protocol 1.2 (#64); details 1, 2 and 5 below await your confirmation; run in M3 (#61) |
 | G. Release v0.1.0 | Without assets, the deviation documented in the data card; ADR-0003 amended after the release. No workflow approval or merge without your explicit authorisation; if a ruleset change is needed, stop and ask | `DATA_CARD.md`; #66 | **Each step awaits your authorisation** (#66) |
-| H. DVC backup | DagsHub, the preferred option. You create the account and the token. The remote is not configured before item E is complete and you have supplied the credentials | #67 | Configuration waits for item E (#65, and the old file gone from the local cache) and your credentials |
+| H. DVC backup | DagsHub, the preferred option. You create the account and the token. The remote is not configured before item E is complete and you have supplied the credentials | #67 | Item E is complete in the repository (#65); configuration waits for your credentials |
 | I. Dependabot alert #1 | Kept open, and reassessed at every milestone STOP | STATUS; #68 | Next reassessment: the M2 STOP |
 | J. DfT's dates | Used as published, with no override based on the record-level flag | ADR-0010; ADR-0006; protocol 1.2, §3 | Applies to #53 in M2. Its scope as I read it is detail 9 below |
 
@@ -567,15 +572,21 @@ DVC, medium).
 
 M1 is complete from the implementation side, and you decided items A–J on 2026-12-07 (§4).
 
+**Merges.** You authorised them on 2026-12-08 (item G): #70 is merged, and #71 lands with
+this text. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a narrower
+reading of item G's condition, that it covered the release only.
+
 **What remains with you:**
 1. **B.** Finalise the reconciled ADR-0008 counts (§2; ADR-0008).
 2. **Protocol 1.2.** Confirm or change its nine specification details (§4).
 3. **G.** Authorise each step of the v0.1.0 release (#66). I take none without it, and I stop
    and ask if a ruleset change turns out to be needed.
 4. **H.** Create the DagsHub account and the token when you choose, decide the repository's
-   visibility, and supply the credentials (#67). I configure the remote only once item E is
-   complete (#65's PR merged and the old file gone from the local cache) and you have supplied
-   them.
-5. **M2.** The explicit "go". **M2 does not start before it.**
+   visibility, and supply the credentials (#67). Item E is complete in the repository (#65),
+   so I configure the remote once you have supplied them.
+5. **E.** Approve deleting the copy of RAS0101 in my scratch directory, outside the
+   repository. It holds 2024's national totals; I downloaded it on 2026-12-02 to pin the table's
+   hash.
+6. **M2.** The explicit "go". **M2 does not start before it.**
 
 Optional: protect the `badges` branch (ADR-0004).

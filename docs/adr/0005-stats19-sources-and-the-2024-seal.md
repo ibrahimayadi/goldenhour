@@ -137,6 +137,10 @@ Related decisions:
   * the logs never mention the sealed year.
 * After a real download: `data/manifest.json` lists `kept_years` without 2024, and
   `--verify-only` reports no file outside the manifest.
+* Note (2026-12-07, #65). DfT's reference table RAS0101 also holds 2024's national totals.
+  Until #65 it was stored as published, and the code dropped the 2024 row on reading. Since #65
+  the `reference` stage checks it in memory and writes only the unsealed years' rows, with the
+  same second check where data is written (`ml/tests/test_build.py`).
 
 ## Pros and Cons of the Options
 
