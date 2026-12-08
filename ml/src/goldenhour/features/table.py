@@ -340,13 +340,13 @@ def run(
     raw_columns = load_raw_columns()
     self_reported = self_report_codes(codebook, {"collision": raw_columns["collision"]})
     table = build_table(read_processed(processed_path), self_reported)
-    _write_parquet(table, output)
-    report.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "features": list(SPECS),
         "shift_reference_years": sorted(reference_years),
         "years": year_report(table, reference_years),
     }
+    _write_parquet(table, output)
+    report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
     return table
 

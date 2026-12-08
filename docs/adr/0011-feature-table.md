@@ -72,19 +72,25 @@ names only, so the builder must make sure that each feature really comes from it
 * Bad, because one coding is not one distribution. Rows recorded natively under the 2024
   specification differ from the rows DfT converted. In `features.json`, the largest category
   shifts from the training years are in 2025: `second_road_class` (0.18) and `junction_detail`
-  (0.077, which is also missing in 5.8% of 2025 rows against none in 2019–2023). In 2019–2023 no
-  shift exceeds 0.075 (`month` in 2020, the COVID year). The sealed 2024 test year was probably
-  recorded under the 2024 specification too and cannot be checked before the test run, so the
-  M3 test and drift results must discuss it.
+  (0.077, which is also missing in 5.8% of 2025 rows against almost none in 2019–2023). In
+  2019–2023 no shift exceeds 0.075 (`month` in 2020, the COVID year); for 2019–2022 the
+  reference pool includes the year itself, so their shifts are understated. The sealed 2024 test
+  year was probably recorded under the 2024 specification too and cannot be checked before the
+  test run, so the M3 test and drift results must discuss it.
 * Bad, because `road_surface_conditions` code 5 changed meaning in 2024 (flood "over 3cm" became
-  "over 3mm"; ADR-0009). Every 2019–2023 row uses the 2011 definition; rows recorded under the
-  2024 specification (2025, and probably the sealed 2024 test year) use the new one. The M3 test
+  "over 3mm"; ADR-0009). Rows recorded under the 2011 specification (2019–2022, and most of
+  2023) use the old definition; rows recorded under the 2024 specification (2025, probably the
+  sealed 2024 test year, and possibly late 2023: see the next point) use the new one. The M3 test
   and drift results must say so.
 * Bad, because the validation year has more missing codes in two fields. `pedestrian_crossing`
-  is −1 in 2.5% of 2023 rows against at most 0.21% in 2019–2022 (`features.json`); most of them
-  are from November and December 2023, which also lack `carriageway_hazards`. They are not the
-  excluded self-reported collisions, which are spread over the year. Calibration and thresholds
-  are fitted on 2023, so the −1 category is over-represented there.
+  is −1 in 2.5% of 2023 rows against at most 0.21% in 2019–2022 (`features.json`). 81% of those
+  rows are from November and December 2023, and 98% of them also lack `carriageway_hazards`. The
+  collisions excluded in 2023 for a self-reported code (not the self-completion reports) show the
+  same pattern: 467 of 557 are from November and December. Both come from about 25 forces, so
+  they look like one recording change in late 2023, probably forces moving to the 2024
+  specification. These counts were checked on the processed table in the PR #73 review and are
+  not recorded in an artifact. Calibration and thresholds are fitted on 2023, so the −1 category
+  is over-represented there.
 * Neutral: `junction_control` is −1 in 44–46% and `trunk_road_flag` in 8–9% of rows,
   stable across years (`features.json`); −1 stays its own category.
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The

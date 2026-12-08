@@ -115,12 +115,16 @@ def test_a_flag_that_is_not_boolean_is_refused() -> None:
 
 def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
     """Every model call goes through goldenhour.models.gate (a new exemption needs review)."""
-    source_root = Path(features.__file__).parents[1]
-    call = re.compile(r"\.(fit|predict_proba)\(")
+    package = Path(features.__file__).parents[1]
+    gate = package / "models" / "gate.py"
+    repo = package.parents[2]
+    roots = [package, *(root for root in [repo / "api"] if root.is_dir())]
+    call = re.compile(r"\.(fit|predict|predict_proba|train)\(")
     offenders = [
-        str(path.relative_to(source_root))
-        for path in sorted(source_root.rglob("*.py"))
-        if path.name != "gate.py" and call.search(path.read_text(encoding="utf-8"))
+        str(path.relative_to(repo))
+        for root in roots
+        for path in sorted(root.rglob("*.py"))
+        if path != gate and call.search(path.read_text(encoding="utf-8"))
     ]
     assert offenders == []
 
@@ -275,9 +279,11 @@ def test_the_stage_refuses_a_self_reported_code_with_the_guide_s_labels(tmp_path
 
 
 def test_the_stage_needs_rows_in_the_reference_years(tmp_path: Path) -> None:
-    args, _, _ = _stage(tmp_path, {"collision_year": 2023})
+    args, output, report = _stage(tmp_path, {"collision_year": 2023})
     with pytest.raises(features.FeatureBuildError, match="reference years"):
         features.main(args)
+    assert not output.exists()
+    assert not report.exists()
 
 
 def test_a_failed_write_leaves_no_partial_table(
