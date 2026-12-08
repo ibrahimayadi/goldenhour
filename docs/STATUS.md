@@ -53,6 +53,9 @@ owner's post-review decisions.
   cache object, not `dvc gc`, which would also delete other cached versions. A third copy, in a
   scratch directory outside the repository, awaits the owner's approval to delete (CLAUDE.md
   rule 5).
+- Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
+  lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
+  narrower reading of item G's condition, that it covered the release only.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -76,23 +79,19 @@ The M1 report, §4, records each decision, its conditions and its state:
 
 ### Next: with the owner (M1 report, §7)
 
-1. Merges: authorise merging #70, then #71, which is stacked on it. Both are reviewed and
-   green. Item G says no merge without your explicit authorisation, and I read that as every
-   merge, so both are held. #69 (item B's reconciliation) was merged on 2026-12-07 on a
-   narrower reading, that the condition covered the release only.
-2. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
+1. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
    collisions that are not self-completion reports in 2019–2023 (0.25%), and 369 of 78,512 in
    2025. The 547 quoted earlier was the gap with the narrower feature-column count (551), not a
    total.
-3. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
-4. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
+2. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
+3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
    change without it.
-5. H: create the DagsHub account and token, choose the visibility, supply the credentials
+4. H: create the DagsHub account and token, choose the visibility, supply the credentials
    (#67). Item E is complete in the repository (#65), so the remote is configured once the
    credentials are supplied.
-6. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
+5. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
    (2024's national totals; downloaded on 2026-12-02 to pin the table's hash).
-7. The explicit "go" for M2.
+6. The explicit "go" for M2.
 
 ### Blockers and open items
 

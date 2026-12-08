@@ -572,21 +572,21 @@ DVC, medium).
 
 M1 is complete from the implementation side, and you decided items A–J on 2026-12-07 (§4).
 
+**Merges.** You authorised them on 2026-12-08 (item G): #70 is merged, and #71 lands with
+this text. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a narrower
+reading of item G's condition, that it covered the release only.
+
 **What remains with you:**
-1. **Merges.** Authorise merging #70 (your decisions and protocol 1.2), then #71 (item E,
-   stacked on #70). Both are reviewed and green. Item G says no merge without your explicit
-   authorisation; I read that as every merge, so both are held. #69 (item B's reconciliation)
-   was merged on 2026-12-07 on a narrower reading, that the condition covered the release only.
-2. **B.** Finalise the reconciled ADR-0008 counts (§2; ADR-0008).
-3. **Protocol 1.2.** Confirm or change its nine specification details (§4).
-4. **G.** Authorise each step of the v0.1.0 release (#66). I take none without it, and I stop
+1. **B.** Finalise the reconciled ADR-0008 counts (§2; ADR-0008).
+2. **Protocol 1.2.** Confirm or change its nine specification details (§4).
+3. **G.** Authorise each step of the v0.1.0 release (#66). I take none without it, and I stop
    and ask if a ruleset change turns out to be needed.
-5. **H.** Create the DagsHub account and the token when you choose, decide the repository's
+4. **H.** Create the DagsHub account and the token when you choose, decide the repository's
    visibility, and supply the credentials (#67). Item E is complete in the repository (#65),
    so I configure the remote once you have supplied them.
-6. **E.** Approve deleting the copy of RAS0101 in my scratch directory, outside the
+5. **E.** Approve deleting the copy of RAS0101 in my scratch directory, outside the
    repository. It holds 2024's national totals; I downloaded it on 2026-12-02 to pin the table's
    hash.
-7. **M2.** The explicit "go". **M2 does not start before it.**
+6. **M2.** The explicit "go". **M2 does not start before it.**
 
 Optional: protect the `badges` branch (ADR-0004).
