@@ -229,6 +229,26 @@ def adoption_by_force_code(
     return mapped
 
 
+def harmonised_force_codes(codebook: Codebook, config: ReportingSystemsConfig) -> dict[str, str]:
+    """Map every ``police_force`` code of the data guide to the code of the force it is now.
+
+    The eight former Scottish forces (codes 91-98, used in 2019) map to Police Scotland's code;
+    every other code maps to itself. ``merged_forces`` is the same list the regime uses.
+
+    Raises:
+        ReportingSystemsError: If two codes share a label, or a merged force's successor is not
+            a label of the guide.
+    """
+    labels = codebook.field("collision", "police_force").codes
+    code_of = {label: code for code, label in labels.items()}
+    if len(code_of) != len(labels):
+        raise ReportingSystemsError("two police_force codes share a label in the data guide")
+    successors = sorted(set(config.merged_forces.values()) - set(code_of))
+    if successors:
+        raise ReportingSystemsError(f"merged forces' successors not in the guide: {successors}")
+    return {code: code_of[config.merged_forces.get(label, label)] for code, label in labels.items()}
+
+
 def injury_based_period(
     collisions: pd.DataFrame, adoption: Mapping[str, tuple[str, date | None]]
 ) -> pd.Series:

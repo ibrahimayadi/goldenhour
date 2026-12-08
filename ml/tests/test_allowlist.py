@@ -125,6 +125,16 @@ def test_the_primary_model_sources_and_the_borderline_tier_are_pinned(allowlist:
     assert {f.name for f in allowlist.features if f.status == "borderline"} == BORDERLINE
 
 
+def test_the_regime_is_alone_in_its_group_and_survives_dropping_location(
+    allowlist: Allowlist,
+) -> None:
+    """RQ4 drops ``location`` but keeps the regime (ADR-0007 amendment, protocol §9)."""
+    assert {f.name for f in allowlist.features if f.group == "reporting"} == {"reporting_regime"}
+    kept = allowlist.permitted(drop_groups=["location"])
+    assert "reporting_regime" in kept
+    assert "police_force" not in kept
+
+
 def test_enforce_accepts_permitted_subsets(allowlist: Allowlist) -> None:
     assert enforce(["hour_of_day", "speed_limit"], allowlist) == ("hour_of_day", "speed_limit")
     assert enforce([], allowlist) == ()

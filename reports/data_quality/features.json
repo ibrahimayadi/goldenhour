@@ -24,7 +24,8 @@
     "cyclist_involved",
     "motorcycle_involved",
     "hgv_involved",
-    "bus_or_coach_involved"
+    "bus_or_coach_involved",
+    "reporting_regime"
   ],
   "shift_reference_years": [
     2019,
@@ -60,13 +61,14 @@
         "cyclist_involved": 0.0,
         "motorcycle_involved": 0.0,
         "hgv_involved": 0.0,
-        "bus_or_coach_involved": 0.0
+        "bus_or_coach_involved": 0.0,
+        "reporting_regime": 0.0
       },
       "category_shift": {
         "hour_of_day": 0.017006,
         "day_of_week": 0.011091,
         "month": 0.018726,
-        "police_force": 0.066143,
+        "police_force": 0.033883,
         "local_authority": 0.039019,
         "urban_or_rural_area": 0.003248,
         "first_road_class": 0.005709,
@@ -79,6 +81,14 @@
         "light_conditions": 0.002966,
         "weather_conditions": 0.018138,
         "road_surface_conditions": 0.019821
+      },
+      "flag_rows": {
+        "pedestrian_casualty": 19222,
+        "cyclist_involved": 14550,
+        "motorcycle_involved": 15275,
+        "hgv_involved": 3906,
+        "bus_or_coach_involved": 3550,
+        "reporting_regime": 66428
       }
     },
     "2020": {
@@ -108,13 +118,14 @@
         "cyclist_involved": 0.0,
         "motorcycle_involved": 0.0,
         "hgv_involved": 0.0,
-        "bus_or_coach_involved": 0.0
+        "bus_or_coach_involved": 0.0,
+        "reporting_regime": 0.0
       },
       "category_shift": {
         "hour_of_day": 0.016198,
         "day_of_week": 0.004564,
         "month": 0.074566,
-        "police_force": 0.038521,
+        "police_force": 0.024037,
         "local_authority": 0.032133,
         "urban_or_rural_area": 0.000277,
         "first_road_class": 0.006632,
@@ -127,6 +138,14 @@
         "light_conditions": 0.007727,
         "weather_conditions": 0.024091,
         "road_surface_conditions": 0.035592
+      },
+      "flag_rows": {
+        "pedestrian_casualty": 13118,
+        "cyclist_involved": 13902,
+        "motorcycle_involved": 12314,
+        "hgv_involved": 3009,
+        "bus_or_coach_involved": 2006,
+        "reporting_regime": 53803
       }
     },
     "2021": {
@@ -156,13 +175,14 @@
         "cyclist_involved": 0.0,
         "motorcycle_involved": 0.0,
         "hgv_involved": 0.0,
-        "bus_or_coach_involved": 0.0
+        "bus_or_coach_involved": 0.0,
+        "reporting_regime": 0.0
       },
       "category_shift": {
         "hour_of_day": 0.012192,
         "day_of_week": 0.00602,
         "month": 0.05373,
-        "police_force": 0.035729,
+        "police_force": 0.023617,
         "local_authority": 0.028116,
         "urban_or_rural_area": 0.001023,
         "first_road_class": 0.00402,
@@ -175,6 +195,14 @@
         "light_conditions": 0.011565,
         "weather_conditions": 0.01623,
         "road_surface_conditions": 0.02812
+      },
+      "flag_rows": {
+        "pedestrian_casualty": 14219,
+        "cyclist_involved": 12946,
+        "motorcycle_involved": 13612,
+        "hgv_involved": 3078,
+        "bus_or_coach_involved": 2400,
+        "reporting_regime": 61915
       }
     },
     "2022": {
@@ -204,13 +232,14 @@
         "cyclist_involved": 0.0,
         "motorcycle_involved": 0.0,
         "hgv_involved": 0.0,
-        "bus_or_coach_involved": 0.0
+        "bus_or_coach_involved": 0.0,
+        "reporting_regime": 0.0
       },
       "category_shift": {
         "hour_of_day": 0.013077,
         "day_of_week": 0.012207,
         "month": 0.026436,
-        "police_force": 0.053054,
+        "police_force": 0.039227,
         "local_authority": 0.044719,
         "urban_or_rural_area": 0.00469,
         "first_road_class": 0.004247,
@@ -223,6 +252,14 @@
         "light_conditions": 0.003379,
         "weather_conditions": 0.027303,
         "road_surface_conditions": 0.030235
+      },
+      "flag_rows": {
+        "pedestrian_casualty": 15849,
+        "cyclist_involved": 11591,
+        "motorcycle_involved": 13916,
+        "hgv_involved": 2977,
+        "bus_or_coach_involved": 2616,
+        "reporting_regime": 62843
       }
     },
     "2023": {
@@ -252,13 +289,14 @@
         "cyclist_involved": 0.0,
         "motorcycle_involved": 0.0,
         "hgv_involved": 0.0,
-        "bus_or_coach_involved": 0.0
+        "bus_or_coach_involved": 0.0,
+        "reporting_regime": 0.0
       },
       "category_shift": {
         "hour_of_day": 0.015106,
         "day_of_week": 0.006825,
         "month": 0.025696,
-        "police_force": 0.068081,
+        "police_force": 0.052476,
         "local_authority": 0.060662,
         "urban_or_rural_area": 0.016015,
         "first_road_class": 0.005571,
@@ -271,6 +309,14 @@
         "light_conditions": 0.012761,
         "weather_conditions": 0.014533,
         "road_surface_conditions": 0.019126
+      },
+      "flag_rows": {
+        "pedestrian_casualty": 14980,
+        "cyclist_involved": 10310,
+        "motorcycle_involved": 12853,
+        "hgv_involved": 2828,
+        "bus_or_coach_involved": 2608,
+        "reporting_regime": 59551
       }
     },
     "2025": {
@@ -300,13 +346,14 @@
         "cyclist_involved": 0.0,
         "motorcycle_involved": 0.0,
         "hgv_involved": 0.0,
-        "bus_or_coach_involved": 0.0
+        "bus_or_coach_involved": 0.0,
+        "reporting_regime": 0.0
       },
       "category_shift": {
         "hour_of_day": 0.012011,
         "day_of_week": 0.003979,
         "month": 0.028061,
-        "police_force": 0.071712,
+        "police_force": 0.056106,
         "local_authority": 0.068412,
         "urban_or_rural_area": 0.027818,
         "first_road_class": 0.005429,
@@ -319,6 +366,14 @@
         "light_conditions": 0.012023,
         "weather_conditions": 0.032017,
         "road_surface_conditions": 0.027659
+      },
+      "flag_rows": {
+        "pedestrian_casualty": 14248,
+        "cyclist_involved": 9973,
+        "motorcycle_involved": 13228,
+        "hgv_involved": 2831,
+        "bus_or_coach_involved": 2345,
+        "reporting_regime": 68894
       }
     }
   }

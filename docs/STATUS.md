@@ -62,6 +62,10 @@ owner's post-review decisions.
   read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
   `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
   Borderline features follow in M3 (#72).
+- #53: `reporting_regime`, from DfT's adoption dates used as published (decision J), in the new
+  allowlist group `reporting`, which RQ4 keeps when it drops `location`; and `police_force` with
+  the former Scottish codes (91–98, 2019) mapped to Police Scotland. Its yearly injury-based
+  counts equal the EDA's (ADR-0011, extended).
 - Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
   lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -100,7 +104,13 @@ The M1 report, §4, records each decision, its conditions and its state:
    credentials are supplied.
 5. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
    (2024's national totals; downloaded on 2026-12-02 to pin the table's hash).
-6. Review ADR-0011 (the feature table), proposed in #49, at the M2 STOP.
+6. Review ADR-0011 (the feature table), proposed in #49 and extended in #53, at the M2 STOP.
+   Two questions from #53's review: (a) all 2024 switchers use a system DfT lists as "Other",
+   never seen in training: should M3 report those forces separately, and should the protocol's
+   limitation say so? (b) in RQ4, `reporting_regime` also marks the forces without an
+   injury-based system on the date (17 of 44 in early 2023; 10 in January 2025, 5 by
+   December): is that
+   accepted, with the write-up saying so?
 
 ### Blockers and open items
 
