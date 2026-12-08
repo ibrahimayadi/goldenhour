@@ -18,8 +18,12 @@ questions are still open for the validation year, 2023:
 * It does not say which quantities get a bootstrap interval, or with which seed.
 * It does not say which baselines enter the decision curve, or which comparisons are shown on
   2023.
+* It fixes how tied scores count in the budget metrics (§6), but not in PR-AUC. A coarse
+  score, such as the heuristic's four values, ties most collisions.
 
-Each must be decided before any 2023 metric is computed.
+Each must be decided before any 2023 metric is reported. The last question was raised in
+review, after a first full run on 2023 whose numbers were not published (see More
+Information).
 
 ## Decision Drivers
 
@@ -39,6 +43,8 @@ Each must be decided before any 2023 metric is computed.
   only.
 * The decision curve: **the protocol's list (the model, the heuristic, treat-all, treat-none)**;
   or every baseline.
+* PR-AUC with tied scores: **the expected value under random tie-breaking**; or scikit-learn's
+  average precision.
 
 ## Decision Outcome
 
@@ -52,9 +58,24 @@ Each must be decided before any 2023 metric is computed.
     is positive, so the ranking is the same. Isotonic regression is non-decreasing and can only
     merge neighbouring scores into ties. If it is chosen for a model, the PR states that model's
     2023 ranking metrics are those of the unmerged score.
-  * The prior's ranking metrics are then the no-skill values by construction: PR-AUC is the KSI
-    rate, ROC-AUC is 0.5, and recall at a budget equals the budget, because every collision is
-    tied (protocol §6's expected value).
+  * On the test and drift years, the ranking metrics use the frozen calibrated predictions.
+    There is one calibrator, refit on all of 2023 and fitted on none of the rows it scores, so
+    neither objection above applies.
+  * The prior's ranking metrics are then the no-skill values by construction, because every
+    collision is tied: ROC-AUC is 0.5, recall at a budget equals the budget, and PR-AUC is the
+    expected value below, q + (1 − q)·H_N/N with q = (P − 1)/(N − 1), N collisions, P of them
+    KSI, and H_N the N-th harmonic number. That is the KSI rate plus a term of order
+    (ln N)/N, negligible for a year of collisions.
+* **PR-AUC with tied scores is the expected average precision under random tie-breaking,**
+  the rule protocol §6 sets for the budget metrics, and the one ROC-AUC (trapezoid rule)
+  already follows.
+  * scikit-learn's `average_precision_score` takes precision once per distinct score, at the
+    end of each tied group. That is not the expected value: for a constant score it gives
+    P/N, not the value above.
+  * In a tied group of n collisions with m KSI, below r collisions with h KSI, the j-th
+    position contributes (m/n)·(h + 1 + (j − 1)(m − 1)/(n − 1))/(r + j): the chance that it
+    is a KSI, times the expected precision there if it is.
+  * Without ties, the two definitions agree.
 * **The probability and calibration metrics use the cross-fitted calibrated predictions:** the
   Brier score, the log loss, the calibration intercept, the slope, the curve and ECE (protocol
   §5). For the constant prior, the slope, the curve and ECE are undefined (ADR-0013).
@@ -70,6 +91,9 @@ Each must be decided before any 2023 metric is computed.
   * The resampling seed is the first seed in `params.yaml`. Every model and metric uses the same
     2,000 resamples.
   * The matched budget's cut-off and the calibration bins are recomputed in each resample.
+  * ECE is a mean of absolute gaps, so sampling noise only adds to it: it is biased upward,
+    and so is its percentile interval, which can exclude 0 for a perfectly calibrated model.
+    It is reported as the protocol specifies, and the results table says so.
   * The calibration curve and the decision curve are shown without intervals.
 * **One descriptive comparison on 2023:** the logistic regression minus the heuristic, in KSI
   recall at the primary budget (20%) and in PR-AUC, each with a paired bootstrap interval.
@@ -88,7 +112,7 @@ Each must be decided before any 2023 metric is computed.
   * The baselines use the primary feature set: allowed features only, no borderline feature and
     no group dropped.
   * The stage reads the training and validation years with a year filter, so the drift year's
-    rows are never loaded. The sealed year was never downloaded.
+    rows are never loaded. No 2024 row was ever stored (ADR-0005).
   * Each year's rows are ordered by `collision_index`, because the calibration folds depend on
     row order (ADR-0013).
 * **Saved for later stages:**
@@ -108,21 +132,28 @@ Each must be decided before any 2023 metric is computed.
   ranking metrics are computed on slightly different scores (unmerged and merged ties). The PR
   reports which method each model gets.
 * Bad, because 2,000 resamples of about a dozen metrics per model take about half an hour in one
-  process. The stage runs the bootstrap tasks in parallel processes. Each task draws from its own
+  process on the development machine (6 cores, 12 threads). The stage runs the bootstrap tasks
+  in parallel processes. Each task draws from its own
   generator, seeded with the first seed, so the results do not depend on the number of processes.
 
 ### Confirmation
 
 `ml/tests/test_suite.py`:
 
-* a constant model gets the no-skill ranking values;
+* a constant model gets the no-skill ranking values, with PR-AUC by the formula above;
 * a monotone change of the score changes no ranking metric, and shuffling the calibrated
   predictions changes every probability metric;
 * a constant model's slope and ECE are `None`, and a score that is not a probability gets no
   probability metric;
 * two models with the same ranking get identical intervals, and their paired difference is
   exactly 0: every model and metric uses the same resamples;
-* the number of processes changes no result.
+* a comparison is the first model's metric minus the second's, on the uncalibrated scores;
+* whether a model is constant is read from its score, not declared;
+* the number of processes changes no result, and a failing task fails the run.
+
+`ml/tests/test_evaluation.py`: PR-AUC on tied scores equals the average over every ordering of
+the ties (enumerated exhaustively for small random cases), and without ties it equals
+scikit-learn's average precision.
 
 `ml/tests/test_validation.py`, which comes with the validation stage (issue #12's next PR):
 
@@ -139,6 +170,8 @@ Each must be decided before any 2023 metric is computed.
 Each of these mutants fails a test (the last four, the stage's tests):
 
 * ranking on the calibrated predictions;
+* PR-AUC with scikit-learn's tie convention;
+* the comparison reversed;
 * reporting a constant model's slope and ECE;
 * a different seed per bootstrap task;
 * loading every year and filtering afterwards;
@@ -151,3 +184,8 @@ Each of these mutants fails a test (the last four, the stage's tests):
 * `docs/EVALUATION_PROTOCOL.md` §5–§7.
 * ADR-0012 (baselines) and ADR-0013 (calibration).
 * Issues #11 and #12.
+* History: the first full run on 2023, made while this ADR was in review, used
+  scikit-learn's average precision for PR-AUC. Its numbers were not published. The reviewer
+  found that this does not follow the protocol's tie rule, and the definition was changed
+  before any 2023 metric was reported. The review also added the test-year ranking rule and
+  the ECE caveat, which change no 2023 number. No other choice was changed after that run.

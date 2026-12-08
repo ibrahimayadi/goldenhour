@@ -1,26 +1,29 @@
 """The protocol's metrics for one evaluation year, each with its bootstrap interval (ADR-0014).
 
-A model enters as :class:`Predictions`: the score that ranks collisions, and, for a probabilistic
-model, its calibrated probabilities. On the validation year these are the cross-fitted ones
-(protocol §5). The two serve different metrics:
+A model enters as :class:`Predictions`: the score that ranks collisions and, for a probabilistic
+model, its calibrated probabilities. The two serve different metrics:
 
 * **ranking metrics** (PR-AUC, ROC-AUC, KSI recall and precision at each matched alert budget) use
-  the score. A calibrator never reorders collisions, and the score is the one set of predictions
-  that nothing fitted on the year has touched;
+  the score. On the validation year it is the uncalibrated score, which nothing fitted on that
+  year has touched; on the test and drift years, the frozen calibrated predictions (ADR-0014).
+  Every ranking metric resolves tied scores by expected value under random tie-breaking
+  (:mod:`goldenhour.evaluation.metrics`);
 * **probability metrics** (Brier score, log loss, calibration intercept and slope, ECE) use the
-  calibrated probabilities. A model whose score is not a probability (the heuristic) has none
-  (ADR-0012). For a constant model the slope and ECE are undefined and are reported as ``None``
-  (ADR-0013).
+  calibrated probabilities: on the validation year, the cross-fitted ones (protocol §5). A score
+  that is not a probability (the heuristic) has none (ADR-0012). For a model whose score is
+  constant once clipped, as the prior's is, the slope and ECE are undefined and are reported as
+  ``None`` (ADR-0013). Constancy is read from the score, never assumed.
 
-Every interval is a percentile bootstrap over the same resamples: every model and metric uses
-the same seed, and the year's collisions are the same, so resample *k* draws the same rows for
-all of them (:mod:`goldenhour.evaluation.bootstrap`). The bootstrap tasks can run in parallel
-processes; each draws from its own generator with that seed, so the number of processes does not
-change any result.
+Every interval is a percentile bootstrap over the same resamples: every task uses the same seed,
+and every model scores the same collisions, so resample *k* draws the same rows for all of them
+(:mod:`goldenhour.evaluation.bootstrap`). The tasks can run in parallel processes, started by
+spawning on every platform; each draws from its own generator with that seed, so the number of
+processes does not change any result.
 """
 
 from __future__ import annotations
 
+import multiprocessing
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -31,26 +34,28 @@ import numpy.typing as npt
 
 from goldenhour.evaluation import metrics
 from goldenhour.evaluation.bootstrap import Interval, Metric, bootstrap, paired_bootstrap
+from goldenhour.evaluation.calibration import is_constant
+from goldenhour.params import Params
 
 Array = npt.NDArray[np.float64]
 Results = dict[str, Interval | None]
 """Metric name to interval; ``None`` marks a metric that is undefined for the model."""
+TaskKey = tuple[str, str]
+"""A model's name, or a comparison's, and a metric's name."""
 
 UNDEFINED_FOR_CONSTANT = ("calibration_slope", "ece")
 """Probability metrics that measure how calibration varies with the prediction (ADR-0013)."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Predictions:
     """One model's predictions for the collisions of one evaluation year."""
 
     score: Array
-    """Ranks the collisions: the uncalibrated score (ADR-0014)."""
+    """Ranks the collisions (ADR-0014): on the validation year, the uncalibrated score."""
     calibrated: Array | None
-    """Calibrated probabilities, cross-fitted on the validation year; ``None`` if the score is
-    not a probability, as for the heuristic."""
-    constant: bool = False
-    """Whether the model gives every collision the same score, as the prior rate does."""
+    """Calibrated probabilities (on the validation year, cross-fitted); ``None`` if the score
+    is not a probability, as for the heuristic."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +68,19 @@ class Settings:
     resamples: int
     confidence: float
     seed: int
+
+    @classmethod
+    def from_params(cls, params: Params) -> Settings:
+        """The settings in ``params.yaml``; the resampling seed is the first seed."""
+        evaluation = params.evaluation
+        return cls(
+            budgets=evaluation.alert_budgets,
+            calibration_bins=evaluation.calibration_bins,
+            epsilon=evaluation.calibration.probability_epsilon,
+            resamples=evaluation.bootstrap_resamples,
+            confidence=evaluation.confidence_level,
+            seed=params.seeds[0],
+        )
 
 
 def budget_name(budget: float) -> str:
@@ -81,11 +99,18 @@ def precision_at(y: Array, score: Array, budget: float) -> float:
 
 
 def ranking_metrics(budgets: Sequence[float]) -> dict[str, Metric]:
-    """PR-AUC, ROC-AUC, and recall and precision at each budget, in reporting order."""
+    """PR-AUC, ROC-AUC, and recall and precision at each budget, in reporting order.
+
+    Raises:
+        ValueError: If two budgets have the same name, so one would hide the other.
+    """
+    names = [budget_name(budget) for budget in budgets]
+    if len(set(names)) != len(names):
+        raise ValueError(f"budgets must differ in whole percentages: {list(budgets)}")
     named: dict[str, Metric] = {"pr_auc": metrics.pr_auc, "roc_auc": metrics.roc_auc}
-    for budget in budgets:
-        named[f"recall_at_{budget_name(budget)}"] = partial(recall_at, budget=budget)
-        named[f"precision_at_{budget_name(budget)}"] = partial(precision_at, budget=budget)
+    for budget, name in zip(budgets, names, strict=True):
+        named[f"recall_at_{name}"] = partial(recall_at, budget=budget)
+        named[f"precision_at_{name}"] = partial(precision_at, budget=budget)
     return named
 
 
@@ -104,7 +129,7 @@ def probability_metrics(settings: Settings, *, constant: bool) -> dict[str, Metr
     return named
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class _Task:
     """One bootstrap: a metric of one model, or of one model minus another (paired)."""
 
@@ -130,8 +155,14 @@ def _interval(task: _Task, *, resamples: int, confidence: float, seed: int) -> I
     )
 
 
-def _run(tasks: Mapping[str, _Task], settings: Settings, workers: int) -> dict[str, Interval]:
-    """Each task's interval, in parallel processes if ``workers`` > 1; same result either way."""
+def _run(
+    tasks: Mapping[TaskKey, _Task], settings: Settings, workers: int
+) -> dict[TaskKey, Interval]:
+    """Each task's interval, in parallel processes if ``workers`` > 1; same result either way.
+
+    The processes are spawned on every platform, never forked. If a task fails, the tasks not
+    yet started are cancelled before the error is raised.
+    """
     if workers < 1:
         raise ValueError("at least one worker is needed")
     run_one: Callable[[_Task], Interval] = partial(
@@ -139,8 +170,14 @@ def _run(tasks: Mapping[str, _Task], settings: Settings, workers: int) -> dict[s
     )
     if workers == 1:
         return {key: run_one(task) for key, task in tasks.items()}
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        return dict(zip(tasks, pool.map(run_one, tasks.values()), strict=True))
+    pool = ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))
+    try:
+        results = dict(zip(tasks, pool.map(run_one, tasks.values()), strict=True))
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+    return results
 
 
 @dataclass(frozen=True)
@@ -171,7 +208,8 @@ def evaluate(
         y: The year's outcomes, one per collision, in the models' row order.
         models: Each model's predictions, by name.
         settings: The protocol's settings.
-        comparisons: Paired differences in ranking metrics between two of ``models``.
+        comparisons: Paired differences in ranking metrics between two of ``models``. Each
+            compares the two models' ranking scores.
         workers: The number of processes for the bootstrap; results do not depend on it.
 
     Returns:
@@ -180,35 +218,38 @@ def evaluate(
 
     Raises:
         ValueError: If a model's predictions do not match ``y`` in length, or a comparison names
-            an unknown model or a metric that is not a ranking metric.
+            an unknown model, a metric that is not a ranking metric, or the name of a model.
     """
     outcomes = np.asarray(y, dtype=np.float64)
     ranking = ranking_metrics(settings.budgets)
-    tasks: dict[str, _Task] = {}
-    layout: dict[str, list[tuple[str, str | None]]] = {}
+    tasks: dict[TaskKey, _Task] = {}
+    layout: dict[str, list[tuple[str, TaskKey | None]]] = {}
     for name, model in models.items():
         calibrated = () if model.calibrated is None else (model.calibrated.size,)
         if {model.score.size, *calibrated} != {outcomes.size}:
             raise ValueError(f"{name}: one prediction per collision is needed")
         layout[name] = []
         for metric_name, metric in ranking.items():
-            tasks[f"{name}/{metric_name}"] = _Task(metric, outcomes, model.score)
-            layout[name].append((metric_name, f"{name}/{metric_name}"))
+            tasks[name, metric_name] = _Task(metric, outcomes, model.score)
+            layout[name].append((metric_name, (name, metric_name)))
         if model.calibrated is None:
             continue
-        for metric_name, maybe in probability_metrics(settings, constant=model.constant).items():
+        constant = is_constant(model.score, settings.epsilon)
+        for metric_name, maybe in probability_metrics(settings, constant=constant).items():
             if maybe is None:
                 layout[name].append((metric_name, None))
                 continue
-            tasks[f"{name}/{metric_name}"] = _Task(maybe, outcomes, model.calibrated)
-            layout[name].append((metric_name, f"{name}/{metric_name}"))
+            tasks[name, metric_name] = _Task(maybe, outcomes, model.calibrated)
+            layout[name].append((metric_name, (name, metric_name)))
     for comparison in comparisons:
         if not {comparison.minuend, comparison.subtrahend} <= set(models):
             raise ValueError(f"unknown model in comparison {comparison.name!r}")
+        if comparison.name in models:
+            raise ValueError(f"a comparison may not share a model's name: {comparison.name!r}")
         for metric_name in comparison.metrics:
             if metric_name not in ranking:
                 raise ValueError(f"comparisons use ranking metrics, not {metric_name!r}")
-            tasks[f"{comparison.name}/{metric_name}"] = _Task(
+            tasks[comparison.name, metric_name] = _Task(
                 ranking[metric_name],
                 outcomes,
                 models[comparison.minuend].score,
@@ -221,7 +262,7 @@ def evaluate(
     }
     paired = {
         comparison.name: {
-            metric: intervals[f"{comparison.name}/{metric}"] for metric in comparison.metrics
+            metric: intervals[comparison.name, metric] for metric in comparison.metrics
         }
         for comparison in comparisons
     }
@@ -229,11 +270,15 @@ def evaluate(
 
 
 def point_estimates(
-    y: npt.ArrayLike, probability: npt.ArrayLike, settings: Settings, *, constant: bool
+    y: npt.ArrayLike, probability: npt.ArrayLike, settings: Settings
 ) -> dict[str, float | None]:
-    """The probability metrics without intervals: the before-calibration diagnostic (ADR-0014)."""
+    """The probability metrics without intervals: the before-calibration diagnostic (ADR-0014).
+
+    The slope and ECE are ``None`` if the probabilities are constant once clipped.
+    """
     outcomes = np.asarray(y, dtype=np.float64)
     values = np.asarray(probability, dtype=np.float64)
+    constant = is_constant(values, settings.epsilon)
     return {
         name: (float(metric(outcomes, values)) if metric is not None else None)
         for name, metric in probability_metrics(settings, constant=constant).items()

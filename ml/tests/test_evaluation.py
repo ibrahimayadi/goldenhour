@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from sklearn.metrics import average_precision_score
 
 from goldenhour.evaluation import bootstrap as bs
 from goldenhour.evaluation import metrics as m
@@ -23,6 +25,59 @@ def _logit(p: float) -> float:
 def test_pr_auc_is_average_precision() -> None:
     # Ranked: KSI (P 1, R 1/2), non-KSI, KSI (P 2/3, R 1): AP = 1/2 * 1 + 1/2 * 2/3.
     assert m.pr_auc([1, 0, 1, 0], [0.9, 0.8, 0.7, 0.1]) == pytest.approx(5 / 6)
+
+
+def test_pr_auc_resolves_tied_scores_by_expected_value() -> None:
+    # After a KSI ranked first, a KSI and a non-KSI tie at 0.5. In either order, equally
+    # likely, the second KSI is at rank 2 (precision 1) or rank 3 (precision 2/3):
+    # AP = (1 + (1 + 2/3) / 2) / 2 = 11/12. Crediting the whole tie at its end, as
+    # scikit-learn does, would give (1 + 2/3) / 2 = 5/6.
+    assert m.pr_auc([1, 0, 1, 0], [0.9, 0.5, 0.5, 0.1]) == pytest.approx(11 / 12)
+    # One KSI tied with one non-KSI: rank 1 or rank 2, so AP = (1 + 1/2) / 2.
+    assert m.pr_auc([1, 0], [0.3, 0.3]) == pytest.approx(3 / 4)
+
+
+def test_pr_auc_without_ties_is_scikit_learns_average_precision() -> None:
+    rng = np.random.default_rng(11)
+    for _ in range(50):
+        size = int(rng.integers(5, 500))
+        y = (rng.random(size) < rng.uniform(0.05, 0.6)).astype(float)
+        if y.min() == y.max():
+            continue
+        score = rng.random(size)
+        assert m.pr_auc(y, score) == pytest.approx(average_precision_score(y, score), abs=1e-12)
+
+
+def _average_over_tie_breaks(y: list[int], score: list[int]) -> float:
+    """Average precision averaged over every order of the tied rows: the definition itself."""
+    groups: dict[int, list[int]] = {}
+    for row, value in enumerate(score):
+        groups.setdefault(value, []).append(row)
+    orders = itertools.product(
+        *(itertools.permutations(groups[value]) for value in sorted(groups, reverse=True))
+    )
+    total, count = 0.0, 0
+    for parts in orders:
+        hits, precision = 0, 0.0
+        for rank, row in enumerate(itertools.chain.from_iterable(parts), start=1):
+            if y[row]:
+                hits += 1
+                precision += hits / rank
+        total += precision / sum(y)
+        count += 1
+    return total / count
+
+
+@given(
+    st.lists(st.tuples(st.integers(0, 1), st.integers(0, 2)), min_size=2, max_size=7).filter(
+        lambda rows: len({ksi for ksi, _ in rows}) == 2
+    )
+)
+def test_pr_auc_is_the_average_over_every_order_of_tied_scores(
+    rows: list[tuple[int, int]],
+) -> None:
+    y, score = (list(column) for column in zip(*rows, strict=True))
+    assert m.pr_auc(y, score) == pytest.approx(_average_over_tie_breaks(y, score), abs=1e-12)
 
 
 def test_roc_auc_counts_correctly_ordered_pairs() -> None:

@@ -110,7 +110,7 @@ def _inputs(y: npt.ArrayLike, risk: gate.Risk) -> tuple[Array, Array]:
     return checked(y, gate.require_risk(risk).values)
 
 
-def _constant(probabilities: Array, epsilon: float) -> bool:
+def is_constant(probabilities: Array, epsilon: float) -> bool:
     """Whether the probabilities are all equal once clipped, as before any logit or log."""
     return bool(np.ptp(clipped(probabilities, epsilon)) == 0.0)
 
@@ -129,7 +129,7 @@ def fit_platt(y: npt.ArrayLike, risk: gate.Risk, epsilon: float) -> Platt | Cons
             instead return a very steep slope.
     """
     outcomes, probabilities = _inputs(y, risk)
-    if _constant(probabilities, epsilon):
+    if is_constant(probabilities, epsilon):
         return Constant(rate=float(outcomes.mean()))
     require_both_classes(outcomes)
     logits = logit(clipped(probabilities, epsilon))
@@ -229,7 +229,7 @@ def choose_calibrator(
     isotonic_loss = log_loss(outcomes, isotonic, epsilon)
     method: Method
     calibrator: Calibrator
-    if _constant(probabilities, epsilon):
+    if is_constant(probabilities, epsilon):
         method, cross_fitted = "constant", platt
         calibrator = Constant(rate=float(outcomes.mean()))
     elif isotonic_loss < platt_loss * (1.0 - TIE_TOLERANCE):
