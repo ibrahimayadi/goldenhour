@@ -58,7 +58,7 @@ owner's post-review decisions.
   cache object, not `dvc gc`, which would also delete other cached versions. A third copy, in a
   scratch directory outside the repository, was deleted on 2026-12-08 with the owner's approval
   (CLAUDE.md rule 5). Sweeps of the C: and D: drives by size and MD5 then found no other copy;
-  folders they could not read (`System Volume Information`, recycle bins) were not searched.
+  folders they could not read (such as `System Volume Information`) were not searched.
 - #49: the feature table, one row per population collision with every allowed feature, each
   read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
   `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
@@ -172,7 +172,8 @@ transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08
 Since #65 only the unsealed years' rows are stored. The repository's copies are deleted, and
 the scratch copy was deleted on 2026-12-08 with the owner's approval (CLAUDE.md rule 5). Sweeps
 of the C: and D: drives by size and MD5 then found no other copy; folders they could not read
-were not searched. The table was identified by its size and checksum only, never opened.
+were not searched. The sweeps matched files by size and MD5 only; no file's content was parsed
+or displayed.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

@@ -4,8 +4,8 @@ _Date: 2026-12-07 · Milestone: M1 · Status: **complete; the owner decided item
 2026-12-07 (§4). Still open: the ADR-0008 counts (B), the protocol 1.2 details and the
 owner-only actions (§7)** · M2 started on 2026-12-08, after the owner's "go" (§7, item 5)._
 
-_Since the STOP, only item E's state, the merge notes and M2's start have been updated here;
-everything else is as at the STOP. `docs/STATUS.md` has the current state._
+_Since the decisions were recorded (#70, `2b650f2`), only item E's state, the merge notes and
+M2's start have been updated here. `docs/STATUS.md` has the current state._
 
 M1 builds the data foundation and fixes the evaluation protocol before any model exists. There
 is no model and no model metric in this report.
