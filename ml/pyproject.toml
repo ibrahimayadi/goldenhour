@@ -17,6 +17,7 @@ dependencies = [
     "pyarrow>=26",
     "pydantic>=2.8",
     "pyyaml>=6.0",
+    "scikit-learn>=1.6",
 ]
 
 [build-system]

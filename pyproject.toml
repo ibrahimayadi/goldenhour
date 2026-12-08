@@ -64,6 +64,11 @@ strict = true
 plugins = ["pydantic.mypy"]
 files = ["ml/src"]
 
+[[tool.mypy.overrides]]
+# scikit-learn ships no type information; only its imports are untyped, our code stays strict.
+module = ["sklearn", "sklearn.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --strict-config"
 testpaths = ["ml/tests", "tests"]
