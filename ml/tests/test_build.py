@@ -397,10 +397,12 @@ def _stored(path: Path, rows: list[list[object]], columns: list[str] | None = No
         ([["2019.0", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
         ([[" 2019", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
         ([["+2019", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
+        ([["2019\n", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit_year"),
         ([[2019, "inf", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
         ([[2019, -1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
         ([[2019, "1e3", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
         ([[2019, "abc", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "non_negative_decimal"),
+        ([[2019, "1\n", 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "finite_non_negative"),
         ([["\u0662\u0660\u0661\u0669", 1, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "four_digit"),
         ([[2019, "9" * 400, 2, 2.0, 3], [2025, 0, 0, 0.0, 1]], None, "finite_non_negative"),
         (
