@@ -12,6 +12,8 @@ from sklearn.isotonic import IsotonicRegression
 
 from goldenhour.evaluation import calibration as c
 from goldenhour.evaluation.metrics import MetricError, logit, sigmoid
+from goldenhour.features.allowlist import LeakageError
+from goldenhour.models import gate
 
 EPSILON = 1e-6
 FOLDS = 5
@@ -134,6 +136,18 @@ def test_platt_wins_when_the_true_risk_is_logistic() -> None:
         held_out = choice.folds == k
         others = c.fit_platt(y[~held_out], p[~held_out], EPSILON)
         np.testing.assert_array_equal(choice.cross_fitted[held_out], others.predict(p[held_out]))
+
+
+def test_a_calibrator_takes_one_model_s_probabilities_never_features() -> None:
+    y, p = _simulated(5, 50, "step")
+    frame = np.column_stack([p, p])
+    with pytest.raises(LeakageError, match="feature frame"):
+        gate.fit_calibrator(IsotonicRegression(), frame, y)
+    with pytest.raises(LeakageError, match="feature frame"):
+        gate.calibrate(c.fit_platt(y, p, EPSILON), frame)
+    with pytest.raises(LeakageError, match=r"\[0, 1\]"):
+        gate.calibrate(c.fit_isotonic(y, p), p * 30.0)
+    assert gate.calibrate(c.Constant(rate=0.3), p).tolist() == [0.3] * p.size
 
 
 def test_calibration_refuses_inputs_that_cannot_be_cross_fitted() -> None:

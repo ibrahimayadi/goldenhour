@@ -14,7 +14,9 @@ way:
 Platt scaling is an unpenalised logistic regression of the outcome on logit(p), with an
 intercept. Isotonic regression is the non-decreasing function of p fitted by pool-adjacent-
 violators (scikit-learn), linear between its knots and flat beyond them. It is stored as its
-knots, so applying it needs only NumPy.
+knots, so applying it needs only NumPy. Like every model, a calibrator is fitted and applied
+only through :mod:`goldenhour.models.gate`, which refuses anything but one model's
+probabilities.
 
 A model whose scores are all equal, such as the prior rate, has only its level to calibrate. Both
 calibrators then reduce to the calibration rows' KSI rate, so they are not compared and the
@@ -43,6 +45,7 @@ from goldenhour.evaluation.metrics import (
     require_both_classes,
     sigmoid,
 )
+from goldenhour.models import gate
 
 Method = Literal["platt", "isotonic", "constant"]
 
@@ -131,8 +134,11 @@ def fit_isotonic(y: npt.ArrayLike, p: npt.ArrayLike) -> Isotonic | Constant:
     outcomes, probabilities = _inputs(y, p)
     if np.ptp(probabilities) == 0.0:
         return Constant(rate=float(outcomes.mean()))
-    model = IsotonicRegression(y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip")
-    model.fit(probabilities, outcomes)
+    model = gate.fit_calibrator(
+        IsotonicRegression(y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip"),
+        probabilities,
+        outcomes,
+    )
     return Isotonic(
         knots=np.asarray(model.X_thresholds_, dtype=np.float64),
         values=np.asarray(model.y_thresholds_, dtype=np.float64),
@@ -191,8 +197,8 @@ def choose_calibrator(
     for k in range(folds):
         held_out = fold == k
         rows, scores = outcomes[~held_out], probabilities[~held_out]
-        platt[held_out] = fit_platt(rows, scores, epsilon).predict(probabilities[held_out])
-        isotonic[held_out] = fit_isotonic(rows, scores).predict(probabilities[held_out])
+        platt[held_out] = gate.calibrate(fit_platt(rows, scores, epsilon), probabilities[held_out])
+        isotonic[held_out] = gate.calibrate(fit_isotonic(rows, scores), probabilities[held_out])
     platt_loss = log_loss(outcomes, platt, epsilon)
     isotonic_loss = log_loss(outcomes, isotonic, epsilon)
     method: Method
