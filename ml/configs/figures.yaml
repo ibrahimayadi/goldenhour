@@ -1,0 +1,9 @@
+# Settings of the evaluation figures (goldenhour.evaluation.figures, issue #11).
+# Presentation only: no setting here changes a reported number.
+
+# The same resolution as the EDA's figures (ml/configs/eda.yaml).
+figure_dpi: 120
+
+# The recall-at-budget curve is drawn at this many budgets, evenly spaced strictly between 0 and 1
+# (99 gives 1%, 2%, ..., 99%). The protocol's budgets are drawn on top with their intervals.
+budget_grid_points: 99

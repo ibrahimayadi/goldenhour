@@ -466,3 +466,62 @@ stages:
       hash: md5
       md5: 31a35ce278617413ab56ebd56b2af32e
       size: 4536
+  plot_baselines:
+    cmd: python -m goldenhour.evaluation.figures
+    deps:
+    - path: data/predictions/baselines_validation.parquet
+      hash: md5
+      md5: 798c325c8f7727708f4cae6940440a3c
+      size: 2318887
+    - path: ml/configs/figures.yaml
+      hash: md5
+      md5: 813b4b92f8480ddd0955513e7f5fc228
+      size: 444
+    - path: ml/src/goldenhour/evaluation/figures.py
+      hash: md5
+      md5: 22a4a0a27bd3a87f7f0da7e5ad617c6d
+      size: 10068
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: 80367e1ddd40f972a7ef69ab374e793b
+      size: 22165
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: reports/metrics/baselines.json
+      hash: md5
+      md5: b0fa348cae6a4fcb022f3135567c9426
+      size: 7408
+    - path: reports/metrics/baselines_curves.json
+      hash: md5
+      md5: 96aac9fccc6aa8a213bed9d53dfd199e
+      size: 5864
+    params:
+      params.yaml:
+        evaluation.calibration_bins: 10
+    outs:
+    - path: reports/figures/baselines_1_precision_recall.png
+      hash: md5
+      md5: 098bd00043827bb1dba774eb9712c980
+      size: 46522
+    - path: reports/figures/baselines_2_calibration.png
+      hash: md5
+      md5: 5d5b412819b700db290e74a3c75acd11
+      size: 48473
+    - path: reports/figures/baselines_3_recall_at_budget.png
+      hash: md5
+      md5: 29d0b1a5ff5b66e4f3b0c8ff17ba019d
+      size: 62120
+    - path: reports/figures/baselines_4_decision_curve.png
+      hash: md5
+      md5: e62c2f02ac6a119331c5eb15520af60b
+      size: 48793

@@ -1,0 +1,247 @@
+"""The protocol's evaluation figures for the baselines on the validation year (issue #11).
+
+Four figures, drawn from the ``validate_baselines`` stage's outputs only: its saved predictions,
+its curves and its metrics file. Nothing is refitted:
+
+1. precision against recall of each model's ranking score. Tied scores are ordered by expected
+   value under random tie-breaking, as PR-AUC is (ADR-0014): at every depth of the ranking, a
+   tied group contributes its KSI rate per collision taken;
+2. the logistic regression's calibration curve, before calibration and cross-fitted after it
+   (the constant prior has none, ADR-0013);
+3. KSI recall against the alert budget (matched form), with the protocol's budgets and their
+   bootstrap intervals from the metrics file;
+4. the decision curve from the curves file: the logistic regression, the heuristic as
+   "score >= 1", treat-all and treat-none (ADR-0014).
+
+Run with ``python -m goldenhour.evaluation.figures`` (the DVC ``plot_baselines`` stage).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import matplotlib as mpl
+
+mpl.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import numpy.typing as npt
+import pandas as pd
+import yaml
+from matplotlib.figure import Figure
+from pydantic import BaseModel, ConfigDict, Field
+
+from goldenhour.evaluation import metrics, suite, validation
+from goldenhour.params import Params, load_params
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_CONFIG_PATH = validation.REPO_ROOT / "ml" / "configs" / "figures.yaml"
+DEFAULT_FIGURES_DIR = validation.REPO_ROOT / "reports" / "figures"
+FIGURES = (
+    "baselines_1_precision_recall.png",
+    "baselines_2_calibration.png",
+    "baselines_3_recall_at_budget.png",
+    "baselines_4_decision_curve.png",
+)
+"""The figures' file names, in the order of the module docstring."""
+FIGURE_SIZE = (6.0, 5.0)
+"""Width and height in inches, the same for every figure."""
+
+Array = npt.NDArray[np.float64]
+
+
+class FigureConfig(BaseModel):
+    """``ml/configs/figures.yaml``: presentation only; no setting changes a reported number."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    figure_dpi: int = Field(gt=0)
+    budget_grid_points: int = Field(ge=2)
+    """Budgets at which the recall curve is drawn, evenly spaced strictly between 0 and 1."""
+
+
+def load_config(path: Path = DEFAULT_CONFIG_PATH) -> FigureConfig:
+    """Load and validate the figure settings."""
+    with path.open(encoding="utf-8") as handle:
+        return FigureConfig.model_validate(yaml.safe_load(handle))
+
+
+def expected_precision_recall(y: npt.ArrayLike, score: npt.ArrayLike) -> tuple[Array, Array]:
+    """Recall and precision at every depth of the ranking, ties by expected value.
+
+    The collisions are taken in decreasing order of score. Inside a group of ``n`` tied scores
+    holding ``m`` KSI collisions, every order is equally likely, so each collision taken adds
+    ``m / n`` expected KSI. Depth ``k`` has expected precision ``E[KSI in the top k] / k``.
+    Without ties these are the usual precision and recall at each depth.
+
+    Returns:
+        ``recall`` and ``precision``, one entry per depth from 1 to the number of collisions.
+    """
+    outcomes, scores = metrics.checked(y, score)
+    metrics.require_both_classes(outcomes)
+    order = np.argsort(-scores, kind="stable")
+    ranked, hits = scores[order], outcomes[order]
+    starts = np.flatnonzero(np.r_[True, ranked[1:] != ranked[:-1]])
+    sizes = np.diff(np.r_[starts, ranked.size])
+    rate = np.add.reduceat(hits, starts) / sizes
+    found = np.cumsum(np.repeat(rate, sizes))
+    depth = np.arange(1, ranked.size + 1)
+    return found / outcomes.sum(), found / depth
+
+
+def _new_figure() -> tuple[Figure, Any]:
+    return plt.subplots(figsize=FIGURE_SIZE)
+
+
+def precision_recall(predictions: pd.DataFrame, payload: Mapping[str, Any]) -> Figure:
+    """Precision against recall of each model's ranking score, with its PR-AUC."""
+    y = predictions[validation.LABEL].to_numpy(dtype=np.float64)
+    figure, axis = _new_figure()
+    for name, display in validation.MODELS.items():
+        recall, precision = expected_precision_recall(y, predictions[f"{name}_score"])
+        estimate = payload["models"][name]["metrics"]["pr_auc"]["estimate"]
+        axis.plot(recall, precision, label=f"{display} (PR-AUC {estimate:.3f})")
+    axis.axhline(y.mean(), color="grey", linestyle=":", label="KSI rate (no skill)")
+    axis.set(
+        xlabel="KSI recall",
+        ylabel="Precision (ties by expected value)",
+        xlim=(0, 1),
+        ylim=(0, 1),
+        title=f"Ranking on {payload['year']}",
+    )
+    axis.legend(loc="upper right")
+    figure.tight_layout()
+    return figure
+
+
+def calibration(predictions: pd.DataFrame, bins: int, year: int) -> Figure:
+    """The logistic regression's calibration curve, before calibration and cross-fitted after."""
+    y = predictions[validation.LABEL].to_numpy(dtype=np.float64)
+    figure, axis = _new_figure()
+    axis.plot([0, 1], [0, 1], color="grey", linestyle=":", label="Perfect calibration")
+    columns = {
+        "logistic_regression_score": "Before calibration (training years' fit)",
+        "logistic_regression_calibrated": f"Calibrated (cross-fitted on {year})",
+    }
+    for column, label in columns.items():
+        curve = metrics.calibration_curve(y, predictions[column], bins)
+        axis.plot(curve.predicted, curve.observed, marker="o", label=label)
+    axis.set(
+        xlabel=f"Mean predicted KSI risk ({bins} equal-frequency bins)",
+        ylabel="Observed KSI rate",
+        xlim=(0, 1),
+        ylim=(0, 1),
+        title=f"Logistic regression on {year}",
+    )
+    axis.legend(loc="upper left")
+    figure.tight_layout()
+    return figure
+
+
+def recall_at_budget(predictions: pd.DataFrame, payload: Mapping[str, Any], points: int) -> Figure:
+    """KSI recall when each model flags its top share of the year, with the protocol's budgets."""
+    y = predictions[validation.LABEL].to_numpy(dtype=np.float64)
+    grid = np.linspace(0.0, 1.0, points + 2)[1:-1]
+    budgets = payload["budgets"]
+    figure, axis = _new_figure()
+    for name, display in validation.MODELS.items():
+        score = predictions[f"{name}_score"].to_numpy(dtype=np.float64)
+        recall = [metrics.matched_budget(y, score, float(b)).recall for b in grid]
+        (line,) = axis.plot(grid, recall, label=display)
+        intervals = [
+            payload["models"][name]["metrics"][f"recall_at_{suite.budget_name(b)}"] for b in budgets
+        ]
+        estimates = np.array([value["estimate"] for value in intervals])
+        errors = np.array(
+            [
+                [value["estimate"] - value["lower"] for value in intervals],
+                [value["upper"] - value["estimate"] for value in intervals],
+            ]
+        )
+        axis.errorbar(budgets, estimates, yerr=errors, fmt="o", color=line.get_color(), capsize=3)
+    axis.set(
+        xlabel="Alert budget (share of the year's collisions flagged)",
+        ylabel="KSI recall",
+        xlim=(0, 1),
+        ylim=(0, 1),
+        title=f"Matched budgets on {payload['year']} (dots: the protocol's, with 95% intervals)",
+    )
+    axis.legend(loc="lower right")
+    figure.tight_layout()
+    return figure
+
+
+def decision_curve(curves: Mapping[str, Any]) -> Figure:
+    """Net benefit against threshold probability, from the stage's curves file."""
+    decision = curves["decision_curve"]
+    grid = decision["thresholds"]
+    figure, axis = _new_figure()
+    axis.plot(grid, decision["logistic_regression"], label="Logistic regression (calibrated)")
+    axis.plot(grid, decision["heuristic"], label='Rule heuristic ("score >= 1")')
+    axis.plot(grid, decision["treat_all"], color="grey", linestyle="--", label="Treat all")
+    axis.plot(grid, decision["treat_none"], color="grey", linestyle=":", label="Treat none")
+    axis.set(
+        xlabel="Threshold probability",
+        ylabel="Net benefit",
+        title=f"Decision curve on {curves['year']}",
+    )
+    axis.legend(loc="upper right")
+    figure.tight_layout()
+    return figure
+
+
+def _save(figure: Figure, path: Path, dpi: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # No software version in the file: the same inputs give the same bytes, which DVC records.
+    figure.savefig(path, dpi=dpi, metadata={"Software": None})
+    plt.close(figure)
+    logger.info("Wrote %s", path)
+
+
+def run(
+    *,
+    params: Params,
+    config: FigureConfig,
+    predictions_path: Path = validation.DEFAULT_PREDICTIONS_PATH,
+    metrics_path: Path = validation.DEFAULT_METRICS_PATH,
+    curves_path: Path = validation.DEFAULT_CURVES_PATH,
+    figures_dir: Path = DEFAULT_FIGURES_DIR,
+) -> list[Path]:
+    """Draw the four figures from the validation stage's outputs.
+
+    Returns:
+        The paths written, in the order of :data:`FIGURES`.
+    """
+    predictions = pd.read_parquet(predictions_path)
+    payload = json.loads(metrics_path.read_text(encoding="utf-8"))
+    curves = json.loads(curves_path.read_text(encoding="utf-8"))
+    year = payload["year"]
+    figures = (
+        precision_recall(predictions, payload),
+        calibration(predictions, params.evaluation.calibration_bins, year),
+        recall_at_budget(predictions, payload, config.budget_grid_points),
+        decision_curve(curves),
+    )
+    paths = [figures_dir / name for name in FIGURES]
+    for figure, path in zip(figures, paths, strict=True):
+        _save(figure, path, config.figure_dpi)
+    return paths
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point (the DVC ``plot_baselines`` stage)."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    run(params=load_params(), config=load_config())
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
