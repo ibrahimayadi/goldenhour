@@ -36,7 +36,7 @@ from goldenhour.data.codebook import read_codebook
 from goldenhour.data.contracts import load_raw_columns
 from goldenhour.data.download import DATA_GUIDE_FILENAME, DEFAULT_RAW_DIR
 from goldenhour.features.allowlist import Allowlist, Group, enforce
-from goldenhour.params import DEFAULT_PARAMS_PATH
+from goldenhour.params import DEFAULT_PARAMS_PATH, load_params
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +53,8 @@ NUMERIC_MISSING = frozenset({"", MISSING_CODE})
 KEYS = ("collision_index", "collision_year")
 LABELS = ("ksi", "fatal", "ksi_adjusted")
 POPULATION = "in_population"
-TIME = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
-DATE = re.compile(r"[0-3][0-9]/(0[1-9]|1[0-2])/[0-9]{4}")
+TIME = re.compile(r"(?P<hour>[01][0-9]|2[0-3]):[0-5][0-9]")
+DATE = re.compile(r"[0-3][0-9]/(?P<month>0[1-9]|1[0-2])/[0-9]{4}")
 
 
 class FeatureBuildError(ValueError):
@@ -67,8 +67,13 @@ class Spec:
 
     kind: Kind
     reads: tuple[str, ...]
-    """Processed-table columns the feature is derived from."""
+    """Processed-table columns the feature is derived from: ``derive`` receives only these."""
     derive: Callable[[pd.DataFrame], pd.Series]
+
+    def __post_init__(self) -> None:
+        """Refuse a feature that declares no input, since its reads could not be checked."""
+        if not self.reads:
+            raise ValueError("a feature must read at least one processed column")
 
 
 def _code(column: str) -> Spec:
@@ -89,25 +94,28 @@ def _number(column: str) -> Spec:
 
 
 def _flag(column: str) -> Spec:
-    return Spec("binary", (column,), lambda frame: frame[column].astype(bool))
+    def derive(frame: pd.DataFrame) -> pd.Series:
+        if frame[column].dtype != bool:
+            raise FeatureBuildError(f"{column} must be boolean, got {frame[column].dtype}")
+        return frame[column]
+
+    return Spec("binary", (column,), derive)
 
 
-def _matching(frame: pd.DataFrame, column: str, pattern: re.Pattern[str]) -> pd.Series:
-    values = frame[column].astype("string")
-    bad = ~values.str.fullmatch(pattern.pattern).fillna(False).astype(bool)
-    if bad.any():
-        raise FeatureBuildError(f"{column}: {int(bad.sum())} values are not in the expected format")
-    return values
+def _part(column: str, pattern: re.Pattern[str], group: str) -> Callable[[pd.DataFrame], pd.Series]:
+    """A categorical feature: one named group of a value that must match ``pattern`` in full."""
 
+    def derive(frame: pd.DataFrame) -> pd.Series:
+        values = frame[column].astype("string")
+        bad = ~values.str.fullmatch(pattern.pattern).fillna(False).astype(bool)
+        if bad.any():
+            raise FeatureBuildError(
+                f"{column}: {int(bad.sum())} values are not in the expected format"
+            )
+        parts = values.str.extract(pattern, expand=True)[group].astype(int)
+        return parts.astype(str).astype("string")
 
-def _hour(frame: pd.DataFrame) -> pd.Series:
-    hours = _matching(frame, "time", TIME).str.slice(0, 2).astype(int)
-    return hours.astype(str).astype("string")
-
-
-def _month(frame: pd.DataFrame) -> pd.Series:
-    months = _matching(frame, "date", DATE).str.slice(3, 5).astype(int)
-    return months.astype(str).astype("string")
+    return derive
 
 
 def _harmonised(column: str, *historic: str) -> Spec:
@@ -126,17 +134,13 @@ def _harmonised(column: str, *historic: str) -> Spec:
 
 
 SPECS: Mapping[str, Spec] = {
-    "hour_of_day": Spec("categorical", ("time",), _hour),
+    "hour_of_day": Spec("categorical", ("time",), _part("time", TIME, "hour")),
     "day_of_week": _code("day_of_week"),
-    "month": Spec("categorical", ("date",), _month),
+    "month": Spec("categorical", ("date",), _part("date", DATE, "month")),
     "latitude": _number("latitude"),
     "longitude": _number("longitude"),
     "police_force": _code("police_force"),
-    "local_authority": Spec(
-        "categorical",
-        ("local_authority_highway_current",),
-        lambda frame: frame["local_authority_highway_current"].astype("string"),
-    ),
+    "local_authority": _code("local_authority_highway_current"),
     "urban_or_rural_area": _code("urban_or_rural_area"),
     "first_road_class": _code("first_road_class"),
     "road_type": _code("road_type"),
@@ -232,7 +236,7 @@ def build_table(
                 )
     table = population.loc[:, [*KEYS, *LABELS]].copy()
     for name, spec in specs.items():
-        table[name] = spec.derive(population)
+        table[name] = spec.derive(population.loc[:, list(spec.reads)])
     return table
 
 
@@ -243,7 +247,11 @@ def select(
     include_borderline: bool = False,
     drop_groups: Collection[Group] = (),
 ) -> pd.DataFrame:
-    """The model input: exactly the features permitted for this run, through the gate.
+    """The model input: exactly the features permitted for this run.
+
+    Only the permitted columns are selected, and ``enforce`` re-checks the selection. The check
+    that can catch a mistake downstream is the one at the model call
+    (:mod:`goldenhour.models.gate`).
 
     Args:
         table: The feature table.
@@ -267,16 +275,44 @@ def select(
     return table.loc[:, list(columns)]
 
 
-def unknown_shares(table: pd.DataFrame, specs: Mapping[str, Spec] = SPECS) -> dict[str, Any]:
-    """Per year: rows, and each feature's share of missing values (``-1`` or NaN)."""
+def year_report(
+    table: pd.DataFrame, reference_years: Collection[int], specs: Mapping[str, Spec] = SPECS
+) -> dict[str, Any]:
+    """Per year: rows, each feature's missing share, and each categorical feature's shift.
+
+    The shift is the total variation distance between the year's category shares and those of
+    ``reference_years`` pooled (the training years): half the sum of absolute differences, from 0
+    (same distribution) to 1 (no category in common).
+
+    Args:
+        table: The feature table.
+        reference_years: Years pooled as the reference distribution.
+        specs: The features to report.
+
+    Returns:
+        ``{year: {"rows", "missing_share", "category_shift"}}``.
+
+    Raises:
+        FeatureBuildError: If the table has no row in the reference years.
+    """
+    reference = table.loc[table["collision_year"].isin(list(reference_years))]
+    if reference.empty:
+        raise FeatureBuildError(f"no rows in the reference years {sorted(reference_years)}")
+    categorical = [name for name, spec in specs.items() if spec.kind == "categorical"]
+    expected = {name: reference[name].value_counts(normalize=True) for name in categorical}
     report: dict[str, Any] = {}
     for year, rows in table.groupby("collision_year"):
-        shares = {}
+        missing = {}
         for name, spec in specs.items():
             values = rows[name]
-            missing = values == MISSING_CODE if spec.kind == "categorical" else values.isna()
-            shares[name] = round(float(missing.mean()), 6)
-        report[str(year)] = {"rows": len(rows), "missing_share": shares}
+            absent = values == MISSING_CODE if spec.kind == "categorical" else values.isna()
+            missing[name] = round(float(absent.mean()), 6)
+        shift = {}
+        for name in categorical:
+            shares = rows[name].value_counts(normalize=True)
+            gap = shares.sub(expected[name], fill_value=0.0).abs().sum() / 2
+            shift[name] = round(float(gap), 6)
+        report[str(year)] = {"rows": len(rows), "missing_share": missing, "category_shift": shift}
     return report
 
 
@@ -292,7 +328,13 @@ def _write_parquet(table: pd.DataFrame, path: Path) -> None:
     logger.info("Wrote %d collisions and %d features to %s", len(table), len(SPECS), path)
 
 
-def run(processed_path: Path, guide_path: Path, output: Path, report: Path) -> pd.DataFrame:
+def run(
+    processed_path: Path,
+    guide_path: Path,
+    output: Path,
+    report: Path,
+    reference_years: Collection[int],
+) -> pd.DataFrame:
     """Build the feature table and its report from the processed table."""
     codebook = read_codebook(guide_path)
     raw_columns = load_raw_columns()
@@ -300,7 +342,11 @@ def run(processed_path: Path, guide_path: Path, output: Path, report: Path) -> p
     table = build_table(read_processed(processed_path), self_reported)
     _write_parquet(table, output)
     report.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"features": list(SPECS), "years": unknown_shares(table)}
+    payload = {
+        "features": list(SPECS),
+        "shift_reference_years": sorted(reference_years),
+        "years": year_report(table, reference_years),
+    }
     report.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
     return table
 
@@ -314,7 +360,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT_PATH)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    run(args.processed, args.guide, args.output, args.report)
+    train_years = load_params().splits.train_years
+    run(args.processed, args.guide, args.output, args.report, train_years)
     return 0
 
 

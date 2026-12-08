@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -95,6 +96,33 @@ def test_every_column_a_feature_reads_comes_from_its_allowlisted_sources() -> No
             *(features.processed_sources(c, raw_columns, involvement) for c in spec.reads)
         )
         assert read <= sources[name], name
+
+
+def test_a_feature_sees_only_the_columns_it_declares() -> None:
+    """Declared reads are what the source test checks, so they must be all a feature can use."""
+    sneaky = {"ksi_copy": features.Spec("binary", ("time",), lambda frame: frame["ksi"])}
+    with pytest.raises(KeyError, match="ksi"):
+        features.build_table(_processed(), {}, sneaky)
+    with pytest.raises(ValueError, match="at least one"):
+        features.Spec("binary", (), lambda frame: frame["ksi"])
+
+
+def test_a_flag_that_is_not_boolean_is_refused() -> None:
+    processed = _processed({"hgv_involved": None})
+    with pytest.raises(features.FeatureBuildError, match="must be boolean"):
+        features.build_table(processed, {})
+
+
+def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
+    """Every model call goes through goldenhour.models.gate (a new exemption needs review)."""
+    source_root = Path(features.__file__).parents[1]
+    call = re.compile(r"\.(fit|predict_proba)\(")
+    offenders = [
+        str(path.relative_to(source_root))
+        for path in sorted(source_root.rglob("*.py"))
+        if path.name != "gate.py" and call.search(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
 
 
 def test_processed_sources_refuses_a_column_it_cannot_trace() -> None:
@@ -207,17 +235,59 @@ def test_read_processed_reads_only_what_the_features_need(tmp_path: Path) -> Non
     assert set(read.columns) == set(DEFAULTS)
 
 
-def test_the_stage_writes_the_table_and_its_report(tmp_path: Path) -> None:
+def _stage(tmp_path: Path, *rows: Mapping[str, object]) -> tuple[list[str], Path, Path]:
     processed = tmp_path / "collisions.parquet"
-    _processed({}, {"latitude": "", "collision_year": 2025}).to_parquet(processed, index=False)
+    _processed(*rows).to_parquet(processed, index=False)
     guide = write_guide(tmp_path / "data-guide.xlsx")
     output = tmp_path / "features" / "collisions.parquet"
     report = tmp_path / "features.json"
     args = ["--processed", str(processed), "--guide", str(guide)]
-    assert features.main([*args, "--output", str(output), "--report", str(report)]) == 0
+    return [*args, "--output", str(output), "--report", str(report)], output, report
+
+
+def test_the_stage_writes_the_table_and_its_report(tmp_path: Path) -> None:
+    args, output, report = _stage(
+        tmp_path,
+        {"collision_year": 2019},
+        {"collision_year": 2023, "road_type": "3"},
+        {"collision_year": 2025, "latitude": ""},
+    )
+    assert features.main(args) == 0
     written = pd.read_parquet(output)
     assert list(written.columns) == [*features.KEYS, *features.LABELS, *features.SPECS]
-    years = json.loads(report.read_text(encoding="utf-8"))["years"]
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    assert payload["shift_reference_years"] == [2019, 2020, 2021, 2022]
+    years = payload["years"]
     assert years["2023"]["rows"] == 1
     assert years["2025"]["missing_share"]["latitude"] == 1.0
+    assert years["2019"]["category_shift"]["road_type"] == 0.0
+    assert years["2023"]["category_shift"]["road_type"] == 1.0
+    assert "latitude" not in years["2023"]["category_shift"]
     assert [p.name for p in output.parent.iterdir()] == ["collisions.parquet"]
+
+
+def test_the_stage_refuses_a_self_reported_code_with_the_guide_s_labels(tmp_path: Path) -> None:
+    """The fixture guide labels light_conditions 9 as self-reported, as DfT's guide does."""
+    args, output, _ = _stage(tmp_path, {"collision_year": 2019, "light_conditions": "9"})
+    with pytest.raises(features.FeatureBuildError, match="light_conditions"):
+        features.main(args)
+    assert not output.exists()
+
+
+def test_the_stage_needs_rows_in_the_reference_years(tmp_path: Path) -> None:
+    args, _, _ = _stage(tmp_path, {"collision_year": 2023})
+    with pytest.raises(features.FeatureBuildError, match="reference years"):
+        features.main(args)
+
+
+def test_a_failed_write_leaves_no_partial_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(features.os, "replace", fail)
+    args, output, _ = _stage(tmp_path, {"collision_year": 2019})
+    with pytest.raises(OSError, match="disk full"):
+        features.main(args)
+    assert list(output.parent.iterdir()) == []
