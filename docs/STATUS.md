@@ -93,6 +93,12 @@ owner's post-review decisions.
   reads 2019–2023 only, with a year filter. The EDA stage's description no longer says 2024
   was "never downloaded" (ADR-0005: no 2024 row was ever stored); #80 corrects the same
   wording in `eda.py`, whose edit reruns the EDA notebook.
+- #11, the figures: DVC stage `plot_baselines` draws the protocol's four figures from the
+  validation stage's outputs, and refits nothing: precision against recall, with ties ordered
+  by expected value as PR-AUC is (ADR-0014); the logistic regression's calibration curve,
+  before and after calibration; recall at matched budgets, with the protocol's three budgets;
+  and the decision curve (`reports/figures/baselines_*.png`). The budgets' intervals are
+  narrower than the dots, so the legend states the widest, from the metrics file.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.

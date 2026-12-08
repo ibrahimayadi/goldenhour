@@ -479,8 +479,8 @@ stages:
       size: 444
     - path: ml/src/goldenhour/evaluation/figures.py
       hash: md5
-      md5: 22a4a0a27bd3a87f7f0da7e5ad617c6d
-      size: 10068
+      md5: 852d00ee8e592589c2185ef6b1628fd9
+      size: 10732
     - path: ml/src/goldenhour/evaluation/metrics.py
       hash: md5
       md5: fda72c849b7fc1a695e9d584d24fce4e
@@ -519,8 +519,8 @@ stages:
       size: 48473
     - path: reports/figures/baselines_3_recall_at_budget.png
       hash: md5
-      md5: 29d0b1a5ff5b66e4f3b0c8ff17ba019d
-      size: 62120
+      md5: 9c3ed5a2a7b72547df43a9842c70176a
+      size: 62664
     - path: reports/figures/baselines_4_decision_curve.png
       hash: md5
       md5: e62c2f02ac6a119331c5eb15520af60b

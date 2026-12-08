@@ -9,7 +9,8 @@ its curves and its metrics file. Nothing is refitted:
 2. the logistic regression's calibration curve, before calibration and cross-fitted after it
    (the constant prior has none, ADR-0013);
 3. KSI recall against the alert budget (matched form), with the protocol's budgets and their
-   bootstrap intervals from the metrics file;
+   bootstrap intervals from the metrics file. The intervals are often narrower than the dots,
+   so the legend states the widest one, rounded up;
 4. the decision curve from the curves file: the logistic regression, the heuristic as
    "score >= 1", treat-all and treat-none (ADR-0014).
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -34,6 +36,7 @@ import numpy.typing as npt
 import pandas as pd
 import yaml
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from pydantic import BaseModel, ConfigDict, Field
 
 from goldenhour.evaluation import metrics, suite, validation
@@ -150,6 +153,7 @@ def recall_at_budget(predictions: pd.DataFrame, payload: Mapping[str, Any], poin
     grid = np.linspace(0.0, 1.0, points + 2)[1:-1]
     budgets = payload["budgets"]
     figure, axis = _new_figure()
+    widest = 0.0
     for name, display in validation.MODELS.items():
         score = predictions[f"{name}_score"].to_numpy(dtype=np.float64)
         recall = [metrics.matched_budget(y, score, float(b)).recall for b in grid]
@@ -157,6 +161,7 @@ def recall_at_budget(predictions: pd.DataFrame, payload: Mapping[str, Any], poin
         intervals = [
             payload["models"][name]["metrics"][f"recall_at_{suite.budget_name(b)}"] for b in budgets
         ]
+        widest = max(widest, *(value["upper"] - value["lower"] for value in intervals))
         estimates = np.array([value["estimate"] for value in intervals])
         errors = np.array(
             [
@@ -170,9 +175,21 @@ def recall_at_budget(predictions: pd.DataFrame, payload: Mapping[str, Any], poin
         ylabel="KSI recall",
         xlim=(0, 1),
         ylim=(0, 1),
-        title=f"Matched budgets on {payload['year']} (dots: the protocol's, with 95% intervals)",
+        title=f"Matched budgets on {payload['year']}",
     )
-    axis.legend(loc="lower right")
+    scale = 10**validation.DECIMALS
+    level = round(payload["bootstrap"]["confidence"] * 100)
+    dots = Line2D(
+        [],
+        [],
+        marker="o",
+        linestyle="none",
+        color="grey",
+        label=f"The protocol's budgets\n({level}% intervals at most "
+        f"{math.ceil(widest * scale) / scale:.{validation.DECIMALS}f} wide)",
+    )
+    handles, _ = axis.get_legend_handles_labels()
+    axis.legend(handles=[*handles, dots], loc="upper left", fontsize="small")
     figure.tight_layout()
     return figure
 

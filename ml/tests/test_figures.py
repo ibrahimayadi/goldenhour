@@ -108,7 +108,9 @@ def outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
             "treat_none": [0.0 for _ in grid],
         },
     }
-    payload = {"year": YEAR, "budgets": budgets, "models": models}
+    # A level other than the repository's, so a figure that hard-codes 95% fails.
+    bootstrap = {"resamples": 100, "confidence": 0.9, "seed": 0}
+    payload = {"year": YEAR, "bootstrap": bootstrap, "budgets": budgets, "models": models}
     root = tmp_path_factory.mktemp("figures")
     paths = {
         "predictions": root / "predictions.parquet",
@@ -174,6 +176,24 @@ def test_the_recall_figure_marks_the_reported_intervals(outputs: dict[str, Any])
             np.asarray(markers.get_ydata(), dtype=float),
             [reported[f"recall_at_{suite.budget_name(b)}"]["estimate"] for b in budgets],
         )
+
+
+def test_the_recall_figure_states_how_wide_the_intervals_are(outputs: dict[str, Any]) -> None:
+    # At the real year's size the intervals hide behind the dots, so the legend gives their width.
+    payload = outputs["payload"]
+    figure = figures.recall_at_budget(outputs["predictions"], payload, points=9)
+    widest = max(
+        value["upper"] - value["lower"]
+        for model in payload["models"].values()
+        for budget in payload["budgets"]
+        for value in [model["metrics"][f"recall_at_{suite.budget_name(budget)}"]]
+    )
+    labels = [text.get_text() for text in figure.axes[0].get_legend().get_texts()]
+    assert labels[:-1] == list(validation.MODELS.values())
+    assert labels[-1].startswith("The protocol's budgets\n(90% intervals at most ")
+    stated = float(labels[-1].split("at most ")[1].split(" ")[0])
+    assert widest <= stated <= widest + 10**-validation.DECIMALS
+    assert "interval" not in figure.axes[0].get_title()
 
 
 def test_the_decision_figure_draws_the_curves_file(outputs: dict[str, Any]) -> None:
