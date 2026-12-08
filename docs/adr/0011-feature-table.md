@@ -45,13 +45,17 @@ names only, so the builder must make sure that each feature really comes from it
   * numeric: `latitude`, `longitude`, `speed_limit` and `number_of_vehicles`. A blank or `-1`
     is missing (NaN), and any other non-number stops the build;
   * binary: the involvement flags the build aggregates from `vehicle_type` and `casualty_class`.
-* **Coordinates: latitude and longitude only.** In 2019–2023 the OSGR easting and northing are
-  missing in exactly the same rows, so they add nothing. Missing shares per year are in
-  `reports/data_quality/features.json`.
+* **Coordinates: latitude and longitude only.** The OSGR easting and northing are missing in
+  exactly the same rows (checked on the processed table in 2019–2023 and 2025 for this ADR and
+  in the PR #73 review; not recorded in an artifact), so they add nothing.
+* **Report:** `reports/data_quality/features.json` gives, per year, each feature's missing share
+  and each categorical feature's shift from the training years (total variation distance
+  between the category shares).
 * **Rows:** population only (ADR-0008), every unsealed year (2019–2023 and the 2025 drift year).
   2024 is not in the processed table (ADR-0005).
-* **Sources:** each `Spec` lists the processed columns it reads. A test traces each one to its
-  raw source and checks that it is among the feature's allowlisted sources. The builder also
+* **Sources:** each `Spec` lists the processed columns it reads, and its derivation receives
+  only those columns. A test traces each one to its raw source and checks that it is among the
+  feature's allowlisted sources. The builder also
   refuses a self-reported code in any column it reads, which the build already removes (defence
   in depth).
 * **One gate per model call:** `select` builds the model input from the permitted features
@@ -65,17 +69,33 @@ names only, so the builder must make sure that each feature really comes from it
 * Good, because each feature has one coding, and a gap in DfT's conversion stops the pipeline
   rather than leaking in as missing values.
 * Good, because the gate runs twice, once on building the input and once at the model call.
+* Bad, because one coding is not one distribution. Rows recorded natively under the 2024
+  specification differ from the rows DfT converted. In `features.json`, the largest category
+  shifts from the training years are in 2025: `second_road_class` (0.18) and `junction_detail`
+  (0.077, which is also missing in 5.8% of 2025 rows against none in 2019–2023). In 2019–2023 no
+  shift exceeds 0.075 (`month` in 2020, the COVID year). The sealed 2024 test year was probably
+  recorded under the 2024 specification too and cannot be checked before the test run, so the
+  M3 test and drift results must discuss it.
 * Bad, because `road_surface_conditions` code 5 changed meaning in 2024 (flood "over 3cm" became
-  "over 3mm"; ADR-0009). Every 2019–2023 row was recorded under the 2011 definition, so only the
-  2025 drift year is affected; the drift results must say so.
+  "over 3mm"; ADR-0009). Every 2019–2023 row uses the 2011 definition; rows recorded under the
+  2024 specification (2025, and probably the sealed 2024 test year) use the new one. The M3 test
+  and drift results must say so.
+* Bad, because the validation year has more missing codes in two fields. `pedestrian_crossing`
+  is −1 in 2.5% of 2023 rows against at most 0.21% in 2019–2022 (`features.json`); most of them
+  are from November and December 2023, which also lack `carriageway_hazards`. They are not the
+  excluded self-reported collisions, which are spread over the year. Calibration and thresholds
+  are fitted on 2023, so the −1 category is over-represented there.
+* Neutral: `junction_control` is −1 in 44–46% and `trunk_road_flag` in 8–9% of rows,
+  stable across years (`features.json`); −1 stays its own category.
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The
-  logistic regression ignores them; LightGBM's handling is set in M3.
+  logistic regression will be configured to ignore them; LightGBM's handling is set in M3.
 
 ### Confirmation
 
-* `ml/tests/test_features.py`: source tracing, population, self-reported codes, the conversion
-  check, encodings (with hypothesis tests for time and date), the gate with a stub model, and
-  the stage end to end.
+* `ml/tests/test_features.py`: source tracing, a feature that reads an undeclared column,
+  population, self-reported codes (unit and through the stage with the guide's labels), the
+  conversion check, encodings (with hypothesis tests for time and date), the gate with a stub
+  model, no model call outside the gate, and the stage end to end.
 * The `features` DVC stage runs on the real data, which includes the conversion check.
 
 ## More Information

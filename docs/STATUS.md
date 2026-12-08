@@ -1,14 +1,19 @@
 # Project status
 
-_Last updated: 2026-12-08 (after the owner's M1 STOP confirmations)_
+_Last updated: 2026-12-08 (M2 started)_
 
-## Current milestone: M1 (Data & evaluation protocol): **STOP, items A–J decided; open items remain with the owner**
+## Current milestone: M2 (Baselines): **in progress**
 
-M1 is complete from the implementation side, and the owner decided items A–J on 2026-12-07.
-Still open: the ADR-0008 counts (B), the protocol 1.2 details and the owner-only actions.
-[`docs/milestones/M1-report.md`](milestones/M1-report.md) gives the evidence, the decision
-record (§4) and what remains with the owner (§7). **M2 does not start** without the
-owner's separate, explicit "go".
+The owner gave the "go" for M2 on 2026-12-08. They also authorised merging M2's pull requests
+once CI is green and the reviewer subagent's findings are fixed or answered. Releases, workflow
+approvals and ruleset changes still need their explicit authorisation. M2 delivers (spec §9) the
+evaluation framework (#11), the three baselines on validation (#12) and the metrics-diff bot
+(#13), and ends with a STOP and the results table. #49 (feature table and gate) and #53
+(reporting regime) come first.
+
+M1 is complete, and the owner decided items A–J on 2026-12-07. The items still open with the
+owner are listed under "Next" below; [`docs/milestones/M1-report.md`](milestones/M1-report.md)
+gives the evidence and the decision record (§4).
 
 M0 is closed: [`docs/milestones/M0-report.md`](milestones/M0-report.md), with an addendum on the
 owner's post-review decisions.
@@ -53,6 +58,10 @@ owner's post-review decisions.
   cache object, not `dvc gc`, which would also delete other cached versions. A third copy, in a
   scratch directory outside the repository, awaits the owner's approval to delete (CLAUDE.md
   rule 5).
+- #49: the feature table, one row per population collision with every allowed feature, each
+  read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
+  `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
+  Borderline features follow in M3 (#72).
 - Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
   lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -91,7 +100,7 @@ The M1 report, §4, records each decision, its conditions and its state:
    credentials are supplied.
 5. E: approve deleting the copy of RAS0101 in a scratch directory outside the repository
    (2024's national totals; downloaded on 2026-12-02 to pin the table's hash).
-6. The explicit "go" for M2.
+6. Review ADR-0011 (the feature table), proposed in #49, at the M2 STOP.
 
 ### Blockers and open items
 
