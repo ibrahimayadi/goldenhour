@@ -109,6 +109,8 @@ def test_the_cutoff_is_the_last_collision_the_budget_needs() -> None:
     assert m.budget_cutoff([4, 3, 2, 1], 0.3) == m.Cutoff(score=3.0, tied_fraction=0.2)
     # 0.7 * 10 is 7.000000000000001 in floating point; the budget is exactly 7 alerts.
     assert m.budget_cutoff(range(10), 0.7) == m.Cutoff(score=3.0, tied_fraction=1.0)
+    # A budget read from an array is a NumPy float, whose repr is not a plain decimal.
+    assert m.budget_cutoff([4, 3, 2, 1], np.float64(0.3)) == m.budget_cutoff([4, 3, 2, 1], 0.3)
 
 
 def test_a_fixed_threshold_carries_the_2023_cutoff_and_tied_fraction() -> None:
@@ -207,6 +209,30 @@ def test_the_calibration_fit_converges_on_a_year_sized_sample() -> None:
     fitted = 1 / (1 + np.exp(-(intercept + np.log(q) - np.log1p(-q))))
     assert abs(fitted.sum() - y.sum()) < 1e-6
     assert m.calibration_slope(y, p, EPSILON) == pytest.approx(0.8, abs=0.05)
+
+
+def test_the_slope_of_barely_varying_predictions_is_the_rescaled_slope() -> None:
+    """Logits that vary by 1e-10 leave the likelihood almost flat along the slope. Fitting
+    on the standardised logit still finds the maximum: shrinking every logit towards their
+    mean by a factor c multiplies the slope by 1/c."""
+    rng = np.random.default_rng(2)
+    logits = rng.normal(-1.0, 1.0, 80_000)
+    y = (rng.random(logits.size) < 1 / (1 + np.exp(-(0.2 + 0.7 * logits)))).astype(float)
+    slope = m.calibration_slope(y, 1 / (1 + np.exp(-logits)), EPSILON)
+    shrunk = logits.mean() + 1e-10 * (logits - logits.mean())
+    tiny = m.calibration_slope(y, 1 / (1 + np.exp(-shrunk)), EPSILON)
+    assert tiny * 1e-10 == pytest.approx(slope, rel=1e-3)
+
+
+def test_a_fit_that_cannot_finish_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    y, p = [1, 0, 0, 1, 0], [0.9, 0.2, 0.4, 0.3, 0.1]
+    monkeypatch.setattr(m, "NEWTON_MAX_ITERATIONS", 1)
+    with pytest.raises(m.MetricError, match="did not converge"):
+        m.calibration_slope(y, p, EPSILON)
+    monkeypatch.setattr(m, "NEWTON_MAX_ITERATIONS", 100)
+    monkeypatch.setattr(m, "STEP_HALVINGS", 0)
+    with pytest.raises(m.MetricError, match="stalled"):
+        m.calibration_slope(y, p, EPSILON)
 
 
 def test_a_separable_calibration_fit_fails_loudly() -> None:

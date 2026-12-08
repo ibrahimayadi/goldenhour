@@ -186,14 +186,21 @@ def calibration_intercept(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) ->
 
 
 def calibration_slope(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> float:
-    """The calibration slope b in logit P(y = 1) = a + b * logit(p)."""
+    """The calibration slope b in logit P(y = 1) = a + b * logit(p).
+
+    The fit uses the standardised logit and divides its slope by the logit's standard
+    deviation, which gives the same maximum-likelihood slope. Without that, predictions that
+    barely vary leave the likelihood almost flat along the slope, and the fit could stop at
+    an arbitrary point.
+    """
     outcomes, probabilities = _check(y, p)
     _both_classes(outcomes)
     logits = _logit(_clipped(probabilities, epsilon))
     if np.ptp(logits) == 0.0:
         raise MetricError("the calibration slope is undefined for a constant prediction")
-    design = np.column_stack([np.ones(outcomes.size), logits])
-    return float(_logistic_fit(design, outcomes, np.zeros(outcomes.size))[1])
+    spread = float(np.std(logits))
+    design = np.column_stack([np.ones(outcomes.size), (logits - logits.mean()) / spread])
+    return float(_logistic_fit(design, outcomes, np.zeros(outcomes.size))[1]) / spread
 
 
 def _finite(score: npt.ArrayLike) -> Array:
@@ -227,7 +234,7 @@ def budget_cutoff(score: npt.ArrayLike, budget: float) -> Cutoff:
     scores = np.sort(_finite(score))[::-1]
     if scores.size == 0:
         raise MetricError("a budget needs at least one collision")
-    wanted = Fraction(repr(budget)) * scores.size
+    wanted = Fraction(repr(float(budget))) * scores.size
     cut = scores[math.ceil(wanted) - 1]
     above = int(np.sum(scores > cut))
     tied = int(np.sum(scores == cut))
