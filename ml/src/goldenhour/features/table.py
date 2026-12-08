@@ -110,16 +110,20 @@ def _flag(column: str) -> Spec:
     return Spec("binary", (column,), derive)
 
 
+def _matching(frame: pd.DataFrame, column: str, pattern: re.Pattern[str]) -> pd.Series:
+    """The column as text, after checking that every value matches ``pattern`` in full."""
+    values = frame[column].astype("string")
+    bad = ~values.str.fullmatch(pattern.pattern).fillna(False).astype(bool)
+    if bad.any():
+        raise FeatureBuildError(f"{column}: {int(bad.sum())} values are not in the expected format")
+    return values
+
+
 def _part(column: str, pattern: re.Pattern[str], group: str) -> Callable[[pd.DataFrame], pd.Series]:
     """A categorical feature: one named group of a value that must match ``pattern`` in full."""
 
     def derive(frame: pd.DataFrame) -> pd.Series:
-        values = frame[column].astype("string")
-        bad = ~values.str.fullmatch(pattern.pattern).fillna(False).astype(bool)
-        if bad.any():
-            raise FeatureBuildError(
-                f"{column}: {int(bad.sum())} values are not in the expected format"
-            )
+        values = _matching(frame, column, pattern)
         parts = values.str.extract(pattern, expand=True)[group].astype(int)
         return parts.astype(str).astype("string")
 
@@ -158,6 +162,15 @@ class Forces:
 def load_forces(codebook: Codebook, config_path: Path, table_path: Path) -> Forces:
     """Read the force lookups from the data guide and DfT's pinned adoption table.
 
+    Args:
+        codebook: The data guide, for the ``police_force`` codes and labels.
+        config_path: ``reporting_systems.yaml``: the pin, aliases, merged forces and the forces
+            without an injury-based system.
+        table_path: The adoption table saved by the ``reporting_systems`` stage.
+
+    Returns:
+        Each code's harmonised code and its force's adoption month.
+
     Raises:
         ReportingSystemsError: If the saved table is not the pinned one, or a force is not
             accounted for.
@@ -187,11 +200,16 @@ def _regime(adoption: Mapping[str, tuple[str, date | None]]) -> Spec:
     """True if the force recorded the collision under injury-based reporting, by DfT's dates.
 
     True from the first day of the force's adoption month (the whole month counts), and never
-    for a force that DfT's Table 2 does not list.
+    for a force that DfT's Table 2 does not list. The feature checks its own inputs: a date in
+    another format or a code without a regime stops the build.
     """
 
     def derive(frame: pd.DataFrame) -> pd.Series:
-        return reporting_systems.injury_based_period(frame, adoption)
+        dates = _matching(frame, "date", DATE)
+        try:
+            return reporting_systems.injury_based_period(frame.assign(date=dates), adoption)
+        except (reporting_systems.ReportingSystemsError, ValueError) as error:
+            raise FeatureBuildError(f"reporting_regime: {error}") from error
 
     return Spec("binary", ("police_force", "date"), derive)
 

@@ -15,6 +15,7 @@ import yaml
 from hypothesis import given
 from hypothesis import strategies as st
 
+from goldenhour import eda
 from goldenhour.data import reporting_systems as rs
 from goldenhour.data.build import load_involvement
 from goldenhour.data.codebook import DEFAULT_GUIDE_PATH, read_codebook
@@ -30,6 +31,7 @@ REPORTS = Path(__file__).resolve().parents[2] / "reports"
 # Fixture forces: Alpha adopted injury-based reporting in November 2015, Beta in March 2021, and
 # Gamma has not; "Old Alpha" (91) is a former force now part of Alpha.
 FORCE_LABELS = {1: "Alpha", 2: "Beta", 3: "Gamma", 91: "Old Alpha"}
+MERGED = {"Old Alpha": "Alpha"}
 SYSTEMS = pd.DataFrame(
     {"force": ["Alpha", "Beta"], "system": ["CRASH", "Other"], "adopted": ["2015-11", "2021-03"]}
 )
@@ -173,11 +175,51 @@ def test_the_regime_follows_dfts_adoption_month() -> None:
     assert regime.tolist() == [False, True, True, True, False]
 
 
-def test_the_regime_reproduces_the_eda_year_by_year() -> None:
-    """``features.json`` counts the EDA's injury-based collisions in every development year.
+def test_the_regime_agrees_with_the_eda_s_own_year_and_month_logic() -> None:
+    """On the same collisions, the feature agrees with the EDA's separate classification.
 
-    Both use DfT's dates: the Metropolitan Police counts as injury-based although its record flag
-    says otherwise, and each switcher's year splits at its adoption month (``eda.json``).
+    The EDA classifies force-years with ``year_regime`` (dates compared with 1 January) and the
+    months of a switch year with ``switch_months`` (whole-month offsets from the adoption month).
+    Every month of 2019-2025 is checked, on its first and 28th day, for each fixture force.
+    """
+    rows = [
+        {"police_force": code, "date": f"{day:02d}/{month:02d}/{year}"}
+        for code in FORCES.adoption
+        for year in range(2019, 2026)
+        for month in range(1, 13)
+        for day in (1, 28)
+    ]
+    processed = _processed(*rows)
+    regime = features.build_table(processed, {}, SPECS)["reporting_regime"]
+    population = processed.assign(
+        force=[FORCES.adoption[code][0] for code in processed["police_force"]], injury_based=False
+    )
+    months = eda.switch_months(population, FORCES.adoption, range(2019, 2026), eda.load_config())
+    assert not months.empty, "the fixture must include a switch"
+    for row, built in zip(population.itertuples(), regime, strict=True):
+        by_year = eda.year_regime(FORCES.adoption[row.police_force][1], int(row.date[6:]))
+        month = f"{row.date[6:]}-{row.date[3:5]}"
+        expected = (
+            months.loc[(row.force, month), "regime"] if by_year == eda.SWITCH_YEAR else by_year
+        )
+        assert built == (expected == eda.INJURY_BASED), (row.police_force, row.date)
+
+
+def test_the_regime_checks_its_own_inputs() -> None:
+    """It does not rely on the other features to reject a bad date or an unknown force."""
+    only = {"reporting_regime": SPECS["reporting_regime"]}
+    with pytest.raises(features.FeatureBuildError, match="date"):
+        features.build_table(_processed({"date": None}), {}, only)
+    with pytest.raises(features.FeatureBuildError, match="without a regime"):
+        features.build_table(_processed({"police_force": "7"}), {}, only)
+
+
+def test_the_committed_reports_count_the_same_injury_based_collisions() -> None:
+    """``features.json`` and ``eda.json`` agree in every development year.
+
+    This checks the two committed artifacts against each other (both use
+    ``injury_based_period`` with the pinned table); the code is checked against the EDA's
+    separate logic above.
     """
     eda = json.loads((REPORTS / "metrics" / "eda.json").read_text(encoding="utf-8"))
     report = json.loads((REPORTS / "data_quality" / "features.json").read_text(encoding="utf-8"))
@@ -338,7 +380,7 @@ def _systems(directory: Path, saved: pd.DataFrame) -> list[str]:
         "verified_on": "2026-12-03",
         "header": ["Police Force", "System Used", "Adoption Date"],
         "sha256": hashlib.sha256(rs.canonical_csv(SYSTEMS)).hexdigest(),
-        "merged_forces": {"Old Alpha": "Alpha"},
+        "merged_forces": MERGED,
         "not_adopted": ["Gamma"],
     }
     config.write_text(yaml.safe_dump(values), encoding="utf-8")
@@ -387,16 +429,20 @@ def test_the_stage_writes_the_table_and_its_report(tmp_path: Path) -> None:
     assert [p.name for p in output.parent.iterdir()] == ["collisions.parquet"]
 
 
-def test_every_switch_date_the_regime_uses_is_the_pinned_tables(tmp_path: Path) -> None:
-    """Each listed force switches on the first day of its adoption month in the pinned table."""
+def test_every_switch_date_comes_from_the_table_the_stage_reads(tmp_path: Path) -> None:
+    """Through the stage, each force switches on the first day of its month in the saved table.
+
+    The table is the fixture's, pinned by the fixture config; a former force (91) takes its
+    successor's date.
+    """
     rows, expected = [], []
     for code, label in FORCE_LABELS.items():
-        for adopted in SYSTEMS.loc[SYSTEMS["force"] == label, "adopted"]:
+        for adopted in SYSTEMS.loc[SYSTEMS["force"] == MERGED.get(label, label), "adopted"]:
             start = date.fromisoformat(f"{adopted}-01")
             for day, injury_based in ((start - timedelta(days=1), False), (start, True)):
                 rows.append(
                     {
-                        "collision_year": 2019,
+                        "collision_year": day.year,
                         "police_force": str(code),
                         "date": day.strftime("%d/%m/%Y"),
                     }
