@@ -54,6 +54,30 @@ REQUIRED_FIELDS = (
 )
 
 
+class _DvcLoader(yaml.SafeLoader):
+    """A safe loader that also reads exponent floats without a dot, as YAML 1.2 and DVC do.
+
+    PyYAML follows YAML 1.1, where a float needs a dot. DVC writes `params.yaml`'s `1.0e-6` to
+    `dvc.lock` as `1e-06`, which PyYAML alone would read as a string.
+    """
+
+
+_DvcLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"^[-+]?[0-9][0-9_]*(?:\.[0-9_]*)?[eE][-+]?[0-9]+$"),
+    list("-+0123456789"),
+)
+
+
+def _load_dvc_file(path: Path) -> Any:
+    """`dvc.yaml`, `dvc.lock` or `params.yaml`, with YAML 1.2's exponent floats as DVC writes them.
+
+    The loader is otherwise YAML 1.1 (`on` is true, `012` is 10), unlike DVC; none of these files
+    relies on that difference.
+    """
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=_DvcLoader)  # noqa: S506 - safe loader
+
+
 def _pip_audit_job_and_step() -> tuple[dict[str, Any], dict[str, Any]]:
     workflow = yaml.safe_load(SECURITY_WORKFLOW.read_text(encoding="utf-8"))
     job = workflow["jobs"]["pip-audit"]
@@ -253,14 +277,33 @@ def _uncached_outs(stages: dict[str, Any]) -> set[str]:
     }
 
 
+def test_dvc_files_are_read_with_yaml_1_2_floats() -> None:
+    # DVC writes params.yaml's 1.0e-6 to dvc.lock as 1e-06; read as YAML 1.1, that is a string,
+    # and the lock check below reported a false "changed without a re-run".
+    text = "a: 1e-06\nb: 1.0e-6\nc: -2E+3\nd: '1e-06'\ne: 10\nf: v1e-06\ng: 1.5\n"
+    loaded = yaml.load(text, Loader=_DvcLoader)  # noqa: S506 - safe loader
+    assert loaded == {
+        "a": 1e-06,
+        "b": 1e-06,
+        "c": -2000.0,
+        "d": "1e-06",
+        "e": 10,
+        "f": "v1e-06",
+        "g": 1.5,
+    }
+    assert isinstance(loaded["a"], float)
+    # The extra resolver is the subclass's own: PyYAML's safe loader is unchanged.
+    assert yaml.safe_load("a: 1e-06") == {"a": "1e-06"}
+
+
 def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
     """Every stage of `dvc.lock` has the command, deps, outs and params values of the files.
 
     A `dvc.yaml` or `params.yaml` edit committed without `make repro` fails here.
     """
-    stages = yaml.safe_load(DVC_YAML.read_text(encoding="utf-8"))["stages"]
-    lock = yaml.safe_load(DVC_LOCK.read_text(encoding="utf-8"))["stages"]
-    params = yaml.safe_load(PARAMS_YAML.read_text(encoding="utf-8"))
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    lock = _load_dvc_file(DVC_LOCK)["stages"]
+    params = _load_dvc_file(PARAMS_YAML)
     assert set(lock) == set(stages)
     for name, body in stages.items():
         locked = lock[name]
@@ -284,17 +327,18 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
     DVC 3 hashes a file's raw bytes (`hash: md5`). `.gitattributes` makes git check files out
     with LF line endings, and every pipeline writer writes LF, so CI sees the bytes DVC hashed. A
     file written with CRLF on Windows would be hashed as CRLF by DVC and fail here in CI. DVC's
-    cached data (under `data/`, not in git) is checked only where it exists.
+    cached outputs (under `data/` and `models/`, both gitignored) are checked only where they
+    exist.
     """
-    stages = yaml.safe_load(DVC_YAML.read_text(encoding="utf-8"))["stages"]
+    stages = _load_dvc_file(DVC_YAML)["stages"]
     in_git = _uncached_outs(stages)
-    lock = yaml.safe_load(DVC_LOCK.read_text(encoding="utf-8"))["stages"]
+    lock = _load_dvc_file(DVC_LOCK)["stages"]
     stale = []
     for stage, body in lock.items():
         for entry in [*body.get("deps", []), *body.get("outs", [])]:
             name = entry["path"]
             path = REPO_ROOT / name
-            cached_data = name.startswith("data/") and name not in in_git
+            cached_data = name.startswith(("data/", "models/")) and name not in in_git
             if cached_data and not path.exists():
                 continue
             assert path.exists(), f"{stage}: {name} is in dvc.lock but missing"

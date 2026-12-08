@@ -357,3 +357,112 @@ stages:
       hash: md5
       md5: 2cd9ad92b426fe76fe564e3f8491db6f
       size: 11596
+  validate_baselines:
+    cmd: python -m goldenhour.evaluation.validation
+    deps:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 178f6ba996e193aada269b56f08007b3
+      size: 17951
+    - path: ml/src/goldenhour/evaluation/bootstrap.py
+      hash: md5
+      md5: 3f776e8bc87fb4e8bd181bfb21ae6006
+      size: 4399
+    - path: ml/src/goldenhour/evaluation/calibration.py
+      hash: md5
+      md5: 72f7904786733b85013a8eefd1262109
+      size: 10281
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: 80367e1ddd40f972a7ef69ab374e793b
+      size: 22165
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: de2e1f0a9f4d3df6710b5eac2be3e7bf
+      size: 7071
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/models/baselines.py
+      hash: md5
+      md5: 0a2191ffb3c57a7a6c97b799d4d3cfdc
+      size: 7809
+    - path: ml/src/goldenhour/models/gate.py
+      hash: md5
+      md5: e88c2fdceff41f0392dc894a39358568
+      size: 8103
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    params:
+      params.yaml:
+        baselines:
+          heuristic_min_speed_limit_mph: 60
+          logistic_regression_c: 1.0
+          logistic_regression_max_iter: 1000
+        evaluation:
+          bootstrap_resamples: 2000
+          confidence_level: 0.95
+          alert_budgets:
+          - 0.1
+          - 0.2
+          - 0.3
+          primary_alert_budget: 0.2
+          calibration_bins: 10
+          decision_curve:
+            min_threshold: 0.05
+            max_threshold: 0.5
+            step: 0.01
+          subgroup_min_collisions: 500
+          subgroup_min_ksi: 50
+          calibration:
+            cv_folds: 5
+            probability_epsilon: 1e-06
+        seeds:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: data/predictions/baselines_validation.parquet
+      hash: md5
+      md5: 798c325c8f7727708f4cae6940440a3c
+      size: 2318887
+    - path: models/baselines.pkl
+      hash: md5
+      md5: 561fb00f2cb620d8a947adddb7bf168d
+      size: 12683
+    - path: reports/metrics/baselines.json
+      hash: md5
+      md5: b0fa348cae6a4fcb022f3135567c9426
+      size: 7408
+    - path: reports/metrics/baselines_curves.json
+      hash: md5
+      md5: 96aac9fccc6aa8a213bed9d53dfd199e
+      size: 5864
+    - path: reports/tables/baselines_validation.md
+      hash: md5
+      md5: 31a35ce278617413ab56ebd56b2af32e
+      size: 4536

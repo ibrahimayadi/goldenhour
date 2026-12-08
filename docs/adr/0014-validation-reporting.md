@@ -111,8 +111,9 @@ Information).
 * **Inputs.**
   * The baselines use the primary feature set: allowed features only, no borderline feature and
     no group dropped.
-  * The stage reads the training and validation years with a year filter, so the drift year's
-    rows are never loaded. No 2024 row was ever stored (ADR-0005).
+  * The stage reads the training and validation years with a year filter. The parquet reader
+    drops the drift year's rows as it decodes the file, so they never reach the stage. No 2024
+    row was ever stored (ADR-0005).
   * Each year's rows are ordered by `collision_index`, because the calibration folds depend on
     row order (ADR-0013).
 * **Saved for later stages:**
@@ -156,19 +157,29 @@ Information).
 the ties (enumerated exhaustively for small random cases), and without ties it equals
 scikit-learn's average precision.
 
-`ml/tests/test_validation.py`, which comes with the validation stage (issue #12's next PR):
+`ml/tests/test_validation.py`, the validation stage's tests:
 
 * the stage asks for the training and validation years only, with a year filter, and keeps their
   rows in `collision_index` order. It fails on a missing or an unexpected year;
+* every model is fitted on the training rows only: each call to the gate's `fit` sees exactly
+  them, and the frozen prior's rate is theirs, not the validation year's;
 * the results table is generated from the metrics file alone, with the models in a fixed order;
 * the metrics file follows this ADR: the prior's no-skill values and undefined metrics, the
   heuristic ranked only, and the solver's iterations;
-* the decision curve holds the protocol's list, with the heuristic as "score ≥ 1";
-* the frozen baselines reproduce the saved predictions;
+* the decision curve holds the protocol's list, with the heuristic as "score ≥ 1", and each curve
+  equals the metric function on the predictions this ADR names;
+* the frozen baselines reproduce the saved predictions; their calibrators, speed limit and
+  heuristic scores are the ones the stage used; and their file names no class from the stage's
+  module: DVC runs it as `__main__`, and such a class could not be loaded elsewhere;
+* a Platt calibrator whose slope is not positive is refused, inside the stage too, because it
+  would reverse the test year's ranking;
+* the stage refuses a NaN in the metrics file and a heuristic score outside 0 to 3;
+* the results table states its caveats: the intervals' limits (protocol §7), the PR-AUC tie
+  rule, the prior's zero-width intervals and ECE's upward bias;
 * the calibration folds, the cross-fitted predictions and the intervals use the first seed;
 * the number of processes changes no output.
 
-Each of these mutants fails a test (the last four, the stage's tests):
+Each of these mutants fails a test (the last twelve, the stage's tests):
 
 * ranking on the calibrated predictions;
 * PR-AUC with scikit-learn's tie convention;
@@ -178,7 +189,15 @@ Each of these mutants fails a test (the last four, the stage's tests):
 * loading every year and filtering afterwards;
 * leaving the rows in file order;
 * the decision rule "score ≥ 2";
-* the calibration folds drawn with the second seed.
+* the calibration folds drawn with the second seed;
+* a pickled class defined in the stage's module;
+* a fit on 2019–2023, of every model or of the logistic regression alone;
+* the prior's calibrator frozen for the logistic regression;
+* a hard-coded speed limit, frozen or used to score the heuristic;
+* the curves computed on the uncalibrated score, or treat-all with no one treated;
+* the stage not calling the slope check;
+* the heuristic's score range or NaN in the metrics file left unchecked;
+* the intervals' limits left out of the results table.
 
 ## More Information
 
