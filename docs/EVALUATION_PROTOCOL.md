@@ -1,23 +1,29 @@
 # Evaluation protocol
 
-_Status: committed in M1, before any model code exists (spec §3). Version 1.1, 2026-12-07,
-with its history at the end. The owner accepted the label decision (ADR-0006) with conditions
-on 2026-12-07. One design choice is still pending (S4, §3): it is fixed here before any model
-code._
+_Status: committed in M1, before any model code exists (spec §3). Version 1.2, 2026-12-07,
+with its history at the end. On 2026-12-07 the owner accepted the label decision (ADR-0006) with
+conditions, then S2 as a validation-only analysis (decision F2) and both S4 analyses (decision
+F1). This version specifies them before any model code. The details that the owner's decisions
+did not fix are marked **pending the owner's confirmation**, with their number in the M1
+report's list (§4). Until confirmed they are proposals; a change to any of them is version 1.3._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
 differently later is a **deviation**. It is recorded in an ADR and reported as such, never silently
 folded into the results. The git history shows that this file predates all model code.
 
-Every number fixed here lives in `params.yaml`. `test_repository_protocol_values` pins each value
-this document quotes, so the protocol and the code cannot drift apart unnoticed:
+Every number fixed here lives in `params.yaml`, except the two EDA settings that S4a's months
+rest on (`ml/configs/eda.yaml`, quoted in §3). `test_repository_protocol_values` pins each
+`params.yaml` value this document quotes, so the protocol and the code cannot drift apart
+unnoticed:
 * `splits.*`: the years;
 * `seeds`;
 * `tuning.*`: trials and early stopping;
 * `evaluation.*`: resamples, confidence level, budgets, the primary budget, calibration bins,
   the decision-curve range, the subgroup minimums, and the calibrator choice (`calibration.*`);
-* `baselines.*`: the heuristic and the logistic regression.
+* `baselines.*`: the heuristic and the logistic regression;
+* `sensitivity.*`: S4's evidence-based switch months and date shifts. A second test checks them
+  against `eda.json`.
 
 ## 1. Questions
 
@@ -84,23 +90,114 @@ this document quotes, so the protocol and the code cannot drift apart unnoticed:
   * A force's reporting system is known to the force on the day of the call. The same rule
     therefore applies to every year, the test and drift years included. Nothing is carried
     forward from 2023.
+  * **No overrides (the owner's decision J, 2026-12-07).** DfT's Table 2 is used as
+    published, for every force and every year. No date is overridden on the evidence of the
+    record-level flag. The regime feature, the S1 groups, S2, S3's model with the regime, the
+    key secondary analysis and the drift year all use it unchanged. The one use of the flag's
+    months is the sensitivity analysis S4a (decision F1), which changes nothing in the primary
+    model (this reading of J's scope is pending the owner's confirmation, detail 9).
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
-    were off by at least a month (`eda.json` → `switch_month_mismatches`). Whether any date
-    is overridden is the owner's decision (M1 report, §5, item J); until then, DfT's Table 2
-    is used as published. Five forces switched in 2024 (Leicestershire, Northamptonshire, Cheshire,
-    Cleveland, Derbyshire), and their dates cannot be checked before the test. The regime
-    feature may therefore be wrong for some months of the test year; this is reported with the
-    test result.
+    were off by at least a month (`eda.json` → `switch_month_mismatches`). Five forces switched
+    in 2024 (Leicestershire, Northamptonshire, Cheshire, Cleveland, Derbyshire), and their dates
+    cannot be checked before the test. The regime feature may therefore be wrong for some
+    months of the test year; this is reported with the test result. S4 measures both.
 * **Required sensitivity analyses on the label** (the owner's conditions; #61). They are
   reported, and none is used to select a model.
+  * **No influence on development.** No sensitivity analysis feeds feature selection, tuning,
+    model selection, calibration, thresholds or any other development decision. S2, S3 and S4
+    run only after the primary model, its calibrator and its thresholds are frozen on 2023 (§4),
+    and S1 is computed on the frozen primary model (pending the owner's confirmation, detail 1).
+  * **Same configuration** (pending the owner's confirmation, detail 2). S2 and S4a reuse the
+    primary LightGBM's tuned hyperparameters, its number of boosting rounds and its
+    class-weighting choice (§5), with no tuning, early stopping or weighting choice of their
+    own, and the first seed.
   * **S1:** discrimination, calibration and alert rates separately for each reporting regime.
-  * **S2:** where feasible, a model trained with DfT-adjusted soft labels, compared on
-    validation only, against recorded and adjusted labels. It never replaces the primary
-    target.
+  * **S2: DfT-adjusted severity, a validation-only secondary analysis** (its scope: the owner's
+    decision F2, 2026-12-07).
+    * Where feasible: the primary configuration (above), trained on 2019–2022 with DfT-adjusted
+      soft labels (ADR-0006), compared with the primary model on 2023, against both the recorded
+      and the adjusted label.
+    * **How** (pending the owner's confirmation, detail 5):
+      * a soft label p (DfT's adjusted KSI probability) enters training as two weighted rows,
+        KSI with weight p and not KSI with weight 1 − p. If the primary model weights the
+        positive class, the KSI rows are weighted by the same kind of ratio, computed on these
+        expected counts (Σ(1 − p) / Σp over 2019–2022);
+      * S2 is calibrated on 2023 in the same way as the primary model (§5), against the adjusted
+        label with the same two-row weighting. Its 2023 results come from the cross-fitted
+        predictions;
+      * against the recorded label, the §6 metrics are computed as for any model. Against the
+        adjusted label, the same metrics are computed on the two-row weighting, so that each
+        collision counts as p of a KSI and 1 − p of a non-KSI. Both models are compared on both
+        labels;
+      * a collision's two rows always stay together: calibration folds and bootstrap resamples
+        are drawn over collisions, and the folds are stratified on the recorded label.
+    * It never replaces the primary target, is never selected, and is never scored on 2024 or
+      2025.
+    * **The caveat, stated with every S2 result.** DfT revises the adjustments of the whole
+      back series with each release, so the 2019–2023 adjusted labels come from a model updated
+      with 2024 data. S2's training and validation labels therefore carry information from the
+      sealed test year.
+    * **No test-set leakage.** Beyond the rule above, S2's model and outputs are kept apart
+      from the primary pipeline and the test run, and no 2024 or 2025 row is ever passed to it.
+      The 2024 information in its labels therefore stays inside S2's own reported result.
+    * If S2 proves infeasible, the reason goes to the owner, who decides whether to drop it. It
+      is never dropped silently.
   * **S3:** the primary model with and without the regime feature.
-  * **S4:** sensitivity of the results to the uncertain adoption dates. **Design pending the
-    owner's confirmation** (M1 report, §5). It is fixed in this section, as version 1.2, before
-    any model code. No 2024 data informs that design.
+  * **S4: sensitivity to the uncertain adoption dates** (both analyses: the owner's decision
+    F1, 2026-12-07). Two analyses, specified here before any model code. Their values are in
+    `params.yaml` (`sensitivity.adoption_dates`), checked against `eda.json` by a test. No 2024
+    data informs either design: the evidence is the 2019–2023 records, and DfT's table is
+    metadata about forces.
+    * **S4a, the known errors of 2019–2023.**
+      * For the four switchers whose DfT date disagrees with the record flag (`eda.json` →
+        `switch_month_mismatches`), the month from which the flag shows injury-based recording
+        replaces DfT's date (pending the owner's confirmation, detail 3). A month counts as
+        injury-based when at least half of the force's records that month carry the flag
+        (`ml/configs/eda.yaml` → `injury_based_majority`, 0.5). The flag must switch once,
+        cleanly, with both sides of the switch observed within the EDA's 12-month window:
+
+        | Force | DfT's date | Evidence-based month | Offset |
+        |---|---|---|---|
+        | Sussex | 2019-04 | 2019-06 | +2 |
+        | Police Scotland | 2019-06 | 2019-07 | +1 |
+        | Nottinghamshire | 2021-02 | 2022-01 | +11 |
+        | Dyfed-Powys | 2023-06 | 2023-05 | −1 |
+
+        Every other force keeps DfT's date.
+      * The primary configuration (above) is retrained on 2019–2022 with the regime feature
+        built from these dates. It gets its own calibrator and thresholds, refitted on 2023 in
+        the same way as the primary model's, because its raw scores differ from the primary
+        model's (pending the owner's confirmation, detail 4; the alternative is to reuse the
+        primary model's).
+      * It is compared with the primary model (first seed) on 2023 and, in the single test run,
+        on 2024, with the §6 metrics. It is not scored on 2025 (detail 4). In 2024 both models
+        receive the same inputs, because all four dates precede 2024; only the model differs.
+      * The flag is used here only as evidence about these four dates, inside a sensitivity
+        analysis. The primary feature keeps DfT's dates (decision J). S4a uses neither DfT's
+        adjusted labels nor any 2024 information. The option put to the owner also used DfT's
+        adjustments as evidence; they are left out because they carry 2024 information (M1
+        report, finding 10; detail 3).
+    * **S4b, the unknown errors of the test-year switchers.** Performed **only inside the
+      authorised final test evaluation** (§10).
+      * The five forces whose DfT date falls in 2024 (Leicestershire, Northamptonshire,
+        Cheshire, Cleveland, Derbyshire) have their dates shifted together by the same whole
+        number of months, one run per offset, for every offset from −1 (a month before DfT's
+        date) to +11, except 0. The range is that of S4a's offsets (pending the owner's
+        confirmation, detail 6, with the two items below).
+      * The frozen primary model (first seed), calibrator and thresholds re-score 2024 with the
+        shifted regime feature. Nothing is retrained, recalibrated or re-thresholded.
+      * Reported for each offset: the §6 metrics on all of 2024 and on the five forces' 2024
+        collisions (subject to the §8 minimums), their change from DfT's dates, and the number
+        of collisions whose regime changes. No offset is chosen; all are reported.
+      * Only the model's input changes: S1 groups keep DfT's dates.
+      * Before the test run, S4b's code is exercised only by unit tests on synthetic data, never
+        on real data of any year (pending the owner's confirmation, detail 8). Shifting the
+        2019–2023 switchers on real data would be a new analysis of development data.
+      * Scope (pending the owner's confirmation, detail 7): 2024 only. The six forces dated in
+        2025 (Avon and Somerset, Dorset, Wiltshire, Hampshire, Thames Valley, South Wales) are
+        not shifted, so the one case that would reach back into 2024 (Avon and Somerset,
+        January 2025, at −1) is not covered. The 2025 drift
+        results use DfT's dates, and their own date uncertainty is a stated limitation.
 * **Key secondary analysis.** The primary comparison (§7), restricted to collisions in
   injury-based periods. There the recorded label equals DfT's adjusted one, so a model advantage
   cannot come from learning which forces record more KSI.
@@ -296,11 +393,13 @@ Each metric is computed on one evaluation year at a time.
   * Scored:
     * the prior rate, the heuristic and the logistic regression;
     * LightGBM with each of the five seeds;
-    * LightGBM with the `borderline` tier and S3 (without the regime), both with the first
-      seed.
+    * LightGBM with the `borderline` tier and S3 (without the regime), each with the first
+      seed;
+    * S4a (evidence-based dates, first seed), on 2024 only (§3);
+    * S4b: the primary LightGBM (first seed) re-scored on 2024 with each shifted date (§3).
+      This is the only place S4b exists.
   * Never scored on 2024 or 2025: S2, the run without 2020, tuning models, and any candidate
     not selected on 2023.
-  * S4: as its confirmed design specifies (pending, §3).
   * S1 groups and the key secondary analysis use DfT's adoption dates for each year.
 * **Predictions are saved.** If a metric bug is found after the run, the bug is fixed with a
   test, and the metrics are recomputed from the saved predictions of the same frozen models. No
@@ -336,3 +435,14 @@ Each metric is computed on one evaluation year at a time.
   test-set protection, and S2's "where feasible". S1 and S3 are reworded to match the
   conditions, with the same meaning, and the override of DfT's dates is now the owner's
   decision instead of #53's. Nothing else changed.
+* **1.2 (2026-12-07).** The owner confirmed the remaining M1 STOP decisions (M1 report, §4), still
+  before any model code. Recorded:
+  * S4 (decision F1): both analyses, S4a and S4b, with S4b only inside the final test
+    evaluation;
+  * S2 (decision F2): validation only, with its caveat and its separation from the test run;
+  * no override of DfT's dates (decision J).
+
+  Added: the rule that no sensitivity analysis feeds a development decision, the specification
+  of S2 and S4, S4's values in `params.yaml` with their tests, and S4a and S4b in the test run
+  (§10). The details that the owner's decisions did not fix are marked in §3 as pending the
+  owner's confirmation and listed in the M1 report (§4). Nothing else changed.

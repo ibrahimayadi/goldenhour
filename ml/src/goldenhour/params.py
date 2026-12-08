@@ -11,10 +11,19 @@ from __future__ import annotations
 import itertools
 import logging
 from pathlib import Path
-from typing import Self
+from typing import Annotated, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +33,9 @@ DECISION_CURVE_GRID_TOLERANCE = 1e-9
 DEFAULT_PARAMS_PATH = Path(__file__).resolve().parents[3] / "params.yaml"
 
 Years = tuple[StrictInt, ...]
+
+YearMonth = Annotated[str, StringConstraints(strict=True, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+"""A calendar month, ``YYYY-MM``."""
 
 MAIN_SPLITS = ("train_years", "validation_years", "test_years", "drift_years")
 """Main splits, in chronological order. Each must come strictly after the previous one."""
@@ -153,6 +165,64 @@ class Tuning(BaseModel):
     """Rounds without improvement of the inner-validation PR-AUC before boosting stops."""
 
 
+class EvidenceSwitchMonth(BaseModel):
+    """S4a: one force's switch month as the record flag shows it, where DfT's date disagrees."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    force: str = Field(min_length=1)
+    month: YearMonth
+
+
+class AdoptionDateSensitivity(BaseModel):
+    """S4: the uncertain adoption dates (``docs/EVALUATION_PROTOCOL.md`` section 3)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    evidence_switch_months: tuple[EvidenceSwitchMonth, ...] = Field(min_length=1)
+    """S4a: the evidence-based switch months, written in ``params.yaml`` as force: month."""
+    min_shift_months: StrictInt = Field(le=0)
+    """S4b: the earliest offset from the test-year switchers' DfT dates (negative: earlier)."""
+    max_shift_months: StrictInt = Field(ge=0)
+    """S4b: the latest offset from the test-year switchers' DfT dates."""
+
+    @field_validator("evidence_switch_months", mode="before")
+    @classmethod
+    def _from_mapping(cls, value: object) -> object:
+        if isinstance(value, dict):  # params.yaml writes them as a force -> month mapping
+            return tuple({"force": force, "month": month} for force, month in value.items())
+        return value
+
+    @model_validator(mode="after")
+    def _some_shift_and_one_month_per_force(self) -> Self:
+        if self.min_shift_months == self.max_shift_months:
+            raise ValueError("S4b needs at least one non-zero shift")
+        forces = [switch.force for switch in self.evidence_switch_months]
+        if len(set(forces)) != len(forces):
+            raise ValueError("S4a gives a force more than one evidence-based month")
+        return self
+
+    def evidence_months(self) -> dict[str, str]:
+        """S4a's months, as a new force -> ``YYYY-MM`` mapping (a copy)."""
+        return {switch.force: switch.month for switch in self.evidence_switch_months}
+
+    def shifts(self) -> tuple[int, ...]:
+        """Every S4b offset, in months; 0, DfT's own date, is the primary run and not repeated."""
+        return tuple(
+            offset
+            for offset in range(self.min_shift_months, self.max_shift_months + 1)
+            if offset != 0
+        )
+
+
+class Sensitivity(BaseModel):
+    """Pre-specified sensitivity analyses (``docs/EVALUATION_PROTOCOL.md`` section 3)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    adoption_dates: AdoptionDateSensitivity
+
+
 class DataParams(BaseModel):
     """Data contract settings."""
 
@@ -173,7 +243,19 @@ class Params(BaseModel):
     evaluation: Evaluation
     tuning: Tuning
     baselines: Baselines
+    sensitivity: Sensitivity
     data: DataParams
+
+    @model_validator(mode="after")
+    def _s4a_uses_development_years_only(self) -> Self:
+        development = {*self.splits.train_years, *self.splits.validation_years}
+        for switch in self.sensitivity.adoption_dates.evidence_switch_months:
+            if int(switch.month[:4]) not in development:
+                raise ValueError(
+                    f"S4a's month for {switch.force} ({switch.month}) is outside the training and "
+                    "validation years: its evidence may come only from them"
+                )
+        return self
 
 
 def load_params(path: Path = DEFAULT_PARAMS_PATH) -> Params:

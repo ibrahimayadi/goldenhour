@@ -51,6 +51,24 @@ baselines:
   # Logistic regression baseline: L2 penalty with this inverse regularisation strength, untuned.
   logistic_regression_c: 1.0
 
+sensitivity:
+  # S4, sensitivity to DfT's uncertain adoption dates (protocol section 3, version 1.2; the owner's
+  # decision F1). Fixed before any model code from 2019-2023 evidence only; a test checks every
+  # value against reports/metrics/eda.json (switch_months).
+  adoption_dates:
+    # S4a: for each force whose DfT date disagrees with the record flag in 2019-2023, the month the
+    # flag shows it switching. Used only by S4a: the primary feature keeps DfT's dates (decision J).
+    evidence_switch_months:
+      Sussex: "2019-06"
+      Police Scotland: "2019-07"
+      Nottinghamshire: "2022-01"
+      Dyfed-Powys: "2023-05"
+    # S4b: whole-month offsets applied together to the test-year switchers' DfT dates, one run per
+    # offset, in the single test run only. The range of S4a's offsets from DfT's dates (negative:
+    # earlier than DfT's date).
+    min_shift_months: -1
+    max_shift_months: 11
+
 data:
   # Reconciliation with DfT's published RAS0101 totals (data contracts, issue #5). Collision, fatal
   # and KSI counts must match exactly. The severity-adjusted KSI total is a sum of probabilities,

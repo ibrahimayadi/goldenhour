@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-02
-decision-makers: Claude Code (proposed; for the owner's review at the M1 STOP)
+status: accepted
+date: 2026-12-07
+decision-makers: project owner (accepted at the M1 STOP, 2026-12-07); Claude Code (proposed 2026-12-02)
 ---
 
 # Call-time features: an explicit allowlist with three tiers, enforced at the model input
@@ -37,7 +37,8 @@ Which fields may reach a model, how is that decided, and how is it enforced?
 
 ## Decision Outcome
 
-Chosen option: **the full-coverage allowlist with three tiers**.
+Chosen option: **the full-coverage allowlist with three tiers**. Proposed on 2026-12-02, accepted
+by the owner at the M1 STOP on 2026-12-07 (amendment below).
 
 The list is `ml/configs/features_allowlist.yaml`:
 
@@ -92,13 +93,27 @@ Notes from review:
 * The groups refine spec §4's ablation groups: "spatial" is split into `location` and `area`.
 * `local_authority` uses DfT's current-boundary highway-authority code, because district codes
   change with reorganisations.
-* The record-level `collision_injury_based` flag stays excluded. If ADR-0006 chooses spec §2
-  option (c), the reporting-system feature will come from a force-and-date lookup.
+* The record-level `collision_injury_based` flag stays excluded. ADR-0006 chose spec §2
+  option (c), so the reporting-system feature comes from a force-and-date lookup (amendment
+  below).
 * For RQ4, dropping `location` is necessary but not sufficient:
   * `police_force` also carries the label-measurement regime (injury-based reporting), so the
     RQ4 design depends on ADR-0006;
   * `trunk_road_flag` −1 is concentrated in Scottish forces, so it partly encodes country. RQ4
     (M3) must recode it or report it.
+
+### Amendment (2026-12-07, owner's decision at the M1 STOP)
+
+* The owner accepted this ADR as proposed.
+* **A separate `reporting` group.** ADR-0006, as the owner accepted it, adds the reporting-regime
+  feature (`reporting_regime`) to the allowlist in M2 (#53). It goes into a new group,
+  `reporting`, not `location`: RQ4's expected-risk model drops `location` but must keep the
+  regime (protocol §9), so the two can never be dropped together by mistake.
+* Its sources are `collision.police_force` and `collision.date`, both already allowed, and DfT's
+  published adoption dates (ADR-0010), which are metadata about forces. The record-level flag
+  stays excluded.
+* Nothing changes in `features_allowlist.yaml` before M2: the feature, the new group and their
+  tests are added by #53, with the same review as any allowlist change.
 
 ### Consequences
 
