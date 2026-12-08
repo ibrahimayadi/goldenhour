@@ -46,7 +46,13 @@ class MetricError(ValueError):
     """The inputs do not define the metric (for example a year without any KSI collision)."""
 
 
-def _check(y: npt.ArrayLike, score: npt.ArrayLike) -> tuple[Array, Array]:
+def checked(y: npt.ArrayLike, score: npt.ArrayLike) -> tuple[Array, Array]:
+    """``y`` and ``score`` as float arrays, after checking they can enter a metric.
+
+    Raises:
+        MetricError: Unless both are non-empty 1-D arrays of one length, ``y`` is 0 or 1
+            and every score is finite.
+    """
     outcomes = np.asarray(y, dtype=np.float64)
     scores = np.asarray(score, dtype=np.float64)
     if outcomes.ndim != 1 or outcomes.shape != scores.shape or outcomes.size == 0:
@@ -58,46 +64,54 @@ def _check(y: npt.ArrayLike, score: npt.ArrayLike) -> tuple[Array, Array]:
     return outcomes, scores
 
 
-def _both_classes(y: Array) -> None:
+def require_both_classes(y: Array) -> None:
+    """Raise :class:`MetricError` unless ``y`` holds both KSI and non-KSI collisions."""
     if y.min() == y.max():
         raise MetricError("the metric needs both KSI and non-KSI collisions")
 
 
-def _clipped(p: Array, epsilon: float) -> Array:
+def clipped(p: Array, epsilon: float) -> Array:
+    """``p`` clipped to ``[epsilon, 1 - epsilon]``, after checking it lies in [0, 1]."""
     if ((p < 0.0) | (p > 1.0)).any():
         raise MetricError("probabilities must lie in [0, 1]")
     return np.clip(p, epsilon, 1.0 - epsilon)
 
 
-def _logit(p: Array) -> Array:
+def logit(p: Array) -> Array:
+    """The log-odds of ``p``; clip it first, so that 0 and 1 stay finite."""
     return np.log(p) - np.log1p(-p)
+
+
+def sigmoid(eta: Array) -> Array:
+    """The inverse of :func:`logit`, without overflow for large ``|eta|``."""
+    return 0.5 * (1.0 + np.tanh(eta / 2.0))
 
 
 def pr_auc(y: npt.ArrayLike, score: npt.ArrayLike) -> float:
     """PR-AUC, computed as average precision: the protocol's primary metric."""
-    outcomes, scores = _check(y, score)
-    _both_classes(outcomes)
+    outcomes, scores = checked(y, score)
+    require_both_classes(outcomes)
     return float(average_precision_score(outcomes, scores))
 
 
 def roc_auc(y: npt.ArrayLike, score: npt.ArrayLike) -> float:
     """ROC-AUC."""
-    outcomes, scores = _check(y, score)
-    _both_classes(outcomes)
+    outcomes, scores = checked(y, score)
+    require_both_classes(outcomes)
     return float(roc_auc_score(outcomes, scores))
 
 
 def brier(y: npt.ArrayLike, p: npt.ArrayLike) -> float:
     """Brier score: the mean squared difference between probability and outcome."""
-    outcomes, probabilities = _check(y, p)
-    _clipped(probabilities, 0.0)
+    outcomes, probabilities = checked(y, p)
+    clipped(probabilities, 0.0)
     return float(np.mean((probabilities - outcomes) ** 2))
 
 
 def log_loss(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> float:
     """Mean negative log-likelihood, after clipping to ``[epsilon, 1 - epsilon]``."""
-    outcomes, probabilities = _check(y, p)
-    q = _clipped(probabilities, epsilon)
+    outcomes, probabilities = checked(y, p)
+    q = clipped(probabilities, epsilon)
     return float(-np.mean(outcomes * np.log(q) + (1.0 - outcomes) * np.log1p(-q)))
 
 
@@ -125,8 +139,8 @@ class CalibrationCurve:
 
 def calibration_curve(y: npt.ArrayLike, p: npt.ArrayLike, bins: int) -> CalibrationCurve:
     """The calibration curve over equal-frequency bins of predicted risk."""
-    outcomes, probabilities = _check(y, p)
-    _clipped(probabilities, 0.0)
+    outcomes, probabilities = checked(y, p)
+    clipped(probabilities, 0.0)
     groups = calibration_bins(probabilities, bins)
     count = np.bincount(groups)
     return CalibrationCurve(
@@ -148,8 +162,13 @@ def _log_likelihood(design: Array, y: Array, offset: Array, beta: Array) -> floa
     return float(np.sum(y * eta - np.logaddexp(0.0, eta)))
 
 
-def _logistic_fit(design: Array, y: Array, offset: Array) -> Array:
+def logistic_fit(design: Array, y: Array, offset: Array) -> Array:
     """Unpenalised maximum-likelihood logistic coefficients, by Newton's method.
+
+    Args:
+        design: One row per collision, one column per coefficient.
+        y: The outcomes, 0 or 1.
+        offset: A fixed term added to the linear predictor (zeros for none).
 
     Raises:
         MetricError: If the fit does not converge (for example under complete separation).
@@ -157,7 +176,7 @@ def _logistic_fit(design: Array, y: Array, offset: Array) -> Array:
     beta = np.zeros(design.shape[1])
     current = _log_likelihood(design, y, offset, beta)
     for _ in range(NEWTON_MAX_ITERATIONS):
-        mu = 0.5 * (1.0 + np.tanh((design @ beta + offset) / 2.0))
+        mu = sigmoid(design @ beta + offset)
         gradient = design.T @ (y - mu)
         hessian = design.T @ (design * (mu * (1.0 - mu))[:, None])
         try:
@@ -179,10 +198,10 @@ def _logistic_fit(design: Array, y: Array, offset: Array) -> Array:
 
 def calibration_intercept(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> float:
     """Calibration in the large: the intercept a in logit P(y = 1) = a + logit(p)."""
-    outcomes, probabilities = _check(y, p)
-    _both_classes(outcomes)
-    offset = _logit(_clipped(probabilities, epsilon))
-    return float(_logistic_fit(np.ones((outcomes.size, 1)), outcomes, offset)[0])
+    outcomes, probabilities = checked(y, p)
+    require_both_classes(outcomes)
+    offset = logit(clipped(probabilities, epsilon))
+    return float(logistic_fit(np.ones((outcomes.size, 1)), outcomes, offset)[0])
 
 
 def calibration_slope(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> float:
@@ -193,14 +212,14 @@ def calibration_slope(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> flo
     barely vary leave the likelihood almost flat along the slope, and the fit could stop at
     an arbitrary point.
     """
-    outcomes, probabilities = _check(y, p)
-    _both_classes(outcomes)
-    logits = _logit(_clipped(probabilities, epsilon))
+    outcomes, probabilities = checked(y, p)
+    require_both_classes(outcomes)
+    logits = logit(clipped(probabilities, epsilon))
     if np.ptp(logits) == 0.0:
         raise MetricError("the calibration slope is undefined for a constant prediction")
     spread = float(np.std(logits))
     design = np.column_stack([np.ones(outcomes.size), (logits - logits.mean()) / spread])
-    return float(_logistic_fit(design, outcomes, np.zeros(outcomes.size))[1]) / spread
+    return float(logistic_fit(design, outcomes, np.zeros(outcomes.size))[1]) / spread
 
 
 def _finite(score: npt.ArrayLike) -> Array:
@@ -260,8 +279,8 @@ class AlertResult:
 
 def alerts(y: npt.ArrayLike, weights: npt.ArrayLike) -> AlertResult:
     """Recall, precision and alert rate of the expected alerts ``weights`` (each in [0, 1])."""
-    outcomes, flagged = _check(y, weights)
-    _both_classes(outcomes)
+    outcomes, flagged = checked(y, weights)
+    require_both_classes(outcomes)
     if ((flagged < 0.0) | (flagged > 1.0)).any():
         raise MetricError("alert weights must lie in [0, 1]")
     hits = float(np.sum(flagged * outcomes))
@@ -285,7 +304,7 @@ def net_benefit(y: npt.ArrayLike, treat: npt.ArrayLike, threshold: float) -> flo
     """
     if not 0.0 < threshold < 1.0:
         raise MetricError("the threshold probability must be strictly between 0 and 1")
-    outcomes, treated = _check(y, treat)
+    outcomes, treated = checked(y, treat)
     if not np.isin(treated, (0.0, 1.0)).all():
         raise MetricError("treat must be 0 or 1")
     n = outcomes.size
@@ -302,8 +321,8 @@ def decision_curve(y: npt.ArrayLike, p: npt.ArrayLike, grid: Sequence[float]) ->
         p: One model's probabilities.
         grid: The threshold probabilities (``evaluation.decision_curve.thresholds()``).
     """
-    outcomes, probabilities = _check(y, p)
-    _clipped(probabilities, 0.0)
+    outcomes, probabilities = checked(y, p)
+    clipped(probabilities, 0.0)
     return np.array(
         [net_benefit(outcomes, (probabilities >= t).astype(np.float64), t) for t in grid]
     )

@@ -132,6 +132,18 @@ Notes from review:
 * Bad, because excluding post-investigation mechanics (impact point, direction) probably lowers
   accuracy. That is the price of an honest call-time model.
 
+### Note (2026-12-08, #12): calibrators take only a checked model's output
+
+A calibrator (protocol §5) is a second model whose input is another model's probabilities,
+not columns, so `enforce` cannot check it by name. Its input must instead be a
+`goldenhour.models.gate.Risk`, which only the gate makes: `predict_risk` makes one after
+`enforce` has checked the model's columns, and `calibrate` makes one by applying a calibrator
+to another. Every calibration function refuses anything else with `LeakageError`, so neither
+a feature column nor the label can reach a calibrator. `ml/tests/test_features.py` checks
+that no module but the gate constructs a `Risk`, next to the unchanged check that no module
+but the gate fits a model or asks it for predictions. This extends the gate to calibrators;
+it adds no exception to it (ADR-0013).
+
 ### Confirmation
 
 `ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:

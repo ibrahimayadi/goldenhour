@@ -70,6 +70,12 @@ owner's post-review decisions.
 - #11, first part: `goldenhour.evaluation`, the protocol's §6 metrics (each unit-tested against
   hand-worked values) and §7's bootstrap and paired bootstrap. The figures and the DVC metrics
   output follow with the baselines (#12), which produce the first predictions.
+- #12, calibration: `goldenhour.evaluation.calibration` chooses isotonic or Platt by
+  cross-fitted log loss on 2023 (protocol §5), keeps the chosen method's out-of-fold
+  predictions for reporting, and refits it on all of 2023. What the protocol leaves open is in
+  ADR-0013 (proposed, for review at the M2 STOP). A calibrator takes only a `gate.Risk`, which
+  only the gate makes, from a model whose columns it has checked (a new note in ADR-0007, also
+  for the owner's review at the M2 STOP).
 - #12, baselines: `goldenhour.models.baselines`, the protocol's prior rate, rule heuristic and
   logistic regression, with what the protocol leaves open in ADR-0012 (proposed, for review
   at the M2 STOP). The gate now turns a solver's convergence warning into an error.
