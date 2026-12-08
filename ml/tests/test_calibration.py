@@ -1,0 +1,152 @@
+"""Tests for calibration on the validation year (protocol §5)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from sklearn.isotonic import IsotonicRegression
+
+from goldenhour.evaluation import calibration as c
+from goldenhour.evaluation.metrics import MetricError, logit, sigmoid
+
+EPSILON = 1e-6
+FOLDS = 5
+
+
+def _logit(p: float) -> float:
+    return math.log(p / (1 - p))
+
+
+def _simulated(seed: int, size: int, truth: str) -> tuple[np.ndarray, np.ndarray]:
+    """Model probabilities, and outcomes whose true risk is a known function of them."""
+    rng = np.random.default_rng(seed)
+    p = rng.uniform(0.02, 0.9, size)
+    risk = sigmoid(-0.5 + 0.7 * logit(p)) if truth == "logistic" else np.where(p < 0.5, 0.1, 0.6)
+    return (rng.uniform(size=size) < risk).astype(np.float64), p
+
+
+def test_platt_fits_two_groups_exactly() -> None:
+    # Two distinct predictions and two parameters: the fit reproduces each group's KSI rate.
+    p = [0.2] * 10 + [0.6] * 10
+    y = [1] + [0] * 9 + [1] * 7 + [0] * 3
+    platt = c.fit_platt(y, p, EPSILON)
+    assert isinstance(platt, c.Platt)
+    assert platt.predict([0.2, 0.6]).tolist() == pytest.approx([0.1, 0.7], rel=1e-9)
+    slope = (_logit(0.7) - _logit(0.1)) / (_logit(0.6) - _logit(0.2))
+    assert platt.slope == pytest.approx(slope, rel=1e-9)
+
+
+def test_isotonic_pools_adjacent_violators() -> None:
+    # 0.2 (KSI) and 0.3 (not) violate the order and pool to 1/2; beyond the knots it is flat.
+    isotonic = c.fit_isotonic([0, 1, 0, 1], [0.1, 0.2, 0.3, 0.4])
+    assert isinstance(isotonic, c.Isotonic)
+    assert isotonic.predict([0.1, 0.2, 0.3, 0.4]).tolist() == pytest.approx([0, 0.5, 0.5, 1])
+    assert isotonic.predict([0.0, 0.15, 0.25, 0.5]).tolist() == pytest.approx([0, 0.25, 0.5, 1])
+
+
+def test_isotonic_predicts_as_scikit_learn_does() -> None:
+    y, p = _simulated(0, 5_000, "step")
+    model = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(p, y)
+    grid = np.linspace(0.0, 1.0, 1_001)
+    np.testing.assert_allclose(c.fit_isotonic(y, p).predict(grid), model.predict(grid))
+
+
+@given(
+    st.lists(
+        st.tuples(st.sampled_from([0.05, 0.1, 0.3, 0.5, 0.7, 0.95]), st.integers(0, 1)),
+        min_size=2,
+        max_size=60,
+    )
+)
+def test_in_sample_both_calibrators_keep_the_ksi_rate(rows: list[tuple[float, int]]) -> None:
+    # Pool-adjacent-violators keeps each block's mean, and a logistic fit with an intercept
+    # matches the observed total: either way, the mean prediction is the KSI rate.
+    p = np.array([row[0] for row in rows])
+    y = np.array([row[1] for row in rows], dtype=np.float64)
+    isotonic = c.fit_isotonic(y, p).predict(p)
+    assert isotonic.mean() == pytest.approx(y.mean())
+    assert (np.diff(isotonic[np.argsort(p, kind="stable")]) >= 0).all()
+    if 0 < y.sum() < y.size and np.ptp(p) > 0:
+        try:
+            platt = c.fit_platt(y, p, EPSILON)
+        except MetricError:  # separable rows have no maximum-likelihood fit
+            return
+        assert platt.predict(p).mean() == pytest.approx(y.mean(), abs=1e-8)
+
+
+def test_a_constant_model_is_calibrated_to_the_rate_of_the_other_folds() -> None:
+    rng = np.random.default_rng(0)
+    y = (rng.uniform(size=1_000) < 0.3).astype(np.float64)
+    p = np.full(y.size, 0.25)
+    assert c.fit_platt(y, p, EPSILON) == c.Constant(rate=y.mean())
+    assert c.fit_isotonic(y, p) == c.Constant(rate=y.mean())
+    choice = c.choose_calibrator(y, p, folds=FOLDS, seed=0, epsilon=EPSILON)
+    assert choice.method == "constant"
+    assert choice.calibrator.predict([0.0, 0.5]).tolist() == [y.mean(), y.mean()]
+    for k in range(FOLDS):
+        held_out = choice.folds == k
+        # Out of fold: each collision gets the rate of the folds it is not in.
+        assert (choice.cross_fitted[held_out] == y[~held_out].mean()).all()
+
+
+def test_folds_are_stratified_and_follow_the_seed() -> None:
+    y, p = _simulated(1, 2_003, "step")
+    first = c.choose_calibrator(y, p, folds=FOLDS, seed=0, epsilon=EPSILON).folds
+    assert sorted(set(first.tolist())) == list(range(FOLDS))
+    for outcome in (0, 1):
+        sizes = np.bincount(first[y == outcome], minlength=FOLDS)
+        assert sizes.max() - sizes.min() <= 1
+    again = c.choose_calibrator(y, p, folds=FOLDS, seed=0, epsilon=EPSILON).folds
+    other = c.choose_calibrator(y, p, folds=FOLDS, seed=1, epsilon=EPSILON).folds
+    assert (again == first).all()
+    assert (other != first).any()
+
+
+def test_isotonic_wins_when_the_true_risk_is_a_step() -> None:
+    # A step in risk at p = 0.5 is not logistic in logit(p): Platt cannot follow it.
+    y, p = _simulated(2, 5_000, "step")
+    choice = c.choose_calibrator(y, p, folds=FOLDS, seed=0, epsilon=EPSILON)
+    assert choice.method == "isotonic"
+    assert choice.isotonic_log_loss < choice.platt_log_loss
+    refit = c.fit_isotonic(y, p)
+    assert isinstance(choice.calibrator, c.Isotonic)
+    assert isinstance(refit, c.Isotonic)
+    np.testing.assert_array_equal(choice.calibrator.knots, refit.knots)
+    np.testing.assert_array_equal(choice.calibrator.values, refit.values)
+    for k in range(FOLDS):
+        held_out = choice.folds == k
+        others = c.fit_isotonic(y[~held_out], p[~held_out])
+        np.testing.assert_array_equal(choice.cross_fitted[held_out], others.predict(p[held_out]))
+
+
+def test_platt_wins_when_the_true_risk_is_logistic() -> None:
+    # Here Platt's two parameters are the truth; isotonic's extra freedom only adds noise.
+    y, p = _simulated(3, 2_000, "logistic")
+    choice = c.choose_calibrator(y, p, folds=FOLDS, seed=0, epsilon=EPSILON)
+    assert choice.method == "platt"
+    assert choice.platt_log_loss <= choice.isotonic_log_loss
+    assert choice.calibrator == c.fit_platt(y, p, EPSILON)
+    for k in range(FOLDS):
+        held_out = choice.folds == k
+        others = c.fit_platt(y[~held_out], p[~held_out], EPSILON)
+        np.testing.assert_array_equal(choice.cross_fitted[held_out], others.predict(p[held_out]))
+
+
+def test_calibration_refuses_inputs_that_cannot_be_cross_fitted() -> None:
+    y, p = _simulated(4, 200, "step")
+    with pytest.raises(MetricError, match="two folds"):
+        c.choose_calibrator(y, p, folds=1, seed=0, epsilon=EPSILON)
+    few = np.zeros(200)
+    few[:4] = 1
+    with pytest.raises(MetricError, match="every fold"):
+        c.choose_calibrator(few, p, folds=FOLDS, seed=0, epsilon=EPSILON)
+    with pytest.raises(MetricError, match=r"\[0, 1\]"):
+        c.choose_calibrator(y, p + 1.0, folds=FOLDS, seed=0, epsilon=EPSILON)
+    with pytest.raises(MetricError, match="both"):
+        c.fit_platt(np.zeros(200), p, EPSILON)
+    with pytest.raises(MetricError, match="finite"):
+        c.fit_isotonic(y, p).predict([math.nan])
