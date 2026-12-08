@@ -71,8 +71,9 @@ owner's post-review decisions.
   output follow with the baselines (#12), which produce the first predictions.
 - #12, calibration: `goldenhour.evaluation.calibration` chooses isotonic or Platt by
   cross-fitted log loss on 2023 (protocol §5), keeps the chosen method's out-of-fold
-  predictions for reporting, and refits it on all of 2023. Calibrators are fitted and applied
-  only through the gate, which refuses anything but one model's probabilities.
+  predictions for reporting, and refits it on all of 2023. What the protocol leaves open is in
+  ADR-0013 (proposed, for review at the M2 STOP). A calibrator takes only a `gate.Risk`, which
+  only the gate makes, from a model whose columns it has checked (ADR-0007's note).
 - Merges authorised by the owner on 2026-12-08 (item G): #70 is merged (`2b650f2`), and #71
   lands with this entry. #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
