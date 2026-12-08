@@ -13,6 +13,8 @@
 # place: coordinates, force, local authority) and `area` (what kind of place). RQ4 asks where
 # collisions are more severe than expected given their conditions, so its expected-risk model drops
 # the `location` group; otherwise the model would absorb the very place effects RQ4 looks for.
+# `reporting` holds the reporting regime apart from `location`, so RQ4 keeps it: excess severity
+# must not come from how a force records severity (ADR-0007 amendment, protocol §9).
 #
 # Population (ADR-0008, owner's decisions of 2026-12-02 and 2026-12-03): self-completion reports
 # (police attendance code 3), and any collision carrying a code the data guide labels as
@@ -186,6 +188,13 @@ features:
     sources: [casualty.age_band_of_casualty]
     justification: Known at first report only approximately - a caller may say a child or an elderly person is hurt (spec §4 "age bands where plausibly known").
 
+  # --- reporting (kept by the RQ4 expected-risk model; ADR-0006, ADR-0007 amendment, ADR-0010) ---
+  - name: reporting_regime
+    group: reporting
+    status: allowed
+    sources: [collision.police_force, collision.date]
+    justification: Known at first report because the force's recording system on the date of the call is an administrative fact; it is read from DfT's published adoption dates for the force (Table 2, used as published), never from the record-level flag.
+
 excluded:
   # --- identifiers and bookkeeping ---
   - {source: collision.collision_index, reason: identifier}
@@ -202,7 +211,7 @@ excluded:
   - {source: collision.enhanced_severity_collision, reason: "severity, assessed after the event"}
   - {source: collision.collision_adjusted_severity_serious, reason: "severity adjustment derived from casualty injuries (label information)"}
   - {source: collision.collision_adjusted_severity_slight, reason: "severity adjustment derived from casualty injuries (label information)"}
-  - {source: collision.collision_injury_based, reason: "record-level flag of how severity was measured; it varies within a force and month and tracks self-completion. A force-level reporting-system feature, if ADR-0006 chooses one, comes from a force-and-date lookup, not from this column"}
+  - {source: collision.collision_injury_based, reason: "record-level flag of how severity was measured; it varies within a force and month and tracks self-completion. The reporting_regime feature comes from DfT's force-and-date lookup instead (ADR-0006, ADR-0010)"}
   - {source: collision.did_police_officer_attend_scene_of_accident, reason: "police attendance is decided after the call and depends on severity"}
   # --- vehicle table ---
   - {source: vehicle.collision_index, reason: join key}

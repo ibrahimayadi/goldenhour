@@ -31,7 +31,7 @@ DEFAULT_ALLOWLIST_PATH = REPO_ROOT / "ml" / "configs" / "features_allowlist.yaml
 JUSTIFICATION_PREFIX = "Known at first report"
 """Every justification starts here, so it answers the one question that matters."""
 
-Group = Literal["temporal", "location", "area", "road", "environment", "involvement"]
+Group = Literal["temporal", "location", "area", "road", "environment", "involvement", "reporting"]
 Status = Literal["allowed", "borderline"]
 
 
