@@ -193,6 +193,7 @@ def test_a_tie_in_log_loss_keeps_platt() -> None:
         choice = c.choose_calibrator(y, Risk(p), folds=FOLDS, seed=seed, epsilon=EPSILON)
         assert choice.isotonic_log_loss == pytest.approx(choice.platt_log_loss, rel=1e-12)
         assert choice.method == "platt"
+    assert c.TIE_TOLERANCE == 1e-9  # ADR-0013: rounding, not a real difference
 
 
 def test_a_calibrator_takes_only_a_risk_from_the_gate() -> None:
@@ -224,6 +225,13 @@ class Overshoots:
         return probability * 3.0
 
 
+class Shortens:
+    """A broken calibrator that drops collisions."""
+
+    def predict(self, probability: np.ndarray) -> np.ndarray:
+        return probability[:1]
+
+
 def test_a_risk_is_one_model_s_probabilities_and_cannot_change() -> None:
     p = np.array([0.1, 0.5, 0.9])
     risk = Risk(p)
@@ -234,12 +242,20 @@ def test_a_risk_is_one_model_s_probabilities_and_cannot_change() -> None:
     assert risk.rows(np.array([True, False, True])).values.tolist() == [0.1, 0.9]
     with pytest.raises(LeakageError, match="feature frame"):
         Risk(np.column_stack([p, p]))
-    with pytest.raises(LeakageError, match=r"\[0, 1\]"):
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
         Risk(p * 30.0)
-    with pytest.raises(LeakageError, match=r"\[0, 1\]"):
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
         Risk([math.nan])
-    with pytest.raises(LeakageError, match=r"\[0, 1\]"):
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
         gate.calibrate(Overshoots(), Risk([0.5]))
+    with pytest.raises(ValueError, match="one probability per collision"):
+        gate.calibrate(Shortens(), risk)
+    with pytest.raises(AttributeError, match="cannot be changed"):
+        risk._values = np.array([0.2])  # type: ignore[misc]
+    with pytest.raises(TypeError, match="subclassed"):
+
+        class Relabelled(Risk):
+            """A subclass defined outside the gate."""
 
 
 def test_calibration_refuses_inputs_that_cannot_be_cross_fitted() -> None:

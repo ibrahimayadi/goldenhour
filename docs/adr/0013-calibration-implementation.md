@@ -34,9 +34,9 @@ Each must be decided before any 2023 prediction exists.
 
 ## Considered Options
 
-* Platt scaling: **an unpenalised logistic regression of the outcome on logit(p)**; a logistic
-  regression on the raw score (scikit-learn's sigmoid calibration); a variant with smoothed 0/1
-  targets.
+* Platt scaling: **an unpenalised logistic regression of the outcome on logit(p)**; or a
+  logistic regression on the score as given, with Platt's smoothed 0/1 targets (scikit-learn's
+  sigmoid calibration).
 * A model whose clipped predictions are all equal: **a separate method, `"constant"`**; or
   compare the two calibrators anyway.
 * Ties: **isotonic must win by more than a relative tolerance**; or a strict comparison.
@@ -49,8 +49,8 @@ Each must be decided before any 2023 prediction exists.
   intercept: the same form as protocol §6's calibration slope. It is fitted by the Newton fit of
   `goldenhour.evaluation.metrics` on the standardised logit, and its coefficients are converted
   back exactly; raw logits leave the fit badly conditioned when the predictions barely vary
-  (#75's re-review). The calibrators' inputs are probabilities, so a fit on the raw score would be
-  a different model, and smoothed targets are a regulariser the protocol does not ask for.
+  (#75's re-review). On probabilities, a fit on the score as given is a different model from
+  §6's slope, and smoothed targets are a regulariser the protocol does not ask for.
 * **Constant models.** If the predictions are all equal once clipped, both calibrators reduce to
   the calibration rows' KSI rate. They are not compared, the method is `"constant"`, and the
   refit gives the 2023 rate, as protocol §5 states for the prior.
@@ -79,6 +79,10 @@ Each must be decided before any 2023 prediction exists.
     `calibrate` refuse anything else with `LeakageError`: an array, a feature column or the label.
   * A test checks that no module but the gate constructs a `Risk`, next to the unchanged test
     that no module but the gate fits a model or asks it for predictions.
+  * A `Risk` cannot be subclassed or changed once made, and `calibrate` checks that a calibrator
+    returns one probability per collision. The guard stops accidental misuse, not deliberately
+    written code (a calibrator whose `predict` ignores its input, say), just as the column
+    check cannot stop a column renamed on purpose. Review covers that.
   * An exemption from that scan test was rejected: it would weaken a leakage guard (CLAUDE.md
     rule 3). A shape-and-range check alone, the PR's first version, was rejected in review
     because it accepts any 1-D column in [0, 1], the label included.
@@ -101,11 +105,13 @@ Each must be decided before any 2023 prediction exists.
 
 `ml/tests/test_calibration.py`:
 
-* a tie keeps Platt at every fold seed, including the seeds where rounding alone favours isotonic;
+* a tie keeps Platt at every fold seed, including the seeds where rounding alone favours isotonic,
+  and the tolerance's value is pinned;
 * a model that is constant once clipped is `"constant"`, with a constant calibrator;
 * probabilities of exactly 0 and 1 are clipped before Platt's fit and prediction;
 * each fit, the choice and the gate refuse an array, a feature column and the label;
-* a `Risk` is 1-D, finite, within [0, 1] and read-only.
+* a `Risk` is 1-D, finite, within [0, 1] and read-only; it cannot be subclassed or changed, and a
+  calibrator that drops collisions is refused.
 
 `ml/tests/test_features.py`: no module but the gate constructs a `Risk`. Each of these tests was
 checked to fail when the rule it covers is removed.

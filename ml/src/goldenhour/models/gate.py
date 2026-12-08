@@ -80,6 +80,7 @@ def predict_risk(
 
     Raises:
         LeakageError: If any column is not permitted for this run.
+        ValueError: If a prediction is not a finite probability in [0, 1].
     """
     enforce(
         features.columns, allowlist, include_borderline=include_borderline, drop_groups=drop_groups
@@ -92,24 +93,35 @@ class Risk:
 
     :func:`predict_risk` makes one from a model whose input columns it has checked, and
     :func:`calibrate` makes one by applying a calibrator to another. A calibrator takes only a
-    ``Risk``, never an array or a column.
+    ``Risk``, never an array or a column. A ``Risk`` cannot be subclassed or changed once made.
+    This stops accidental misuse, not deliberately written code (ADR-0013).
     """
 
     __slots__ = ("_values",)
+    _values: npt.NDArray[np.float64]
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Refuse subclasses: one defined elsewhere could make a ``Risk`` from any array."""
+        raise TypeError("a Risk cannot be subclassed")
 
     def __init__(self, values: npt.ArrayLike, /) -> None:
         """Keep a read-only copy of ``values``, one probability per collision.
 
         Raises:
-            LeakageError: Unless ``values`` is 1-D, finite and within [0, 1].
+            LeakageError: Unless ``values`` is 1-D: a feature frame is never a risk.
+            ValueError: Unless every value is a finite probability in [0, 1].
         """
         array = np.array(values, dtype=np.float64)
         if array.ndim != 1:
             raise LeakageError("a risk is one model's probabilities, never a feature frame")
         if not np.isfinite(array).all() or ((array < 0.0) | (array > 1.0)).any():
-            raise LeakageError("a risk holds probabilities in [0, 1]")
+            raise ValueError("a risk holds probabilities in [0, 1]")
         array.setflags(write=False)
-        self._values = array
+        object.__setattr__(self, "_values", array)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Refuse every change: a ``Risk`` keeps the values it was made with."""
+        raise AttributeError("a Risk cannot be changed")
 
     @property
     def values(self) -> npt.NDArray[np.float64]:
@@ -175,7 +187,11 @@ def calibrate(calibrator: CalibrationMap, risk: Risk) -> Risk:
     """The calibrated risk: ``calibrator`` applied to one model's risk.
 
     Raises:
-        LeakageError: If ``risk`` is not a :class:`Risk`, or the calibrator's output is not one
-            probability in [0, 1] per collision.
+        LeakageError: If ``risk`` is not a :class:`Risk`.
+        ValueError: If the calibrator's output is not one probability in [0, 1] per collision.
     """
-    return Risk(calibrator.predict(require_risk(risk).values))
+    source = require_risk(risk)
+    calibrated = Risk(calibrator.predict(source.values))
+    if len(calibrated) != len(source):
+        raise ValueError("a calibrator returns one probability per collision")
+    return calibrated
