@@ -313,14 +313,29 @@ stages:
       hash: md5
       md5: 0d55017fc08bc69de11acd7680c87310
       size: 17924
+    - path: ml/src/goldenhour/data/download.py
+      hash: md5
+      md5: 8d0d802ca270b903f5a2ae3e67caa16c
+      size: 27016
     - path: ml/src/goldenhour/features/allowlist.py
       hash: md5
       md5: 6cda36203b3a167bb71a24db5508f5a2
       size: 7058
     - path: ml/src/goldenhour/features/table.py
       hash: md5
-      md5: fbd22b8c0e416e177c560a82c2d05616
-      size: 13209
+      md5: 59fdca24d4d9a1d56a7c5e257149bdf8
+      size: 15296
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: b37d47781a99d45923f8755a30982f13
+      size: 10816
+    params:
+      params.yaml:
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
     outs:
     - path: data/features/collisions.parquet
       hash: md5
@@ -328,5 +343,5 @@ stages:
       size: 18228051
     - path: reports/data_quality/features.json
       hash: md5
-      md5: 801bdc79e6671bbad1ddce0542d0c672
-      size: 6113
+      md5: e8990fc862ae08099b6b1e153d1ba8c3
+      size: 9911
