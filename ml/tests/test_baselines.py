@@ -138,7 +138,7 @@ def _fitted_regression(
 def test_the_prior_rate_gives_every_collision_the_training_rate() -> None:
     frame, ksi = _training()
     prior = gate.fit(baselines.prior_rate(), frame, ksi, ALLOWLIST)
-    assert gate.predict_risk(prior, frame.head(3), ALLOWLIST).tolist() == [0.375] * 3
+    assert gate.predict_risk(prior, frame.head(3), ALLOWLIST).values.tolist() == [0.375] * 3
 
 
 def test_the_logistic_regression_is_the_protocols_l2_fit() -> None:
@@ -183,7 +183,7 @@ def test_the_logistic_regression_scores_a_category_unseen_in_training() -> None:
     unseen = frame.head(1).assign(light_conditions=pd.Series(["7"], dtype="string"))
     assert _dense(model[0].transform(unseen))[0, :3].tolist() == [0.0, 0.0, 0.0]
     risk = gate.predict_risk(model, unseen, ALLOWLIST)
-    assert 0.0 < risk[0] < 1.0
+    assert 0.0 < risk.values[0] < 1.0
 
 
 def test_a_value_missing_only_after_training_gets_the_median_and_no_indicator() -> None:
@@ -199,7 +199,7 @@ def test_a_value_missing_only_after_training_gets_the_median_and_no_indicator() 
     model = gate.fit(model, complete, ksi, ALLOWLIST)
     assert not [n for n in model[0].get_feature_names_out() if n.startswith("missing__")]
     risk = gate.predict_risk(model, complete.head(1).assign(speed_limit=math.nan), ALLOWLIST)
-    assert 0.0 < risk[0] < 1.0
+    assert 0.0 < risk.values[0] < 1.0
 
 
 def test_an_unconverged_logistic_regression_fails_at_the_gate() -> None:
