@@ -29,8 +29,9 @@ or a test run.
   only the unsealed years' rows are written (`data/reference/ras0101_unsealed.csv`); the build
   refuses that file if it holds any other year. The old file and its copy in the local DVC cache
   are deleted. A third copy, downloaded on 2026-12-02 to a scratch directory outside the
-  repository to pin the table's hash, awaits your approval to delete (§7). A scan of the session
-  and subagent transcripts on 2026-12-07 found no 2024 total printed.
+  repository to pin the table's hash, awaits your approval to delete (§7). Pattern scans of the
+  session transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08) found
+  no 2024 total printed.
 
 ## 1. Deliverables against the specification (§9, M1)
 

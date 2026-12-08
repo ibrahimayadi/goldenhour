@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-07 (after the owner's M1 STOP confirmations)_
+_Last updated: 2026-12-08 (after the owner's M1 STOP confirmations)_
 
 ## Current milestone: M1 (Data & evaluation protocol): **STOP, items A–J decided; open items remain with the owner**
 
@@ -147,10 +147,10 @@ unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item 
 then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
 `data/reference/ras0101.ods` with its DVC cache copy, and in a scratch directory outside the
 repository, where it was downloaded on 2026-12-02 to pin its hash. The code dropped the 2024 row
-on reading, and no 2024 total was printed, logged or used (a scan of the session and subagent
-transcripts on 2026-12-07 found none). Since #65 only the unsealed years' rows are stored. The
-repository's copies are deleted; the scratch copy awaits the owner's approval to delete
-(CLAUDE.md rule 5).
+on reading, and no 2024 total was printed, logged or used: pattern scans of the session
+transcripts (2026-12-07) and of the session and subagent transcripts (2026-12-08) found none.
+Since #65 only the unsealed years' rows are stored. The repository's copies are deleted; the
+scratch copy awaits the owner's approval to delete (CLAUDE.md rule 5).
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
