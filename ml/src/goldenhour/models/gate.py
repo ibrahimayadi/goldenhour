@@ -54,8 +54,11 @@ def fit[ModelT: Classifier](
 
     Raises:
         LeakageError: If any column is not permitted for this run.
-        ConvergenceWarning: If the model's solver did not converge: an unconverged fit is an
-            error, not a warning.
+        ConvergenceWarning: If the model's solver warns that it did not converge: an unconverged
+            fit is an error, not a warning. Other warnings stay warnings.
+
+    Not thread-safe: Python's warning filters are global to the process, so do not call this
+    from several threads at once.
     """
     enforce(
         features.columns, allowlist, include_borderline=include_borderline, drop_groups=drop_groups

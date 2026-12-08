@@ -37,7 +37,11 @@ VALID_PARAMS: dict[str, Any] = {
     "splits": VALID_SPLITS,
     "tuning": {"optuna_trials": 50, "early_stopping_rounds": 10},
     "evaluation": VALID_EVALUATION,
-    "baselines": {"heuristic_min_speed_limit_mph": 60, "logistic_regression_c": 1.0},
+    "baselines": {
+        "heuristic_min_speed_limit_mph": 60,
+        "logistic_regression_c": 1.0,
+        "logistic_regression_max_iter": 1000,
+    },
     "sensitivity": {
         "adoption_dates": {
             "evidence_switch_months": {"Force A": "2020-03"},
@@ -187,6 +191,7 @@ def test_decision_curve_includes_both_ends() -> None:
         ("tuning", {"early_stopping_rounds": 0}),
         ("baselines", {"heuristic_min_speed_limit_mph": 0}),
         ("baselines", {"logistic_regression_c": 0.0}),
+        ("baselines", {"logistic_regression_max_iter": 0}),
         ("baselines", {"extra": 1}),
         ("tuning", {"extra": 1}),
     ],
@@ -229,6 +234,7 @@ def test_repository_protocol_values() -> None:
     )
     assert params.baselines.heuristic_min_speed_limit_mph == 60
     assert params.baselines.logistic_regression_c == 1.0
+    assert params.baselines.logistic_regression_max_iter == 1000
     dates = params.sensitivity.adoption_dates
     assert dates.evidence_months() == {
         "Sussex": "2019-06",

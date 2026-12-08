@@ -50,6 +50,9 @@ baselines:
   heuristic_min_speed_limit_mph: 60
   # Logistic regression baseline: L2 penalty with this inverse regularisation strength, untuned.
   logistic_regression_c: 1.0
+  # Iteration limit of its lbfgs solver. A fit that converges stops earlier, at the solver's
+  # tolerance, so the limit changes no converged fit; an unconverged fit is an error (ADR-0012).
+  logistic_regression_max_iter: 1000
 
 sensitivity:
   # S4, sensitivity to DfT's uncertain adoption dates (protocol section 3, version 1.2; the owner's

@@ -152,6 +152,8 @@ class Baselines(BaseModel):
     """The rule heuristic flags collisions on roads with at least this speed limit."""
     logistic_regression_c: StrictFloat = Field(gt=0.0)
     """Inverse L2 regularisation strength of the logistic-regression baseline (not tuned)."""
+    logistic_regression_max_iter: StrictInt = Field(gt=0)
+    """Iteration limit of its solver; an unconverged fit is an error (ADR-0012)."""
 
 
 class Tuning(BaseModel):

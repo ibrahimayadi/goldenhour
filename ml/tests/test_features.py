@@ -383,6 +383,20 @@ def test_the_gate_refuses_a_fit_that_does_not_converge() -> None:
         gate.fit(UnconvergedModel(), features.select(table, ALLOWLIST), table["ksi"], ALLOWLIST)
 
 
+class NotingModel(StubModel):
+    """Warns of something that is not a convergence failure."""
+
+    def fit(self, frame: pd.DataFrame, target: pd.Series, /) -> NotingModel:
+        warnings.warn("a note, not a failure", UserWarning, stacklevel=2)
+        return self
+
+
+def test_the_gate_turns_only_convergence_warnings_into_errors() -> None:
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    with pytest.warns(UserWarning, match="a note"):
+        gate.fit(NotingModel(), features.select(table, ALLOWLIST), table["ksi"], ALLOWLIST)
+
+
 def test_the_baselines_read_each_feature_kind_from_the_table() -> None:
     table = features.build_table(_processed(), {}, SPECS)
     kinds = baselines.feature_kinds(features.select(table, ALLOWLIST))

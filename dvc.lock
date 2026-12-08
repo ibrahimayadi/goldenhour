@@ -55,8 +55,8 @@ stages:
       size: 10594
     - path: ml/src/goldenhour/params.py
       hash: md5
-      md5: b37d47781a99d45923f8755a30982f13
-      size: 10816
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
     params:
       params.yaml:
         splits.drift_years:
@@ -141,8 +141,8 @@ stages:
       size: 7071
     - path: ml/src/goldenhour/params.py
       hash: md5
-      md5: b37d47781a99d45923f8755a30982f13
-      size: 10816
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
     params:
       params.yaml:
         data:
@@ -238,8 +238,8 @@ stages:
       size: 1944
     - path: ml/src/goldenhour/params.py
       hash: md5
-      md5: b37d47781a99d45923f8755a30982f13
-      size: 10816
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
     params:
       params.yaml:
         splits.train_years:
@@ -339,8 +339,8 @@ stages:
       size: 20210
     - path: ml/src/goldenhour/params.py
       hash: md5
-      md5: b37d47781a99d45923f8755a30982f13
-      size: 10816
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
     params:
       params.yaml:
         splits.train_years:
