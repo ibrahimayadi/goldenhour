@@ -8,18 +8,24 @@ bins, thresholds, epsilon) come from ``params.yaml`` through the caller.
 * Calibration uses equal-frequency bins of predicted risk, from that year's quantiles. Tied
   predictions always share a bin, so bins can be unequal and a constant prediction gives one bin.
 * The calibration intercept and slope are unpenalised maximum-likelihood logistic fits (Van
-  Calster et al., 2019), by Newton's method with step halving.
+  Calster et al., 2019), by Newton's method with step halving. It stops when a full step
+  promises a negligible gain (half the Newton decrement), not when the step is small: near
+  the optimum the gain of a small step is below the rounding error of a year-sized
+  likelihood, and comparing likelihoods there would stall the line search.
 * Alerts at a budget resolve ties by expected value under random tie-breaking: the tied group at
   the cut-off is flagged in proportion to the share of it needed to reach the budget, so every
-  model raises exactly ``budget * n`` alerts in expectation.
+  model raises exactly ``budget * n`` alerts in expectation. ``budget * n`` is computed
+  exactly, from the budget as the decimal written in ``params.yaml``.
 * Net benefit follows Vickers & Elkin (2006): a collision is treated when its risk is at least the
   threshold probability.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 
 import numpy as np
 import numpy.typing as npt
@@ -27,8 +33,10 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 Array = npt.NDArray[np.float64]
 
-NEWTON_TOLERANCE = 1e-10
-"""Newton's method stops when no coefficient moves by more than this."""
+NEWTON_TOLERANCE = 1e-12
+"""Newton's method stops when a full step promises a log-likelihood gain below this share of
+|log-likelihood|. That is far above the rounding error of the likelihood's sum, and the full
+step then leaves an error of order 1e-11 in the coefficients."""
 NEWTON_MAX_ITERATIONS = 100
 STEP_HALVINGS = 30
 """A Newton step is halved at most this many times while it lowers the likelihood."""
@@ -156,7 +164,7 @@ def _logistic_fit(design: Array, y: Array, offset: Array) -> Array:
             step = np.linalg.solve(hessian, gradient)
         except np.linalg.LinAlgError as error:
             raise MetricError("the calibration fit is singular") from error
-        if np.max(np.abs(step)) < NEWTON_TOLERANCE:
+        if float(gradient @ step) / 2.0 < NEWTON_TOLERANCE * abs(current):
             return beta + step
         for _ in range(STEP_HALVINGS):
             likelihood = _log_likelihood(design, y, offset, beta + step)
@@ -188,6 +196,13 @@ def calibration_slope(y: npt.ArrayLike, p: npt.ArrayLike, epsilon: float) -> flo
     return float(_logistic_fit(design, outcomes, np.zeros(outcomes.size))[1])
 
 
+def _finite(score: npt.ArrayLike) -> Array:
+    scores = np.asarray(score, dtype=np.float64)
+    if scores.ndim != 1 or not np.isfinite(scores).all():
+        raise MetricError("scores must be a finite 1-D array")
+    return scores
+
+
 @dataclass(frozen=True)
 class Cutoff:
     """A budget's cut-off score, and the share of the collisions tied at it that are flagged."""
@@ -209,19 +224,19 @@ def budget_cutoff(score: npt.ArrayLike, budget: float) -> Cutoff:
     """
     if not 0.0 < budget < 1.0:
         raise MetricError("the budget must be strictly between 0 and 1")
-    scores = np.sort(np.asarray(score, dtype=np.float64))[::-1]
+    scores = np.sort(_finite(score))[::-1]
     if scores.size == 0:
         raise MetricError("a budget needs at least one collision")
-    wanted = budget * scores.size
-    cut = scores[int(np.ceil(wanted)) - 1]
+    wanted = Fraction(repr(budget)) * scores.size
+    cut = scores[math.ceil(wanted) - 1]
     above = int(np.sum(scores > cut))
     tied = int(np.sum(scores == cut))
-    return Cutoff(score=float(cut), tied_fraction=(wanted - above) / tied)
+    return Cutoff(score=float(cut), tied_fraction=float((wanted - above) / tied))
 
 
 def alert_weights(score: npt.ArrayLike, cutoff: Cutoff) -> Array:
     """Each collision's expected alert: 1 above the cut-off, the tied fraction at it, else 0."""
-    scores = np.asarray(score, dtype=np.float64)
+    scores = _finite(score)
     weights = (scores > cutoff.score).astype(np.float64)
     weights[scores == cutoff.score] = cutoff.tied_fraction
     return weights
@@ -256,12 +271,6 @@ def matched_budget(y: npt.ArrayLike, score: npt.ArrayLike, budget: float) -> Ale
     return alerts(y, alert_weights(score, budget_cutoff(score, budget)))
 
 
-def thresholds(minimum: float, maximum: float, step: float) -> Array:
-    """The decision curve's threshold probabilities, both ends included."""
-    count = round((maximum - minimum) / step) + 1
-    return np.round(minimum + step * np.arange(count), 10)
-
-
 def net_benefit(y: npt.ArrayLike, treat: npt.ArrayLike, threshold: float) -> float:
     """Net benefit of treating the collisions where ``treat`` is 1, at one threshold probability.
 
@@ -279,7 +288,13 @@ def net_benefit(y: npt.ArrayLike, treat: npt.ArrayLike, threshold: float) -> flo
 
 
 def decision_curve(y: npt.ArrayLike, p: npt.ArrayLike, grid: Sequence[float]) -> Array:
-    """Net benefit, at each threshold, of treating every collision whose risk is at least it."""
+    """Net benefit, at each threshold, of treating every collision whose risk is at least it.
+
+    Args:
+        y: The year's outcomes.
+        p: One model's probabilities.
+        grid: The threshold probabilities (``evaluation.decision_curve.thresholds()``).
+    """
     outcomes, probabilities = _check(y, p)
     _clipped(probabilities, 0.0)
     return np.array(
