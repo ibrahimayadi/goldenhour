@@ -120,8 +120,8 @@ stages:
           cache: false
   eda:
     desc: >-
-      Exploratory analysis of the development years (2025 is not read, 2024 was never
-      downloaded), with each collision's reporting regime from DfT's adoption dates: numbers to
+      Exploratory analysis of the development years (2025 is not read, and no 2024 row was
+      ever stored), with each collision's reporting regime from DfT's adoption dates: numbers to
       reports/metrics/eda.json, five figures, and the executed notebook.
     cmd:
       - python -m goldenhour.eda
@@ -157,4 +157,42 @@ stages:
           persist: true
     metrics:
       - reports/metrics/eda.json:
+          cache: false
+  validate_baselines:
+    desc: >-
+      The three baselines of protocol section 5 on the validation year (ADR-0012 to ADR-0014): the
+      prior rate and the logistic regression fitted on the training years through the gate, the
+      rule heuristic scored, both probabilistic baselines calibrated on the validation year, and
+      every metric of protocol section 6 with its bootstrap interval. Reads only the training and
+      validation years. Writes the metrics, the results table generated from them, the curves,
+      every validation-year prediction, and the fitted baselines frozen for the test run.
+    cmd: python -m goldenhour.evaluation.validation
+    deps:
+      - data/features/collisions.parquet
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/models/baselines.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+      - baselines
+    outs:
+      - data/predictions/baselines_validation.parquet
+      - models/baselines.pkl
+      - reports/metrics/baselines_curves.json:
+          cache: false
+      - reports/tables/baselines_validation.md:
+          cache: false
+    metrics:
+      - reports/metrics/baselines.json:
           cache: false

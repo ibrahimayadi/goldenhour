@@ -28,6 +28,8 @@ allowlist itself.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
@@ -42,6 +44,9 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 from goldenhour.features.allowlist import Allowlist, Group, enforce
 from goldenhour.features.table import Kind
 
+if TYPE_CHECKING:
+    from goldenhour.evaluation.calibration import Calibrator
+
 HEURISTIC_FEATURES = (
     "pedestrian_casualty",
     "motorcycle_involved",
@@ -50,10 +55,30 @@ HEURISTIC_FEATURES = (
 )
 UNLIT_DARKNESS = "6"
 """The ``light_conditions`` code for "Darkness - no lighting"."""
+HEURISTIC_MAX_SCORE = 3
+"""One point per criterion: vulnerable road user, speed, unlit darkness."""
+DECISION_RULE_MIN_SCORE = 1
+"""In the decision curve the heuristic is the rule "score >= 1" (protocol §5)."""
 
 
 class BaselineError(ValueError):
     """A baseline cannot be built or scored as specified."""
+
+
+@dataclass(frozen=True)
+class FrozenBaselines:
+    """The fitted baselines and their refit calibrators, applied unchanged to later years.
+
+    Defined here, not in the stage that pickles it: that stage runs as ``__main__``, and a class
+    defined there would be pickled under a name no other process can import.
+    """
+
+    prior_rate: Any
+    prior_rate_calibrator: Calibrator
+    logistic_regression: Any
+    logistic_regression_calibrator: Calibrator
+    min_speed_limit: int
+    sklearn_version: str
 
 
 def feature_kinds(features: pd.DataFrame) -> dict[str, Kind]:

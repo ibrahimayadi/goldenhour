@@ -1,0 +1,265 @@
+{
+  "year": 2023,
+  "collisions": 82468,
+  "ksi": 22964,
+  "ksi_rate": 0.2784595236940389,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "primary_alert_budget": 0.2,
+  "models": {
+    "prior_rate": {
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.2785548697846718,
+          "lower": 0.27569262255565213,
+          "upper": 0.2815620025559419
+        },
+        "roc_auc": {
+          "estimate": 0.5,
+          "lower": 0.5,
+          "upper": 0.5
+        },
+        "recall_at_10": {
+          "estimate": 0.1,
+          "lower": 0.09999999999999999,
+          "upper": 0.10000000000000002
+        },
+        "precision_at_10": {
+          "estimate": 0.2784595236940389,
+          "lower": 0.27559689819081346,
+          "upper": 0.28146705388756854
+        },
+        "recall_at_20": {
+          "estimate": 0.2,
+          "lower": 0.19999999999999998,
+          "upper": 0.20000000000000004
+        },
+        "precision_at_20": {
+          "estimate": 0.2784595236940389,
+          "lower": 0.27559689819081346,
+          "upper": 0.28146705388756854
+        },
+        "recall_at_30": {
+          "estimate": 0.3,
+          "lower": 0.29999999999999993,
+          "upper": 0.3
+        },
+        "precision_at_30": {
+          "estimate": 0.2784595236940389,
+          "lower": 0.2755968981908134,
+          "upper": 0.28146705388756854
+        },
+        "brier": {
+          "estimate": 0.20091981758925292,
+          "lower": 0.19965141663039315,
+          "upper": 0.20225238149675578
+        },
+        "log_loss": {
+          "estimate": 0.5914925050900964,
+          "lower": 0.5887668892086829,
+          "upper": 0.594355983589013
+        },
+        "calibration_intercept": {
+          "estimate": 3.03989711984582e-10,
+          "lower": -0.014293025344729593,
+          "upper": 0.014919575774812347
+        },
+        "calibration_slope": null,
+        "ece": null
+      },
+      "calibration": {
+        "method": "constant",
+        "platt_log_loss": 0.5914925050900964,
+        "isotonic_log_loss": 0.5914925050900964
+      },
+      "before_calibration": {
+        "brier": 0.20222277952937795,
+        "log_loss": 0.5949301006983827,
+        "calibration_intercept": 0.18765224946467654,
+        "calibration_slope": null,
+        "ece": null
+      }
+    },
+    "heuristic": {
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.3624401036242139,
+          "lower": 0.35701540290197414,
+          "upper": 0.3679744604459678
+        },
+        "roc_auc": {
+          "estimate": 0.6002930106789078,
+          "lower": 0.5964888071614104,
+          "upper": 0.6041703061424545
+        },
+        "recall_at_10": {
+          "estimate": 0.15254163344357052,
+          "lower": 0.14929443742212348,
+          "upper": 0.15574735075455493
+        },
+        "precision_at_10": {
+          "estimate": 0.4247667059220733,
+          "lower": 0.41483929030050304,
+          "upper": 0.4347992756652828
+        },
+        "recall_at_20": {
+          "estimate": 0.2708959525068545,
+          "lower": 0.26776143702275296,
+          "upper": 0.2739108626850722
+        },
+        "precision_at_20": {
+          "estimate": 0.37716778952850843,
+          "lower": 0.371479806355031,
+          "upper": 0.3830772757616657
+        },
+        "recall_at_30": {
+          "estimate": 0.3892502715701384,
+          "lower": 0.3857261207850104,
+          "upper": 0.39269696097671564
+        },
+        "precision_at_30": {
+          "estimate": 0.36130148406398677,
+          "lower": 0.3564089611229161,
+          "upper": 0.36619685707724137
+        }
+      },
+      "score_distribution": [
+        {
+          "score": 0,
+          "collisions": 39679,
+          "share": 0.4811442013872047,
+          "ksi": 8077,
+          "ksi_rate": 0.20355855742332216
+        },
+        {
+          "score": 1,
+          "collisions": 36393,
+          "share": 0.441298443032449,
+          "ksi": 11994,
+          "ksi_rate": 0.32956887313494354
+        },
+        {
+          "score": 2,
+          "collisions": 5999,
+          "share": 0.07274336712421788,
+          "ksi": 2647,
+          "ksi_rate": 0.44124020670111685
+        },
+        {
+          "score": 3,
+          "collisions": 397,
+          "share": 0.004813988456128438,
+          "ksi": 246,
+          "ksi_rate": 0.6196473551637279
+        }
+      ]
+    },
+    "logistic_regression": {
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.44097009958663824,
+          "lower": 0.43459701069302115,
+          "upper": 0.44741115373490403
+        },
+        "roc_auc": {
+          "estimate": 0.6700428749578645,
+          "lower": 0.6658805509839549,
+          "upper": 0.6740003945347139
+        },
+        "recall_at_10": {
+          "estimate": 0.19282354990419787,
+          "lower": 0.1890672463377201,
+          "upper": 0.19648177762696617
+        },
+        "precision_at_10": {
+          "estimate": 0.5369355386331669,
+          "lower": 0.5260222146772082,
+          "upper": 0.5479458699131785
+        },
+        "recall_at_20": {
+          "estimate": 0.33979271903849506,
+          "lower": 0.33492372766465395,
+          "upper": 0.34421084007981134
+        },
+        "precision_at_20": {
+          "estimate": 0.4730925934908086,
+          "lower": 0.4650288596789058,
+          "upper": 0.48046666585827236
+        },
+        "recall_at_30": {
+          "estimate": 0.46385647099808397,
+          "lower": 0.45824746289775903,
+          "upper": 0.4689123007898349
+        },
+        "precision_at_30": {
+          "estimate": 0.4305508399217474,
+          "lower": 0.4241241047032384,
+          "upper": 0.436696051801911
+        },
+        "brier": {
+          "estimate": 0.18563016529720638,
+          "lower": 0.18433121173069028,
+          "upper": 0.18703202395653312
+        },
+        "log_loss": {
+          "estimate": 0.5536785051232075,
+          "lower": 0.5505952327535737,
+          "upper": 0.5569258480034495
+        },
+        "calibration_intercept": {
+          "estimate": -1.99617579974028e-08,
+          "lower": -0.015581429939014648,
+          "upper": 0.015466921333238773
+        },
+        "calibration_slope": {
+          "estimate": 0.9996619100315014,
+          "lower": 0.9736840932974413,
+          "upper": 1.0241487804967082
+        },
+        "ece": {
+          "estimate": 0.0038550390858394625,
+          "lower": 0.002968529290556662,
+          "upper": 0.0073510160549868616
+        }
+      },
+      "calibration": {
+        "method": "platt",
+        "platt_log_loss": 0.5536785051232075,
+        "isotonic_log_loss": 0.55397219766117
+      },
+      "before_calibration": {
+        "brier": 0.1863467550580261,
+        "log_loss": 0.5560868709747318,
+        "calibration_intercept": 0.1446373609506053,
+        "calibration_slope": 0.8851834694729015,
+        "ece": 0.025592520126703072
+      },
+      "solver": {
+        "iterations": 71,
+        "max_iterations": 1000
+      }
+    }
+  },
+  "comparisons": {
+    "logistic_regression_minus_heuristic": {
+      "recall_at_20": {
+        "estimate": 0.06889676653164056,
+        "lower": 0.06433189828828358,
+        "upper": 0.07294074099405241
+      },
+      "pr_auc": {
+        "estimate": 0.07852999596242433,
+        "lower": 0.07365575804876169,
+        "upper": 0.0834460680556315
+      }
+    }
+  }
+}

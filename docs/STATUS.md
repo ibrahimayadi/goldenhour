@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-08 (M2 started)_
+_Last updated: 2026-12-08 (M2: the baselines on the validation year)_
 
 ## Current milestone: M2 (Baselines): **in progress**
 
@@ -79,6 +79,20 @@ owner's post-review decisions.
 - #12, baselines: `goldenhour.models.baselines`, the protocol's prior rate, rule heuristic and
   logistic regression, with what the protocol leaves open in ADR-0012 (proposed, for review
   at the M2 STOP). The gate now turns a solver's convergence warning into an error.
+- #79 (#12, metric suite): `goldenhour.evaluation.suite` computes every §6 metric of one model
+  with its §7 interval. Every model and metric uses the same 2,000 resamples, and the tasks run
+  in parallel processes. ADR-0014 (proposed, for review at the M2 STOP) records the reporting
+  choices the protocol leaves open. In review, PR-AUC became the expected average precision
+  under random tie-breaking, the protocol's tie rule for the budget metrics. A first full run
+  on 2023, made before that change with scikit-learn's convention, was not published.
+- #12, the validation stage: DVC stage `validate_baselines` fits the prior and the logistic
+  regression on 2019–2022, scores the heuristic, calibrates on 2023 and writes the metrics
+  (`reports/metrics/baselines.json`, DVC metrics), the results table generated from them
+  ([`reports/tables/baselines_validation.md`](../reports/tables/baselines_validation.md)), the
+  curves for the figures, every 2023 prediction and the frozen baselines (DVC outputs). It
+  reads 2019–2023 only, with a year filter. The EDA stage's description no longer says 2024
+  was "never downloaded" (ADR-0005: no 2024 row was ever stored); #80 corrects the same
+  wording in `eda.py`, whose edit reruns the EDA notebook.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -122,6 +136,11 @@ The M1 report, §4, records each decision, its conditions and its state:
    injury-based system on the date (17 of 44 in early 2023; 10 in January 2025, 5 by
    December): is that
    accepted, with the write-up saying so?
+6. At the M2 STOP, review ADR-0012 (baselines), ADR-0013 (calibration) and ADR-0014
+   (reporting on 2023), and the note on calibrators added to ADR-0007. A question from #79's
+   review: protocol §6 says "PR-AUC, computed as average precision" and states the tie rule
+   only for the budget metrics. Should a protocol 1.3 note point PR-AUC's ties to ADR-0014, or
+   is the ADR enough?
 
 ### Blockers and open items
 
