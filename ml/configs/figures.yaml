@@ -9,5 +9,5 @@ figure_dpi: 120
 budget_grid_points: 99
 
 # The decision curve's lowest net benefit shown. Treat-all falls steeply past the KSI rate; showing
-# all of it would flatten the range where the models differ. Its line leaves the plot below this.
+# all of it would flatten the range where the models differ. Lines below it leave the plot.
 decision_curve_floor: -0.05

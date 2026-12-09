@@ -475,12 +475,12 @@ stages:
       size: 2318887
     - path: ml/configs/figures.yaml
       hash: md5
-      md5: 1bbd2075f2a3b7065c4e305a568f22ff
-      size: 671
+      md5: 855b26285d83cd406aa3afbf93a27e66
+      size: 665
     - path: ml/src/goldenhour/evaluation/figures.py
       hash: md5
-      md5: 65d51c825e10e1b1f99fd57b5b8f0528
-      size: 13051
+      md5: 76585f5c9ac0be79d77cfff97dd0428b
+      size: 13082
     - path: ml/src/goldenhour/evaluation/metrics.py
       hash: md5
       md5: fda72c849b7fc1a695e9d584d24fce4e

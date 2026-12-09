@@ -152,8 +152,9 @@ The M1 report, §4, records each decision, its conditions and its state:
 7. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
    git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change
    a figure while DVC reports the stage up to date. As a dependency, every package update
-   would rerun those stages. The metrics-diff workflow (#13) reruns the pipeline in CI with
-   the locked versions either way.
+   would rerun those stages. Without it, nothing reruns them after a package update, CI
+   included: `dvc repro` in the metrics-diff workflow (#13) reruns only the stages whose
+   recorded dependencies changed.
 
 ### Blockers and open items
 

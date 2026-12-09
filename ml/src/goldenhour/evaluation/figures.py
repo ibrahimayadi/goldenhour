@@ -8,8 +8,9 @@ uncalibrated score (ADR-0014):
    value under random tie-breaking, PR-AUC's tie rule (ADR-0014): at every depth of the ranking,
    a tied group contributes its KSI rate per collision taken. The curve is the expected precision
    at each depth. The legend's PR-AUC, read from the metrics file, is the expected average
-   precision, which exceeds the area under this curve slightly where scores tie and equals it
-   where they do not. The prior's curve is the no-skill level, the year's KSI rate;
+   precision, which exceeds the area under this curve slightly where a tied group mixes KSI
+   and non-KSI collisions, and equals it otherwise. The prior's curve is the no-skill level,
+   the year's KSI rate;
 2. the logistic regression's calibration curve, before calibration and cross-fitted after it.
    The prior is constant (ADR-0013) and the heuristic gives no probability (ADR-0012), so
    neither has one;

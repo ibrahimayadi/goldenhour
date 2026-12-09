@@ -217,7 +217,8 @@ def test_a_users_matplotlib_settings_change_no_figure(
     outputs: dict[str, Any], tmp_path: Path
 ) -> None:
     plain = _run(outputs, tmp_path / "plain")
-    with mpl.rc_context({"lines.linewidth": 4.0, "font.size": 14.0}):
+    user = {"lines.linewidth": 4.0, "font.size": 14.0, "savefig.facecolor": "black"}
+    with mpl.rc_context(user):
         styled = _run(outputs, tmp_path / "styled")
     assert [path.read_bytes() for path in plain] == [path.read_bytes() for path in styled]
 
@@ -256,6 +257,9 @@ def test_the_stage_refuses_inputs_from_different_runs(
         figures.check_inputs(two_years, payload, outputs["curves"])
     with pytest.raises(ValueError, match="predictions, but the metrics file counts"):
         figures.check_inputs(predictions.iloc[1:], payload, outputs["curves"])
+    one_more = pd.concat([predictions, predictions.iloc[:1]], ignore_index=True)
+    with pytest.raises(ValueError, match="predictions, but the metrics file counts"):
+        figures.check_inputs(one_more, payload, outputs["curves"])
     figures.check_inputs(predictions, payload, outputs["curves"])
 
 
@@ -273,6 +277,23 @@ def test_the_precision_recall_figure_ranks_each_models_score_with_its_reported_p
         recall, precision = figures.expected_precision_recall(y, predictions[f"{name}_score"])
         np.testing.assert_allclose(line.get_xdata(), recall)
         np.testing.assert_allclose(line.get_ydata(), precision)
+
+
+def test_the_legends_use_the_tables_decimals(
+    outputs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # With 2 decimals, as the results table would then have, both legends follow.
+    monkeypatch.setattr(validation, "DECIMALS", 2)
+    predictions, payload = outputs["predictions"], outputs["payload"]
+    labels = [
+        line.get_label() for line in figures.precision_recall(predictions, payload).axes[0].lines
+    ]
+    assert labels == [
+        f"{display} (PR-AUC {payload['models'][name]['metrics']['pr_auc']['estimate']:.2f})"
+        for name, display in validation.MODELS.items()
+    ]
+    legend = figures.recall_at_budget(predictions, payload, points=9).axes[0].get_legend()
+    assert legend.get_texts()[-1].get_text().endswith("at most 0.02 wide)")
 
 
 def test_the_recall_figure_ranks_each_models_score_with_its_reported_intervals(
@@ -326,7 +347,7 @@ def test_an_interval_that_misses_its_estimate_is_still_drawn(outputs: dict[str, 
 
 
 def test_the_decision_figure_draws_the_curves_file(outputs: dict[str, Any]) -> None:
-    figure = figures.decision_curve(outputs["curves"], floor=-0.05)
+    figure = figures.decision_curve(outputs["curves"], floor=-0.1)
     decision = outputs["curves"]["decision_curve"]
     expected = {
         "logistic_regression": "Logistic regression (calibrated)",
@@ -339,7 +360,7 @@ def test_the_decision_figure_draws_the_curves_file(outputs: dict[str, Any]) -> N
         assert line.get_label() == label
         np.testing.assert_allclose(line.get_xdata(), decision["thresholds"])
         np.testing.assert_allclose(line.get_ydata(), decision[key])
-    assert figure.axes[0].get_ylim()[0] == -0.05
+    assert figure.axes[0].get_ylim()[0] == -0.1
     assert figure.axes[0].get_title() == f"Decision curve on {YEAR}"
 
 
