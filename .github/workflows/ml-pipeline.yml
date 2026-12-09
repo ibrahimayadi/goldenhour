@@ -80,6 +80,10 @@ jobs:
           path: data/raw
           key: ${{ steps.raw.outputs.cache-primary-key }}
 
+      # DVC treats an output missing from its own cache as changed, so on a fresh runner it would
+      # rerun the download stage. Committing the checked shards records them as they are.
+      - name: Record the raw data in the DVC cache
+        run: uv run dvc commit --force download
       - name: Reproduce
         run: uv run dvc repro
 
@@ -118,7 +122,17 @@ jobs:
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
           delimiter="$(openssl rand -hex 16)"
           { echo "comment<<$delimiter"; cat "$report"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
-          if [ -n "$differ" ]; then echo "reproduced=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$differ" ]; then
+            echo "reproduced=false" >> "$GITHUB_OUTPUT"
+            mkdir -p "$RUNNER_TEMP/regenerated"
+            git diff --name-only -z | xargs -0 cp --parents -t "$RUNNER_TEMP/regenerated"
+          fi
+      - name: Keep the regenerated files
+        if: steps.report.outputs.reproduced == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regenerated-outputs
+          path: ${{ runner.temp }}/regenerated/
       - name: Fail if the committed outputs were not reproduced
         if: steps.report.outputs.reproduced == 'false'
         run: |
