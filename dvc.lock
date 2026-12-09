@@ -230,8 +230,8 @@ stages:
       size: 12534
     - path: ml/src/goldenhour/eda.py
       hash: md5
-      md5: 49b8cd434bba20dcd72351f7d0dea8cc
-      size: 20925
+      md5: 25d476f001b6d27b02800c6ad281e96b
+      size: 20994
     - path: ml/src/goldenhour/notebooks.py
       hash: md5
       md5: 56608ce72a88107c7ed204b39972cd03
@@ -252,8 +252,8 @@ stages:
     outs:
     - path: notebooks/01_eda.ipynb
       hash: md5
-      md5: 1d71cddde796c76785acbf26f3bd89e6
-      size: 395247
+      md5: 943eae6ead8c72e1ee7d86e47809128b
+      size: 395320
     - path: reports/figures/eda_1_rows_per_year.png
       hash: md5
       md5: 4bfbc9211baec2335b788bf3174ecdfa
