@@ -475,12 +475,12 @@ stages:
       size: 2318887
     - path: ml/configs/figures.yaml
       hash: md5
-      md5: 813b4b92f8480ddd0955513e7f5fc228
-      size: 444
+      md5: 1bbd2075f2a3b7065c4e305a568f22ff
+      size: 671
     - path: ml/src/goldenhour/evaluation/figures.py
       hash: md5
-      md5: 852d00ee8e592589c2185ef6b1628fd9
-      size: 10732
+      md5: 65d51c825e10e1b1f99fd57b5b8f0528
+      size: 13051
     - path: ml/src/goldenhour/evaluation/metrics.py
       hash: md5
       md5: fda72c849b7fc1a695e9d584d24fce4e
@@ -511,17 +511,17 @@ stages:
     outs:
     - path: reports/figures/baselines_1_precision_recall.png
       hash: md5
-      md5: 098bd00043827bb1dba774eb9712c980
-      size: 46522
+      md5: a1168af00fb0b688e86c554f0ef033a0
+      size: 44599
     - path: reports/figures/baselines_2_calibration.png
       hash: md5
       md5: 5d5b412819b700db290e74a3c75acd11
       size: 48473
     - path: reports/figures/baselines_3_recall_at_budget.png
       hash: md5
-      md5: 9c3ed5a2a7b72547df43a9842c70176a
-      size: 62664
+      md5: e73a84d869d43908727ff56bf858f32c
+      size: 62714
     - path: reports/figures/baselines_4_decision_curve.png
       hash: md5
-      md5: e62c2f02ac6a119331c5eb15520af60b
-      size: 48793
+      md5: 3d85360a92b9bee8da99b6aac7cc89b0
+      size: 51768

@@ -7,3 +7,7 @@ figure_dpi: 120
 # The recall-at-budget curve is drawn at this many budgets, evenly spaced strictly between 0 and 1
 # (99 gives 1%, 2%, ..., 99%). The protocol's budgets are drawn on top with their intervals.
 budget_grid_points: 99
+
+# The decision curve's lowest net benefit shown. Treat-all falls steeply past the KSI rate; showing
+# all of it would flatten the range where the models differ. Its line leaves the plot below this.
+decision_curve_floor: -0.05

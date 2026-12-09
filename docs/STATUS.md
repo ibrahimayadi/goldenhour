@@ -98,7 +98,9 @@ owner's post-review decisions.
   by expected value as PR-AUC is (ADR-0014); the logistic regression's calibration curve,
   before and after calibration; recall at matched budgets, with the protocol's three budgets;
   and the decision curve (`reports/figures/baselines_*.png`). The budgets' intervals are
-  narrower than the dots, so the legend states the widest, from the metrics file.
+  narrower than the dots, so the legend states the widest, from the metrics file. The stage
+  refuses inputs that disagree on the year or the number of collisions. #18 and #21 will
+  reuse the module for LightGBM and the test year.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -147,6 +149,11 @@ The M1 report, §4, records each decision, its conditions and its state:
    review: protocol §6 says "PR-AUC, computed as average precision" and states the tie rule
    only for the budget metrics. Should a protocol 1.3 note point PR-AUC's ties to ADR-0014, or
    is the ADR enough?
+7. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
+   git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change
+   a figure while DVC reports the stage up to date. As a dependency, every package update
+   would rerun those stages. The metrics-diff workflow (#13) reruns the pipeline in CI with
+   the locked versions either way.
 
 ### Blockers and open items
 
