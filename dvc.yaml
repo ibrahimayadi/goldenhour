@@ -196,3 +196,31 @@ stages:
     metrics:
       - reports/metrics/baselines.json:
           cache: false
+  plot_baselines:
+    desc: >-
+      The protocol's evaluation figures for the baselines on the validation year (issue #11):
+      precision-recall curves, the logistic regression's calibration curve, recall at the alert
+      budget and the decision curve. Drawn from validate_baselines' outputs only; nothing is
+      refitted.
+    cmd: python -m goldenhour.evaluation.figures
+    deps:
+      - data/predictions/baselines_validation.parquet
+      - reports/metrics/baselines.json
+      - reports/metrics/baselines_curves.json
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/figures.yaml
+    params:
+      - evaluation.calibration_bins
+    outs:
+      - reports/figures/baselines_1_precision_recall.png:
+          cache: false
+      - reports/figures/baselines_2_calibration.png:
+          cache: false
+      - reports/figures/baselines_3_recall_at_budget.png:
+          cache: false
+      - reports/figures/baselines_4_decision_curve.png:
+          cache: false

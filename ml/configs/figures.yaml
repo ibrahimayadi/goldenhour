@@ -1,0 +1,13 @@
+# Settings of the evaluation figures (goldenhour.evaluation.figures, issue #11).
+# Presentation only: no setting here changes a reported number.
+
+# The same resolution as the EDA's figures (ml/configs/eda.yaml).
+figure_dpi: 120
+
+# The recall-at-budget curve is drawn at this many budgets, evenly spaced strictly between 0 and 1
+# (99 gives 1%, 2%, ..., 99%). The protocol's budgets are drawn on top with their intervals.
+budget_grid_points: 99
+
+# The decision curve's lowest net benefit shown. Treat-all falls steeply past the KSI rate; showing
+# all of it would flatten the range where the models differ. Lines below it leave the plot.
+decision_curve_floor: -0.05
