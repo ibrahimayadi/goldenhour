@@ -32,6 +32,7 @@ UV_LOCK = REPO_ROOT / "uv.lock"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 LOCAL_ACTIONS = REPO_ROOT / ".github" / "actions"
 CI_WORKFLOW = WORKFLOWS / "ci.yml"
+ML_PIPELINE_WORKFLOW = WORKFLOWS / "ml-pipeline.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
 RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
 RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
@@ -212,7 +213,7 @@ def test_uv_version_is_pinned_and_identical_everywhere() -> None:
 
 
 def test_coverage_badge_job_keeps_its_security_properties() -> None:
-    """The only job with a write token: main pushes only, minimal permissions, no outside code."""
+    """The badge job's write token: main pushes only, minimal permissions, no outside code."""
     jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
     job = jobs["coverage-badge"]
     condition = job["if"]
@@ -226,6 +227,31 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert not uses or uses.lower().startswith("actions/"), f"third-party action: {uses}"
         # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
+
+
+def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
+    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
+    triggers = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))[True]
+    for event in ("pull_request", "push"):
+        assert {"ml/**", "params.yaml", "dvc.yaml", "dvc.lock"} <= set(triggers[event]["paths"])
+    assert triggers["push"]["branches"] == ["main"]
+
+
+def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
+    """The job that runs the pull request's code reads only; the one that comments runs none."""
+    workflow = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    assert "permissions" not in jobs["repro"]
+    comment = jobs["comment"]
+    assert comment["permissions"] == {"pull-requests": "write"}
+    assert "github.event_name == 'pull_request'" in comment["if"]
+    for step in comment["steps"]:
+        assert "uses" not in step, f"the comment job uses an action: {step['uses']}"
+        # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
+        assert "${{" not in step["run"], "expression interpolated into a script"
+    for job in jobs.values():
+        assert "timeout-minutes" in job
 
 
 def _release_option(config: dict[str, Any], name: str) -> Any:
