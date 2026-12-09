@@ -94,8 +94,9 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           base="$(git rev-parse HEAD^1)"
-          differ="$(git status --porcelain --untracked-files=no)"
           diff="$(uv run dvc metrics diff "$base" --md)"
+          # Exit status 1: a committed output that the rerun changed is not reproduced.
+          if reproduction="$(uv run python -m goldenhour.reproduction)"; then judged=0; else judged=$?; fi
           report="$RUNNER_TEMP/report.md"
           {
             echo "### ML pipeline: metrics versus the base (\`${base:0:7}\`)"
@@ -107,28 +108,22 @@ jobs:
               echo "No metric differs from the base."
             fi
             echo
-            if [ -z "$differ" ]; then
-              echo "**Reproduced:** \`dvc repro\` on CI left every committed output unchanged."
-            else
-              echo "**Not reproduced:** \`dvc repro\` on CI changed these committed files:"
-              echo
-              echo '```'
-              echo "$differ"
-              echo '```'
-            fi
+            echo "$reproduction"
             echo
             echo "Raw data $RAW, checked against \`data/manifest.json\`. [Run]($RUN_URL)"
           } > "$report"
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
           delimiter="$(openssl rand -hex 16)"
           { echo "comment<<$delimiter"; cat "$report"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
-          if [ -n "$differ" ]; then
-            echo "reproduced=false" >> "$GITHUB_OUTPUT"
+          if [ "$judged" -ne 0 ]; then echo "reproduced=false" >> "$GITHUB_OUTPUT"; fi
+          if ! git diff --quiet HEAD; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
             mkdir -p "$RUNNER_TEMP/regenerated"
-            git diff --name-only -z | xargs -0 cp --parents -t "$RUNNER_TEMP/regenerated"
+            git diff --name-only -z HEAD | xargs -0 cp --parents -t "$RUNNER_TEMP/regenerated"
           fi
-      - name: Keep the regenerated files
-        if: steps.report.outputs.reproduced == 'false'
+      # For comparison with the committed versions, whether or not they count as reproduced.
+      - name: Keep the files the rerun changed
+        if: steps.report.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regenerated-outputs

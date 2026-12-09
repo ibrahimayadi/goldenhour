@@ -1,0 +1,6 @@
+# How closely a pipeline rerun on another platform must match the committed outputs
+# (goldenhour.reproduction, issue #13). Floating-point results differ in their last bits between
+# platforms, so committed numbers are compared with math.isclose at these tolerances.
+numbers:
+  relative: 1.0e-9
+  absolute: 1.0e-12
