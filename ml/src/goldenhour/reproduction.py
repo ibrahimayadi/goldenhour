@@ -11,7 +11,8 @@ publishes:
 * Markdown files (the results tables, rounded for publication): identical;
 * PNG figures: identical pixels;
 * anything else is listed but not judged: ``dvc.lock``, whose hashes of binary outputs change
-  with the platform, and the notebook, which embeds the figures' PNG bytes.
+  with the platform, and the notebook, which embeds the figures' PNG bytes and records the
+  kernel's Python patch version.
 
 Run after ``dvc repro`` with ``python -m goldenhour.reproduction``. It prints a Markdown report
 for the pull-request comment and exits with status 1 if a judged file is not reproduced.

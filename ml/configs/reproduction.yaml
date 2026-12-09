@@ -1,6 +1,11 @@
 # How closely a pipeline rerun on another platform must match the committed outputs
 # (goldenhour.reproduction, issue #13). Floating-point results differ in their last bits between
 # platforms, so committed numbers are compared with math.isclose at these tolerances.
+#
+# Measured on PR #86 (run 48402649361): between the outputs made on Windows and the rerun on
+# GitHub's Linux runner, the largest absolute gap in any number was 1.9e-13. 1e-9 leaves a margin
+# of over three orders of magnitude above that noise and is six below the third decimal the
+# results tables publish.
 numbers:
   relative: 1.0e-9
-  absolute: 1.0e-12
+  absolute: 1.0e-9
