@@ -109,19 +109,22 @@ jobs:
             reproduction="**Not reproduced:** the reproduction check failed to run; see the run's log."
           fi
           report="$RUNNER_TEMP/report.md"
+          # The verdict comes before the metrics table, so a truncated comment cuts only the table.
           {
-            echo "### ML pipeline: committed metrics at \`${HEAD_SHA:0:7}\` versus the base (\`$base\`)"
-            echo
-            # With no change, the table has its header and separator rows only.
-            if [ "$(grep -c '^|' <<< "$diff")" -gt 2 ]; then
-              echo "$diff"
-            else
-              echo "No committed metric differs from the base."
-            fi
+            echo "### ML pipeline at \`${HEAD_SHA:0:7}\` (base \`$base\`)"
             echo
             echo "$reproduction"
             echo
             echo "Raw data $RAW, checked against \`data/manifest.json\`. [Run]($RUN_URL)"
+            echo
+            # With no change, the table has its header and separator rows only.
+            if [ "$(grep -c '^|' <<< "$diff")" -gt 2 ]; then
+              echo "**Committed metrics versus the base:**"
+              echo
+              echo "$diff"
+            else
+              echo "No committed metric differs from the base."
+            fi
           } > "$report"
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
           comment="$RUNNER_TEMP/comment.md"
