@@ -84,15 +84,17 @@ jobs:
       contents: write
     steps:
       - name: Download, check and attach
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           TAG: ${{ inputs.tag }}
         # The checksums catch corruption in transit only: the build job wrote both. Tags can be
-        # moved, so the tag must still point at the commit the assets were built from.
+        # moved, so the tag must still point at the commit the assets were built from; `refs/tags/`
+        # keeps a branch of the same name from answering for it.
         run: |
           gh run download "$RUN_ID" --name release-assets --dir dist
           (cd dist && sha256sum --check --strict SHA256SUMS)
-          test "$(cat dist/SOURCE_COMMIT)" = "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)"
+          test "$(cat dist/SOURCE_COMMIT)" = "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)"
           gh release upload "$TAG" dist/* --clobber

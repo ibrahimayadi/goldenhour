@@ -156,6 +156,14 @@ The M1 report, §4, records each decision, its conditions and its state:
    included: `dvc repro` in the metrics-diff workflow (#13) reruns only the stages whose
    recorded dependencies changed.
 
+### Release checklist (from v0.2.0; ADR-0016)
+
+After release-please creates a release:
+- check that the dispatched "Release assets" run passed; if it failed, re-dispatch it by hand
+  with `gh workflow run release-assets.yml --ref <tag> -f tag=<tag>`;
+- download the assets, check them with `sha256sum --check SHA256SUMS`, and check that
+  `SOURCE_COMMIT` is the tag's commit.
+
 ### Blockers and open items
 
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage

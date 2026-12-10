@@ -256,6 +256,8 @@ def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for step in steps:
         uses = str(step.get("uses", ""))
         if uses.startswith("./"):
+            # The step using the action may not skip it or ignore its failure either.
+            assert not {"if", "continue-on-error"} & set(step), f"softened: {uses}"
             action = yaml.safe_load((REPO_ROOT / uses / "action.yml").read_text(encoding="utf-8"))
             expanded += action["runs"]["steps"]
         else:
@@ -299,6 +301,9 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
         (index,) = [i for i, s in enumerate(steps) if str(s.get("run", "")).strip() == command]
         assert not {"if", "continue-on-error"} & set(steps[index]), f"softened: {command}"
         positions.append(index)
+    # Only release builds skip saving the cache: a cache saved on a tag serves no other run.
+    save = next(s for s in steps if s.get("name") == "Save the raw data")
+    assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
     judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
 
@@ -322,7 +327,8 @@ def test_a_release_publishes_only_a_reproduced_build() -> None:
     # `shell: bash` is `bash -eo pipefail`: the check's status survives `tee`. No default shell
     # may replace it.
     assert "defaults" not in workflow
-    assert "defaults" not in build
+    for job in workflow["jobs"].values():
+        assert "defaults" not in job
     # The build is of the dispatched tag, not of the ref the workflow file was read from.
     assert build["steps"][0]["with"]["ref"] == "${{ inputs.tag }}"
     names = [step.get("name", step.get("uses", "")) for step in build["steps"]]
@@ -337,6 +343,28 @@ def test_a_release_publishes_only_a_reproduced_build() -> None:
     collect = names.index("Collect the assets with their checksums")
     upload = next(i for i, name in enumerate(names) if name.startswith("actions/upload-artifact@"))
     assert names.index("Check that the committed outputs were reproduced") < collect < upload
+    (reproduce,) = [s for s in build["steps"] if s.get("uses") == "./.github/actions/reproduce"]
+    assert reproduce["with"] == {"save-cache": "false"}
+    # The assets are collected exactly so, and any failed copy fails the build.
+    assert build["steps"][collect]["shell"] == "bash"
+    assert build["steps"][collect]["run"].strip().splitlines() == COLLECT_ASSETS
+
+
+COLLECT_ASSETS = [
+    "mkdir dist",
+    "cp models/baselines.pkl dist/baselines.pkl",
+    "cp data/processed/collisions.parquet dist/collisions_processed.parquet",
+    "cp data/features/collisions.parquet dist/collisions_features.parquet",
+    "cp data/predictions/baselines_validation.parquet"
+    " dist/baselines_validation_predictions.parquet",
+    "cp reports/metrics/*.json reports/tables/*.md dist/",
+    "for file in reports/data_quality/*.json;"
+    ' do cp "$file" "dist/data_quality_$(basename "$file")"; done',
+    "cp data/manifest.json dist/data_manifest.json",
+    "cp dvc.lock dist/dvc.lock",
+    "git rev-parse HEAD > dist/SOURCE_COMMIT",
+    "(cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)",
+]
 
 
 # DVC-cached outputs a release does not publish, and why. Every other cached output of
@@ -354,7 +382,7 @@ def test_a_release_publishes_every_cached_output_or_says_why_not() -> None:
     stages = yaml.safe_load((REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
     cached = set()
     for stage in stages.values():
-        for out in stage.get("outs", []):
+        for out in stage.get("outs", []) + stage.get("metrics", []) + stage.get("plots", []):
             path, options = (out, None) if isinstance(out, str) else next(iter(out.items()))
             if (options or {}).get("cache", True):
                 cached.add(path)
@@ -395,6 +423,11 @@ def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> 
     """The asset build reads only; the job that writes to the release only checks and uploads."""
     workflow = _release_assets()
     assert set(workflow[True]) == {"workflow_dispatch"}
+    # A second dispatch for the same tag, a dry run say, waits rather than cancels a release's run.
+    assert workflow["concurrency"] == {
+        "group": "release-assets-${{ inputs.tag }}",
+        "cancel-in-progress": False,
+    }
     dry_run = workflow[True]["workflow_dispatch"]["inputs"]["dry-run"]
     assert dry_run["type"] == "boolean"
     assert dry_run["default"] is False, "a dispatch without the input must attach the assets"
@@ -406,11 +439,14 @@ def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> 
     assert upload["if"] == "${{ !inputs.dry-run }}"
     (step,) = upload["steps"]
     assert "uses" not in step, f"the upload job uses an action: {step['uses']}"
+    # Each check stops the upload only if a failed command fails the step.
+    assert step["shell"] == "bash"
     # The checksums and the tag's commit are checked, in that order, before anything is attached.
     assert step["run"].strip().splitlines() == [
         'gh run download "$RUN_ID" --name release-assets --dir dist',
         "(cd dist && sha256sum --check --strict SHA256SUMS)",
-        'test "$(cat dist/SOURCE_COMMIT)" = "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)"',
+        'test "$(cat dist/SOURCE_COMMIT)"'
+        ' = "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)"',
         'gh release upload "$TAG" dist/* --clobber',
     ]
     for job in jobs.values():
