@@ -1,17 +1,17 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-10
-decision-makers: Claude Code (proposed in #14); for the owner's review at the M2 STOP
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed, #14)
 ---
 
 # Release assets: a dispatched workflow that publishes one reproduced build
 
 ## Context and Problem Statement
 
-Spec §2 publishes the processed files and the models as GitHub Release assets, and spec §7 has
-`release.yml` build and attach them (issue #14). ADR-0003 (accepted) concluded that the assets
-"must therefore be built in `release.yml` itself … not in a separate workflow". Its reason was
-that a release created with `GITHUB_TOKEN` triggers no other workflow.
+Spec §2 publishes the processed files and the models as GitHub Release assets, and spec §7, as
+first written, had `release.yml` build and attach them (issue #14). ADR-0003 (accepted)
+concluded that the assets "must therefore be built in `release.yml` itself … not in a separate
+workflow". Its reason was that a release created with `GITHUB_TOKEN` triggers no other workflow.
 
 That reason does not rule out a separate workflow. `workflow_dispatch` is the documented
 exception, and ADR-0003 itself relies on it to run CI on the release PR. Two questions follow:
@@ -28,17 +28,21 @@ where are the assets built, and what exactly does a release publish?
 ## Considered Options
 
 1. Jobs in `release.yml`, conditioned on release-please's `release_created` output (ADR-0003's
-   consequence, spec §7).
+   consequence, spec §7 as first written).
 2. A reusable workflow, called from `release.yml`.
 3. A separate workflow, `release-assets.yml`, dispatched by `release.yml` with the new tag.
 
 ## Decision Outcome
 
-Chosen option: 3, because a dry run exercises exactly what a real release runs: the same
+Chosen option: 3, because its build path can be dry-run before any release exists: the same
 workflow, under the same trigger (`gh workflow run release-assets.yml --ref <tag> -f tag=<tag>
--f dry-run=true`). Option 1 can only run when release-please creates a release. Option 2's
-`workflow_call` path, and its inherited permissions, would first run at v0.2.0. The same
-command, without `dry-run`, also attaches the assets by hand when an automatic build fails.
+-f dry-run=true`). A dry run does not test everything a release runs: it is dispatched by hand
+rather than by `release.yml`'s job, and it skips the upload. Option 1 can only run when
+release-please creates a release, although its build steps would mostly be the composite action
+that `ml-pipeline.yml` already runs on every pipeline pull request. Option 2's `workflow_call`
+path, and its inherited permissions, would first run at v0.2.0; the called workflow could also
+accept `workflow_dispatch` for dry runs. The same command as above, without `dry-run`, also
+attaches the assets by hand when an automatic build fails.
 
 **The build.** A read-only job checks out the tag. It prepares the data and reruns the pipeline
 with the composite action that `ml-pipeline.yml` uses. It then stops unless
@@ -74,9 +78,11 @@ assets (M1 STOP, item G).
 * Good, because the build path can be dry-run on any ref before v0.2.0, and a failed build can
   be re-dispatched by hand.
 * Good, because the 60-minute build stays out of `release.yml`'s run and concurrency group.
-* Bad, because this departs from ADR-0003's consequence and from spec §7's wording: `release.yml`
-  dispatches the build rather than running it. ADR-0003 is annotated to point here. The spec is
-  left as written until the owner decides at the M2 STOP.
+* Bad, because this departs from ADR-0003's consequence and from spec §7's original wording:
+  `release.yml` dispatches the build rather than running it. The owner accepted the departure at
+  the M2 STOP (2026-12-10, option (a) of the M2 report, §4): spec §7's workflow table now has
+  `release.yml` dispatch `release-assets.yml`, and ADR-0003's consequence is marked superseded
+  on this point.
 * Bad, because `SHA256SUMS` only detects corruption between the two jobs, since the build wrote
   both. It is not a signature.
 * Bad, because the release's `dvc.lock` is the build's, not the tag's. On Linux, the Parquet and
@@ -86,6 +92,8 @@ assets (M1 STOP, item G).
 * Neutral: tags are mutable (no tag ruleset), so the upload checks the tag's commit. If immutable
   releases are ever switched on, attaching assets after publication would fail. release-please
   would then have to create draft releases. Both settings are the owner's.
+* Neutral: the build's gate uses ADR-0015's definition of "reproduced", and ADR-0015 is still
+  proposed. If the owner changes ADR-0015, the gate changes with it.
 
 ### Confirmation
 
@@ -97,5 +105,6 @@ assets (M1 STOP, item G).
   * the upload job's permissions and its checks;
   * the dry-run default;
   * the exact dispatch condition.
-* A dry run on main after the merge tests the build path. The upload path first runs at v0.2.0,
-  and STATUS's release checklist then checks the assets with `sha256sum --check`.
+* A dry run on main after the merge tests the build path. The upload path and `release.yml`'s
+  dispatching job first run at v0.2.0, and STATUS's release checklist then checks the assets
+  with `sha256sum --check`.

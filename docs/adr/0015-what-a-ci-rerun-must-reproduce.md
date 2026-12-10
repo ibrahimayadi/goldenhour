@@ -11,8 +11,9 @@ decision-makers: Claude Code (proposed in #13); for the owner's review at the M2
 Spec §7 asks CI to rerun `dvc repro` on every pull request that touches the pipeline and to
 comment the metrics diff (issue #13). The committed outputs are made on the owner's Windows
 machine; CI reruns them on GitHub's Linux runner. Two questions follow. When does a rerun count
-as reproducing the committed outputs? And where does the runner get the 4.3 GB of raw STATS19
-shards, which no DVC remote holds yet (STATUS item H)?
+as reproducing the committed outputs? And where does the runner get the raw STATS19 shards,
+which no DVC remote holds yet (STATUS item H)? Each download streams about 4.3 GB from DfT and
+keeps about 300 MB; the Actions cache stores those shards compressed, in about 78 MB.
 
 The first runs on PR #86 measured the answer to the first question. Run
 [48402649361](https://github.com/ibrahimayadi/goldenhour/actions/runs/48402649361) kept the files
