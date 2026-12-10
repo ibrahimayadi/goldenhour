@@ -1,11 +1,13 @@
 # Evaluation protocol
 
-_Status: committed in M1, before any model code exists (spec §3). Version 1.2, 2026-12-07,
-with its history at the end. On 2026-12-07 the owner accepted the label decision (ADR-0006) with
+_Status: committed in M1, before any model code exists (spec §3). Version 1.3, 2026-12-10,
+with its history at the end. Version 1.3 records the owner's M2 STOP decisions, before any model
+has seen the test year. On 2026-12-07 the owner accepted the label decision (ADR-0006) with
 conditions, then S2 as a validation-only analysis (decision F2) and both S4 analyses (decision
-F1). This version specifies them before any model code. The details that the owner's decisions
+F1). Version 1.2 specified them before any model code. The details that the owner's decisions
 did not fix are marked **pending the owner's confirmation**, with their number in the M1
-report's list (§4). Until confirmed they are proposals; a change to any of them is version 1.3._
+report's list (§4). Until confirmed they are proposals; a change to any of them is a new
+version._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
@@ -102,6 +104,13 @@ unnoticed:
     in 2024 (Leicestershire, Northamptonshire, Cheshire, Cleveland, Derbyshire), and their dates
     cannot be checked before the test. The regime feature may therefore be wrong for some
     months of the test year; this is reported with the test result. S4 measures both.
+  * **Limitation: reporting systems unseen in training** (the owner's decision, M2 STOP,
+    2026-12-10; ADR-0011). In DfT's Table 2, every force that adopted injury-based reporting by
+    2023 uses CRASH or COPA. All five 2024 switchers, and five of the six 2025 switchers, use a
+    system the table lists as "Other". The models learn the regime's effect from CRASH and COPA
+    forces only, and apply it to these forces in the test and drift years. S4 does not cover
+    this. The collisions these forces record under their new system are therefore reported as
+    a descriptive subgroup (§8), and the limitation is reported with the test result.
 * **Required sensitivity analyses on the label** (the owner's conditions; #61). They are
   reported, and none is used to select a model.
   * **No influence on development.** No sensitivity analysis feeds feature selection, tuning,
@@ -305,6 +314,11 @@ Each metric is computed on one evaluation year at a time.
 
 * **Primary metric: PR-AUC**, computed as average precision (KSI is the minority class). It
   answers RQ1. The single primary *comparison* (§7) answers RQ2.
+  * **Ties** count by their expected value under random tie-breaking, as in the budget metrics
+    below. ADR-0014 gives the formula. Its History records that this rule was set in review
+    after a first full run on 2023, whose PR-AUC used scikit-learn's convention and was not
+    published. On 2023 the rule raised the heuristic's PR-AUC (ADR-0014). It leaves the
+    primary comparison unchanged.
 * **Discrimination:** ROC-AUC.
 * **Probabilistic accuracy:** Brier score and log loss.
 * **Calibration:**
@@ -362,7 +376,10 @@ Each metric is computed on one evaluation year at a time.
   * reporting regime, by DfT's dates (S1);
   * urban or rural;
   * day or night (daylight versus any darkness code);
-  * pedestrian, cyclist and motorcycle involvement.
+  * pedestrian, cyclist and motorcycle involvement;
+  * test and drift years only: the collisions recorded under a reporting system that DfT's
+    Table 2 lists as "Other", from each force's adoption date (§3). The group is defined from
+    Table 2 alone, and is descriptive.
 * **Metrics per group:**
   * PR-AUC, ROC-AUC, calibration intercept and slope, and ECE, each with a bootstrap CI;
   * the alert rate at the primary budget, so that a group receiving fewer alerts is visible.
@@ -401,7 +418,8 @@ Each metric is computed on one evaluation year at a time.
       This is the only place S4b exists.
   * Never scored on 2024 or 2025: S2, the run without 2020, tuning models, and any candidate
     not selected on 2023.
-  * S1 groups and the key secondary analysis use DfT's adoption dates for each year.
+  * S1 groups, the "Other"-system group (§8) and the key secondary analysis use DfT's
+    adoption dates for each year.
 * **Predictions are saved.** If a metric bug is found after the run, the bug is fixed with a
   test, and the metrics are recomputed from the saved predictions of the same frozen models. No
   model is retrained. Both results are logged, and the change is reported as a deviation.
@@ -449,3 +467,11 @@ Each metric is computed on one evaluation year at a time.
   owner's confirmation and listed in the M1 report (§4). Nothing else changed.
 * **1.2, editorial (2026-12-07, #65).** §2 describes how RAS0101 is now stored. No rule
   changed.
+* **1.3 (2026-12-10, #93).** The owner's M2 STOP decisions, made after the baselines' validation
+  results and before any model has seen the test year. Added:
+  * §6: PR-AUC's ties, pointing to ADR-0014 and its history;
+  * §3, §8 and §10: the limitation on reporting systems unseen in training, and the
+    descriptive "Other"-system group in the test and drift years (ADR-0011, question (a)).
+
+  The header is updated to match. The nine details pending since 1.2 are still pending. Nothing
+  else changed.
