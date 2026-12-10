@@ -1,0 +1,67 @@
+name: Reproduce the pipeline
+description: >-
+  Install the locked environment, restore or download the raw STATS19 shards, check them against
+  the committed manifest and run `dvc repro` (ADR-0015). Used by ml-pipeline.yml and
+  release-assets.yml; expects the repository checked out at the revision to reproduce.
+
+inputs:
+  save-cache:
+    description: >-
+      Save freshly downloaded shards to the Actions cache. A cache saved on a tag is visible to
+      that tag only, so no run on main or a pull request could restore it: release builds pass
+      "false".
+    required: false
+    default: "true"
+
+outputs:
+  raw-data:
+    description: Where the raw shards came from, for the run's report.
+    value: ${{ steps.raw.outputs.cache-hit == 'true' && 'restored from the Actions cache' || 'downloaded from DfT' }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      with:
+        version: "0.13.12" # same as the Dockerfile and dev container (policy test)
+        enable-cache: true
+    - shell: bash
+      run: uv sync --all-packages --locked
+
+    # The raw shards (unsealed years only) are the one input too large to fetch on every run. The
+    # cache key is the committed manifest, which pins every shard's SHA-256.
+    - name: Restore the raw data
+      id: raw
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: data/raw
+        key: stats19-raw-${{ hashFiles('data/manifest.json') }}
+    # On a miss, the download stage streams DfT's files, checks them against the pinned hashes and
+    # writes only the unsealed years, as it does locally. Its new manifest goes to a temporary
+    # file: the committed one is what the shards are checked against.
+    - name: Download the raw data
+      if: steps.raw.outputs.cache-hit != 'true'
+      shell: bash
+      run: uv run python -m goldenhour.data.download --manifest "$RUNNER_TEMP/manifest.json"
+    - name: Check the raw data against the committed manifest
+      shell: bash
+      run: uv run python -m goldenhour.data.download --verify-only
+    - name: Save the raw data
+      if: steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: data/raw
+        key: ${{ steps.raw.outputs.cache-primary-key }}
+
+    # DVC treats an output missing from its own cache as changed, so on a fresh runner it would
+    # rerun the download stage. Committing the checked shards records them as they are.
+    - name: Record the raw data in the DVC cache
+      shell: bash
+      env:
+        DVC_NO_ANALYTICS: "1"
+      run: uv run dvc commit --force download
+    - name: Reproduce
+      shell: bash
+      env:
+        DVC_NO_ANALYTICS: "1"
+      run: uv run dvc repro
