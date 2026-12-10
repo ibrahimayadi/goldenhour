@@ -58,9 +58,10 @@ The metrics and tables are the build's versions, so they were computed from the 
 and predictions. They agree with the tag's committed files within ADR-0015's tolerance, and the
 committed files stay in git. The binaries are vouched for indirectly: the outputs computed from
 them reproduce the committed ones. A policy test makes every DVC-cached output of `dvc.yaml`
-(its `outs`, `metrics` and `plots`) either published or excluded with a reason. That way a new model cannot be left out silently,
-and a new output, such as test-year predictions, needs an explicit decision before it ships. The
-exclusions are DfT's raw files and the two DfT reference tables, which their stages rebuild.
+(its `outs`, `metrics` and `plots`) either published or excluded with a reason. That way a new
+model cannot be left out silently, and a new output, such as test-year predictions, needs an
+explicit decision before it ships. The exclusions are DfT's raw files and the two DfT reference
+tables, which their stages rebuild.
 
 **The upload.** A separate job with `contents: write` and `actions: read` runs no repository
 code. It downloads the build's artifact, checks it against `SHA256SUMS`, and checks that the
@@ -88,7 +89,7 @@ assets (M1 STOP, item G).
 
 ### Confirmation
 
-* `tests/test_repository_policies.py` checks all of the following (#14's pull request lists
+* `tests/test_repository_policies.py` checks all of the following (#14's pull request describes
   the weakened copies of the workflows that each fail a test):
   * the order of the data checks and the reproduction check, which cannot be softened;
   * the shell of each step whose failure must stop the release;

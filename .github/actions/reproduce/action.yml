@@ -8,7 +8,8 @@ inputs:
   save-cache:
     description: >-
       Save freshly downloaded shards to the Actions cache. A cache saved on a tag is visible to
-      that tag only, so no later run could restore it: release builds pass "false".
+      that tag only, so no run on main or a pull request could restore it: release builds pass
+      "false".
     required: false
     default: "true"
 
