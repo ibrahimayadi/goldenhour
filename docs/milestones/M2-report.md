@@ -109,8 +109,9 @@ The logistic regression's solver converged in 71 iterations (limit 1000).
 - **PR-AUC and ties:** PR-AUC is the expected average precision when tied scores are ordered at
   random (ADR-0014; the note above). It matters for tied scores: much for the heuristic, whose
   four values tie almost every collision, and slightly for the prior. scikit-learn's convention
-  would give the heuristic a lower PR-AUC and the logistic regression a wider lead. ADR-0014's History records that the first full run on 2023,
-  whose numbers the author saw but did not publish, used scikit-learn's convention. The
+  would give the heuristic a lower PR-AUC and the logistic regression a wider lead.
+  ADR-0014's History records that the first full run on 2023, whose numbers the author saw but
+  did not publish, used scikit-learn's convention. The
   definition was changed after that run, in review, before any 2023 metric was reported. The
   change favours the baseline, and it does not touch the primary comparison: recall at a
   budget, whose tie rule protocol §6 fixed in advance.
@@ -197,9 +198,9 @@ If those bytes ever matched, DVC would skip those stages on CI.
 **CI evidence.**
 - **All checks green:** every M2 pull request (#73–#79, #81, #82, #86, #88, #90) merged with
   all its checks green. The required "CI OK" covers lint, types, tests with coverage,
-  pre-commit, the policy tests and the Docker build. CodeQL, Gitleaks and pip-audit ran too. The only checks
-  skipped were the coverage badge, which runs on main only, and path-filtered jobs whose paths
-  a pull request did not touch.
+  pre-commit, the policy tests and the Docker build. CodeQL, Gitleaks and pip-audit ran too.
+  The only checks skipped were the coverage badge, which runs on main only, and path-filtered
+  jobs whose paths a pull request did not touch.
 - **The pipeline's runs** (`ml-pipeline.yml`, GitHub's `ubuntu-24.04` runner): every run so
   far. Every stage after `download` reran in each completed run.
 
@@ -222,9 +223,10 @@ If those bytes ever matched, DVC would skip those stages on CI.
 
 **The release-assets dry run (#90, ADR-0016).** Run
 [48583494665](https://github.com/ibrahimayadi/goldenhour/actions/runs/48583494665) was
-dispatched on main at `a6ef252` (#90 merged). It was dispatched by hand, on the branch rather than a tag, with
-the dry-run flag: `gh workflow run release-assets.yml --ref main -f tag=main -f dry-run=true`. A
-release dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`.
+dispatched on main at `a6ef252` (#90 merged). It was dispatched by hand, on the branch rather
+than a tag, with the dry-run flag:
+`gh workflow run release-assets.yml --ref main -f tag=main -f dry-run=true`. A release
+dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`.
 - **The build job passed in 8 min 52 s.** It restored the raw data from main's cache, checked it
   against the manifest, and reran every stage after `download`. Its reproduction check reported
   "Reproduced" (largest float gap 2.9e-13; every figure the same pixels).
@@ -366,17 +368,19 @@ release dispatches the same workflow from `release.yml`, with `--ref <tag> -f ta
     calibration intercepts of 0.188 for the prior and 0.145 for the logistic regression. They
     are on the log-odds scale, where a positive intercept means the predictions are too low.
     The prior's 0.188 is the log-odds gap between the pooled 2019–2022 rate, 24.2%, and 27.8%.
-    The logistic regression keeps 0.145 although it has the `reporting_regime` feature, because
-    the rate rose within each regime too. Its slope before calibration, 0.885, says its
-    predictions were also somewhat too extreme for 2023.
+    The logistic regression keeps 0.145 although it has the `reporting_regime` feature. That is
+    consistent with the rise within each regime, though shifts in other features may also
+    contribute. Its slope before calibration, 0.885, says its predictions were also somewhat
+    too extreme for 2023.
   - Recalibrating on 2023 corrects 2023 only. The cross-fitted 2023 metrics, the decision curve
     included, describe a model recalibrated on the year it is scored on. A deployed model would
     carry the previous year's calibration.
   - If the rate keeps rising, the calibrator fitted on 2023 would under-predict 2024 and 2025.
     The protocol reports calibration in the large on the test year and forbids recalibrating on
     it (protocol §4). The ranking metrics and the matched budgets do not depend on calibration.
-  - The label stays KSI as recorded (ADR-0006). The sensitivity analyses S2–S4 (protocol §3)
-    examine the reporting regime's part.
+  - The label stays KSI as recorded (ADR-0006). Protocol §3 examines the reporting regime's
+    part: S1 reports the metrics per regime, S2–S4 are the sensitivity analyses, and the key
+    secondary analysis repeats the primary comparison in injury-based periods only.
 - **Interval width:** the bootstrap holds the fitted models and calibrators fixed, and ignores
   clustering by police force and over time.
 - **CI data:** CI depends on DfT's files whenever the Actions cache is cold. The cache expires
