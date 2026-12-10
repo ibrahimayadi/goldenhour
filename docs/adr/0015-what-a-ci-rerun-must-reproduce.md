@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-10
-decision-makers: Claude Code (proposed in #13); for the owner's review at the M2 STOP
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed in #13)
 ---
 
 # What a pipeline rerun on CI must reproduce, and where it gets the raw data

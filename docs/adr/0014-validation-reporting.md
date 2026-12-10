@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
-decision-makers: Claude Code (proposed in #12); for the owner's review at the M2 STOP
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed in #12)
 ---
 
 # Reporting on the validation year: which predictions each metric uses, and what gets an interval
@@ -201,7 +201,7 @@ Each of these mutants fails a test (the last twelve, the stage's tests):
 
 ## More Information
 
-* `docs/EVALUATION_PROTOCOL.md` §5–§7.
+* `docs/EVALUATION_PROTOCOL.md` §5–§7. Since version 1.3, its §6 points PR-AUC's ties here.
 * ADR-0012 (baselines) and ADR-0013 (calibration).
 * Issues #11 and #12.
 * History: the first full run on 2023, made while this ADR was in review, used

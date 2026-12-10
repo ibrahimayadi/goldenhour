@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-10 (M2 STOP: ADR-0016 accepted; the other decisions and the M3 go awaited)_
+_Last updated: 2026-12-10 (M2 STOP: ADRs 0011–0016 and protocol 1.3 accepted; the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -65,7 +65,7 @@ owner's post-review decisions.
   (CLAUDE.md rule 5). Sweeps of the C: and D: drives by size and MD5 then found no other copy;
   folders they could not read (such as `System Volume Information`) were not searched.
 - #49: the feature table, one row per population collision with every allowed feature, each
-  read only from its allowlisted sources (DVC stage `features`; ADR-0011, proposed), and
+  read only from its allowlisted sources (DVC stage `features`; ADR-0011), and
   `goldenhour.models.gate`, the only place a model is fitted or asked for predictions.
   Borderline features follow in M3 (#72).
 - #53: `reporting_regime`, from DfT's adoption dates used as published (decision J), in the new
@@ -78,15 +78,14 @@ owner's post-review decisions.
 - #12, calibration: `goldenhour.evaluation.calibration` chooses isotonic or Platt by
   cross-fitted log loss on 2023 (protocol §5), keeps the chosen method's out-of-fold
   predictions for reporting, and refits it on all of 2023. What the protocol leaves open is in
-  ADR-0013 (proposed, for review at the M2 STOP). A calibrator takes only a `gate.Risk`, which
-  only the gate makes, from a model whose columns it has checked (a new note in ADR-0007, also
-  for the owner's review at the M2 STOP).
+  ADR-0013. A calibrator takes only a `gate.Risk`, which only the gate makes, from a model
+  whose columns it has checked (a note in ADR-0007).
 - #12, baselines: `goldenhour.models.baselines`, the protocol's prior rate, rule heuristic and
-  logistic regression, with what the protocol leaves open in ADR-0012 (proposed, for review
-  at the M2 STOP). The gate now turns a solver's convergence warning into an error.
+  logistic regression, with what the protocol leaves open in ADR-0012. The gate now turns a
+  solver's convergence warning into an error.
 - #79 (#12, metric suite): `goldenhour.evaluation.suite` computes every §6 metric of one model
   with its §7 interval. Every model and metric uses the same 2,000 resamples, and the tasks run
-  in parallel processes. ADR-0014 (proposed, for review at the M2 STOP) records the reporting
+  in parallel processes. ADR-0014 records the reporting
   choices the protocol leaves open. In review, PR-AUC became the expected average precision
   under random tie-breaking, the protocol's tie rule for the budget metrics. A first full run
   on 2023, made before that change with scikit-learn's convention, was not published.
@@ -111,7 +110,7 @@ owner's post-review decisions.
   and checked against the committed manifest either way. It comments the committed metrics of
   the base against the head, and `goldenhour.reproduction` fails the job unless the rerun
   reproduced the committed outputs: floats within 1e-9, everything else exact, figures by
-  pixels (ADR-0015, proposed). Its first run on another pull request, #88, reproduced every
+  pixels (ADR-0015). Its first run on another pull request, #88, reproduced every
   output; the largest float gap was 2.9e-13.
 - #90 (#14), release assets: `release-assets.yml`, dispatched by `release.yml` for every
   release except v0.1.0, rebuilds the tag on GitHub's runner, stops unless it reproduced the
@@ -151,6 +150,21 @@ The M1 report, §4, records each decision, its conditions and its state:
 - I: Dependabot alert #1 kept open, reassessed at every milestone STOP (#68);
 - J: DfT's adoption dates used as published, no override from the record flag.
 
+### Decided at the M2 STOP (2026-12-10)
+
+The M2 report, §4, records each decision:
+- ADR-0016 accepted, option (a): spec §7's workflow table amended, ADR-0003's consequence
+  superseded on this point (#92);
+- ADR-0011, ADR-0012, ADR-0013, ADR-0014 and ADR-0015 accepted, and the note on calibrators in
+  ADR-0007 (#93);
+- ADR-0011, question (a): the collisions recorded under a reporting system DfT lists as
+  "Other" are a descriptive subgroup of the test and drift years, with the limitation stated
+  (protocol 1.3, §3, §8, §10);
+- ADR-0011, question (b): accepted; the RQ4 write-up says what the regime feature may absorb
+  (protocol 1.3, §9);
+- protocol 1.3: §6 points PR-AUC's ties to ADR-0014 and its history;
+- ADR-0011's two checks that no artifact records go into the data-quality report in M3 (#94).
+
 ### Next: with the owner (M1 report, §7; M2 report, §4)
 
 1. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
@@ -163,21 +177,7 @@ The M1 report, §4, records each decision, its conditions and its state:
 4. H: create the DagsHub account and token, choose the visibility, supply the credentials
    (#67). Item E is complete (#65), so the remote is configured once the credentials are
    supplied.
-5. Review ADR-0011 (the feature table), proposed in #49 and extended in #53, at the M2 STOP.
-   Two questions from #53's review: (a) all 2024 switchers use a system DfT lists as "Other",
-   never seen in training: should M3 report those forces separately, and should the protocol's
-   limitation say so? (b) in RQ4, `reporting_regime` also marks the forces without an
-   injury-based system on the date (17 of 44 in early 2023; 10 in January 2025, 5 by
-   December): is that
-   accepted, with the write-up saying so?
-6. At the M2 STOP, review ADR-0012 (baselines), ADR-0013 (calibration) and ADR-0014
-   (reporting on 2023), and the note on calibrators added to ADR-0007. A question from #79's
-   review: protocol §6 says "PR-AUC, computed as average precision" and states the tie rule
-   only for the budget metrics. Should a protocol 1.3 note point PR-AUC's ties to ADR-0014, or
-   is the ADR enough?
-7. At the M2 STOP, review ADR-0015 (what a rerun on CI must reproduce, and where CI gets the
-   raw data). ADR-0016 (release assets) was accepted on 2026-12-10 (Decisions, below).
-8. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
+5. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
    git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change a
    figure while DVC reports the stage up to date. New evidence from #86 (M2 report, §3): on CI,
    every stage with a DVC-cached output reruns on every run, because the runner's DVC cache is
@@ -188,9 +188,9 @@ The M1 report, §4, records each decision, its conditions and its state:
    (`dvc repro --force --single-item eda plot_baselines`; without `--single-item`, `--force`
    also reruns every upstream stage, the download included), rather than make `uv.lock` a
    dependency, which would also rerun them locally after every package update.
-9. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
+6. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
    owner's to make. Until then, a red run does not block a merge.
-10. The M2 STOP: the owner's "go" for M3.
+7. The M2 STOP: the owner's "go" for M3.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
@@ -245,12 +245,14 @@ After release-please creates a release:
 - ADR-0009: the data guide's defects, listed and handled explicitly (owner, 2026-12-07).
 - ADR-0010: DfT's adoption dates read from its HTML guide, pinned by content, used as published
   (owner, 2026-12-07, with the deviation from "no scraping" documented).
-- Proposed in M2, for the owner's review at the M2 STOP:
-  - ADR-0011: the feature table (with #53's questions (a) and (b));
-  - ADR-0012: the baselines;
-  - ADR-0013: calibration;
-  - ADR-0014: reporting on 2023;
-  - ADR-0015: what a rerun on CI must reproduce, and where CI gets the raw data.
+- ADR-0011: the feature table, from DfT's 2024-format columns, with one gate per model call
+  (owner, 2026-12-10, with questions (a) and (b) decided; protocol 1.3).
+- ADR-0012: the baselines, with median imputation for the logistic regression (owner,
+  2026-12-10).
+- ADR-0013: calibration, Platt on logit(p) and a gate-made input (owner, 2026-12-10).
+- ADR-0014: reporting on the validation year (owner, 2026-12-10).
+- ADR-0015: what a CI rerun must reproduce, and where CI gets the raw data (owner,
+  2026-12-10).
 - ADR-0016: release assets from a dispatched workflow that publishes one reproduced build (owner,
   2026-12-10, option (a) at the M2 STOP). Spec §7's workflow table is amended to match, and
   ADR-0003's consequence is superseded on this point.

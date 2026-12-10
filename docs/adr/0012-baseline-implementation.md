@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-08
-decision-makers: Claude Code (proposed in #12); for the owner's review at the M2 STOP
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed in #12)
 ---
 
 # The baselines: the protocol's rules as code, with median imputation for the logistic regression

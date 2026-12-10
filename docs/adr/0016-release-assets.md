@@ -92,8 +92,8 @@ assets (M1 STOP, item G).
 * Neutral: tags are mutable (no tag ruleset), so the upload checks the tag's commit. If immutable
   releases are ever switched on, attaching assets after publication would fail. release-please
   would then have to create draft releases. Both settings are the owner's.
-* Neutral: the build's gate uses ADR-0015's definition of "reproduced", and ADR-0015 is still
-  proposed. If the owner changes ADR-0015, the gate changes with it.
+* Neutral: the build's gate uses ADR-0015's definition of "reproduced", which the owner accepted
+  at the same STOP (2026-12-10). A change to ADR-0015 changes the gate with it.
 
 ### Confirmation
 
