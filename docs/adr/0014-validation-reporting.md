@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-08
+date: 2026-12-10
 decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed in #12)
 ---
 

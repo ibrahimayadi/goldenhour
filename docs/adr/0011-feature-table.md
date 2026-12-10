@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-08
+date: 2026-12-10
 decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed, #49, #53)
 ---
 
@@ -58,7 +58,7 @@ names only, so the builder must make sure that each feature really comes from it
     keeps it when it drops `location` (ADR-0007 amendment).
 * **Coordinates: latitude and longitude only.** The OSGR easting and northing are missing in
   exactly the same rows (checked on the processed table in 2019–2023 and 2025 for this ADR and
-  in the PR #73 review; not recorded in an artifact yet, issue #94), so they add nothing.
+  in the PR #73 review; not recorded in an artifact yet (issue #94, M3)), so they add nothing.
 * **Report:** `reports/data_quality/features.json` gives, per year, each feature's missing share
   and each categorical feature's shift from the training years (total variation distance
   between the category shares), and the rows where each binary feature is true.
@@ -123,8 +123,8 @@ names only, so the builder must make sure that each feature really comes from it
   never adopted by December. A model without `location` can therefore use it to tell those
   forces apart. That is what keeping the regime intends (excess severity must not come from how
   a force records it), but it also absorbs any genuine place effect shared by those forces.
-  RQ4's write-up must say so: the owner accepted this at the M2 STOP (2026-12-10, question (b);
-  protocol 1.3, §9).
+  RQ4's write-up must say so: the owner accepted this at the M2 STOP (2026-12-10, question
+  (b)).
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The
   logistic regression will be configured to ignore them; LightGBM's handling is set in M3.
 

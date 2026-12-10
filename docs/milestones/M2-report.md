@@ -321,7 +321,7 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
      rival: it keeps ADR-0003 and the spec as written and shows a failure in `release.yml`'s run,
      at the cost of reworking #90 and dry-running it again.
 4. **Protocol 1.3?** **Decided by you on 2026-12-10: yes** (protocol 1.3, #93: the PR-AUC
-   tie note in §6, and the "Other"-system limitation and subgroup in §3, §8, §9 and §10).
+   tie note in §6, and the "Other"-system limitation and subgroup in §3, §8 and §10).
    Protocol §6 stated the tie rule only for the budget metrics. Should a note
    point PR-AUC's ties to ADR-0014, or is the ADR enough? You should know how that rule came
    about. ADR-0014's History records that the first full run on 2023 used scikit-learn's
@@ -329,8 +329,8 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
    review, before any 2023 metric was reported. The change raises the heuristic's PR-AUC and
    narrows the logistic regression's lead. It does not touch the primary comparison, recall at
    20%, whose tie rule the protocol fixed in advance.
-5. **`uv.lock` as a dependency** of the EDA and figure stages (STATUS item 8). §3 changes the
-   evidence:
+5. **`uv.lock` as a dependency** of the EDA and figure stages (STATUS item 8 at the STOP). §3
+   changes the evidence:
    - On CI, every stage with a DVC-cached output reruns on every pipeline run. A package update
      in `uv.lock` triggers the workflow, so a changed number would fail the reproduction check.
    - The EDA and figure stages have rerun so far only because their inputs differ in bytes

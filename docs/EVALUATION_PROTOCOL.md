@@ -317,8 +317,8 @@ Each metric is computed on one evaluation year at a time.
   * **Ties** count by their expected value under random tie-breaking, as in the budget metrics
     below. ADR-0014 gives the formula. Its History records that this rule was set in review
     after a first full run on 2023, whose PR-AUC used scikit-learn's convention and was not
-    published. The rule raises the PR-AUC of a score with many ties, such as the heuristic's,
-    and leaves the primary comparison unchanged.
+    published. On 2023 the rule raised the heuristic's PR-AUC (ADR-0014). It leaves the
+    primary comparison unchanged.
 * **Discrimination:** ROC-AUC.
 * **Probabilistic accuracy:** Brier score and log loss.
 * **Calibration:**
@@ -397,9 +397,6 @@ Each metric is computed on one evaluation year at a time.
 * **Reporting regime.** The expected-risk model includes `reporting_regime` (ADR-0006), so
   excess severity is not driven by how a force records severity. The regime map is shown
   alongside the excess map.
-  * Without `location`, the regime feature also tells apart the forces without an
-    injury-based system on the date, so it may absorb a genuine place effect those forces
-    share. The RQ4 write-up says so (the owner's decision, M2 STOP, 2026-12-10; ADR-0011).
 
 ## 10. The test set
 
@@ -474,7 +471,7 @@ Each metric is computed on one evaluation year at a time.
   results and before any model has seen the test year. Added:
   * §6: PR-AUC's ties, pointing to ADR-0014 and its history;
   * §3, §8 and §10: the limitation on reporting systems unseen in training, and the
-    descriptive "Other"-system group in the test and drift years (ADR-0011, question (a));
-  * §9: the RQ4 write-up states what the regime feature may absorb (ADR-0011, question (b)).
+    descriptive "Other"-system group in the test and drift years (ADR-0011, question (a)).
 
-  The nine details pending since 1.2 are still pending. Nothing else changed.
+  The header is updated to match. The nine details pending since 1.2 are still pending. Nothing
+  else changed.

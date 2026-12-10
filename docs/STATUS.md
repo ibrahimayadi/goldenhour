@@ -161,7 +161,7 @@ The M2 report, §4, records each decision:
   "Other" are a descriptive subgroup of the test and drift years, with the limitation stated
   (protocol 1.3, §3, §8, §10);
 - ADR-0011, question (b): accepted; the RQ4 write-up says what the regime feature may absorb
-  (protocol 1.3, §9);
+  (recorded in ADR-0011);
 - protocol 1.3: §6 points PR-AUC's ties to ADR-0014 and its history;
 - ADR-0011's two checks that no artifact records go into the data-quality report in M3 (#94).
 
