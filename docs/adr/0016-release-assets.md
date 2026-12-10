@@ -84,7 +84,9 @@ assets (M1 STOP, item G).
   `release.yml` dispatch `release-assets.yml`, and ADR-0003's consequence is marked superseded
   on this point.
 * Bad, because `SHA256SUMS` only detects corruption between the two jobs, since the build wrote
-  both. It is not a signature.
+  both. It is not a signature. The release checklist therefore also runs
+  `goldenhour.release_assets` on the downloaded assets (#99), which checks them against the
+  tag's commit.
 * Bad, because the release's `dvc.lock` is the build's, not the tag's. On Linux, the Parquet and
   model bytes differ from the owner's Windows build (ADR-0015).
 * Bad, because a dispatched build that fails after a release shows only in the Actions tab. The
@@ -107,4 +109,4 @@ assets (M1 STOP, item G).
   * the exact dispatch condition.
 * A dry run on main after the merge tests the build path. The upload path and `release.yml`'s
   dispatching job first run at v0.2.0, and STATUS's release checklist then checks the assets
-  with `sha256sum --check`.
+  with `goldenhour.release_assets` (#99), which passed on the dry run's download.
