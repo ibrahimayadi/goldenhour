@@ -7,8 +7,9 @@
 # 1. The repository setting "Allow GitHub Actions to create and approve pull requests" must be
 #    on, or release-please cannot open its PR.
 # 2. A PR opened with GITHUB_TOKEN does not trigger `pull_request` workflows, so the required
-#    `CI OK` check would never report and the ruleset would block the merge. workflow_dispatch
-#    is the documented exception, so the second job dispatches ci.yml on the release branch.
+#    checks would never report and the ruleset would block the merge. workflow_dispatch is the
+#    documented exception, so the second job dispatches ci.yml and ml-pipeline.yml (#98) on the
+#    release branch.
 name: Release
 
 on:
@@ -56,11 +57,13 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Dispatch ci.yml on the release branch
+      - name: Dispatch ci.yml and ml-pipeline.yml on the release branch
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"
+        run: |
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"
+          gh workflow run ml-pipeline.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"
 
   release-assets:
     name: Dispatch the release assets

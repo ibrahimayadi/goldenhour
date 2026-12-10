@@ -266,20 +266,52 @@ def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
-    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
-    triggers = _ml_pipeline()[True]
+    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline.
+
+    The workflow runs on every pull request and only the job is skipped, so "Reproduce the
+    pipeline" reports on every pull request and can be a required check (#98): a workflow
+    skipped by path filtering would leave it pending for good.
+    """
+    workflow = _ml_pipeline()
+    triggers = workflow[True]
     # No `pull_request_target`: it would run with a write token on a fork's code.
-    assert set(triggers) == {"pull_request", "push"}
-    for event in ("pull_request", "push"):
-        paths = set(triggers[event]["paths"])
-        assert {
-            "ml/**",
-            "params.yaml",
-            "dvc.yaml",
-            "dvc.lock",
-            ".github/actions/reproduce/**",
-        } <= paths
-    assert triggers["push"]["branches"] == ["main"]
+    assert set(triggers) == {"pull_request", "push", "workflow_dispatch"}
+    assert triggers["pull_request"] is None, "no filter may skip the whole workflow"
+    assert triggers["push"] == {"branches": ["main"]}
+    jobs = workflow["jobs"]
+    (_, step) = jobs["changes"]["steps"]
+    assert step["uses"].startswith("dorny/paths-filter@")
+    filters = yaml.safe_load(step["with"]["filters"])
+    assert set(filters) == {"pipeline"}
+    assert {
+        "ml/**",
+        "params.yaml",
+        "dvc.yaml",
+        "dvc.lock",
+        "uv.lock",
+        "reports/**",
+        ".github/workflows/ml-pipeline.yml",
+        ".github/actions/reproduce/**",
+    } <= set(filters["pipeline"])
+    repro = jobs["repro"]
+    assert repro["name"] == "Reproduce the pipeline"
+    assert repro["needs"] == "changes"
+    assert repro["if"] == "needs.changes.outputs.pipeline == 'true'"
+
+
+def test_release_prs_get_every_required_check() -> None:
+    """A release-please PR triggers no `pull_request` workflow (ADR-0003), so `release.yml`
+    dispatches both workflows whose checks are, or may be made, required (#98)."""
+    job = yaml.safe_load(RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release-pr-ci"]
+    assert job["permissions"] == {"actions": "write"}
+    (step,) = job["steps"]
+    assert step["run"].strip().splitlines() == [
+        'gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"',
+        'gh workflow run ml-pipeline.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"',
+    ]
+    for name in ("ci.yml", "ml-pipeline.yml"):
+        workflow = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+        assert "workflow_dispatch" in workflow[True], name
 
 
 @pytest.mark.parametrize(

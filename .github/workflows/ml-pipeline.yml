@@ -4,34 +4,18 @@ name: ML pipeline
 # the metrics diff against the base branch (issue #13). Pushes to main run it too: they check that
 # main reproduces and they keep the raw-data cache in main's scope, where every pull request can
 # restore it (a cache saved by a pull request is visible to that pull request only).
+#
+# "Reproduce the pipeline" can be a required check (#98), so the workflow runs on every pull
+# request and only the job is skipped when nothing it covers changed. GitHub leaves a required
+# check pending for good when path filtering skips its whole workflow, but counts a job skipped
+# by its `if:` as a success ("Troubleshooting required status checks", GitHub Docs).
 on:
   pull_request:
-    paths:
-      - "ml/**"
-      - "params.yaml"
-      - "dvc.yaml"
-      - "dvc.lock"
-      - "data/manifest.json"
-      - "reports/**"
-      - "uv.lock"
-      - "pyproject.toml"
-      - ".python-version"
-      - ".github/workflows/ml-pipeline.yml"
-      - ".github/actions/reproduce/**"
   push:
     branches: [main]
-    paths:
-      - "ml/**"
-      - "params.yaml"
-      - "dvc.yaml"
-      - "dvc.lock"
-      - "data/manifest.json"
-      - "reports/**"
-      - "uv.lock"
-      - "pyproject.toml"
-      - ".python-version"
-      - ".github/workflows/ml-pipeline.yml"
-      - ".github/actions/reproduce/**"
+  # Used by release.yml on release-please PRs, which trigger no `pull_request` workflows
+  # (ADR-0003). paths-filter then diffs the branch's last commit only.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -44,8 +28,40 @@ env:
   DVC_NO_ANALYTICS: "1" # also set in the composite action, which release-assets.yml uses
 
 jobs:
+  changes:
+    name: Detect pipeline changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pipeline: ${{ steps.filter.outputs.pipeline }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            pipeline:
+              - 'ml/**'
+              - 'params.yaml'
+              - 'dvc.yaml'
+              - 'dvc.lock'
+              - 'data/manifest.json'
+              - 'reports/**'
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - '.python-version'
+              - '.github/workflows/ml-pipeline.yml'
+              - '.github/actions/reproduce/**'
+
   repro:
     name: Reproduce the pipeline
+    needs: changes
+    if: needs.changes.outputs.pipeline == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
