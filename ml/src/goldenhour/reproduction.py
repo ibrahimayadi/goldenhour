@@ -1,29 +1,34 @@
-"""Judge whether a pipeline rerun reproduces the committed outputs (issue #13).
+"""Judge whether a pipeline rerun reproduces the committed outputs (issue #13, ADR-0015).
 
 The ML pipeline workflow reruns ``dvc repro`` on Linux, while the committed outputs are usually
 made on Windows. Identical bytes are the wrong test across platforms: floating-point results
 differ in their last bits (different BLAS kernels and summation orders), and PNG encoders compress
-the same pixels differently. So each committed file that the rerun changed is judged by what it
+the same pixels differently. So each output the rerun changed or created is judged by what it
 publishes:
 
-* JSON files: the same structure and the same values, numbers within the tolerance of
-  ``ml/configs/reproduction.yaml``;
-* Markdown files (the results tables, rounded for publication): identical;
-* PNG figures: identical pixels;
-* anything else is listed but not judged: ``dvc.lock``, whose hashes of binary outputs change
-  with the platform, and the notebook, which embeds the figures' PNG bytes and records the
-  kernel's Python patch version.
+* JSON: the same structure and values. Two floats may differ by the tolerance of
+  ``ml/configs/reproduction.yaml``; every other value (integers, strings, booleans, null) must be
+  equal.
+* Notebooks: the same cells and outputs, embedded PNG images compared by their pixels. The
+  kernel's Python patch version (``metadata.language_info.version``) is ignored: it describes the
+  machine, not the analysis, and ``.python-version`` pins only the minor version.
+* PNG figures: identical pixels.
+* ``dvc.lock``: listed, not judged. Its hashes of binary outputs change with the platform, and
+  the repository's policy tests already check it against ``dvc.yaml``, ``params.yaml`` and git.
+* Any other file, the results tables included: identical bytes.
+* A committed output the rerun deleted, or a new file it created outside git's ignore rules:
+  not reproduced.
 
 Run after ``dvc repro`` with ``python -m goldenhour.reproduction``. It prints a Markdown report
-for the pull-request comment and exits with status 1 if a judged file is not reproduced.
+for the pull-request comment and exits with status 1 if an output is not reproduced.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import io
 import json
-import logging
 import math
 import subprocess
 import sys
@@ -36,17 +41,19 @@ import yaml
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
-logger = logging.getLogger(__name__)
+from goldenhour.params import DEFAULT_PARAMS_PATH
 
-DEFAULT_CONFIG_PATH = Path("ml/configs/reproduction.yaml")
-NOT_JUDGED = frozenset({".ipynb", ".lock"})
-"""Suffixes listed but not judged; see the module docstring."""
+REPO_ROOT = DEFAULT_PARAMS_PATH.parent
+DEFAULT_CONFIG_PATH = REPO_ROOT / "ml" / "configs" / "reproduction.yaml"
+NOT_JUDGED = frozenset({"dvc.lock"})
+"""Repository paths listed but not judged; see the module docstring."""
 SHOWN_DIFFERENCES = 5
 """Differences listed per file in the report; the count gives the rest."""
+PNG = "image/png"
 
 
 class Tolerance(BaseModel):
-    """How far a rerun's number may be from the committed one (``math.isclose``)."""
+    """How far a rerun's float may be from the committed one (``math.isclose``)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -63,22 +70,25 @@ class ReproductionConfig(BaseModel):
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> ReproductionConfig:
-    """Load and validate the reproduction settings."""
+    """Load and validate the reproduction settings.
+
+    Args:
+        path: The YAML file.
+
+    Returns:
+        The validated settings.
+    """
     with path.open(encoding="utf-8") as handle:
         return ReproductionConfig.model_validate(yaml.safe_load(handle))
 
 
 @dataclass(frozen=True)
 class Verdict:
-    """The judgement of one changed file."""
+    """The judgement of one output."""
 
     path: str
     outcome: Literal["reproduced", "differs", "not judged"]
     detail: str
-
-
-def _is_number(value: Any) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def json_differences(
@@ -89,19 +99,18 @@ def json_differences(
     Args:
         committed: The committed document.
         rerun: The rerun's document.
-        tolerance: Allowed distance between two numbers.
+        tolerance: Allowed distance between two floats.
         where: Location of these values in the document, for the messages.
 
     Returns:
-        Every difference beyond the tolerance, as ``location: committed -> rerun``, and the
-        largest absolute difference between two numbers within it.
+        Every difference, as ``location: committed -> rerun``, and the largest absolute gap
+        between two floats found within the tolerance.
     """
-    if _is_number(committed) and _is_number(rerun):
-        if math.isnan(committed) and math.isnan(rerun):
+    if isinstance(committed, float) and isinstance(rerun, float):
+        if committed == rerun or (math.isnan(committed) and math.isnan(rerun)):
             return [], 0.0
-        gap = abs(float(committed) - float(rerun))
         if math.isclose(committed, rerun, rel_tol=tolerance.relative, abs_tol=tolerance.absolute):
-            return [], gap
+            return [], abs(committed - rerun)
         return [f"{where}: {committed!r} -> {rerun!r}"], 0.0
     if isinstance(committed, dict) and isinstance(rerun, dict):
         if committed.keys() != rerun.keys():
@@ -126,54 +135,119 @@ def json_differences(
 
 
 def same_pixels(committed: bytes, rerun: bytes) -> bool:
-    """Whether two images decode to the same size, mode and pixels."""
+    """Whether two images decode to the same size, mode and pixels.
+
+    Args:
+        committed: The committed image file.
+        rerun: The rerun's image file.
+
+    Returns:
+        True if every pixel is equal.
+    """
     with Image.open(io.BytesIO(committed)) as a, Image.open(io.BytesIO(rerun)) as b:
         return a.size == b.size and a.mode == b.mode and a.tobytes() == b.tobytes()
 
 
+def _notebook_parts(raw: bytes) -> tuple[Any, list[bytes]]:
+    """A notebook without its kernel's patch version, and the PNG images taken out of it."""
+    notebook = json.loads(raw)
+    notebook.get("metadata", {}).get("language_info", {}).pop("version", None)
+    images = [
+        base64.b64decode("".join(output["data"].pop(PNG)))
+        for cell in notebook.get("cells", [])
+        for output in cell.get("outputs", [])
+        if PNG in output.get("data", {})
+    ]
+    return notebook, images
+
+
+def _verdict(path: str, found: list[str], same: str) -> Verdict:
+    if found:
+        shown = "; ".join(found[:SHOWN_DIFFERENCES])
+        return Verdict(path, "differs", f"{len(found)} values differ: {shown}")
+    return Verdict(path, "reproduced", same)
+
+
 def judge(path: str, committed: bytes, rerun: bytes, tolerance: Tolerance) -> Verdict:
-    """Judge one committed file against the rerun's version, by its suffix.
+    """Judge one committed output against the rerun's version.
 
     Args:
         path: The file's repository path (POSIX).
         committed: The committed bytes.
         rerun: The rerun's bytes.
-        tolerance: Allowed distance between two numbers in JSON files.
+        tolerance: Allowed distance between two floats.
 
     Returns:
         The verdict, with a one-line detail for the report.
     """
     suffix = PurePosixPath(path).suffix
-    if suffix in NOT_JUDGED:
+    if path in NOT_JUDGED:
         return Verdict(path, "not judged", "changed bytes")
     if suffix == ".json":
         found, gap = json_differences(json.loads(committed), json.loads(rerun), tolerance)
-        if found:
-            shown = "; ".join(found[:SHOWN_DIFFERENCES])
-            return Verdict(path, "differs", f"{len(found)} values differ: {shown}")
-        return Verdict(path, "reproduced", f"numbers within tolerance (largest gap {gap:.1e})")
+        return _verdict(path, found, f"floats within tolerance (largest gap {gap:.1e})")
+    if suffix == ".ipynb":
+        notebook_a, images_a = _notebook_parts(committed)
+        notebook_b, images_b = _notebook_parts(rerun)
+        found, _ = json_differences(notebook_a, notebook_b, tolerance)
+        if len(images_a) != len(images_b):
+            found.append(f"{len(images_a)} images -> {len(images_b)}")
+        else:
+            found += [
+                f"image {index + 1}: different pixels"
+                for index, (a, b) in enumerate(zip(images_a, images_b, strict=True))
+                if not same_pixels(a, b)
+            ]
+        return _verdict(path, found, "same cells and outputs, images with the same pixels")
     if suffix == ".png":
         if same_pixels(committed, rerun):
             return Verdict(path, "reproduced", "same pixels, different PNG encoding")
         return Verdict(path, "differs", "different pixels")
     if committed == rerun:
         return Verdict(path, "reproduced", "same bytes")
-    return Verdict(path, "differs", "different text" if suffix == ".md" else "different bytes")
+    return Verdict(path, "differs", "different bytes")
 
 
 def _git(*args: str) -> bytes:
-    # A fixed git command on paths that git itself listed.
-    return subprocess.run(["git", *args], check=True, capture_output=True).stdout  # noqa: S603, S607
+    # A fixed git command, run in the repository, on paths that git itself listed.
+    command = ["git", *args]
+    return subprocess.run(command, check=True, capture_output=True, cwd=REPO_ROOT).stdout  # noqa: S603
 
 
-def changed_files() -> list[str]:
-    """Tracked files whose working-tree content differs from ``HEAD``."""
-    listing = _git("diff", "--name-only", "-z", "HEAD").decode("utf-8")
-    return [name for name in listing.split("\0") if name]
+def _listing(*args: str) -> list[str]:
+    return [name for name in _git(*args).decode("utf-8").split("\0") if name]
+
+
+def judge_workspace(tolerance: Tolerance) -> list[Verdict]:
+    """Judge every output the rerun changed, deleted or created, against ``HEAD``.
+
+    Args:
+        tolerance: Allowed distance between two floats.
+
+    Returns:
+        One verdict per file, tracked files first.
+    """
+    verdicts = []
+    for path in _listing("diff", "--name-only", "-z", "HEAD"):
+        file = REPO_ROOT / path
+        if file.is_file():
+            verdicts.append(judge(path, _git("show", f"HEAD:{path}"), file.read_bytes(), tolerance))
+        else:
+            verdicts.append(Verdict(path, "differs", "deleted by the rerun"))
+    for path in _listing("ls-files", "-z", "--others", "--exclude-standard"):
+        verdicts.append(Verdict(path, "differs", "created by the rerun, not committed"))
+    return verdicts
 
 
 def report(verdicts: Sequence[Verdict]) -> str:
-    """The Markdown report for the pull-request comment."""
+    """The Markdown report for the pull-request comment.
+
+    Args:
+        verdicts: Every judged file.
+
+    Returns:
+        The report: the outcome first, then one line per file.
+    """
     if not verdicts:
         return "**Reproduced:** `dvc repro` on CI left every committed output unchanged."
     judged = [v for v in verdicts if v.outcome != "not judged"]
@@ -184,7 +258,7 @@ def report(verdicts: Sequence[Verdict]) -> str:
     else:
         lines = [
             "**Reproduced:** the rerun on CI changed committed files, but not what they publish "
-            "(`goldenhour.reproduction`):"
+            "(`goldenhour.reproduction`, ADR-0015):"
         ]
     lines += [f"- `{v.path}`: {v.detail}" for v in judged if v.outcome == "reproduced"]
     unjudged = [f"`{v.path}`" for v in verdicts if v.outcome == "not judged"]
@@ -194,25 +268,18 @@ def report(verdicts: Sequence[Verdict]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Command-line entry point: judge every changed committed file and print the report.
+    """Command-line entry point: judge the workspace and print the report.
 
     Args:
         argv: Arguments (defaults to ``sys.argv[1:]``).
 
     Returns:
-        1 if a judged file is not reproduced, else 0.
+        1 if an output is not reproduced, else 0.
     """
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    tolerance = load_config(args.config).numbers
-    verdicts = [
-        judge(path, _git("show", f"HEAD:{path}"), Path(path).read_bytes(), tolerance)
-        if Path(path).is_file()
-        else Verdict(path, "differs", "deleted by the rerun")
-        for path in changed_files()
-    ]
+    verdicts = judge_workspace(load_config(args.config).numbers)
     sys.stdout.write(report(verdicts) + "\n")
     return 1 if any(v.outcome == "differs" for v in verdicts) else 0
 

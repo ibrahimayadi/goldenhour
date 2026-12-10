@@ -10,6 +10,9 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
+* The ML pipeline workflow checks the raw data against the committed manifest before it reruns
+  the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
+  write token to a job that runs no repository code (issue #13).
 """
 
 from __future__ import annotations
@@ -229,27 +232,62 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
 
 
+def _ml_pipeline() -> dict[Any, Any]:
+    workflow: dict[Any, Any] = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))
+    return workflow
+
+
 def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
-    triggers = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))[True]
+    triggers = _ml_pipeline()[True]
+    # No `pull_request_target`: it would run with a write token on a fork's code.
+    assert set(triggers) == {"pull_request", "push"}
     for event in ("pull_request", "push"):
         assert {"ml/**", "params.yaml", "dvc.yaml", "dvc.lock"} <= set(triggers[event]["paths"])
     assert triggers["push"]["branches"] == ["main"]
 
 
+def test_the_ml_pipeline_checks_its_data_and_fails_on_a_rerun_that_differs() -> None:
+    """Issue #13: the raw data are checked against the committed manifest before `dvc repro`."""
+    steps = _ml_pipeline()["jobs"]["repro"]["steps"]
+    assert steps[0]["uses"].startswith("actions/checkout@")
+    assert steps[0]["with"]["persist-credentials"] is False
+    restore = next(s for s in steps if s.get("id") == "raw")
+    # An exact key only: a partial match would restore shards for another manifest.
+    assert set(restore["with"]) == {"path", "key"}
+    runs = [str(step.get("run", "")) for step in steps]
+    order = [
+        "goldenhour.data.download --verify-only",
+        "dvc commit --force download",
+        "dvc repro",
+        "python -m goldenhour.reproduction",
+    ]
+    positions = [next(i for i, run in enumerate(runs) if command in run) for command in order]
+    assert positions == sorted(positions), "steps out of order"
+    fail = steps[-1]
+    assert fail["if"] == "steps.report.outputs.reproduced == 'false'"
+    assert fail["run"].rstrip().endswith("exit 1")
+
+
 def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
     """The job that runs the pull request's code reads only; the one that comments runs none."""
-    workflow = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))
+    workflow = _ml_pipeline()
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
     assert "permissions" not in jobs["repro"]
     comment = jobs["comment"]
     assert comment["permissions"] == {"pull-requests": "write"}
-    assert "github.event_name == 'pull_request'" in comment["if"]
-    for step in comment["steps"]:
-        assert "uses" not in step, f"the comment job uses an action: {step['uses']}"
-        # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
-        assert "${{" not in step["run"], "expression interpolated into a script"
+    assert comment["if"] == (
+        "${{ github.event_name == 'pull_request'"
+        " && github.event.pull_request.head.repo.full_name == github.repository"
+        " && !cancelled() && needs.repro.outputs.comment != '' }}"
+    )
+    (step,) = comment["steps"]
+    assert "uses" not in step, f"the comment job uses an action: {step['uses']}"
+    # The pull request's number comes from the event, never from the repro job's outputs.
+    assert step["env"]["PR"] == "${{ github.event.pull_request.number }}"
+    # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
+    assert "${{" not in step["run"], "expression interpolated into a script"
     for job in jobs.values():
         assert "timeout-minutes" in job
 

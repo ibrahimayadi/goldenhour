@@ -14,6 +14,8 @@ on:
       - "data/manifest.json"
       - "reports/**"
       - "uv.lock"
+      - "pyproject.toml"
+      - ".python-version"
       - ".github/workflows/ml-pipeline.yml"
   push:
     branches: [main]
@@ -25,6 +27,8 @@ on:
       - "data/manifest.json"
       - "reports/**"
       - "uv.lock"
+      - "pyproject.toml"
+      - ".python-version"
       - ".github/workflows/ml-pipeline.yml"
 
 permissions:
@@ -92,20 +96,27 @@ jobs:
         env:
           RAW: ${{ steps.raw.outputs.cache-hit == 'true' && 'restored from the Actions cache' || 'downloaded from DfT' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # GitHub rejects comment bodies over 65,536 characters; the run summary keeps it all.
+          COMMENT_LIMIT: "60000"
         run: |
-          base="$(git rev-parse HEAD^1)"
-          diff="$(uv run dvc metrics diff "$base" --md)"
-          # Exit status 1: a committed output that the rerun changed is not reproduced.
+          base="$(git rev-parse --short HEAD^1)"
+          # Committed metrics on both sides; the reproduction check judges the rerun.
+          diff="$(uv run dvc metrics diff "$base" HEAD --md)"
+          # Exit status 1: an output is not reproduced (or the check itself failed).
           if reproduction="$(uv run python -m goldenhour.reproduction)"; then judged=0; else judged=$?; fi
+          if [ -z "$reproduction" ]; then
+            reproduction="**Not reproduced:** the reproduction check failed to run; see the run's log."
+          fi
           report="$RUNNER_TEMP/report.md"
           {
-            echo "### ML pipeline: metrics versus the base (\`${base:0:7}\`)"
+            echo "### ML pipeline: committed metrics at \`${HEAD_SHA:0:7}\` versus the base (\`$base\`)"
             echo
             # With no change, the table has its header and separator rows only.
             if [ "$(grep -c '^|' <<< "$diff")" -gt 2 ]; then
               echo "$diff"
             else
-              echo "No metric differs from the base."
+              echo "No committed metric differs from the base."
             fi
             echo
             echo "$reproduction"
@@ -113,13 +124,24 @@ jobs:
             echo "Raw data $RAW, checked against \`data/manifest.json\`. [Run]($RUN_URL)"
           } > "$report"
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          comment="$RUNNER_TEMP/comment.md"
+          if [ "$(wc -c < "$report")" -gt "$COMMENT_LIMIT" ]; then
+            # Cut at the last whole line within the limit.
+            head -c "$COMMENT_LIMIT" "$report" | sed '$d' > "$comment"
+            printf '\n_Truncated: the full report is in the [run summary](%s)._\n' "$RUN_URL" >> "$comment"
+          else
+            cp "$report" "$comment"
+          fi
           delimiter="$(openssl rand -hex 16)"
-          { echo "comment<<$delimiter"; cat "$report"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+          { echo "comment<<$delimiter"; cat "$comment"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
           if [ "$judged" -ne 0 ]; then echo "reproduced=false" >> "$GITHUB_OUTPUT"; fi
-          if ! git diff --quiet HEAD; then
+          if [ -n "$(git status --porcelain)" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             mkdir -p "$RUNNER_TEMP/regenerated"
-            git diff --name-only -z HEAD | xargs -0 cp --parents -t "$RUNNER_TEMP/regenerated"
+            {
+              git diff --name-only -z --diff-filter=d HEAD
+              git ls-files -z --others --exclude-standard
+            } | xargs -0 -r cp --parents -t "$RUNNER_TEMP/regenerated"
           fi
       # For comparison with the committed versions, whether or not they count as reproduced.
       - name: Keep the files the rerun changed
@@ -128,18 +150,21 @@ jobs:
         with:
           name: regenerated-outputs
           path: ${{ runner.temp }}/regenerated/
+          retention-days: 14
+          overwrite: true # a re-run of the job uploads it again
       - name: Fail if the committed outputs were not reproduced
         if: steps.report.outputs.reproduced == 'false'
         run: |
-          git diff --stat
+          git status --short
           exit 1
 
   # The only job with a write token runs no code from the repository: it posts the text the
-  # repro job produced, and edits its own previous comment instead of adding one per push.
+  # repro job produced, and edits its own previous comment instead of adding one per push. Pull
+  # requests from forks get a read-only token, so they get no comment (the run summary has it).
   comment:
     name: Comment the metrics diff
     needs: repro
-    if: ${{ github.event_name == 'pull_request' && !cancelled() && needs.repro.outputs.comment != '' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !cancelled() && needs.repro.outputs.comment != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
