@@ -1,8 +1,13 @@
 # Project status
 
-_Last updated: 2026-12-08 (M2: the baselines on the validation year)_
+_Last updated: 2026-12-10 (M2 complete: STOP, awaiting the owner's review)_
 
-## Current milestone: M2 (Baselines): **in progress**
+## Current milestone: M2 (Baselines): **complete; STOP**
+
+M2's deliverables are done. The completion report,
+[`docs/milestones/M2-report.md`](milestones/M2-report.md), gives the results on the validation
+year (2023), the CI and reproducibility evidence and the decisions for the owner (§4). M3
+does not start without the owner's explicit "go".
 
 The owner gave the "go" for M2 on 2026-12-08. They also authorised merging M2's pull requests
 once CI is green and the reviewer subagent's findings are fixed or answered. Releases, workflow
@@ -101,6 +106,27 @@ owner's post-review decisions.
   narrower than the dots, so the legend states the widest, from the metrics file. The stage
   refuses inputs that disagree on the year or the number of collisions. #18 and #21 will
   reuse the module for LightGBM and the test year.
+- #86 (#13), the metrics-diff bot: `ml-pipeline.yml` reruns `dvc repro` on every pull request
+  that touches the pipeline, with the raw data restored from the Actions cache or downloaded,
+  and checked against the committed manifest either way. It comments the committed metrics of
+  the base against the head, and `goldenhour.reproduction` fails the job unless the rerun
+  reproduced the committed outputs: floats within 1e-9, everything else exact, figures by
+  pixels (ADR-0015, proposed). Its first run on another pull request, #88, reproduced every
+  output; the largest float gap was 2.9e-13.
+- #90 (#14), release assets: `release-assets.yml`, dispatched by `release.yml` for every
+  release except v0.1.0, rebuilds the tag on GitHub's runner, stops unless it reproduced the
+  committed outputs, and attaches the model, the processed, feature and prediction Parquet
+  files, the metrics, the results table, the data-quality reports, the build's `dvc.lock`,
+  `SOURCE_COMMIT` and `SHA256SUMS` (ADR-0016, proposed). The upload job holds the only write
+  token and runs no repository code. A dry run on main at `a6ef252` (run
+  [48583494665](https://github.com/ibrahimayadi/goldenhour/actions/runs/48583494665)) judged
+  the build reproduced and skipped the upload. Its downloaded artifact passed every check:
+  the checksums, `SOURCE_COMMIT`, each output against the build's `dvc.lock`, the reports
+  against the committed ones, the metrics recomputed from the predictions, and no 2024 row
+  (M2 report, §3). The upload job first runs at v0.2.0.
+- Issue #87 (M3): pin one Python patch release for CI, the image and the dev container. CI runs
+  3.12.3 and the committed outputs were made with 3.12.7; so far only the notebook's kernel
+  version shows it.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -149,12 +175,24 @@ The M1 report, §4, records each decision, its conditions and its state:
    review: protocol §6 says "PR-AUC, computed as average precision" and states the tie rule
    only for the budget metrics. Should a protocol 1.3 note point PR-AUC's ties to ADR-0014, or
    is the ADR enough?
-7. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
-   git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change
-   a figure while DVC reports the stage up to date. As a dependency, every package update
-   would rerun those stages. Without it, nothing reruns them after a package update, CI
-   included: `dvc repro` in the metrics-diff workflow (#13) reruns only the stages whose
-   recorded dependencies changed.
+7. At the M2 STOP, review ADR-0015 (what a rerun on CI must reproduce, and where CI gets the
+   raw data) and ADR-0016 (release assets). ADR-0016 departs from ADR-0003's consequence and
+   from spec §7's wording: `release.yml` dispatches the asset build rather than running it.
+   ADR-0003 points to ADR-0016; the spec is unchanged until the owner decides whether to amend
+   §7.
+8. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
+   git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change a
+   figure while DVC reports the stage up to date. New evidence from #86 (M2 report, §3): on CI,
+   every stage with a DVC-cached output reruns on every run, because the runner's DVC cache is
+   empty, and a change to `uv.lock` triggers the workflow. The EDA stage has rerun so far only
+   because the processed Parquet file's bytes differ between platforms, and the figure stage
+   because the validation stage's outputs differ in their last bits; nothing guarantees either.
+   Recommendation: force those two stages to rerun in the workflow only
+   (`dvc repro --force` of the two stages), rather than make `uv.lock` a dependency, which
+   would also rerun them locally after every package update.
+9. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
+   owner's to make. Until then, a red run does not block a merge.
+10. The M2 STOP: the owner's "go" for M3.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
@@ -172,9 +210,10 @@ After release-please creates a release:
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
   - severity: medium (CVSS v4 5.2);
-  - no patched version (checked 2026-12-07; the advisory was last updated 2026-02-12);
+  - no patched version (checked 2026-12-10: `diskcache` 5.6.3, released 2023-08-31, is still
+    the latest release, and the advisory was last updated 2026-02-12);
   - the owner's decision (item I): keep it open and reassess it at every milestone STOP
-    (#68; next at the M2 STOP).
+    (#68, moved to M3; next at the M3 STOP).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Unconfirmed until later:**
@@ -208,6 +247,13 @@ After release-please creates a release:
 - ADR-0009: the data guide's defects, listed and handled explicitly (owner, 2026-12-07).
 - ADR-0010: DfT's adoption dates read from its HTML guide, pinned by content, used as published
   (owner, 2026-12-07, with the deviation from "no scraping" documented).
+- Proposed in M2, for the owner's review at the M2 STOP:
+  - ADR-0011: the feature table (with #53's questions (a) and (b));
+  - ADR-0012: the baselines;
+  - ADR-0013: calibration;
+  - ADR-0014: reporting on 2023;
+  - ADR-0015: what a rerun on CI must reproduce, and where CI gets the raw data;
+  - ADR-0016: release assets.
 
 ## Test-set evaluation log
 
