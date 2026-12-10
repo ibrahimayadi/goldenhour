@@ -120,8 +120,8 @@ stages:
           cache: false
   eda:
     desc: >-
-      Exploratory analysis of the development years (2025 is not read, and no 2024 row was
-      ever stored), with each collision's reporting regime from DfT's adoption dates: numbers to
+      Exploratory analysis of the development years (2025 is not read, and no 2024 collision,
+      vehicle or casualty record was ever stored), with each collision's reporting regime from DfT's adoption dates: numbers to
       reports/metrics/eda.json, five figures, and the executed notebook.
     cmd:
       - python -m goldenhour.eda
