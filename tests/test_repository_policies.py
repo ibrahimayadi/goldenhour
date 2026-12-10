@@ -236,6 +236,15 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
 
 
+# The data and reproduction commands every pipeline rerun on CI runs, in this order.
+PIPELINE_COMMANDS = (
+    "uv sync --all-packages --locked",
+    "uv run python -m goldenhour.data.download --verify-only",
+    "uv run dvc commit --force download",
+    "uv run dvc repro",
+)
+
+
 def _ml_pipeline() -> dict[Any, Any]:
     workflow: dict[Any, Any] = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))
     return workflow
@@ -284,15 +293,14 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     restore = next(s for s in steps if s.get("id") == "raw")
     # An exact key only: a partial match would restore shards for another manifest.
     assert set(restore["with"]) == {"path", "key"}
-    runs = [str(step.get("run", "")) for step in steps]
-    order = [
-        "goldenhour.data.download --verify-only",
-        "dvc commit --force download",
-        "dvc repro",
-        "python -m goldenhour.reproduction",
-    ]
-    positions = [next(i for i, run in enumerate(runs) if command in run) for command in order]
-    assert positions == sorted(positions), "steps out of order"
+    # Each command runs as written, on every run, and its failure fails the job.
+    positions = []
+    for command in PIPELINE_COMMANDS:
+        (index,) = [i for i, s in enumerate(steps) if str(s.get("run", "")).strip() == command]
+        assert not {"if", "continue-on-error"} & set(steps[index]), f"softened: {command}"
+        positions.append(index)
+    judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
+    assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
 
 
 def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
@@ -302,14 +310,62 @@ def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
     assert fail["run"].rstrip().endswith("exit 1")
 
 
-def test_a_release_publishes_only_reproduced_outputs() -> None:
-    """The release check fails on its own (bash -e) and is not softened."""
-    build = yaml.safe_load(RELEASE_ASSETS_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["build"]
-    (check,) = [s for s in build["steps"] if "goldenhour.reproduction" in str(s.get("run", ""))]
-    assert "if" not in check
-    assert "continue-on-error" not in check
-    assert check["run"].splitlines()[0] == "uv run python -m goldenhour.reproduction"
-    assert "||" not in check["run"]
+def _release_assets() -> dict[Any, Any]:
+    workflow: dict[Any, Any] = yaml.safe_load(RELEASE_ASSETS_WORKFLOW.read_text(encoding="utf-8"))
+    return workflow
+
+
+def test_a_release_publishes_only_a_reproduced_build() -> None:
+    """The check fails the build on its own and runs before anything is collected (ADR-0016)."""
+    workflow = _release_assets()
+    build = workflow["jobs"]["build"]
+    # `shell: bash` is `bash -eo pipefail`: the check's status survives `tee`. No default shell
+    # may replace it.
+    assert "defaults" not in workflow
+    assert "defaults" not in build
+    # The build is of the dispatched tag, not of the ref the workflow file was read from.
+    assert build["steps"][0]["with"]["ref"] == "${{ inputs.tag }}"
+    names = [step.get("name", step.get("uses", "")) for step in build["steps"]]
+    check = build["steps"][names.index("Check that the committed outputs were reproduced")]
+    assert check["shell"] == "bash"
+    assert check["run"].strip() == (
+        'uv run python -m goldenhour.reproduction | tee -a "$GITHUB_STEP_SUMMARY"'
+    )
+    # No build step is conditional or allowed to fail: each runs only if every earlier one passed.
+    for step in build["steps"]:
+        assert not {"if", "continue-on-error"} & set(step), f"softened: {step}"
+    collect = names.index("Collect the assets with their checksums")
+    upload = next(i for i, name in enumerate(names) if name.startswith("actions/upload-artifact@"))
+    assert names.index("Check that the committed outputs were reproduced") < collect < upload
+
+
+# DVC-cached outputs a release does not publish, and why. Every other cached output of
+# dvc.yaml must be collected, so a new model (M3) cannot be left out silently, and a new output
+# such as test-year predictions needs a decision here before it can ship.
+NOT_RELEASED = {
+    "data/raw": "DfT's files, which DfT publishes and data/manifest.json pins by hash",
+    "data/reference/ras0101_unsealed.csv": "DfT's published table, rebuilt by its stage",
+    "data/reference/reporting_systems.csv": "DfT's published adoption dates, rebuilt by its stage",
+}
+
+
+def test_a_release_publishes_every_cached_output_or_says_why_not() -> None:
+    """Spec section 2: processed files and models are release assets (issue #14)."""
+    stages = yaml.safe_load((REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
+    cached = set()
+    for stage in stages.values():
+        for out in stage.get("outs", []):
+            path, options = (out, None) if isinstance(out, str) else next(iter(out.items()))
+            if (options or {}).get("cache", True):
+                cached.add(path)
+    assert set(NOT_RELEASED) <= cached, "an exclusion names no cached output"
+    (collect,) = [
+        step["run"]
+        for step in _release_assets()["jobs"]["build"]["steps"]
+        if step.get("name") == "Collect the assets with their checksums"
+    ]
+    for path in [*sorted(cached - set(NOT_RELEASED)), "dvc.lock"]:
+        assert f"cp {path} dist/" in collect, f"not released: {path}"
 
 
 def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
@@ -337,8 +393,11 @@ def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
 
 def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> None:
     """The asset build reads only; the job that writes to the release only checks and uploads."""
-    workflow = yaml.safe_load(RELEASE_ASSETS_WORKFLOW.read_text(encoding="utf-8"))
+    workflow = _release_assets()
     assert set(workflow[True]) == {"workflow_dispatch"}
+    dry_run = workflow[True]["workflow_dispatch"]["inputs"]["dry-run"]
+    assert dry_run["type"] == "boolean"
+    assert dry_run["default"] is False, "a dispatch without the input must attach the assets"
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
     assert "permissions" not in jobs["build"]
@@ -347,8 +406,13 @@ def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> 
     assert upload["if"] == "${{ !inputs.dry-run }}"
     (step,) = upload["steps"]
     assert "uses" not in step, f"the upload job uses an action: {step['uses']}"
-    assert "${{" not in step["run"], "expression interpolated into a script"
-    assert "sha256sum --check --strict SHA256SUMS" in step["run"]
+    # The checksums and the tag's commit are checked, in that order, before anything is attached.
+    assert step["run"].strip().splitlines() == [
+        'gh run download "$RUN_ID" --name release-assets --dir dist',
+        "(cd dist && sha256sum --check --strict SHA256SUMS)",
+        'test "$(cat dist/SOURCE_COMMIT)" = "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)"',
+        'gh release upload "$TAG" dist/* --clobber',
+    ]
     for job in jobs.values():
         assert "timeout-minutes" in job
 
@@ -356,12 +420,15 @@ def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> 
 def test_every_release_but_v0_1_0_dispatches_its_assets() -> None:
     """The owner decided v0.1.0 has no assets (M1 STOP, item G); later releases get them."""
     job = yaml.safe_load(RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release-assets"]
-    assert "needs.release-please.outputs.release_created == 'true'" in job["if"]
-    assert "needs.release-please.outputs.tag_name != 'v0.1.0'" in job["if"]
+    assert " ".join(job["if"].split()) == (
+        "needs.release-please.outputs.release_created == 'true' &&"
+        " needs.release-please.outputs.tag_name != 'v0.1.0'"
+    )
     assert job["permissions"] == {"actions": "write"}
     (step,) = job["steps"]
-    assert step["run"].startswith("gh workflow run release-assets.yml ")
-    assert "${{" not in step["run"], "expression interpolated into a script"
+    assert step["run"].strip() == (
+        'gh workflow run release-assets.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f tag="$TAG"'
+    )
 
 
 def _release_option(config: dict[str, Any], name: str) -> Any:

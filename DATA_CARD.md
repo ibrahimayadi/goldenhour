@@ -163,9 +163,11 @@ truth:
 * **Licence.** STATS19 is published by DfT under the Open Government Licence v3.0. It "contains
   public sector information licensed under the Open Government Licence v3.0" (see
   `DATA_LICENSE.md`).
-* Raw data is never committed. It is downloaded by the pipeline and pinned by hash. Processed
-  tables are published as GitHub Release assets at milestone releases, starting once #14 has
-  added the release-asset step (M2).
+* Raw data is never committed. It is downloaded by the pipeline and pinned by hash. From v0.2.0,
+  each milestone release carries the processed and feature tables, the model, the validation
+  predictions and the reports as assets (ADR-0016). They all come from one build of the tag
+  on GitHub's runner, which first reproduced the committed outputs (ADR-0015). That build's
+  `dvc.lock`, also attached, records their hashes, and `SHA256SUMS` lists every asset.
 * **Deviation for v0.1.0 (the owner's decision, 2026-12-07).** The M1 release, v0.1.0, ships
   without assets: the asset step does not exist yet. The processed table can be rebuilt with
   `make repro` while DfT keeps serving the pinned files (ADR-0005), and its hash is in

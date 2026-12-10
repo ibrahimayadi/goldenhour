@@ -1,10 +1,11 @@
 name: Release assets
 
 # Attach the pipeline's model, metrics and processed Parquet files to a release, with their
-# SHA-256 checksums (spec sections 2 and 9; issue #14). release.yml dispatches this workflow after
-# release-please creates a release: a release made with GITHUB_TOKEN triggers no `release`
-# workflow, and workflow_dispatch is the documented exception. It can also be dispatched by hand
-# for an existing tag; `dry-run` builds the assets as a workflow artifact without uploading them.
+# SHA-256 checksums (spec sections 2 and 9; issue #14; ADR-0016). release.yml dispatches this
+# workflow after release-please creates a release: a release made with GITHUB_TOKEN triggers no
+# `release` workflow, and workflow_dispatch is the documented exception. It can also be dispatched
+# by hand for an existing tag, `dry-run` building the assets as a workflow artifact only:
+#   gh workflow run release-assets.yml --ref <tag> -f tag=<tag> [-f dry-run=true]
 on:
   workflow_dispatch:
     inputs:
@@ -37,29 +38,38 @@ jobs:
           persist-credentials: false
       - name: Reproduce
         uses: ./.github/actions/reproduce
-      # A release publishes what its commit records: a rerun that does not reproduce the committed
-      # outputs (ADR-0015) stops it. The committed versions of git-tracked outputs are then put
-      # back, so those assets are the tag's files byte for byte; the DVC-only outputs (model,
-      # Parquet files) are the rerun's, which reproduced them.
+        with:
+          save-cache: "false"
+      # A release publishes only a build that reproduced the tag's committed outputs (ADR-0015).
+      # `shell: bash` runs with pipefail, so the check's exit status survives `tee`.
       - name: Check that the committed outputs were reproduced
-        run: |
-          uv run python -m goldenhour.reproduction
-          git restore .
+        shell: bash
+        run: uv run python -m goldenhour.reproduction | tee -a "$GITHUB_STEP_SUMMARY"
+      # Every asset comes from this one build (ADR-0016). Its dvc.lock records the hash of each DVC
+      # output, and SOURCE_COMMIT the commit it was built from. The binary outputs are vouched for
+      # indirectly: the metrics computed from them match the committed ones within ADR-0015's
+      # tolerance. Every cached output of dvc.yaml is collected here or excluded in the policy test.
       - name: Collect the assets with their checksums
+        shell: bash
         run: |
           mkdir dist
           cp models/baselines.pkl dist/baselines.pkl
           cp data/processed/collisions.parquet dist/collisions_processed.parquet
           cp data/features/collisions.parquet dist/collisions_features.parquet
           cp data/predictions/baselines_validation.parquet dist/baselines_validation_predictions.parquet
-          cp reports/metrics/*.json reports/data_quality/*.json reports/tables/*.md dist/
+          cp reports/metrics/*.json reports/tables/*.md dist/
+          for file in reports/data_quality/*.json; do cp "$file" "dist/data_quality_$(basename "$file")"; done
           cp data/manifest.json dist/data_manifest.json
+          cp dvc.lock dist/dvc.lock
+          git rev-parse HEAD > dist/SOURCE_COMMIT
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
           path: dist/
           if-no-files-found: error
+          retention-days: 7 # the release keeps its own copy
+          overwrite: true # a re-run of the job uploads it again
 
   # The only job with a write token runs no code from the repository: it downloads the build
   # job's artifact, checks it against its checksums and attaches it to the release.
@@ -79,7 +89,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           TAG: ${{ inputs.tag }}
+        # The checksums catch corruption in transit only: the build job wrote both. Tags can be
+        # moved, so the tag must still point at the commit the assets were built from.
         run: |
           gh run download "$RUN_ID" --name release-assets --dir dist
           (cd dist && sha256sum --check --strict SHA256SUMS)
+          test "$(cat dist/SOURCE_COMMIT)" = "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)"
           gh release upload "$TAG" dist/* --clobber

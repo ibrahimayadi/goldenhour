@@ -1,7 +1,7 @@
 # release-please keeps a release PR open from Conventional Commits on main. The owner merges it
 # at the end of each milestone (docs/PROJECT_SPEC.md section 9). When it creates a release, the
 # third job dispatches release-assets.yml, which attaches the model, metrics and processed data
-# (#14).
+# (#14, ADR-0016).
 #
 # Token: the built-in GITHUB_TOKEN (owner decision, ADR-0003). Two GitHub rules shape this file:
 # 1. The repository setting "Allow GitHub Actions to create and approve pull requests" must be

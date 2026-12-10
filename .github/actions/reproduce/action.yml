@@ -4,6 +4,14 @@ description: >-
   the committed manifest and run `dvc repro` (ADR-0015). Used by ml-pipeline.yml and
   release-assets.yml; expects the repository checked out at the revision to reproduce.
 
+inputs:
+  save-cache:
+    description: >-
+      Save freshly downloaded shards to the Actions cache. A cache saved on a tag is visible to
+      that tag only, so release builds pass "false" rather than crowd main's cache.
+    required: false
+    default: "true"
+
 outputs:
   raw-data:
     description: Where the raw shards came from, for the run's report.
@@ -38,7 +46,7 @@ runs:
       shell: bash
       run: uv run python -m goldenhour.data.download --verify-only
     - name: Save the raw data
-      if: steps.raw.outputs.cache-hit != 'true'
+      if: steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: data/raw
