@@ -1,7 +1,9 @@
 # M2 (Baselines): completion report
 
 _Date: 2026-12-10 · Milestone: M2 · Status: **complete; STOP, awaiting the owner's review and
-"go" for M3**. Decided so far: ADR-0016 accepted, option (a), on 2026-12-10 (§4, item 3)._
+"go" for M3**. Decided on 2026-12-10: ADR-0016 accepted, option (a) (§4, item 3); ADRs
+0011–0015 and the ADR-0007 note accepted, with ADR-0011's questions (a) and (b) as recommended
+(item 2); protocol 1.3 (item 4)._
 
 M2 builds the evaluation framework and runs the protocol's three baselines on the validation
 year, 2023. No model has been fitted on the test year, evaluated on it or shown any of its rows.
@@ -261,7 +263,11 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
 
 1. **The M2 STOP:** your "go" for M3 (tuning, calibration, 5 seeds and the spec's §4 analyses, all
    on validation).
-2. **ADRs proposed in M2, for review** (STATUS, "Next", items 5–7):
+2. **ADRs proposed in M2, for review** (STATUS, "Next", items 5–7 at the STOP). **Decided by you
+   on 2026-12-10: all accepted as recommended.** ADR-0011's questions: (a) the collisions that
+   forces record under a system DfT lists as "Other" are a descriptive subgroup of the test and
+   drift years; (b) accepted, with the RQ4 write-up saying so. Issue #93 records the decisions;
+   issue #94 (M3) adds ADR-0011's two unrecorded checks to the data-quality report.
    - ADR-0011, the feature table, with questions (a) and (b) from #74's review;
    - ADR-0012, the baselines;
    - ADR-0013, calibration;
@@ -314,15 +320,17 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
      I lean to (a), because it is built, tested and dry-run. Alternative 2 is the closest
      rival: it keeps ADR-0003 and the spec as written and shows a failure in `release.yml`'s run,
      at the cost of reworking #90 and dry-running it again.
-4. **Protocol 1.3?** Protocol §6 states the tie rule only for the budget metrics. Should a note
+4. **Protocol 1.3?** **Decided by you on 2026-12-10: yes** (protocol 1.3, #93: the PR-AUC
+   tie note in §6, and the "Other"-system limitation and subgroup in §3, §8 and §10).
+   Protocol §6 stated the tie rule only for the budget metrics. Should a note
    point PR-AUC's ties to ADR-0014, or is the ADR enough? You should know how that rule came
    about. ADR-0014's History records that the first full run on 2023 used scikit-learn's
    convention. The author saw its numbers, and the convention was changed after that run, in
    review, before any 2023 metric was reported. The change raises the heuristic's PR-AUC and
    narrows the logistic regression's lead. It does not touch the primary comparison, recall at
    20%, whose tie rule the protocol fixed in advance.
-5. **`uv.lock` as a dependency** of the EDA and figure stages (STATUS item 8). §3 changes the
-   evidence:
+5. **`uv.lock` as a dependency** of the EDA and figure stages (STATUS item 8 at the STOP). §3
+   changes the evidence:
    - On CI, every stage with a DVC-cached output reruns on every pipeline run. A package update
      in `uv.lock` triggers the workflow, so a changed number would fail the reproduction check.
    - The EDA and figure stages have rerun so far only because their inputs differ in bytes
