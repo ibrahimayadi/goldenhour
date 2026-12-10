@@ -1,7 +1,7 @@
 # M2 (Baselines): completion report
 
 _Date: 2026-12-10 · Milestone: M2 · Status: **complete; STOP, awaiting the owner's review and
-"go" for M3**._
+"go" for M3**. Decided so far: ADR-0016 accepted, option (a), on 2026-12-10 (§4, item 3)._
 
 M2 builds the evaluation framework and runs the protocol's three baselines on the validation
 year, 2023. No model has been fitted on the test year, evaluated on it or shown any of its rows.
@@ -268,8 +268,10 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
    - ADR-0014, reporting on 2023;
    - ADR-0015, what a rerun on CI must reproduce, and where CI gets the raw data;
    - the note on calibrators in ADR-0007.
-3. **ADR-0016, release assets (proposed, not in force until you decide).** It departs from an
-   accepted ADR and from the spec's wording.
+3. **ADR-0016, release assets.** It departs from an accepted ADR and from the spec's wording.
+   **Decided by you on 2026-12-10: option (a), accepted.** ADR-0016 is accepted, spec §7's
+   workflow table is amended, and ADR-0003's consequence is marked superseded on this point. The
+   text below is how the decision was put to you.
    - **The texts it departs from.** ADR-0003 (accepted), Consequences: "Release artifacts (#14)
      must therefore be built in `release.yml` itself, keyed on the `release_created` output, not
      in a separate workflow." Spec §7, the workflow table: `release.yml`, on a push to main,

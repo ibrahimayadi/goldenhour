@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-10
-decision-makers: Claude Code (proposed in #14); for the owner's review at the M2 STOP
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed, #14)
 ---
 
 # Release assets: a dispatched workflow that publishes one reproduced build
@@ -78,9 +78,11 @@ assets (M1 STOP, item G).
 * Good, because the build path can be dry-run on any ref before v0.2.0, and a failed build can
   be re-dispatched by hand.
 * Good, because the 60-minute build stays out of `release.yml`'s run and concurrency group.
-* Bad, because this departs from ADR-0003's consequence and from spec §7's wording: `release.yml`
-  dispatches the build rather than running it. ADR-0003 is annotated to point here. The spec is
-  left as written until the owner decides at the M2 STOP.
+* Bad, because this departs from ADR-0003's consequence and from spec §7's original wording:
+  `release.yml` dispatches the build rather than running it. The owner accepted the departure at
+  the M2 STOP (2026-12-10, option (a) of the M2 report, §4): spec §7's workflow table now has
+  `release.yml` dispatch `release-assets.yml`, and ADR-0003's consequence is marked superseded
+  on this point.
 * Bad, because `SHA256SUMS` only detects corruption between the two jobs, since the build wrote
   both. It is not a signature.
 * Bad, because the release's `dvc.lock` is the build's, not the tag's. On Linux, the Parquet and

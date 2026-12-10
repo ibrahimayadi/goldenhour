@@ -132,7 +132,8 @@ Check Vercel's *current* docs for monorepos and the Python runtime before settin
 | `ml-pipeline.yml` | PRs touching `ml/` or `params.yaml` | `dvc repro`, then posts `dvc metrics diff --md` vs main as a PR comment |
 | `e2e.yml` | Vercel preview deployment ready | Playwright + axe + Lighthouse CI against the preview URL |
 | `security.yml` | PR, weekly | CodeQL (Python, TS), gitleaks, pip-audit, pnpm audit, OpenSSF Scorecard |
-| `release.yml` | push to main | release-please; on release, build and attach model + metrics artifacts |
+| `release.yml` | push to main | release-please; on release, dispatch `release-assets.yml` with the new tag |
+| `release-assets.yml` | dispatched by `release.yml`, or by hand | rebuild the tag and, only if it reproduced the committed outputs, attach model + metrics artifacts (amended by the owner, 2026-12-10, ADR-0016) |
 | `retrain.yml` | monthly cron + manual | checks for new DfT data; if found: retrain, evaluate, and **open a PR** with the metrics comparison (never auto-merge) |
 | `uptime.yml` | daily | calls production `/v1/health`; opens an issue on failure |
 

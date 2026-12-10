@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-10 (M2 complete: STOP, awaiting the owner's review)_
+_Last updated: 2026-12-10 (M2 STOP: ADR-0016 accepted; the other decisions and the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -117,7 +117,7 @@ owner's post-review decisions.
   release except v0.1.0, rebuilds the tag on GitHub's runner, stops unless it reproduced the
   committed outputs, and attaches the model, the processed, feature and prediction Parquet
   files, the metrics, the results table, the data-quality reports, the build's `dvc.lock`,
-  `SOURCE_COMMIT` and `SHA256SUMS` (ADR-0016, proposed). The upload job holds the only write
+  `SOURCE_COMMIT` and `SHA256SUMS` (ADR-0016, accepted). The upload job holds the only write
   token and runs no repository code. A dry run on main at `a6ef252` (run
   [48583494665](https://github.com/ibrahimayadi/goldenhour/actions/runs/48583494665)) judged
   the build reproduced and skipped the upload. Its downloaded artifact passed every check:
@@ -176,10 +176,7 @@ The M1 report, §4, records each decision, its conditions and its state:
    only for the budget metrics. Should a protocol 1.3 note point PR-AUC's ties to ADR-0014, or
    is the ADR enough?
 7. At the M2 STOP, review ADR-0015 (what a rerun on CI must reproduce, and where CI gets the
-   raw data) and ADR-0016 (release assets). ADR-0016 departs from ADR-0003's consequence and
-   from spec §7's wording: `release.yml` dispatches the asset build rather than running it.
-   ADR-0003 points to ADR-0016; the spec is unchanged until the owner decides whether to amend
-   §7.
+   raw data). ADR-0016 (release assets) was accepted on 2026-12-10 (Decisions, below).
 8. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
    git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change a
    figure while DVC reports the stage up to date. New evidence from #86 (M2 report, §3): on CI,
@@ -253,8 +250,10 @@ After release-please creates a release:
   - ADR-0012: the baselines;
   - ADR-0013: calibration;
   - ADR-0014: reporting on 2023;
-  - ADR-0015: what a rerun on CI must reproduce, and where CI gets the raw data;
-  - ADR-0016: release assets.
+  - ADR-0015: what a rerun on CI must reproduce, and where CI gets the raw data.
+- ADR-0016: release assets from a dispatched workflow that publishes one reproduced build (owner,
+  2026-12-10, option (a) at the M2 STOP). Spec §7's workflow table is amended to match, and
+  ADR-0003's consequence is superseded on this point.
 
 ## Test-set evaluation log
 
