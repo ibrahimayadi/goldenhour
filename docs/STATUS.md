@@ -90,9 +90,9 @@ owner's post-review decisions.
   (`reports/metrics/baselines.json`, DVC metrics), the results table generated from them
   ([`reports/tables/baselines_validation.md`](../reports/tables/baselines_validation.md)), the
   curves for the figures, every 2023 prediction and the frozen baselines (DVC outputs). It
-  reads 2019–2023 only, with a year filter. The EDA stage's description no longer says 2024
-  was "never downloaded" (ADR-0005: no 2024 row was ever stored); #80 corrects the same
-  wording in `eda.py`, whose edit reruns the EDA notebook.
+  reads 2019–2023 only, with a year filter. #80 makes every statement of the seal in the code,
+  the notebook, `dvc.yaml` and ADR-0014 say what ADR-0005 guarantees: no 2024 collision,
+  vehicle or casualty record was ever stored.
 - #11, the figures: DVC stage `plot_baselines` draws the protocol's four figures from the
   validation stage's outputs, and refits nothing: precision against recall, with ties ordered
   by expected value as PR-AUC is (ADR-0014); the logistic regression's calibration curve,

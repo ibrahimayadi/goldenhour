@@ -3,8 +3,8 @@
 Anything that involves the label is computed on the **development years** only: the training and
 validation years of ``params.yaml`` (2019-2023). Those are the only outcomes allowed to inform
 decisions such as the label ADR and the evaluation protocol. The drift year (2025) is not used
-here. No row of the sealed test year (2024) was ever stored: the download stage drops them while
-streaming DfT's complete files (ADR-0005).
+here. No collision, vehicle or casualty record of the sealed test year (2024) was ever stored: the
+download stage drops those rows while streaming DfT's complete files (ADR-0005).
 
 The population is the processed table's ``in_population`` flag (ADR-0008). Each collision's
 reporting regime comes from DfT's published adoption dates

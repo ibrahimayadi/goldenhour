@@ -113,7 +113,7 @@ Information).
     no group dropped.
   * The stage reads the training and validation years with a year filter. The parquet reader
     drops the drift year's rows as it decodes the file, so they never reach the stage. No 2024
-    row was ever stored (ADR-0005).
+    collision, vehicle or casualty record was ever stored (ADR-0005).
   * Each year's rows are ordered by `collision_index`, because the calibration folds depend on
     row order (ADR-0013).
 * **Saved for later stages:**
