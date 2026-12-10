@@ -1,0 +1,85 @@
+name: Release assets
+
+# Attach the pipeline's model, metrics and processed Parquet files to a release, with their
+# SHA-256 checksums (spec sections 2 and 9; issue #14). release.yml dispatches this workflow after
+# release-please creates a release: a release made with GITHUB_TOKEN triggers no `release`
+# workflow, and workflow_dispatch is the documented exception. It can also be dispatched by hand
+# for an existing tag; `dry-run` builds the assets as a workflow artifact without uploading them.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build the assets at and attach them to
+        required: true
+        type: string
+      dry-run:
+        description: Build and check the assets only; attach nothing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-assets-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Reproduce
+        uses: ./.github/actions/reproduce
+      # A release publishes what its commit records: a rerun that does not reproduce the committed
+      # outputs (ADR-0015) stops it. The committed versions of git-tracked outputs are then put
+      # back, so those assets are the tag's files byte for byte; the DVC-only outputs (model,
+      # Parquet files) are the rerun's, which reproduced them.
+      - name: Check that the committed outputs were reproduced
+        run: |
+          uv run python -m goldenhour.reproduction
+          git restore .
+      - name: Collect the assets with their checksums
+        run: |
+          mkdir dist
+          cp models/baselines.pkl dist/baselines.pkl
+          cp data/processed/collisions.parquet dist/collisions_processed.parquet
+          cp data/features/collisions.parquet dist/collisions_features.parquet
+          cp data/predictions/baselines_validation.parquet dist/baselines_validation_predictions.parquet
+          cp reports/metrics/*.json reports/data_quality/*.json reports/tables/*.md dist/
+          cp data/manifest.json dist/data_manifest.json
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: dist/
+          if-no-files-found: error
+
+  # The only job with a write token runs no code from the repository: it downloads the build
+  # job's artifact, checks it against its checksums and attaches it to the release.
+  upload:
+    name: Attach the assets to the release
+    needs: build
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download, check and attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh run download "$RUN_ID" --name release-assets --dir dist
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          gh release upload "$TAG" dist/* --clobber

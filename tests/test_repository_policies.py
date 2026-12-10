@@ -13,6 +13,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * The ML pipeline workflow checks the raw data against the committed manifest before it reruns
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
+* Every release after v0.1.0 gets its model, metrics and processed data as assets, built by a
+  read-only job that reproduces the pipeline first (issue #14).
 """
 
 from __future__ import annotations
@@ -36,6 +38,8 @@ WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 LOCAL_ACTIONS = REPO_ROOT / ".github" / "actions"
 CI_WORKFLOW = WORKFLOWS / "ci.yml"
 ML_PIPELINE_WORKFLOW = WORKFLOWS / "ml-pipeline.yml"
+RELEASE_WORKFLOW = WORKFLOWS / "release.yml"
+RELEASE_ASSETS_WORKFLOW = WORKFLOWS / "release-assets.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
 RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
 RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
@@ -237,21 +241,46 @@ def _ml_pipeline() -> dict[Any, Any]:
     return workflow
 
 
+def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A job's steps, with each local composite action's steps in place of the step using it."""
+    expanded: list[dict[str, Any]] = []
+    for step in steps:
+        uses = str(step.get("uses", ""))
+        if uses.startswith("./"):
+            action = yaml.safe_load((REPO_ROOT / uses / "action.yml").read_text(encoding="utf-8"))
+            expanded += action["runs"]["steps"]
+        else:
+            expanded.append(step)
+    return expanded
+
+
 def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
     triggers = _ml_pipeline()[True]
     # No `pull_request_target`: it would run with a write token on a fork's code.
     assert set(triggers) == {"pull_request", "push"}
     for event in ("pull_request", "push"):
-        assert {"ml/**", "params.yaml", "dvc.yaml", "dvc.lock"} <= set(triggers[event]["paths"])
+        paths = set(triggers[event]["paths"])
+        assert {
+            "ml/**",
+            "params.yaml",
+            "dvc.yaml",
+            "dvc.lock",
+            ".github/actions/reproduce/**",
+        } <= paths
     assert triggers["push"]["branches"] == ["main"]
 
 
-def test_the_ml_pipeline_checks_its_data_and_fails_on_a_rerun_that_differs() -> None:
-    """Issue #13: the raw data are checked against the committed manifest before `dvc repro`."""
-    steps = _ml_pipeline()["jobs"]["repro"]["steps"]
-    assert steps[0]["uses"].startswith("actions/checkout@")
-    assert steps[0]["with"]["persist-credentials"] is False
+@pytest.mark.parametrize(
+    ("workflow", "job"), [(ML_PIPELINE_WORKFLOW, "repro"), (RELEASE_ASSETS_WORKFLOW, "build")]
+)
+def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str) -> None:
+    """Issues #13 and #14: the raw data are checked against the committed manifest before
+    `dvc repro`, and the rerun is judged against the committed outputs (ADR-0015)."""
+    own_steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+    assert own_steps[0]["uses"].startswith("actions/checkout@")
+    assert own_steps[0]["with"]["persist-credentials"] is False
+    steps = _with_local_actions(own_steps)
     restore = next(s for s in steps if s.get("id") == "raw")
     # An exact key only: a partial match would restore shards for another manifest.
     assert set(restore["with"]) == {"path", "key"}
@@ -264,9 +293,23 @@ def test_the_ml_pipeline_checks_its_data_and_fails_on_a_rerun_that_differs() -> 
     ]
     positions = [next(i for i, run in enumerate(runs) if command in run) for command in order]
     assert positions == sorted(positions), "steps out of order"
-    fail = steps[-1]
+
+
+def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
+    """The report step records the verdict; the last step fails the job on it."""
+    fail = _ml_pipeline()["jobs"]["repro"]["steps"][-1]
     assert fail["if"] == "steps.report.outputs.reproduced == 'false'"
     assert fail["run"].rstrip().endswith("exit 1")
+
+
+def test_a_release_publishes_only_reproduced_outputs() -> None:
+    """The release check fails on its own (bash -e) and is not softened."""
+    build = yaml.safe_load(RELEASE_ASSETS_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["build"]
+    (check,) = [s for s in build["steps"] if "goldenhour.reproduction" in str(s.get("run", ""))]
+    assert "if" not in check
+    assert "continue-on-error" not in check
+    assert check["run"].splitlines()[0] == "uv run python -m goldenhour.reproduction"
+    assert "||" not in check["run"]
 
 
 def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
@@ -290,6 +333,35 @@ def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
     assert "${{" not in step["run"], "expression interpolated into a script"
     for job in jobs.values():
         assert "timeout-minutes" in job
+
+
+def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> None:
+    """The asset build reads only; the job that writes to the release only checks and uploads."""
+    workflow = yaml.safe_load(RELEASE_ASSETS_WORKFLOW.read_text(encoding="utf-8"))
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    assert "permissions" not in jobs["build"]
+    upload = jobs["upload"]
+    assert upload["permissions"] == {"actions": "read", "contents": "write"}
+    assert upload["if"] == "${{ !inputs.dry-run }}"
+    (step,) = upload["steps"]
+    assert "uses" not in step, f"the upload job uses an action: {step['uses']}"
+    assert "${{" not in step["run"], "expression interpolated into a script"
+    assert "sha256sum --check --strict SHA256SUMS" in step["run"]
+    for job in jobs.values():
+        assert "timeout-minutes" in job
+
+
+def test_every_release_but_v0_1_0_dispatches_its_assets() -> None:
+    """The owner decided v0.1.0 has no assets (M1 STOP, item G); later releases get them."""
+    job = yaml.safe_load(RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release-assets"]
+    assert "needs.release-please.outputs.release_created == 'true'" in job["if"]
+    assert "needs.release-please.outputs.tag_name != 'v0.1.0'" in job["if"]
+    assert job["permissions"] == {"actions": "write"}
+    (step,) = job["steps"]
+    assert step["run"].startswith("gh workflow run release-assets.yml ")
+    assert "${{" not in step["run"], "expression interpolated into a script"
 
 
 def _release_option(config: dict[str, Any], name: str) -> Any:
