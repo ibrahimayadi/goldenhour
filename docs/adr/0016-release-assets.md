@@ -9,9 +9,9 @@ decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Cod
 ## Context and Problem Statement
 
 Spec §2 publishes the processed files and the models as GitHub Release assets, and spec §7, as
-first written, had `release.yml` build and attach them (issue #14). ADR-0003 (accepted) concluded that the assets
-"must therefore be built in `release.yml` itself … not in a separate workflow". Its reason was
-that a release created with `GITHUB_TOKEN` triggers no other workflow.
+first written, had `release.yml` build and attach them (issue #14). ADR-0003 (accepted)
+concluded that the assets "must therefore be built in `release.yml` itself … not in a separate
+workflow". Its reason was that a release created with `GITHUB_TOKEN` triggers no other workflow.
 
 That reason does not rule out a separate workflow. `workflow_dispatch` is the documented
 exception, and ADR-0003 itself relies on it to run CI on the release PR. Two questions follow:
