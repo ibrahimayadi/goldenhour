@@ -58,9 +58,10 @@ The second runs only when a real release PR was created or updated (PR number > 
   merge power today. It must be revisited if required approvals are ever added.
 * Bad, because a `release: published` event created with `GITHUB_TOKEN` does not trigger other
   workflows. Release artifacts (#14) must therefore be built in `release.yml` itself, keyed on
-  the `release_created` output, not in a separate workflow. (ADR-0016, proposed for the
-  owner's review, dispatches a separate workflow instead: workflow_dispatch is the documented
-  exception this ADR already uses for the release PR's CI.)
+  the `release_created` output, not in a separate workflow. (Superseded on this point by
+  ADR-0016, which the owner accepted at the M2 STOP on 2026-12-10: `release.yml` dispatches a
+  separate workflow, `release-assets.yml`, because `workflow_dispatch` is the documented exception
+  this ADR already uses for the release PR's CI. The rest of this ADR stands.)
 * Uncertain until the first release PR. GitHub attaches a dispatched run's check results to
   the head commit, which is what the required check reads, but this cannot be shown before
   release-please opens its first PR. That happens after the first releasable commit is merged

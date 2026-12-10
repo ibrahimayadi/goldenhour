@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-08
-decision-makers: Claude Code (proposed in #12); for the owner's review at the M2 STOP
+status: accepted
+date: 2026-12-10
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed in #12)
 ---
 
 # Calibration: Platt on logit(p), a "constant" method, ties to Platt, and a gate-made input
