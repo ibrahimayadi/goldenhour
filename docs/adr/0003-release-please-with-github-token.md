@@ -69,6 +69,9 @@ The second runs only when a real release PR was created or updated (PR number > 
 
 ### Confirmation
 
+The first release is v0.2.0, not v0.1.0 (the owner's decision, 2026-12-10, #100). The steps
+of #66 and the amendment below apply to it.
+
 When release-please opens its first PR, check that the PR shows a `CI OK` check from the
 dispatched run and can be merged. Record the result in `docs/STATUS.md`. If `CI OK` is
 **missing**, fall back to closing and reopening the PR by hand, and propose a GitHub App to the

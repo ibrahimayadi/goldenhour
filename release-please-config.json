@@ -59,7 +59,7 @@
   "packages": {
     ".": {
       "package-name": "goldenhour",
-      "initial-version": "0.1.0",
+      "initial-version": "0.2.0",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         {

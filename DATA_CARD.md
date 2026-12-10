@@ -169,12 +169,10 @@ truth:
   reports (ADR-0016); no release has run it yet. They all come from one build of the tag on
   GitHub's runner, which first reproduced the committed outputs (ADR-0015). That build's
   `dvc.lock`, also attached, records their hashes, and `SHA256SUMS` lists every asset.
-* **Deviation for v0.1.0 (the owner's decision, 2026-12-07).** The M1 release, v0.1.0, ships
-  without assets: `release.yml` does not dispatch the asset workflow for it. The processed table
-  can be rebuilt with `make repro` while DfT keeps serving the pinned files (ADR-0005), and its
-  hash is in `dvc.lock`; there is no DVC remote yet (#67). This departs from the spec (§2: processed files
-  are published as release assets; §7: `release.yml` attaches the artifacts) and from
-  CLAUDE.md's release rule. ADR-0003 is amended after the release (#66).
+* **No v0.1.0 (the owner's decision, 2026-12-10).** The owner had decided that the M1
+  release, v0.1.0, would ship without assets (2026-12-07). It was never cut. The first release
+  is v0.2.0, which covers M0–M2 and gets its assets like every later release (#100). So no
+  release departs from the spec's rule that processed files are release assets (§2).
 
 ## Maintenance
 

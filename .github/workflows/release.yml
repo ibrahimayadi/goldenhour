@@ -65,10 +65,9 @@ jobs:
   release-assets:
     name: Dispatch the release assets
     needs: release-please
-    # The owner decided v0.1.0 is released without assets (M1 STOP, item G).
-    if: >-
-      needs.release-please.outputs.release_created == 'true' &&
-      needs.release-please.outputs.tag_name != 'v0.1.0'
+    # Every release gets its assets. v0.1.0, which the owner had decided would have none (M1
+    # STOP, item G), was never cut: the first release is v0.2.0 (owner, 2026-12-10, #100).
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
