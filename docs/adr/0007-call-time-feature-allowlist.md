@@ -142,7 +142,7 @@ to another. Every calibration function refuses anything else with `LeakageError`
 a feature column nor the label can reach a calibrator. `ml/tests/test_features.py` checks
 that no module but the gate constructs a `Risk`, next to the unchanged check that no module
 but the gate fits a model or asks it for predictions. This extends the gate to calibrators;
-it adds no exception to it (ADR-0013).
+it adds no exception to it (ADR-0013). The owner accepted this note at the M2 STOP (2026-12-10).
 
 ### Confirmation
 

@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-08
-decision-makers: Claude Code (proposed in #12); for the owner's review at the M2 STOP
+status: accepted
+date: 2026-12-10
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed in #12)
 ---
 
 # Reporting on the validation year: which predictions each metric uses, and what gets an interval
@@ -113,7 +113,7 @@ Information).
     no group dropped.
   * The stage reads the training and validation years with a year filter. The parquet reader
     drops the drift year's rows as it decodes the file, so they never reach the stage. No 2024
-    row was ever stored (ADR-0005).
+    collision, vehicle or casualty record was ever stored (ADR-0005).
   * Each year's rows are ordered by `collision_index`, because the calibration folds depend on
     row order (ADR-0013).
 * **Saved for later stages:**
@@ -201,7 +201,7 @@ Each of these mutants fails a test (the last twelve, the stage's tests):
 
 ## More Information
 
-* `docs/EVALUATION_PROTOCOL.md` §5–§7.
+* `docs/EVALUATION_PROTOCOL.md` §5–§7. Since version 1.3, its §6 points PR-AUC's ties here.
 * ADR-0012 (baselines) and ADR-0013 (calibration).
 * Issues #11 and #12.
 * History: the first full run on 2023, made while this ADR was in review, used

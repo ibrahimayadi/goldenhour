@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-08
-decision-makers: Claude Code (proposed in #49, extended in #53); for the owner's review at the M2 STOP
+status: accepted
+date: 2026-12-10
+decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Code (proposed, #49, #53)
 ---
 
 # The feature table: DfT's 2024-format columns, STATS19 codes as categories, one gate per model call
@@ -58,7 +58,7 @@ names only, so the builder must make sure that each feature really comes from it
     keeps it when it drops `location` (ADR-0007 amendment).
 * **Coordinates: latitude and longitude only.** The OSGR easting and northing are missing in
   exactly the same rows (checked on the processed table in 2019–2023 and 2025 for this ADR and
-  in the PR #73 review; not recorded in an artifact), so they add nothing.
+  in the PR #73 review; not recorded in an artifact yet (issue #94, M3)), so they add nothing.
 * **Report:** `reports/data_quality/features.json` gives, per year, each feature's missing share
   and each categorical feature's shift from the training years (total variation distance
   between the category shares), and the rows where each binary feature is true.
@@ -100,8 +100,8 @@ names only, so the builder must make sure that each feature really comes from it
   same pattern: 467 of 557 are from November and December. Both come from about 25 forces, so
   they look like one recording change in late 2023, probably forces moving to the 2024
   specification. These counts were checked on the processed table in the PR #73 review and are
-  not recorded in an artifact. Calibration and thresholds are fitted on 2023, so the −1 category
-  is over-represented there.
+  not recorded in an artifact yet (issue #94, M3). Calibration and thresholds are fitted on
+  2023, so the −1 category is over-represented there.
 * Neutral: `junction_control` is −1 in 44–46% and `trunk_road_flag` in 8–9% of rows,
   stable across years (`features.json`); −1 stays its own category.
 * Bad, because DfT calls its adoption dates indicative. In 2019–2023, 4 of the 6 switchers'
@@ -113,15 +113,18 @@ names only, so the builder must make sure that each feature really comes from it
   (`data/reference/reporting_systems.csv`), every force that adopted by 2023 uses CRASH or COPA,
   while all five 2024 switchers and five of the six 2025 switchers use "Other". The models learn
   the regime's effect from CRASH and COPA forces only and apply it to these forces in the test
-  and drift years. Neither the protocol's limitation nor S4 covers this; whether M3 reports
-  these forces separately is a question for the owner at the M2 STOP.
+  and drift years. S4 does not cover this. The owner decided at the M2 STOP (2026-12-10,
+  question (a)) that the collisions these forces record under their new system are reported as
+  a descriptive subgroup of the test and drift years, and the protocol states the limitation
+  (protocol 1.3, §3, §8 and §10).
 * Neutral, for RQ4: `reporting_regime` is false only for the forces without an injury-based
   system on the date. By Table 2, that is 17 of the 44 forces in early 2023 (16 after
   Dyfed-Powys switched in June), and in 2025 from 10 forces in January down to the five that
   never adopted by December. A model without `location` can therefore use it to tell those
   forces apart. That is what keeping the regime intends (excess severity must not come from how
   a force records it), but it also absorbs any genuine place effect shared by those forces.
-  RQ4's write-up must say so (owner's question, M2 STOP).
+  RQ4's write-up must say so: the owner accepted this at the M2 STOP (2026-12-10, question
+  (b)).
 * Neutral: categories unseen in training (a new code in 2025) are each model's concern. The
   logistic regression will be configured to ignore them; LightGBM's handling is set in M3.
 

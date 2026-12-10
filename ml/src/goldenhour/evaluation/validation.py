@@ -17,8 +17,8 @@ Outputs:
   run (protocol §10).
 
 Only the training and validation years are read. The parquet reader applies a year filter, so
-the drift year's rows are dropped as the file is decoded and never reach the stage. No row of
-the sealed year was ever stored (ADR-0005).
+the drift year's rows are dropped as the file is decoded and never reach the stage.
+No 2024 collision, vehicle or casualty record was ever stored (ADR-0005).
 
 Run with ``python -m goldenhour.evaluation.validation``.
 """

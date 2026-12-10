@@ -1,0 +1,152 @@
+name: ML pipeline
+
+# Spec section 7: on every pull request that touches the pipeline, rerun `dvc repro` and comment
+# the metrics diff against the base branch (issue #13). Pushes to main run it too: they check that
+# main reproduces and they keep the raw-data cache in main's scope, where every pull request can
+# restore it (a cache saved by a pull request is visible to that pull request only).
+on:
+  pull_request:
+    paths:
+      - "ml/**"
+      - "params.yaml"
+      - "dvc.yaml"
+      - "dvc.lock"
+      - "data/manifest.json"
+      - "reports/**"
+      - "uv.lock"
+      - "pyproject.toml"
+      - ".python-version"
+      - ".github/workflows/ml-pipeline.yml"
+      - ".github/actions/reproduce/**"
+  push:
+    branches: [main]
+    paths:
+      - "ml/**"
+      - "params.yaml"
+      - "dvc.yaml"
+      - "dvc.lock"
+      - "data/manifest.json"
+      - "reports/**"
+      - "uv.lock"
+      - "pyproject.toml"
+      - ".python-version"
+      - ".github/workflows/ml-pipeline.yml"
+      - ".github/actions/reproduce/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DVC_NO_ANALYTICS: "1" # also set in the composite action, which release-assets.yml uses
+
+jobs:
+  repro:
+    name: Reproduce the pipeline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      comment: ${{ steps.report.outputs.comment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The parent commit is the base the metrics are compared with: main's tip for a pull
+          # request's merge commit, the previous main for a push.
+          fetch-depth: 2
+      - name: Reproduce
+        id: pipeline
+        uses: ./.github/actions/reproduce
+
+      - name: Compare with the committed outputs and the base
+        id: report
+        env:
+          RAW: ${{ steps.pipeline.outputs.raw-data }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # GitHub rejects comment bodies over 65,536 characters; the run summary keeps it all.
+          COMMENT_LIMIT: "60000"
+        run: |
+          base="$(git rev-parse --short HEAD^1)"
+          # Committed metrics on both sides; the reproduction check judges the rerun.
+          diff="$(uv run dvc metrics diff "$base" HEAD --md)"
+          # Exit status 1: an output is not reproduced (or the check itself failed).
+          if reproduction="$(uv run python -m goldenhour.reproduction)"; then judged=0; else judged=$?; fi
+          if [ -z "$reproduction" ]; then
+            reproduction="**Not reproduced:** the reproduction check failed to run; see the run's log."
+          fi
+          report="$RUNNER_TEMP/report.md"
+          # The verdict comes before the metrics table, so a truncated comment cuts only the table.
+          {
+            echo "### ML pipeline at \`${HEAD_SHA:0:7}\` (base \`$base\`)"
+            echo
+            echo "$reproduction"
+            echo
+            echo "Raw data $RAW, checked against \`data/manifest.json\`. [Run]($RUN_URL)"
+            echo
+            # With no change, the table has its header and separator rows only.
+            if [ "$(grep -c '^|' <<< "$diff")" -gt 2 ]; then
+              echo "**Committed metrics versus the base:**"
+              echo
+              echo "$diff"
+            else
+              echo "No committed metric differs from the base."
+            fi
+          } > "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          comment="$RUNNER_TEMP/comment.md"
+          if [ "$(wc -c < "$report")" -gt "$COMMENT_LIMIT" ]; then
+            # Cut at the last whole line within the limit.
+            head -c "$COMMENT_LIMIT" "$report" | sed '$d' > "$comment"
+            printf '\n_Truncated: the full report is in the [run summary](%s)._\n' "$RUN_URL" >> "$comment"
+          else
+            cp "$report" "$comment"
+          fi
+          delimiter="$(openssl rand -hex 16)"
+          { echo "comment<<$delimiter"; cat "$comment"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+          if [ "$judged" -ne 0 ]; then echo "reproduced=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            mkdir -p "$RUNNER_TEMP/regenerated"
+            {
+              git diff --name-only -z --diff-filter=d HEAD
+              git ls-files -z --others --exclude-standard
+            } | xargs -0 -r cp --parents -t "$RUNNER_TEMP/regenerated"
+          fi
+      # For comparison with the committed versions, whether or not they count as reproduced.
+      - name: Keep the files the rerun changed
+        if: steps.report.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regenerated-outputs
+          path: ${{ runner.temp }}/regenerated/
+          retention-days: 14
+          overwrite: true # a re-run of the job uploads it again
+      - name: Fail if the committed outputs were not reproduced
+        if: steps.report.outputs.reproduced == 'false'
+        run: |
+          git status --short
+          exit 1
+
+  # The only job with a write token runs no code from the repository: it posts the text the
+  # repro job produced, and edits its own previous comment instead of adding one per push. Pull
+  # requests from forks get a read-only token, so they get no comment (the run summary has it).
+  comment:
+    name: Comment the metrics diff
+    needs: repro
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !cancelled() && needs.repro.outputs.comment != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ needs.repro.outputs.comment }}
+        run: gh pr comment "$PR" --edit-last --create-if-none --body "$BODY"

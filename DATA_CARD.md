@@ -163,13 +163,16 @@ truth:
 * **Licence.** STATS19 is published by DfT under the Open Government Licence v3.0. It "contains
   public sector information licensed under the Open Government Licence v3.0" (see
   `DATA_LICENSE.md`).
-* Raw data is never committed. It is downloaded by the pipeline and pinned by hash. Processed
-  tables are published as GitHub Release assets at milestone releases, starting once #14 has
-  added the release-asset step (M2).
+* Raw data is never committed. It is downloaded by the pipeline and pinned by hash. From v0.2.0,
+  `release-assets.yml` attaches to each milestone release the processed and feature tables, the
+  model, the validation predictions, the metrics, the results table and the data-quality
+  reports (ADR-0016); no release has run it yet. They all come from one build of the tag on
+  GitHub's runner, which first reproduced the committed outputs (ADR-0015). That build's
+  `dvc.lock`, also attached, records their hashes, and `SHA256SUMS` lists every asset.
 * **Deviation for v0.1.0 (the owner's decision, 2026-12-07).** The M1 release, v0.1.0, ships
-  without assets: the asset step does not exist yet. The processed table can be rebuilt with
-  `make repro` while DfT keeps serving the pinned files (ADR-0005), and its hash is in
-  `dvc.lock`; there is no DVC remote yet (#67). This departs from the spec (§2: processed files
+  without assets: `release.yml` does not dispatch the asset workflow for it. The processed table
+  can be rebuilt with `make repro` while DfT keeps serving the pinned files (ADR-0005), and its
+  hash is in `dvc.lock`; there is no DVC remote yet (#67). This departs from the spec (§2: processed files
   are published as release assets; §7: `release.yml` attaches the artifacts) and from
   CLAUDE.md's release rule. ADR-0003 is amended after the release (#66).
 

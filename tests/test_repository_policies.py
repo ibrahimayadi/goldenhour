@@ -10,6 +10,11 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
+* The ML pipeline workflow checks the raw data against the committed manifest before it reruns
+  the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
+  write token to a job that runs no repository code (issue #13).
+* Every release after v0.1.0 gets its model, metrics and processed data as assets, built by a
+  read-only job that reproduces the pipeline first (issue #14).
 """
 
 from __future__ import annotations
@@ -32,6 +37,9 @@ UV_LOCK = REPO_ROOT / "uv.lock"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 LOCAL_ACTIONS = REPO_ROOT / ".github" / "actions"
 CI_WORKFLOW = WORKFLOWS / "ci.yml"
+ML_PIPELINE_WORKFLOW = WORKFLOWS / "ml-pipeline.yml"
+RELEASE_WORKFLOW = WORKFLOWS / "release.yml"
+RELEASE_ASSETS_WORKFLOW = WORKFLOWS / "release-assets.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
 RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
 RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
@@ -212,7 +220,7 @@ def test_uv_version_is_pinned_and_identical_everywhere() -> None:
 
 
 def test_coverage_badge_job_keeps_its_security_properties() -> None:
-    """The only job with a write token: main pushes only, minimal permissions, no outside code."""
+    """The badge job's write token: main pushes only, minimal permissions, no outside code."""
     jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
     job = jobs["coverage-badge"]
     condition = job["if"]
@@ -226,6 +234,237 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
         assert not uses or uses.lower().startswith("actions/"), f"third-party action: {uses}"
         # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
         assert "${{" not in str(step.get("run", "")), "expression interpolated into a script"
+
+
+# The data and reproduction commands every pipeline rerun on CI runs, in this order.
+PIPELINE_COMMANDS = (
+    "uv sync --all-packages --locked",
+    "uv run python -m goldenhour.data.download --verify-only",
+    "uv run dvc commit --force download",
+    "uv run dvc repro",
+)
+
+
+def _ml_pipeline() -> dict[Any, Any]:
+    workflow: dict[Any, Any] = yaml.safe_load(ML_PIPELINE_WORKFLOW.read_text(encoding="utf-8"))
+    return workflow
+
+
+def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A job's steps, with each local composite action's steps in place of the step using it."""
+    expanded: list[dict[str, Any]] = []
+    for step in steps:
+        uses = str(step.get("uses", ""))
+        if uses.startswith("./"):
+            # The step using the action may not skip it or ignore its failure either.
+            assert not {"if", "continue-on-error"} & set(step), f"softened: {uses}"
+            action = yaml.safe_load((REPO_ROOT / uses / "action.yml").read_text(encoding="utf-8"))
+            expanded += action["runs"]["steps"]
+        else:
+            expanded.append(step)
+    return expanded
+
+
+def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
+    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
+    triggers = _ml_pipeline()[True]
+    # No `pull_request_target`: it would run with a write token on a fork's code.
+    assert set(triggers) == {"pull_request", "push"}
+    for event in ("pull_request", "push"):
+        paths = set(triggers[event]["paths"])
+        assert {
+            "ml/**",
+            "params.yaml",
+            "dvc.yaml",
+            "dvc.lock",
+            ".github/actions/reproduce/**",
+        } <= paths
+    assert triggers["push"]["branches"] == ["main"]
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"), [(ML_PIPELINE_WORKFLOW, "repro"), (RELEASE_ASSETS_WORKFLOW, "build")]
+)
+def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str) -> None:
+    """Issues #13 and #14: the raw data are checked against the committed manifest before
+    `dvc repro`, and the rerun is judged against the committed outputs (ADR-0015)."""
+    own_steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+    assert own_steps[0]["uses"].startswith("actions/checkout@")
+    assert own_steps[0]["with"]["persist-credentials"] is False
+    steps = _with_local_actions(own_steps)
+    restore = next(s for s in steps if s.get("id") == "raw")
+    # An exact key only: a partial match would restore shards for another manifest.
+    assert set(restore["with"]) == {"path", "key"}
+    # Each command runs as written, on every run, and its failure fails the job.
+    positions = []
+    for command in PIPELINE_COMMANDS:
+        (index,) = [i for i, s in enumerate(steps) if str(s.get("run", "")).strip() == command]
+        assert not {"if", "continue-on-error"} & set(steps[index]), f"softened: {command}"
+        positions.append(index)
+    # Only release builds skip saving the cache: a cache saved on a tag serves no other run.
+    save = next(s for s in steps if s.get("name") == "Save the raw data")
+    assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
+    judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
+    assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
+
+
+def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
+    """The report step records the verdict; the last step fails the job on it."""
+    fail = _ml_pipeline()["jobs"]["repro"]["steps"][-1]
+    assert fail["if"] == "steps.report.outputs.reproduced == 'false'"
+    assert fail["run"].rstrip().endswith("exit 1")
+
+
+def _release_assets() -> dict[Any, Any]:
+    workflow: dict[Any, Any] = yaml.safe_load(RELEASE_ASSETS_WORKFLOW.read_text(encoding="utf-8"))
+    return workflow
+
+
+def test_a_release_publishes_only_a_reproduced_build() -> None:
+    """The check fails the build on its own and runs before anything is collected (ADR-0016)."""
+    workflow = _release_assets()
+    build = workflow["jobs"]["build"]
+    # `shell: bash` is `bash -eo pipefail`: the check's status survives `tee`. No default shell
+    # may replace it.
+    assert "defaults" not in workflow
+    for job in workflow["jobs"].values():
+        assert "defaults" not in job
+    # The build is of the dispatched tag, not of the ref the workflow file was read from.
+    assert build["steps"][0]["with"]["ref"] == "${{ inputs.tag }}"
+    names = [step.get("name", step.get("uses", "")) for step in build["steps"]]
+    check = build["steps"][names.index("Check that the committed outputs were reproduced")]
+    assert check["shell"] == "bash"
+    assert check["run"].strip() == (
+        'uv run python -m goldenhour.reproduction | tee -a "$GITHUB_STEP_SUMMARY"'
+    )
+    # No build step is conditional or allowed to fail: each runs only if every earlier one passed.
+    for step in build["steps"]:
+        assert not {"if", "continue-on-error"} & set(step), f"softened: {step}"
+    collect = names.index("Collect the assets with their checksums")
+    upload = next(i for i, name in enumerate(names) if name.startswith("actions/upload-artifact@"))
+    assert names.index("Check that the committed outputs were reproduced") < collect < upload
+    (reproduce,) = [s for s in build["steps"] if s.get("uses") == "./.github/actions/reproduce"]
+    assert reproduce["with"] == {"save-cache": "false"}
+    # The assets are collected exactly so, and any failed copy fails the build.
+    assert build["steps"][collect]["shell"] == "bash"
+    assert build["steps"][collect]["run"].strip().splitlines() == COLLECT_ASSETS
+
+
+COLLECT_ASSETS = [
+    "mkdir dist",
+    "cp models/baselines.pkl dist/baselines.pkl",
+    "cp data/processed/collisions.parquet dist/collisions_processed.parquet",
+    "cp data/features/collisions.parquet dist/collisions_features.parquet",
+    "cp data/predictions/baselines_validation.parquet"
+    " dist/baselines_validation_predictions.parquet",
+    "cp reports/metrics/*.json reports/tables/*.md dist/",
+    "for file in reports/data_quality/*.json;"
+    ' do cp "$file" "dist/data_quality_$(basename "$file")"; done',
+    "cp data/manifest.json dist/data_manifest.json",
+    "cp dvc.lock dist/dvc.lock",
+    "git rev-parse HEAD > dist/SOURCE_COMMIT",
+    "(cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)",
+]
+
+
+# DVC-cached outputs a release does not publish, and why. Every other cached output of
+# dvc.yaml must be collected, so a new model (M3) cannot be left out silently, and a new output
+# such as test-year predictions needs a decision here before it can ship.
+NOT_RELEASED = {
+    "data/raw": "DfT's files, which DfT publishes and data/manifest.json pins by hash",
+    "data/reference/ras0101_unsealed.csv": "DfT's published table, rebuilt by its stage",
+    "data/reference/reporting_systems.csv": "DfT's published adoption dates, rebuilt by its stage",
+}
+
+
+def test_a_release_publishes_every_cached_output_or_says_why_not() -> None:
+    """Spec section 2: processed files and models are release assets (issue #14)."""
+    stages = yaml.safe_load((REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
+    cached = set()
+    for stage in stages.values():
+        for out in stage.get("outs", []) + stage.get("metrics", []) + stage.get("plots", []):
+            path, options = (out, None) if isinstance(out, str) else next(iter(out.items()))
+            if (options or {}).get("cache", True):
+                cached.add(path)
+    assert set(NOT_RELEASED) <= cached, "an exclusion names no cached output"
+    (collect,) = [
+        step["run"]
+        for step in _release_assets()["jobs"]["build"]["steps"]
+        if step.get("name") == "Collect the assets with their checksums"
+    ]
+    for path in [*sorted(cached - set(NOT_RELEASED)), "dvc.lock"]:
+        assert f"cp {path} dist/" in collect, f"not released: {path}"
+
+
+def test_the_metrics_comment_is_the_ml_pipelines_only_write_token() -> None:
+    """The job that runs the pull request's code reads only; the one that comments runs none."""
+    workflow = _ml_pipeline()
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    assert "permissions" not in jobs["repro"]
+    comment = jobs["comment"]
+    assert comment["permissions"] == {"pull-requests": "write"}
+    assert comment["if"] == (
+        "${{ github.event_name == 'pull_request'"
+        " && github.event.pull_request.head.repo.full_name == github.repository"
+        " && !cancelled() && needs.repro.outputs.comment != '' }}"
+    )
+    (step,) = comment["steps"]
+    assert "uses" not in step, f"the comment job uses an action: {step['uses']}"
+    # The pull request's number comes from the event, never from the repro job's outputs.
+    assert step["env"]["PR"] == "${{ github.event.pull_request.number }}"
+    # Job outputs reach the shell through `env`, never through `${{ }}` in the script.
+    assert "${{" not in step["run"], "expression interpolated into a script"
+    for job in jobs.values():
+        assert "timeout-minutes" in job
+
+
+def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> None:
+    """The asset build reads only; the job that writes to the release only checks and uploads."""
+    workflow = _release_assets()
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    # A second dispatch for the same tag, a dry run say, waits rather than cancels a release's run.
+    assert workflow["concurrency"] == {
+        "group": "release-assets-${{ inputs.tag }}",
+        "cancel-in-progress": False,
+    }
+    dry_run = workflow[True]["workflow_dispatch"]["inputs"]["dry-run"]
+    assert dry_run["type"] == "boolean"
+    assert dry_run["default"] is False, "a dispatch without the input must attach the assets"
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    assert "permissions" not in jobs["build"]
+    upload = jobs["upload"]
+    assert upload["permissions"] == {"actions": "read", "contents": "write"}
+    assert upload["if"] == "${{ !inputs.dry-run }}"
+    (step,) = upload["steps"]
+    assert "uses" not in step, f"the upload job uses an action: {step['uses']}"
+    # Each check stops the upload only if a failed command fails the step.
+    assert step["shell"] == "bash"
+    # The checksums and the tag's commit are checked, in that order, before anything is attached.
+    assert step["run"].strip().splitlines() == [
+        'gh run download "$RUN_ID" --name release-assets --dir dist',
+        "(cd dist && sha256sum --check --strict SHA256SUMS)",
+        'test "$(cat dist/SOURCE_COMMIT)"'
+        ' = "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)"',
+        'gh release upload "$TAG" dist/* --clobber',
+    ]
+    for job in jobs.values():
+        assert "timeout-minutes" in job
+
+
+def test_every_release_but_v0_1_0_dispatches_its_assets() -> None:
+    """The owner decided v0.1.0 has no assets (M1 STOP, item G); later releases get them."""
+    job = yaml.safe_load(RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release-assets"]
+    assert " ".join(job["if"].split()) == (
+        "needs.release-please.outputs.release_created == 'true' &&"
+        " needs.release-please.outputs.tag_name != 'v0.1.0'"
+    )
+    assert job["permissions"] == {"actions": "write"}
+    (step,) = job["steps"]
+    assert step["run"].strip() == (
+        'gh workflow run release-assets.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f tag="$TAG"'
+    )
 
 
 def _release_option(config: dict[str, Any], name: str) -> Any:
