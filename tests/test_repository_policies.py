@@ -10,6 +10,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
+* Every stage that draws a figure or executes a notebook depends on `uv.lock`, so a dependency
+  update reruns it, locally and on CI (the owner's decision, #97).
 * The ML pipeline workflow checks the raw data against the committed manifest before it reruns
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
@@ -558,6 +560,26 @@ def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
             for part in key.split("."):
                 current = current[part]
             assert current == value, f"{name}: params.yaml {key} changed without a re-run"
+
+
+def test_stages_that_render_depend_on_the_lock_file() -> None:
+    """A figure or an executed notebook can change with a library version alone (#97).
+
+    With `uv.lock` among its dependencies, such a stage is stale after a dependency update: DVC
+    reruns it, and `test_dvc_lock_matches_the_files_in_git` fails until `dvc.lock` records the
+    rerun. M3's figure stages are covered as soon as they are added.
+    """
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    rendering = {
+        name
+        for name, body in stages.items()
+        for kind in ("outs", "metrics", "plots")
+        for path in _dvc_paths(body.get(kind, []))
+        if path.endswith((".png", ".ipynb"))
+    }
+    assert rendering >= {"eda", "plot_baselines"}
+    for name in sorted(rendering):
+        assert "uv.lock" in _dvc_paths(stages[name]["deps"]), f"{name}: no dependency on uv.lock"
 
 
 def test_dvc_lock_matches_the_files_in_git() -> None:
