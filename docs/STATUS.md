@@ -191,7 +191,7 @@ The M2 report, §4, records each decision:
    edition carries 2024 information; the months derived from the record-level flag are not
    verified adoption dates) awaits the owner's decision. The protocol is final only then.
 2. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
-   every pull request), #104 (the asset verifier), #105 (v0.2.0), this one (#96), and
+   every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions), and
    Dependabot's #83, #84 and #89. Nothing is merged without it.
 3. After #102: make "Reproduce the pipeline" a required check (a ruleset change, the owner's).
 4. v0.2.0: the owner-only steps listed in #105 (approve the workflows on the release pull
