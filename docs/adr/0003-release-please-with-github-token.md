@@ -60,7 +60,7 @@ The second runs only when a real release PR was created or updated (PR number > 
   workflows. Release artifacts (#14) must therefore be built in `release.yml` itself, keyed on
   the `release_created` output, not in a separate workflow. (Superseded on this point by
   ADR-0016, which the owner accepted at the M2 STOP on 2026-12-10: `release.yml` dispatches a
-  separate workflow, `release-assets.yml`, because workflow_dispatch is the documented exception
+  separate workflow, `release-assets.yml`, because `workflow_dispatch` is the documented exception
   this ADR already uses for the release PR's CI. The rest of this ADR stands.)
 * Uncertain until the first release PR. GitHub attaches a dispatched run's check results to
   the head commit, which is what the required check reads, but this cannot be shown before

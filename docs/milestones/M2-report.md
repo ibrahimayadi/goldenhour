@@ -268,7 +268,7 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
    - ADR-0014, reporting on 2023;
    - ADR-0015, what a rerun on CI must reproduce, and where CI gets the raw data;
    - the note on calibrators in ADR-0007.
-3. **ADR-0016, release assets.** It departs from an accepted ADR and from the spec's wording.
+3. **ADR-0016, release assets.** It departed from an accepted ADR and from the spec's wording.
    **Decided by you on 2026-12-10: option (a), accepted.** ADR-0016 is accepted, spec §7's
    workflow table is amended, and ADR-0003's consequence is marked superseded on this point. The
    text below is how the decision was put to you.

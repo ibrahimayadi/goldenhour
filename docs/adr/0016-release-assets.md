@@ -8,8 +8,8 @@ decision-makers: project owner (accepted at the M2 STOP, 2026-12-10); Claude Cod
 
 ## Context and Problem Statement
 
-Spec §2 publishes the processed files and the models as GitHub Release assets, and spec §7 has
-`release.yml` build and attach them (issue #14). ADR-0003 (accepted) concluded that the assets
+Spec §2 publishes the processed files and the models as GitHub Release assets, and spec §7, as
+first written, had `release.yml` build and attach them (issue #14). ADR-0003 (accepted) concluded that the assets
 "must therefore be built in `release.yml` itself … not in a separate workflow". Its reason was
 that a release created with `GITHUB_TOKEN` triggers no other workflow.
 
@@ -28,7 +28,7 @@ where are the assets built, and what exactly does a release publish?
 ## Considered Options
 
 1. Jobs in `release.yml`, conditioned on release-please's `release_created` output (ADR-0003's
-   consequence, spec §7).
+   consequence, spec §7 as first written).
 2. A reusable workflow, called from `release.yml`.
 3. A separate workflow, `release-assets.yml`, dispatched by `release.yml` with the new tag.
 
@@ -92,6 +92,8 @@ assets (M1 STOP, item G).
 * Neutral: tags are mutable (no tag ruleset), so the upload checks the tag's commit. If immutable
   releases are ever switched on, attaching assets after publication would fail. release-please
   would then have to create draft releases. Both settings are the owner's.
+* Neutral: the build's gate uses ADR-0015's definition of "reproduced", and ADR-0015 is still
+  proposed. If the owner changes ADR-0015, the gate changes with it.
 
 ### Confirmation
 
