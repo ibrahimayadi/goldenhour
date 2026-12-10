@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-10 (M2 STOP: ADRs 0011–0016 and protocol 1.3 accepted; the M3 go awaited)_
+_Last updated: 2026-12-10 (after the M2 STOP: the owner's decisions on B, the protocol details, `uv.lock`, the required check, v0.2.0, DagsHub and Dependabot; detail 3 and the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -144,7 +144,8 @@ The M1 report, §4, records each decision, its conditions and its state:
 - F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
   evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
-- G: v0.1.0 without assets (data card); ADR-0003 amended after the release (#66);
+- G: v0.1.0 without assets (data card); ADR-0003 amended after the release (#66). Superseded
+  on 2026-12-10: v0.1.0 is never cut, and the first release is v0.2.0, with assets (#100);
 - H: DagsHub, the preferred DVC backup; the remote is configured only after E is complete and
   the owner has supplied the credentials (#67);
 - I: Dependabot alert #1 kept open, reassessed at every milestone STOP (#68);
@@ -165,32 +166,40 @@ The M2 report, §4, records each decision:
 - protocol 1.3: §6 points PR-AUC's ties to ADR-0014 and its history;
 - ADR-0011's two checks that no artifact records go into the data-quality report in M3 (#94).
 
+### Decided after the M2 STOP (2026-12-10)
+
+The M2 report, §4, records each decision:
+- B: ADR-0008's counts are final, with the rule unchanged: 1,098 of 447,483 collisions in
+  2019–2023 (0.25%), 369 of 78,512 in 2025 (0.47%) (#96);
+- protocol 1.2's details 1, 2 and 4–9 confirmed as written; detail 3 not yet accepted (#96);
+- `uv.lock` is a dependency of the EDA and figure stages, so a package update makes them stale
+  locally and on CI (#97). A forced rerun on CI only was not accepted;
+- "Reproduce the pipeline" becomes a required check, subject to verification: the workflow
+  runs on every pull request and skips only its job when no pipeline file changed (#98);
+- releases, option (b): the first release is v0.2.0, with its assets; v0.1.0 is never cut,
+  which supersedes G (#100). The dry run's artifact check becomes a tested tool first (#99);
+- H: DagsHub is the backup remote, public if the data licence allows it. The token goes only
+  into git-ignored local DVC config and a GitHub secret, never into git, project files or chat.
+  It does not block M3 (#67);
+- Dependabot #83, #84 (every uv pin aligned) and #89 are updated and checked, not merged;
+- nothing is deleted from the scratch worktrees without the owner's approval.
+
 ### Next: with the owner (M1 report, §7; M2 report, §4)
 
-1. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
-   collisions that are not self-completion reports in 2019–2023 (0.25%), and 369 of 78,512 in
-   2025. The 547 quoted earlier was the gap with the narrower feature-column count (551), not a
-   total.
-2. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
-3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
-   change without it.
-4. H: create the DagsHub account and token, choose the visibility, supply the credentials
-   (#67). Item E is complete (#65), so the remote is configured once the credentials are
-   supplied.
-5. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
-   git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change a
-   figure while DVC reports the stage up to date. New evidence from #86 (M2 report, §3): on CI,
-   every stage with a DVC-cached output reruns on every run, because the runner's DVC cache is
-   empty, and a change to `uv.lock` triggers the workflow. The EDA stage has rerun so far only
-   because the processed Parquet file's bytes differ between platforms, and the figure stage
-   because the validation stage's outputs differ in their last bits; nothing guarantees either.
-   Recommendation: force those two stages to rerun in the workflow only
-   (`dvc repro --force --single-item eda plot_baselines`; without `--single-item`, `--force`
-   also reruns every upstream stage, the download included), rather than make `uv.lock` a
-   dependency, which would also rerun them locally after every package update.
-6. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
-   owner's to make. Until then, a red run does not block a merge.
-7. The M2 STOP: the owner's "go" for M3.
+1. Protocol 1.2, detail 3: the source of S4a's alternative switch months. The revised
+   explanation (DfT's adjusted series is revised with every publication, so its current
+   edition carries 2024 information; the months derived from the record-level flag are not
+   verified adoption dates) awaits the owner's decision. The protocol is final only then.
+2. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
+   every pull request), #104 (the asset verifier), #105 (v0.2.0), this one (#96), and
+   Dependabot's #83, #84 and #89. Nothing is merged without it.
+3. After #102: make "Reproduce the pipeline" a required check (a ruleset change, the owner's).
+4. v0.2.0: the owner-only steps listed in #105 (approve the workflows on the release pull
+   request, authorise its merge). The release checklist below then runs.
+5. H: create the DagsHub account and token, and enter the token only into git-ignored local DVC
+   config and a GitHub secret (#67). It does not block M3.
+6. The scratch worktrees: delete nothing until the owner approves, item by item.
+7. The owner's "go" for M3.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
@@ -219,8 +228,8 @@ After release-please creates a release:
     dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show
     it and stays blocked, while GitHub's `pull_request` runs for the bot's PR await a
     maintainer's approval. #66 lists the steps and fallbacks, each to be authorised by the
-    owner; ADR-0003 is amended after the first release. Release PRs will usually need "Update
-    branch" before merging (ADR-0004);
+    owner; they now apply to v0.2.0, the first release (#100). ADR-0003 is amended after it.
+    Release PRs will usually need "Update branch" before merging (ADR-0004);
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no

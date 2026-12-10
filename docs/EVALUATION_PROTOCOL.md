@@ -7,7 +7,7 @@ conditions, then S2 as a validation-only analysis (decision F2) and both S4 anal
 F1). Version 1.2 specified them before any model code. The details that the owner's decisions
 did not fix are marked **pending the owner's confirmation**, with their number in the M1
 report's list (§4). Until confirmed they are proposals; a change to any of them is a new
-version._
+version. On 2026-12-10 the owner confirmed details 1, 2 and 4–9; detail 3 is still pending._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
@@ -98,7 +98,7 @@ unnoticed:
     record-level flag. The regime feature, the S1 groups, S2, S3's model with the regime, the
     key secondary analysis and the drift year all use it unchanged. The one use of the flag's
     months is the sensitivity analysis S4a (decision F1), which changes nothing in the primary
-    model (this reading of J's scope is pending the owner's confirmation, detail 9).
+    model (this reading of J's scope: the owner's confirmation, 2026-12-10, detail 9).
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
     were off by at least a month (`eda.json` → `switch_month_mismatches`). Five forces switched
     in 2024 (Leicestershire, Northamptonshire, Cheshire, Cleveland, Derbyshire), and their dates
@@ -116,8 +116,8 @@ unnoticed:
   * **No influence on development.** No sensitivity analysis feeds feature selection, tuning,
     model selection, calibration, thresholds or any other development decision. S2, S3 and S4
     run only after the primary model, its calibrator and its thresholds are frozen on 2023 (§4),
-    and S1 is computed on the frozen primary model (pending the owner's confirmation, detail 1).
-  * **Same configuration** (pending the owner's confirmation, detail 2). S2 and S4a reuse the
+    and S1 is computed on the frozen primary model (confirmed by the owner, 2026-12-10, detail 1).
+  * **Same configuration** (confirmed by the owner, 2026-12-10, detail 2). S2 and S4a reuse the
     primary LightGBM's tuned hyperparameters, its number of boosting rounds and its
     class-weighting choice (§5), with no tuning, early stopping or weighting choice of their
     own, and the first seed.
@@ -127,7 +127,7 @@ unnoticed:
     * Where feasible: the primary configuration (above), trained on 2019–2022 with DfT-adjusted
       soft labels (ADR-0006), compared with the primary model on 2023, against both the recorded
       and the adjusted label.
-    * **How** (pending the owner's confirmation, detail 5):
+    * **How** (confirmed by the owner, 2026-12-10, detail 5):
       * a soft label p (DfT's adjusted KSI probability) enters training as two weighted rows,
         KSI with weight p and not KSI with weight 1 − p. If the primary model weights the
         positive class, the KSI rows are weighted by the same kind of ratio, computed on these
@@ -177,7 +177,7 @@ unnoticed:
       * The primary configuration (above) is retrained on 2019–2022 with the regime feature
         built from these dates. It gets its own calibrator and thresholds, refitted on 2023 in
         the same way as the primary model's, because its raw scores differ from the primary
-        model's (pending the owner's confirmation, detail 4; the alternative is to reuse the
+        model's (confirmed by the owner, 2026-12-10, detail 4; the alternative was to reuse the
         primary model's).
       * It is compared with the primary model (first seed) on 2023 and, in the single test run,
         on 2024, with the §6 metrics. It is not scored on 2025 (detail 4). In 2024 both models
@@ -192,8 +192,8 @@ unnoticed:
       * The five forces whose DfT date falls in 2024 (Leicestershire, Northamptonshire,
         Cheshire, Cleveland, Derbyshire) have their dates shifted together by the same whole
         number of months, one run per offset, for every offset from −1 (a month before DfT's
-        date) to +11, except 0. The range is that of S4a's offsets (pending the owner's
-        confirmation, detail 6, with the two items below).
+        date) to +11, except 0. The range is that of S4a's offsets (confirmed by the owner,
+        2026-12-10, detail 6, with the two items below).
       * The frozen primary model (first seed), calibrator and thresholds re-score 2024 with the
         shifted regime feature. Nothing is retrained, recalibrated or re-thresholded.
       * Reported for each offset: the §6 metrics on all of 2024 and on the five forces' 2024
@@ -201,9 +201,9 @@ unnoticed:
         of collisions whose regime changes. No offset is chosen; all are reported.
       * Only the model's input changes: S1 groups keep DfT's dates.
       * Before the test run, S4b's code is exercised only by unit tests on synthetic data, never
-        on real data of any year (pending the owner's confirmation, detail 8). Shifting the
+        on real data of any year (confirmed by the owner, 2026-12-10, detail 8). Shifting the
         2019–2023 switchers on real data would be a new analysis of development data.
-      * Scope (pending the owner's confirmation, detail 7): 2024 only. The six forces dated in
+      * Scope (confirmed by the owner, 2026-12-10, detail 7): 2024 only. The six forces dated in
         2025 (Avon and Somerset, Dorset, Wiltshire, Hampshire, Thames Valley, South Wales) are
         not shifted, so the one case that would reach back into 2024 (Avon and Somerset,
         January 2025, at −1) is not covered. The 2025 drift
@@ -475,3 +475,7 @@ Each metric is computed on one evaluation year at a time.
 
   The header is updated to match. The nine details pending since 1.2 are still pending. Nothing
   else changed.
+* **1.3, confirmations (2026-12-10, #96).** The owner confirmed details 1, 2 and 4–9 of the M1
+  report's list as written: each mark in §3 now says so. No rule changed, so the version is
+  unchanged. Detail 3, the source of S4a's alternative months, is still pending: the owner
+  asked for a revised explanation first.

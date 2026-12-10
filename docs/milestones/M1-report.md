@@ -102,8 +102,8 @@ collisions count 1, others their adjusted-serious probability.
   collision's severity is its worst casualty's; every PPT-rider casualty belongs to a PPT
   vehicle.
 
-**Population** (`contracts.json` → `population`; ADR-0008 as amended, reconciled in #63. **The
-counts await your finalisation, §4, item B.**)
+**Population** (`contracts.json` → `population`; ADR-0008 as amended, reconciled in #63. **You
+finalised the counts on 2026-12-10, §4, item B.**)
 
 | Year | Self-completion reports | Not self-completion reports | Excluded for a self-reported code | Of which, in a feature column (allowlist v1) | Population |
 |---|---|---|---|---|---|
@@ -250,13 +250,13 @@ with):
 | Item | Your decision | Recorded in | State |
 |---|---|---|---|
 | A. ADR-0007, the allowlist | Accepted. The regime feature goes into a separate `reporting` group | ADR-0007 (accepted, amendment) | The feature and the group are added in M2 (#53); nothing changes before |
-| B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions that are not self-completion reports in 2019–2023 (0.25%). **Awaiting your finalisation** |
+| B. ADR-0008, the counts | The rule is confirmed and unchanged. The counts are not final until reconciled | ADR-0008 (reconciliation); §2 | Reconciled in #63: 1,098 of the 447,483 collisions that are not self-completion reports in 2019–2023 (0.25%). **Finalised by you on 2026-12-10** |
 | C. ADR-0009, the guide's defects | Accepted as proposed | ADR-0009 (accepted) | Nothing to change |
 | D. ADR-0010, DfT's dates from HTML | Accepted, with the deviation from "no scraping" documented | ADR-0010 (accepted; deviation section) | Nothing to change |
 | E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | Done in #65: the old file and its cached copy are deleted; the scratch copy outside the repository was deleted on 2026-12-08 with your approval |
 | F1. S4's design | Both analyses. The method is specified and locked before model development. S4b runs only inside the authorised final test evaluation and influences no development decision | Protocol 1.2, §3 and §10; ADR-0006; `params.yaml` → `sensitivity` | Specified in protocol 1.2 (#64); details 1–4 and 6–9 below await your confirmation; run in M3 (#61, #21) |
 | F2. S2's scope | A validation-only secondary analysis, with the 2024-information caveat documented; it must not introduce test-set leakage | Protocol 1.2, §3; ADR-0006 | Specified in protocol 1.2 (#64); details 1, 2 and 5 below await your confirmation; run in M3 (#61) |
-| G. Release v0.1.0 | Without assets, the deviation documented in the data card; ADR-0003 amended after the release. No workflow approval or merge without your explicit authorisation; if a ruleset change is needed, stop and ask | `DATA_CARD.md`; #66 | **Each step awaits your authorisation** (#66) |
+| G. Release v0.1.0 | Without assets, the deviation documented in the data card; ADR-0003 amended after the release. No workflow approval or merge without your explicit authorisation; if a ruleset change is needed, stop and ask | `DATA_CARD.md`; #66 | **Superseded on 2026-12-10:** v0.1.0 is never cut; the first release is v0.2.0, with assets (#100) |
 | H. DVC backup | DagsHub, the preferred option. You create the account and the token. The remote is not configured before item E is complete and you have supplied the credentials | #67 | Item E is complete (#65); configuration waits for your credentials |
 | I. Dependabot alert #1 | Kept open, and reassessed at every milestone STOP | STATUS; #68 | Next reassessment: the M2 STOP |
 | J. DfT's dates | Used as published, with no override based on the record-level flag | ADR-0010; ADR-0006; protocol 1.2, §3 | Applies to #53 in M2. Its scope as I read it is detail 9 below |
@@ -265,7 +265,8 @@ with):
 some details that your decisions did not fix. Each follows from what you accepted, but each is a
 choice, so it is listed here, and marked in the protocol as pending your confirmation, rather
 than assumed. Until you confirm them they are proposals. A change to any of them before model
-code is a protocol version 1.3, with its history.
+code is a protocol version 1.3, with its history. **On 2026-12-10 you confirmed details 1, 2 and
+4–9. Detail 3 awaits your decision on its revised explanation.**
 1. **No influence on development, for every sensitivity analysis.** S2, S3 and S4 run only after
    the primary model, its calibrator and its thresholds are frozen on 2023; S1 is computed on the
    frozen primary model. This extends your conditions on S4b and S2 to S3 and S4a.
