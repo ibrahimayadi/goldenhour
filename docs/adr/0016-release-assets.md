@@ -34,11 +34,15 @@ where are the assets built, and what exactly does a release publish?
 
 ## Decision Outcome
 
-Chosen option: 3, because a dry run exercises exactly what a real release runs: the same
+Chosen option: 3, because its build path can be dry-run before any release exists: the same
 workflow, under the same trigger (`gh workflow run release-assets.yml --ref <tag> -f tag=<tag>
--f dry-run=true`). Option 1 can only run when release-please creates a release. Option 2's
-`workflow_call` path, and its inherited permissions, would first run at v0.2.0. The same
-command, without `dry-run`, also attaches the assets by hand when an automatic build fails.
+-f dry-run=true`). A dry run does not test everything a release runs: it is dispatched by hand
+rather than by `release.yml`'s job, and it skips the upload. Option 1 can only run when
+release-please creates a release, although its build steps would mostly be the composite action
+that `ml-pipeline.yml` already runs on every pipeline pull request. Option 2's `workflow_call`
+path, and its inherited permissions, would first run at v0.2.0; the called workflow could also
+accept `workflow_dispatch` for dry runs. The same command as above, without `dry-run`, also
+attaches the assets by hand when an automatic build fails.
 
 **The build.** A read-only job checks out the tag. It prepares the data and reruns the pipeline
 with the composite action that `ml-pipeline.yml` uses. It then stops unless
@@ -97,5 +101,6 @@ assets (M1 STOP, item G).
   * the upload job's permissions and its checks;
   * the dry-run default;
   * the exact dispatch condition.
-* A dry run on main after the merge tests the build path. The upload path first runs at v0.2.0,
-  and STATUS's release checklist then checks the assets with `sha256sum --check`.
+* A dry run on main after the merge tests the build path. The upload path and `release.yml`'s
+  dispatching job first run at v0.2.0, and STATUS's release checklist then checks the assets
+  with `sha256sum --check`.

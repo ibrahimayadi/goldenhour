@@ -151,7 +151,7 @@ The M1 report, §4, records each decision, its conditions and its state:
 - I: Dependabot alert #1 kept open, reassessed at every milestone STOP (#68);
 - J: DfT's adoption dates used as published, no override from the record flag.
 
-### Next: with the owner (M1 report, §7)
+### Next: with the owner (M1 report, §7; M2 report, §4)
 
 1. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
    collisions that are not self-completion reports in 2019–2023 (0.25%), and 369 of 78,512 in
@@ -188,8 +188,9 @@ The M1 report, §4, records each decision, its conditions and its state:
    because the processed Parquet file's bytes differ between platforms, and the figure stage
    because the validation stage's outputs differ in their last bits; nothing guarantees either.
    Recommendation: force those two stages to rerun in the workflow only
-   (`dvc repro --force` of the two stages), rather than make `uv.lock` a dependency, which
-   would also rerun them locally after every package update.
+   (`dvc repro --force --single-item eda plot_baselines`; without `--single-item`, `--force`
+   also reruns every upstream stage, the download included), rather than make `uv.lock` a
+   dependency, which would also rerun them locally after every package update.
 9. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
    owner's to make. Until then, a red run does not block a merge.
 10. The M2 STOP: the owner's "go" for M3.
