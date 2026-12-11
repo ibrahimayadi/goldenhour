@@ -133,7 +133,6 @@ was left unchanged.
 * SHA-pinning enforcement has so far run only on CI and Security. **Unconfirmed** until they next
   run: Release, Scorecard (a Docker action whose image is referenced by tag inside the action)
   and Dependabot's own workflows.
-
 * The settings in the table above were read back through the API after they were applied,
   except where the table says otherwise.
 
