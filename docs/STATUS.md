@@ -221,7 +221,8 @@ After release-please creates a release:
     Accepted by the owner on 2026-12-11 on conditions (#107): only these four IDs are ignored,
     the exception is removed as soon as a fixed version is locked and verified, and it stays
     visible. A fifth CVE from the same disclosure (CVE-2026-120505) is unpublished and not
-    covered. Next reassessment: the M3 STOP.
+    covered; each STOP checks whether it appears under its own ID or as an alias of these.
+    Next reassessment: the M3 STOP.
 - **Unconfirmed until later:**
   - release-please end to end. ADR-0003's mechanism did not work as designed. On #50 the
     dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show

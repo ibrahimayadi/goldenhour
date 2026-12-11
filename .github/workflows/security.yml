@@ -88,8 +88,9 @@ jobs:
 
   # pip-audit cannot report a fix for an advisory it ignores. This job can: it fails when PyPI
   # has a newer release of a package with an accepted advisory, lists a fix for one, or no
-  # longer lists one (SECURITY.md, "Accepted advisories"). Scheduled and manual runs only, so a
-  # PyPI outage never blocks a pull request. Standard library only: nothing is installed.
+  # longer lists one (SECURITY.md, "Accepted advisories"). Exit status 2 means PyPI could not be
+  # checked: rerun it. Scheduled and manual runs only, so a PyPI outage never blocks a pull
+  # request. Standard library only: nothing is installed.
   advisory-watch:
     name: Accepted advisories still unfixed
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

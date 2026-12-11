@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import urllib.error
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +56,7 @@ version = "3.13.0"
 
 
 def _record(ident: str, aliases: list[str], fixed_in: list[str]) -> dict[str, Any]:
-    return {"id": ident, "aliases": aliases, "fixed_in": fixed_in}
+    return {"id": ident, "aliases": aliases, "fixed_in": fixed_in, "withdrawn": None}
 
 
 class FakePyPI:
@@ -144,8 +145,45 @@ def test_a_fix_in_the_alias_record_is_reported(pypi: FakePyPI) -> None:
 def test_an_advisory_no_longer_listed_is_reported(pypi: FakePyPI) -> None:
     pypi.records["orjson/3.13.0"] = pypi.records["orjson/3.13.0"][:1]
     assert _review(pypi) == [
-        "PYSEC-2026-4405: PyPI no longer lists it for `orjson` 3.13.0 (withdrawn or renamed?)."
+        "PYSEC-2026-4405: PyPI no longer lists it for `orjson` 3.13.0 (renamed or removed?)."
     ]
+
+
+def test_a_withdrawn_advisory_is_reported(pypi: FakePyPI) -> None:
+    """pip-audit skips withdrawn records, so an ignore would outlive its reason unnoticed."""
+    pypi.records["orjson/3.13.0"][1]["withdrawn"] = "2027-01-04T00:00:00Z"
+    pypi.records["orjson/3.13.0"][1]["fixed_in"] = ["3.13.1"]
+    assert _review(pypi) == ["PYSEC-2026-4405: PyPI marks it withdrawn for `orjson` 3.13.0."]
+
+
+def test_a_withdrawn_alias_record_does_not_hide_the_standing_one(pypi: FakePyPI) -> None:
+    pypi.records["diskcache/5.6.3"][1]["withdrawn"] = "2027-01-04T00:00:00Z"
+    assert _review(pypi) == []
+
+
+def test_a_package_gone_from_the_lock_is_reported(pypi: FakePyPI) -> None:
+    lock = UV_LOCK.replace('[[package]]\nname = "diskcache"\nversion = "5.6.3"\n\n', "")
+    assert review(accepted_advisories(SECURITY_MD), lock, pypi) == [
+        "`diskcache` is no longer in `uv.lock`: remove the exceptions for PYSEC-2026-2447."
+    ]
+    assert all("diskcache" not in url for url in pypi.urls)
+
+
+@pytest.mark.parametrize(
+    "error", [urllib.error.URLError("no route"), TimeoutError("slow"), KeyError("info")]
+)
+def test_main_says_when_pypi_could_not_be_checked(
+    error: Exception, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An outage must not look like a finding: it exits 2, not 1, and judges nothing."""
+
+    def failing(url: str) -> dict[str, Any]:
+        raise error
+
+    (tmp_path / "SECURITY.md").write_text(SECURITY_MD, encoding="utf-8")
+    (tmp_path / "uv.lock").write_text(UV_LOCK, encoding="utf-8")
+    assert main(["--root", str(tmp_path)], fetch=failing) == 2
+    assert "Could not check PyPI, so nothing was judged" in caplog.text
 
 
 def test_main_reports_and_sets_the_exit_status(
@@ -169,7 +207,7 @@ def test_fetch_json_reads_the_url(monkeypatch: pytest.MonkeyPatch) -> None:
         opened.append((url, timeout))
         return io.BytesIO(b'{"info": {"version": "1.0"}}')
 
-    monkeypatch.setattr(advisory_watch.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
     url = f"{advisory_watch.PYPI}/orjson/json"
     assert advisory_watch.fetch_json(url) == {"info": {"version": "1.0"}}
     assert opened == [(url, advisory_watch.TIMEOUT_SECONDS)]
