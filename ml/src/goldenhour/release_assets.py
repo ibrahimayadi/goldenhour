@@ -24,9 +24,10 @@ files only. It never unpickles the model.
 
 Run it in a checkout that has the commit:
 ``python -m goldenhour.release_assets <directory> --commit <tag or sha>``. Everything it compares
-against is read from the commit. Only the mapping from repository paths to asset names is the
-checkout's own; a policy test ties it to ``release-assets.yml``. It prints a Markdown report and
-exits with status 1 if any check fails.
+against is read from the commit. The checkout supplies only code: the mapping from repository
+paths to asset names, which a policy test ties to ``release-assets.yml``, and the judging rules
+of ``goldenhour.reproduction``. It prints a Markdown report, which says where the float
+tolerance came from, and exits with status 1 if any check fails.
 """
 
 from __future__ import annotations
@@ -299,7 +300,12 @@ def check_lock_against_committed(
 
 
 def check_reports(
-    directory: Path, tracked: Iterable[str], read: Reader, tolerance: Tolerance, report: Report
+    directory: Path,
+    tracked: Iterable[str],
+    read: Reader,
+    tolerance: Tolerance,
+    report: Report,
+    source: str,
 ) -> None:
     """Check 6: each asset with a committed counterpart is judged by ADR-0015's rules.
 
@@ -309,8 +315,13 @@ def check_reports(
         read: Reads a repository file at the commit.
         tolerance: Allowed distance between two floats.
         report: Where the result goes.
+        source: Where the tolerance came from, shown in the report.
     """
     report.note("\n## 6. Published reports against the committed files (ADR-0015)\n")
+    report.note(
+        f"Floats within relative {tolerance.relative:g}, absolute {tolerance.absolute:g}"
+        f" ({source}).\n"
+    )
     report.note("| Committed file | Asset | Verdict |\n|---|---|---|")
     for path in sorted(tracked):
         name = asset_name(path)
@@ -387,6 +398,9 @@ def verify(
     if tolerance is None:
         config = yaml.safe_load(read(REPRODUCTION_CONFIG).decode("utf-8"))
         tolerance = ReproductionConfig.model_validate(config).numbers
+        source = f"the commit's `{REPRODUCTION_CONFIG}`"
+    else:
+        source = "**given in place of the commit's, for diagnosis only**"
     committed_lock = yaml.safe_load(read(LOCK).decode("utf-8"))
     report = Report()
     report.note(f"# Release assets in `{directory.name}`: {len(_present(directory))} files\n")
@@ -399,7 +413,7 @@ def verify(
         check_lock_against_committed(build_lock, committed_lock, report)
     else:
         report.fail(f"no {LOCK} among the assets")
-    check_reports(directory, tracked, read, tolerance, report)
+    check_reports(directory, tracked, read, tolerance, report, source)
     params = yaml.safe_load(read(PARAMS).decode("utf-8"))
     check_years(directory, params["splits"]["test_years"], report)
     return report

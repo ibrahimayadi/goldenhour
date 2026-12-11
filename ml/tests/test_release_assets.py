@@ -355,14 +355,18 @@ def test_the_command_line_reads_the_commit_through_git(
     assert calls[0] == ("rev-parse", "--verify", "v0.2.0^{commit}")
     assert ("show", f"{COMMIT}:params.yaml") in calls
     assert ("show", f"{COMMIT}:ml/configs/reproduction.yaml") in calls
-    assert capsys.readouterr().out.rstrip().endswith("**All checks pass.**")
+    out = capsys.readouterr().out
+    assert "(the commit's `ml/configs/reproduction.yaml`)" in out
+    assert out.rstrip().endswith("**All checks pass.**")
     # An explicit --config replaces the commit's tolerance.
     tight = tmp_path / "tight.yaml"
     tight.write_bytes(TIGHT_YAML)
     _gap_failures(assets)
     assert release_assets.main([str(directory), "--commit", "v0.2.0"]) == 0
     assert release_assets.main([str(directory), "--commit", "v0.2.0", "--config", str(tight)]) == 1
-    assert capsys.readouterr().out.rstrip().endswith("**1 failure.**")
+    out = capsys.readouterr().out
+    assert "**given in place of the commit's, for diagnosis only**" in out
+    assert out.rstrip().endswith("**1 failure.**")
 
 
 def test_the_names_match_the_release_workflow() -> None:
