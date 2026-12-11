@@ -8,6 +8,9 @@ license = "MIT"
 
 [tool.uv]
 package = false
+# orjson 3.13.0 has unfixed advisories; meteorjson[orjson] (dev group) stands in for it
+# (ADR-0017, SECURITY.md). A policy test keeps orjson out of uv.lock.
+exclude-dependencies = ["orjson"]
 
 [tool.uv.workspace]
 members = ["ml"]
@@ -18,6 +21,7 @@ goldenhour = { workspace = true }
 [dependency-groups]
 dev = [
     "dvc>=3.50",
+    "meteorjson[orjson]>=3.13,<4",
     "goldenhour",
     "hypothesis>=6.100",
     "mypy>=1.11",
