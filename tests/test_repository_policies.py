@@ -617,6 +617,6 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
             if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
                 stale.append(f"{stage}: {name}")
     assert stale == [], (
-        "dvc.lock is stale; run `make repro` (or `uv run dvc repro`) and commit dvc.lock"
-        f" (CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
+        "dvc.lock is stale; run `make repro` and commit dvc.lock (without make, see"
+        f" CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
     )

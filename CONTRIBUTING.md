@@ -44,10 +44,12 @@ included and even a dev-tool bump that cannot change a figure, therefore needs a
 stages and a new `dvc.lock` in the same PR, or `test_dvc_lock_matches_the_files_in_git` fails:
 
 1. Bring the branch up to date with `main`, then `uv sync --all-packages --locked`.
-2. `uv run dvc repro` (or `make repro`). It reruns the stages whose dependencies changed.
+2. `make repro`. It reruns the stages whose dependencies changed. Without `make` (on Windows,
+   for example), first set `DVC_SITE_CACHE_DIR` to `.dvc/tmp/site-cache`, as the Makefile does
+   (SECURITY.md, accepted advisory PYSEC-2026-2447), then run `uv run dvc repro`.
 3. Check that `git status` shows `dvc.lock` and no changed report, figure or notebook. A changed
    output means the update changed a result: say so in the PR.
-4. Commit `dvc.lock` to the PR's branch.
+4. Commit `dvc.lock`, and any output that changed, to the PR's branch.
 
 The rerun needs the raw data, so it is done locally. Two shortcuts satisfy the test without a
 rerun and must not be used: `dvc commit` (or editing a hash by hand), and copying `dvc.lock` from
