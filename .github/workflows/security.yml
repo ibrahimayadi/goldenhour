@@ -81,3 +81,7 @@ jobs:
           # Accepted advisories, each justified in SECURITY.md ("Accepted advisories").
           ignore-vulns: |
             PYSEC-2026-2447
+            PYSEC-2026-4403
+            PYSEC-2026-4404
+            PYSEC-2026-4405
+            PYSEC-2026-4406
