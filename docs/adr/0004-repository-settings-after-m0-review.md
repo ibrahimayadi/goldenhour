@@ -133,6 +133,19 @@ was left unchanged.
 * SHA-pinning enforcement has so far run only on CI and Security. **Unconfirmed** until they next
   run: Release, Scorecard (a Docker action whose image is referenced by tag inside the action)
   and Dependabot's own workflows.
+
+### Amendment (2026-12-10, #98): "Reproduce the pipeline" as a required check
+
+The owner decided at the M2 STOP that `ml-pipeline.yml`'s check becomes required, subject to
+verification. A workflow skipped by path filtering leaves a required check pending, which would
+block every pull request that does not touch the pipeline. So the workflow runs on every pull
+request, and its `repro` job is skipped only when a change-detection job succeeds and finds no
+pipeline file. If the detection fails, the job runs. A job skipped by its `if:` reports success.
+
+Verified before the ruleset change: the job ran on #102, which changes the pipeline, and was
+skipped on the docs-only draft #103 (comment on #102). The ruleset change is the owner's. Not yet
+observed: a docs-only pull request merging with the check required, and a release-please pull
+request, whose runs need a maintainer's approval (STATUS).
 * The settings in the table above were read back through the API after they were applied,
   except where the table says otherwise.
 

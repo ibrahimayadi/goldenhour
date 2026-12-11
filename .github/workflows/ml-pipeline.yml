@@ -8,13 +8,13 @@ name: ML pipeline
 # "Reproduce the pipeline" can be a required check (#98), so the workflow runs on every pull
 # request and only the job is skipped when nothing it covers changed. GitHub leaves a required
 # check pending for good when path filtering skips its whole workflow, but counts a job skipped
-# by its `if:` as a success ("Troubleshooting required status checks", GitHub Docs).
+# by its `if:` as a success ("Troubleshooting required status checks", GitHub Docs). The job
+# fails safe: it runs whenever the change detection did not succeed.
 on:
   pull_request:
   push:
     branches: [main]
-  # Used by release.yml on release-please PRs, which trigger no `pull_request` workflows
-  # (ADR-0003). paths-filter then diffs the branch's last commit only.
+  # A manual run always reruns the pipeline, whatever the last commit changed.
   workflow_dispatch:
 
 permissions:
@@ -57,11 +57,18 @@ jobs:
               - '.python-version'
               - '.github/workflows/ml-pipeline.yml'
               - '.github/actions/reproduce/**'
+              - '.dvc/**'
+              - '.dvcignore'
+              - '.gitattributes'
 
   repro:
     name: Reproduce the pipeline
     needs: changes
-    if: needs.changes.outputs.pipeline == 'true'
+    # Skipped only when the detection succeeded and found no pipeline change. A failed or timed
+    # out detection runs the job, so a required check never passes without a rerun.
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'workflow_dispatch'
+      || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:

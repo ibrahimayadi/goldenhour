@@ -19,6 +19,7 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import re
@@ -266,11 +267,12 @@ def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
-    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline.
+    """Spec section 7: pull requests that change the pipeline rerun it.
 
     The workflow runs on every pull request and only the job is skipped, so "Reproduce the
     pipeline" reports on every pull request and can be a required check (#98): a workflow
-    skipped by path filtering would leave it pending for good.
+    skipped by path filtering would leave it pending for good. The job is skipped only when the
+    detection succeeded and found nothing, so a failed detection cannot pass the check.
     """
     workflow = _ml_pipeline()
     triggers = workflow[True]
@@ -283,35 +285,38 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     assert step["uses"].startswith("dorny/paths-filter@")
     filters = yaml.safe_load(step["with"]["filters"])
     assert set(filters) == {"pipeline"}
-    assert {
+    assert set(filters["pipeline"]) == {
         "ml/**",
         "params.yaml",
         "dvc.yaml",
         "dvc.lock",
-        "uv.lock",
+        "data/manifest.json",
         "reports/**",
+        "uv.lock",
+        "pyproject.toml",
+        ".python-version",
         ".github/workflows/ml-pipeline.yml",
         ".github/actions/reproduce/**",
-    } <= set(filters["pipeline"])
+        ".dvc/**",
+        ".dvcignore",
+        ".gitattributes",
+    }
+    # Every file a stage depends on and no stage writes (git-tracked: code, configs, the
+    # manifest) is in the filter.
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    written = {path for body in stages.values() for path in _dvc_paths(body.get("outs", []))}
+    for body in stages.values():
+        for path in _dvc_paths(body.get("deps", [])):
+            if not any(path == out or path.startswith(f"{out}/") for out in written):
+                assert any(fnmatch.fnmatch(path, glob) for glob in filters["pipeline"]), path
+    assert jobs["changes"]["permissions"] == {"contents": "read", "pull-requests": "read"}
     repro = jobs["repro"]
     assert repro["name"] == "Reproduce the pipeline"
     assert repro["needs"] == "changes"
-    assert repro["if"] == "needs.changes.outputs.pipeline == 'true'"
-
-
-def test_release_prs_get_every_required_check() -> None:
-    """A release-please PR triggers no `pull_request` workflow (ADR-0003), so `release.yml`
-    dispatches both workflows whose checks are, or may be made, required (#98)."""
-    job = yaml.safe_load(RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release-pr-ci"]
-    assert job["permissions"] == {"actions": "write"}
-    (step,) = job["steps"]
-    assert step["run"].strip().splitlines() == [
-        'gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"',
-        'gh workflow run ml-pipeline.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_BRANCH"',
-    ]
-    for name in ("ci.yml", "ml-pipeline.yml"):
-        workflow = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
-        assert "workflow_dispatch" in workflow[True], name
+    assert " ".join(repro["if"].split()) == (
+        "${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
+        " || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}"
+    )
 
 
 @pytest.mark.parametrize(
