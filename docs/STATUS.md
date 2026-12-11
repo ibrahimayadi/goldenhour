@@ -114,8 +114,8 @@ owner's post-review decisions.
   output; the largest float gap was 2.9e-13.
 - #90 (#14), release assets: `release-assets.yml`, dispatched by `release.yml` for every
   release (v0.1.0 is never cut, #100), rebuilds the tag on GitHub's runner, stops unless it
-  reproduced the committed outputs, and attaches the model, the processed, feature and prediction Parquet
-  files, the metrics, the results table, the data-quality reports, the build's `dvc.lock`,
+  reproduced the committed outputs, and attaches the model, the processed, feature and
+  prediction Parquet files, the metrics, the results table, the data-quality reports, the build's `dvc.lock`,
   `SOURCE_COMMIT` and `SHA256SUMS` (ADR-0016, accepted). The upload job holds the only write
   token and runs no repository code. A dry run on main at `a6ef252` (run
   [48583494665](https://github.com/ibrahimayadi/goldenhour/actions/runs/48583494665)) judged
