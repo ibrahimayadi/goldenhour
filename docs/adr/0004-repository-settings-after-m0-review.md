@@ -134,6 +134,9 @@ was left unchanged.
   run: Release, Scorecard (a Docker action whose image is referenced by tag inside the action)
   and Dependabot's own workflows.
 
+* The settings in the table above were read back through the API after they were applied,
+  except where the table says otherwise.
+
 ### Amendment (2026-12-10, #98): "Reproduce the pipeline" as a required check
 
 The owner decided at the M2 STOP that `ml-pipeline.yml`'s check becomes required, subject to
@@ -146,8 +149,6 @@ Verified before the ruleset change: the job ran on #102, which changes the pipel
 skipped on the docs-only draft #103 (comment on #102). The ruleset change is the owner's. Not yet
 observed: a docs-only pull request merging with the check required, and a release-please pull
 request, whose runs need a maintainer's approval (STATUS).
-* The settings in the table above were read back through the API after they were applied,
-  except where the table says otherwise.
 
 ## Pros and Cons of the Options
 
