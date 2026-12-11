@@ -193,10 +193,12 @@ The M2 report, §4, records each decision:
    owner's to make. Until then, a red run does not block a merge.
 7. The M2 STOP: the owner's "go" for M3.
 8. Decide the merge of PR #110 (#109), which replaces `orjson` with `meteorjson` (ADR-0017,
-   proposed). The owner found its evidence sufficient on 2026-12-11. #107 and PR #108, which
-   would accept the advisories instead, stay open until then. Until it merges, the now required
-   `pip-audit` fails on every other open PR, whose lock still has `orjson` 3.13.0. Each PR passes
-   once updated from `main`.
+   proposed). The owner agreed on 2026-12-11 that the migration evidence is sufficient. #107 and
+   PR #108, which would accept the advisories instead, stay open until then. Until it merges,
+   `pip-audit` fails on every open PR whose audit ran after the `orjson` advisories were
+   published, because its lock still has `orjson` 3.13.0. Each passes once updated from `main`.
+   #84 and #89 still show a pass from 2026-12-10, from before the advisories, and #108 accepts
+   them.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
@@ -221,16 +223,21 @@ After release-please creates a release:
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
-  `CI OK`. A failing audit blocks every merge until it is handled (ADR-0017, "pip-audit as a
-  required check"):
+  `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
+  "pip-audit as a required check"):
   - a fixed version exists: update the package;
   - no fix: the owner decides; an accepted advisory gets its ID in `ACCEPTED_ADVISORIES` and a
     section in SECURITY.md, in one PR;
   - a new `orjson` advisory: assess it for `meteorjson` (SECURITY.md, "Advisories inherited from
     orjson");
-  - an outage of PyPI, OSV or GitHub Actions: rerun the job once the service is back. There is
-    no bypass. Only the owner may lift the requirement for an outage, recorded here with the
-    dates and the PRs merged meanwhile.
+  - a package that cannot be audited: fix the lock;
+  - an outage of PyPI (advisory data or downloads), OSV or GitHub: rerun the job once the service
+    is back, or start a new run if none exists. There is no bypass. During a GitHub Actions
+    outage, wait. For a PyPI or OSV outage, only the owner, or someone acting on their explicit
+    authorisation, may lift the requirement: record it here with the dates and the PRs merged
+    meanwhile, restore it, then dispatch the Security workflow on `main`;
+  - a pass is not re-checked when an advisory is published later: before merging a PR whose
+    audit ran on an earlier day, rerun it.
 - **`orjson` replaced by `meteorjson` (#109, ADR-0017, if merged):**
   - `meteorjson` is a fork that Trail of Bits maintains only until 2027-05-31; decide the exit
     by 2027-05-01;
@@ -245,7 +252,8 @@ After release-please creates a release:
     owner; ADR-0003 is amended after the first release. Release PRs will usually need "Update
     branch" before merging (ADR-0004). They now also need a passing `pip-audit`. The release
     workflow dispatches only `ci.yml`, so the Security workflow's run is approved, or the workflow
-    is dispatched on the release branch (ADR-0017);
+    is dispatched on the release branch (ADR-0017). #66's steps name only `CI OK` so far, and #50
+    cannot pass `pip-audit` while `main`'s lock has `orjson` 3.13.0;
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no

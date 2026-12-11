@@ -4,7 +4,7 @@ date: 2026-12-11
 decision-makers: project owner (chose replacing orjson with meteorjson, and made pip-audit a required check, 2026-12-11); Claude Code (investigation and proposal, #109)
 ---
 
-# Replace orjson with meteorjson, and audit exactly the locked dependencies
+# Replace orjson with meteorjson, and audit exactly the locked dependencies as a required check
 
 ## Context and Problem Statement
 
@@ -86,44 +86,66 @@ otherwise change what the commands audit without changing their text.
 
 ### pip-audit as a required check
 
-On 2026-12-11 the owner added `pip-audit` to the required status checks of the `main` ruleset,
-beside "CI OK", both from GitHub Actions. They judged that the security benefit outweighs the
-operational cost. Until then, a failing audit blocked no merge. Nothing else in the ruleset
-changed: no actor can bypass it, and a branch must be up to date with `main` to merge. No
-workflow changed either. The check is named after the job, `pip-audit`, and the policy test pins
-that name, so a rename fails the test instead of leaving a required check that never reports.
+This part is in effect since 2026-12-11, whatever this ADR's status. That day the owner had
+`pip-audit` added to the required status checks of the `main` ruleset, beside "CI OK", both from
+GitHub Actions: "The security benefit outweighs the operational inconvenience." Until then, a
+failing audit blocked no merge. Nothing else in the ruleset changed: no actor can bypass it, and
+a branch must be up to date with `main` to merge. Making it required changed no workflow file.
+The check is named after the job, `pip-audit`, and the policy test pins that name, so a rename
+fails the test instead of leaving a required check that never reports.
 
-When the audit fails on a pull request, the pull request cannot merge until one of these is done:
+A result belongs to the commit it ran on and does not change when an advisory is published
+later. A pull request that passed before then still shows a pass, and only a move of `main`
+forces it to update. So before merging a pull request whose audit ran on an earlier day, rerun
+its Security run (`gh run rerun <run-id>`). The push and weekly runs on `main` find what slips
+through, after it has merged.
+
+A pull request whose own audit fails cannot merge until the cause is handled:
 
 1. **A fixed version exists.** Update the package in `uv.lock`, in a pull request of its own if
-   the failing one is unrelated.
-2. **No fix, in a locked package.** The owner decides whether to accept the advisory.
+   the failing one is unrelated. If another package's bounds keep the fix out of the lock, it is
+   item 2.
+2. **No fix in the lock.** The owner decides whether to accept the advisory.
    - If accepted, one pull request adds the ID to `ACCEPTED_ADVISORIES` in `security.yml` and a
      section to SECURITY.md's "Accepted advisories", every field filled in, the revisit condition
-     included. The policy tests check both. That pull request passes the audit itself, so it
-     unblocks the others.
+     included. The policy tests check both. That pull request passes the audit itself, and the
+     others pass once updated from `main`. Rerunning their old runs does not help: a rerun
+     reuses its original merge commit, with the old list.
    - If not accepted, the package is removed or replaced first.
 3. **A new advisory against `orjson`** (the fork-base step). Assess it for `meteorjson`.
    - If it is verified as fixed, add a section under SECURITY.md's "Advisories inherited from
      orjson" ("Yes, verified.") and add the ID to `ASSESSED_ADVISORIES`.
-   - If `meteorjson` does not fix it, it is an unfixed vulnerability in the lock. The owner
-     decides, using the exits below, and the policy test that requires "Yes, verified." changes
-     only with that decision.
-4. **An outage** of PyPI's or OSV's advisory service, or of GitHub Actions. The check fails or
-   never reports. This is not an advisory, and nothing is accepted.
-   - Rerun the failed job once the service is back (`gh run rerun <run-id> --failed`). Only a
-     passing run satisfies the rule.
-   - If a merge cannot wait, only the owner may lift the requirement from the ruleset for the
-     outage. They record it in STATUS, with the dates and the pull requests merged meanwhile, and
-     restore it afterwards. Then the Security workflow is dispatched on `main`, to audit what
-     merged.
+   - If not, it is an unfixed vulnerability in the lock, and the owner decides, using the exits
+     below. `ACCEPTED_ADVISORIES` cannot carry it, since the main audit never sees `orjson` IDs.
+     Accepting it for a time would put the ID in `ASSESSED_ADVISORIES`, with a section saying it
+     is not fixed, and change the policy test that requires "Yes, verified." in the same pull
+     request.
+4. **A package that cannot be audited.** `--strict` fails on a package or version that PyPI does
+   not know, such as a git or URL dependency. This is neither an advisory nor an outage: fix the
+   lock. `--strict` is not relaxed without an ADR.
+5. **An outage** of PyPI (advisory data or package downloads), of OSV, or of GitHub (Actions, or
+   the download of uv). The check fails or never reports. This is not an advisory, and nothing is
+   accepted.
+   - Once the service is back, rerun the failed job (`gh run rerun <run-id> --failed`). If no run
+     exists, start one with a new `pull_request` event: "Update branch", a new push, or closing
+     and reopening the pull request. Only a passing run satisfies the rule.
+   - During a GitHub Actions outage, wait: "CI OK" cannot report either.
+   - During a PyPI or OSV outage, if a merge cannot wait, only the owner, or someone acting on
+     their explicit authorisation, may lift the requirement from the ruleset. STATUS records it,
+     with the dates and the pull requests merged meanwhile. The requirement is restored
+     afterwards, and the Security workflow is dispatched on `main` to audit what merged.
 
-Release pull requests (ADR-0003) need a passing `pip-audit` too. The release workflow dispatches
-only `ci.yml` for them, and their `pull_request` runs wait for a maintainer's approval. So the
+The job stops at its first failing step, so a failing audit of the locked set hides the fork-base
+step's result, and fixing one advisory can reveal another. Every pull request meant to unblock
+the others must pass the whole job, so advisories found together are handled in one pull request.
+
+Release pull requests (ADR-0003) need a passing `pip-audit` too. ADR-0003 dispatches only
+`ci.yml` for them because "CI OK" was then the only required check. Their `pull_request` runs
+wait for a maintainer's approval (observed on #50, whose runs are `action_required`; #66). So the
 Security workflow's run on the release pull request is approved, or the workflow is dispatched on
 the release branch (`gh workflow run security.yml --ref <branch>`). Whether a dispatched run
 satisfies the pull request's required check is the open question #66 already tracks for
-"CI OK". ADR-0003's premise that "CI OK" is the only required check no longer holds.
+"CI OK"; #66's steps name only "CI OK" so far.
 
 ### Consequences
 
@@ -146,11 +168,12 @@ satisfies the pull request's required check is the open question #66 already tra
 * Bad, because neither the main audit nor Dependabot can see `orjson` advisories, since advisory
   databases file them under `orjson`. The fork-base step covers this, but only for advisories that
   name the fork's base version.
-* Good, because a failing audit now blocks the merge: `pip-audit` is a required check.
-* Bad, for the same reason: a new advisory with no fix, or an outage of an advisory service,
-  blocks every merge until it is handled as above. Until this change merges, the audit also fails
-  on every other open pull request, whose lock still has `orjson` 3.13.0; each passes once updated
-  from `main`.
+* Good, because a pull request whose own audit fails cannot merge: `pip-audit` is a required
+  check.
+* Bad, for the same reason: a new advisory with no fix, or an outage, holds back each pull request
+  whose audit meets it, until it is handled as above.
+* Bad, because a pass is not re-checked when an advisory is published later. The rerun before
+  merging and the runs on `main` cover this only in part.
 * Neutral: the pip-audit job no longer writes a summary table to the run page; its log shows the
   result.
 
@@ -181,7 +204,9 @@ satisfies the pull request's required check is the open question #66 already tra
   audit could ignore a flaw `meteorjson` does not fix, which is why an inherited flaw must be
   "Yes, verified." as fixed.
 * The ruleset requires `pip-audit`. On 2026-12-11, after the change, the branch's effective rules
-  listed "CI OK" and `pip-audit`, and GitHub marked both as required on pull requests.
+  listed "CI OK" and `pip-audit`, and GitHub marked both as required on pull requests. To check:
+  `gh api repos/ibrahimayadi/goldenhour/rulesets/28576708 --jq '.rules[] | select(.type ==
+  "required_status_checks")'`.
 
 ### Reassessment and exit
 

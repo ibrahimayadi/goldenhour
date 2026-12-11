@@ -72,7 +72,7 @@ version, against both PyPI's and OSV's advisory data, and fails on any advisory 
 below. Each ID that audit ignores has its own section here. The policy tests fail if an ignored
 ID has no section, a section has no matching ignore, a field is empty, the versions above differ
 from the lock or the workflow, or `meteorjson`'s version stops matching its fork base (so that
-any `meteorjson` release brings a reassessment).
+any change of `meteorjson`'s locked version brings a reassessment).
 
 Each flaw was checked on 2026-12-11 on Windows x86-64, CPython 3.12.7, with the PyPI wheels, in
 two ways: by comparing the code the advisory cites between `orjson` 3.13.0 (tag `3.13.0`) and
