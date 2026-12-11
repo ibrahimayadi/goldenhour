@@ -5,7 +5,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * Accepted pip-audit advisories must be documented, must match the locked dependency version,
   and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
-* CI, the Docker image and the dev container use the same pinned uv version.
+* CI, the Docker image and the dev container use the same pinned uv version, and every action
+  is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
