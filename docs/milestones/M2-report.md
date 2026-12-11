@@ -332,7 +332,7 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
 5. **`uv.lock` as a dependency** of the EDA and figure stages (STATUS item 8 at the STOP).
    **Decided by you on 2026-12-10: make it a dependency of both stages, so that a package update
    makes stale outputs out of date locally and on CI; a forced rerun on CI only was not
-   accepted** (#97). §3 changes the evidence:
+   accepted** (#97, PR #101). §3 changes the evidence:
    - On CI, every stage with a DVC-cached output reruns on every pipeline run. A package update
      in `uv.lock` triggers the workflow, so a changed number would fail the reproduction check.
    - The EDA and figure stages have rerun so far only because their inputs differ in bytes
@@ -346,12 +346,12 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
    (checked with `dvc repro --dry`).
 6. **Make "Reproduce the pipeline" a required check?** That is a ruleset change, which is yours
    to make. Until then, a red run does not block a merge. **Decided by you on 2026-12-10: yes, once
-   verified.** The workflow runs on every pull request and skips only its job when no pipeline
-   file changed: a workflow skipped by a path filter would leave a required check pending
-   (#98).
+   verified.** The workflow is to run on every pull request and skip only its job when no
+   pipeline file changed: a workflow skipped by a path filter would leave a required check
+   pending (#98, PR #102).
 7. **Releases:** **Decided by you on 2026-12-10: option (b), release v0.2.0 with its assets;
-   v0.1.0 is never cut, which supersedes item G** (#100). The artifact check became a tested
-   tool first (#99). How the question was put:
+   v0.1.0 is never cut, which supersedes item G** (#100, PR #105). Before the release, the
+   artifact check becomes a tested tool (#99, PR #104). How the question was put:
    - v0.1.0 (#66): each step still needs your authorisation.
    - If v0.1.0 is released after #90's merge, its tag contains the asset workflow, which
      `release.yml` deliberately skips for v0.1.0 (your item G).
@@ -364,9 +364,9 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
    - B, the ADR-0008 counts: **final**, with the rule unchanged (#96);
    - the nine protocol 1.2 details: **1, 2 and 4–9 confirmed**; detail 3 awaits a revised
      explanation (#96);
-   - H, the DagsHub credentials (#67): **DagsHub accepted**, public if the data licence allows
-     it; the token is entered only by you, into git-ignored local config and a GitHub secret.
-     It does not block M3.
+   - H, the DagsHub credentials (#67): **DagsHub accepted as the backup**. Public visibility
+     is preferred, provided the data licence and its attribution requirement permit it. The
+     token is never in git, project files or chat. It does not block M3.
 9. **Dependabot alert #1 (#68), reassessed on 2026-12-10.** No fix exists:
    - `diskcache` 5.6.3 (2023-08-31) is still the latest release;
    - the advisory lists no patched version and is unchanged since 2026-02-12;

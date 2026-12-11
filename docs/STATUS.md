@@ -168,21 +168,25 @@ The M2 report, §4, records each decision:
 
 ### Decided after the M2 STOP (2026-12-10)
 
-The M2 report, §4, records each decision:
+The M2 report, §4, records the first six; the last two are recorded here only:
 - B: ADR-0008's counts are final, with the rule unchanged: 1,098 of 447,483 collisions in
   2019–2023 (0.25%), 369 of 78,512 in 2025 (0.47%) (#96);
 - protocol 1.2's details 1, 2 and 4–9 confirmed as written; detail 3 not yet accepted (#96);
-- `uv.lock` is a dependency of the EDA and figure stages, so a package update makes them stale
-  locally and on CI (#97). A forced rerun on CI only was not accepted;
-- "Reproduce the pipeline" becomes a required check, subject to verification: the workflow
-  runs on every pull request and skips only its job when no pipeline file changed (#98);
+- `uv.lock` is to become a dependency of the EDA and figure stages, so that DVC treats them as
+  out of date after a package update, locally and on CI (#97, PR #101). A forced rerun on CI
+  only was not accepted;
+- "Reproduce the pipeline" is to become a required check, subject to verification: the
+  workflow is to run on every pull request and skip only its job when no pipeline file changed
+  (#98, PR #102);
 - releases, option (b): the first release is v0.2.0, with its assets; v0.1.0 is never cut,
-  which supersedes G (#100). The dry run's artifact check becomes a tested tool first (#99);
-- H: DagsHub is the backup remote, public if the data licence allows it. The token goes only
-  into git-ignored local DVC config and a GitHub secret, never into git, project files or chat.
-  It does not block M3 (#67);
-- Dependabot #83, #84 (every uv pin aligned) and #89 are updated and checked, not merged;
-- nothing is deleted from the scratch worktrees without the owner's approval.
+  which supersedes G (#100, PR #105). Before the release, the dry run's artifact check becomes
+  a tested tool (#99, PR #104);
+- H: DagsHub accepted as the backup; public visibility preferred, provided the data licence
+  and its attribution requirement permit it; the token never in git, project files or chat; it
+  does not block M3 (#67). Where the token is kept is still to be agreed with the owner;
+- Dependabot #83, #84 and #89: updated and checked, not merged without the owner's
+  authorisation;
+- the scratch worktrees: nothing is deleted yet; the owner asked for an inventory first.
 
 ### Next: with the owner (M1 report, §7; M2 report, §4)
 
@@ -191,14 +195,18 @@ The M2 report, §4, records each decision:
    edition carries 2024 information; the months derived from the record-level flag are not
    verified adoption dates) awaits the owner's decision. The protocol is final only then.
 2. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
-   every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions), and
-   Dependabot's #83, #84 and #89. Nothing is merged without it.
-3. After #102: make "Reproduce the pipeline" a required check (a ruleset change, the owner's).
-4. v0.2.0: the owner-only steps listed in #105 (approve the workflows on the release pull
-   request, authorise its merge). The release checklist below then runs.
-5. H: create the DagsHub account and token, and enter the token only into git-ignored local DVC
-   config and a GitHub secret (#67). It does not block M3.
-6. The scratch worktrees: delete nothing until the owner approves, item by item.
+   every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions; held
+   until detail 3 is decided), and Dependabot's #83, #84 and #89. Nothing is merged without it.
+3. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
+   owner's). Verified so far: the job ran on a pipeline pull request and was skipped on a
+   docs-only one (#102). Not yet observed: a docs-only pull request merging with the check
+   required. Making the change after v0.2.0 spares the release pull request an extra run.
+4. v0.2.0: the owner-only steps listed in #66, in order (merge what the release should contain,
+   update the branch, approve the runs, authorise the merge). The release checklist below then
+   runs.
+5. H: create the DagsHub account and token, and agree where the token is kept (#67). It does
+   not block M3.
+6. The scratch worktrees: nothing is deleted until the owner approves it.
 7. The owner's "go" for M3.
 
 ### Release checklist (from v0.2.0; ADR-0016)

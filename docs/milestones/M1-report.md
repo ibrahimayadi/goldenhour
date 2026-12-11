@@ -209,7 +209,8 @@ Both are fixed and covered by regression tests.
   into any model (#49).
 * The protocol fixes the selection, calibration, metric and test-run rules in advance, with every
   number in `params.yaml`, pinned by a test. Version 1.2 records your decisions F1, F2 and J;
-  the details they did not fix await your confirmation (§4).
+  the details they did not fix awaited your confirmation (§4): all but detail 3 were confirmed
+  on 2026-12-10.
 
 **ADR-0006 in plain language** (you accepted it on 2026-12-07, with conditions; §4):
 * **The problem.** Forces moved at different times from officers judging severity to
@@ -254,8 +255,8 @@ with):
 | C. ADR-0009, the guide's defects | Accepted as proposed | ADR-0009 (accepted) | Nothing to change |
 | D. ADR-0010, DfT's dates from HTML | Accepted, with the deviation from "no scraping" documented | ADR-0010 (accepted; deviation section) | Nothing to change |
 | E. RAS0101 | Only the unsealed years are stored; the old file and its cached copy are removed through a reviewed PR | this report; STATUS | Done in #65: the old file and its cached copy are deleted; the scratch copy outside the repository was deleted on 2026-12-08 with your approval |
-| F1. S4's design | Both analyses. The method is specified and locked before model development. S4b runs only inside the authorised final test evaluation and influences no development decision | Protocol 1.2, §3 and §10; ADR-0006; `params.yaml` → `sensitivity` | Specified in protocol 1.2 (#64); details 1–4 and 6–9 below await your confirmation; run in M3 (#61, #21) |
-| F2. S2's scope | A validation-only secondary analysis, with the 2024-information caveat documented; it must not introduce test-set leakage | Protocol 1.2, §3; ADR-0006 | Specified in protocol 1.2 (#64); details 1, 2 and 5 below await your confirmation; run in M3 (#61) |
+| F1. S4's design | Both analyses. The method is specified and locked before model development. S4b runs only inside the authorised final test evaluation and influences no development decision | Protocol 1.2, §3 and §10; ADR-0006; `params.yaml` → `sensitivity` | Specified in protocol 1.2 (#64); details 1, 2, 4 and 6–9 confirmed by you on 2026-12-10, detail 3 still open; run in M3 (#61, #21) |
+| F2. S2's scope | A validation-only secondary analysis, with the 2024-information caveat documented; it must not introduce test-set leakage | Protocol 1.2, §3; ADR-0006 | Specified in protocol 1.2 (#64); details 1, 2 and 5 confirmed by you on 2026-12-10; run in M3 (#61) |
 | G. Release v0.1.0 | Without assets, the deviation documented in the data card; ADR-0003 amended after the release. No workflow approval or merge without your explicit authorisation; if a ruleset change is needed, stop and ask | `DATA_CARD.md`; #66 | **Superseded on 2026-12-10:** v0.1.0 is never cut; the first release is v0.2.0, with assets (#100) |
 | H. DVC backup | DagsHub, the preferred option. You create the account and the token. The remote is not configured before item E is complete and you have supplied the credentials | #67 | Item E is complete (#65); configuration waits for your credentials |
 | I. Dependabot alert #1 | Kept open, and reassessed at every milestone STOP | STATUS; #68 | Next reassessment: the M2 STOP |

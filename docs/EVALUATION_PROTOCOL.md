@@ -98,7 +98,7 @@ unnoticed:
     record-level flag. The regime feature, the S1 groups, S2, S3's model with the regime, the
     key secondary analysis and the drift year all use it unchanged. The one use of the flag's
     months is the sensitivity analysis S4a (decision F1), which changes nothing in the primary
-    model (this reading of J's scope: the owner's confirmation, 2026-12-10, detail 9).
+    model (this reading of J's scope was confirmed by the owner, 2026-12-10, detail 9).
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
     were off by at least a month (`eda.json` → `switch_month_mismatches`). Five forces switched
     in 2024 (Leicestershire, Northamptonshire, Cheshire, Cleveland, Derbyshire), and their dates
@@ -177,8 +177,8 @@ unnoticed:
       * The primary configuration (above) is retrained on 2019–2022 with the regime feature
         built from these dates. It gets its own calibrator and thresholds, refitted on 2023 in
         the same way as the primary model's, because its raw scores differ from the primary
-        model's (confirmed by the owner, 2026-12-10, detail 4; the alternative was to reuse the
-        primary model's).
+        model's (confirmed by the owner, 2026-12-10, detail 4, rather than reusing the primary
+        model's).
       * It is compared with the primary model (first seed) on 2023 and, in the single test run,
         on 2024, with the §6 metrics. It is not scored on 2025 (detail 4). In 2024 both models
         receive the same inputs, because all four dates precede 2024; only the model differs.
