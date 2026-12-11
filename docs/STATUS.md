@@ -213,12 +213,15 @@ After release-please creates a release:
   - the owner's decision (item I): keep it open and reassess it at every milestone STOP
     (#68, moved to M3; next at the M3 STOP).
 - **Accepted risks** (SECURITY.md, "Accepted advisories"), each reassessed at every milestone
-  STOP:
-  - PYSEC-2026-2447 (`diskcache` 5.6.3). Use `make repro` (or set `DVC_SITE_CACHE_DIR`);
-  - PYSEC-2026-4403, -4404, -4405 and -4406 (`orjson` 3.13.0, used only inside DVC; no patched
-    release), accepted by the owner on 2026-12-11 on conditions (#107): only these four IDs
-    are ignored, the exception is removed as soon as a fixed version is locked and verified,
-    and it stays visible. Next reassessment: the M3 STOP.
+  STOP and whenever the weekly `advisory-watch` job finds a newer release or a fix:
+  - PYSEC-2026-2447 (`diskcache` 5.6.3, used by DVC). Use `make repro` (or set
+    `DVC_SITE_CACHE_DIR`);
+  - PYSEC-2026-4403, -4404, -4405 and -4406 (`orjson` 3.13.0; no patched release). Installed
+    because of DVC, but also used by mypy and by the Jupyter client that runs the EDA notebook.
+    Accepted by the owner on 2026-12-11 on conditions (#107): only these four IDs are ignored,
+    the exception is removed as soon as a fixed version is locked and verified, and it stays
+    visible. A fifth CVE from the same disclosure (CVE-2026-120505) is unpublished and not
+    covered. Next reassessment: the M3 STOP.
 - **Unconfirmed until later:**
   - release-please end to end. ADR-0003's mechanism did not work as designed. On #50 the
     dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show

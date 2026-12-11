@@ -85,3 +85,21 @@ jobs:
             PYSEC-2026-4404
             PYSEC-2026-4405
             PYSEC-2026-4406
+
+  # pip-audit cannot report a fix for an advisory it ignores. This job can: it fails when PyPI
+  # has a newer release of a package with an accepted advisory, lists a fix for one, or no
+  # longer lists one (SECURITY.md, "Accepted advisories"). Scheduled and manual runs only, so a
+  # PyPI outage never blocks a pull request. Standard library only: nothing is installed.
+  advisory-watch:
+    name: Accepted advisories still unfixed
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check PyPI for a fix or a newer release
+        env:
+          PYTHONPATH: ml/src
+        run: python3 -m goldenhour.advisory_watch

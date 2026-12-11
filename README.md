@@ -8,6 +8,9 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](.python-version)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/ibrahimayadi/goldenhour)
 
+The Security check passes while known, unpatched advisories are accepted in packages that DVC
+installs; the API depends on none of them. See [SECURITY.md](SECURITY.md#accepted-advisories).
+
 **Predicting, at the moment a road collision is first reported, the probability that it is fatal
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 

@@ -2,8 +2,9 @@
 
 These run in CI on every pull request without a path filter (`ci.yml`, job `policy`).
 
-* Accepted pip-audit advisories must be documented, must match the locked dependency version,
-  and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
+* Accepted pip-audit advisories must be documented, listed in SECURITY.md's summary table, and
+  match the locked dependency version, and pip-audit must not be weakened by other means
+  (SECURITY.md, "Accepted advisories").
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
@@ -108,6 +109,17 @@ def _documented_sections() -> dict[str, str]:
     return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
+def _summary_table() -> dict[str, tuple[str, str]]:
+    """Each advisory in SECURITY.md's summary table, with its row's package and version."""
+    text = SECURITY_POLICY.read_text(encoding="utf-8")
+    preamble = text.split("## Accepted advisories", 1)[1].split("\n### ", 1)[0]
+    rows = {}
+    for row in re.finditer(r"^\| `([^`]+)` \| (\S+) \| ([^|]+) \|", preamble, flags=re.MULTILINE):
+        for advisory in row.group(3).split(","):
+            rows[advisory.strip()] = (row.group(1), row.group(2))
+    return rows
+
+
 def _field(section: str, name: str) -> str | None:
     match = re.search(rf"^\| {re.escape(name)} \| (.+) \|$", section, flags=re.MULTILINE)
     return match.group(1).strip() if match else None
@@ -138,6 +150,19 @@ def test_pip_audit_is_not_weakened_by_other_means() -> None:
     assert not risky_inputs, f"pip-audit uses escape-hatch inputs: {risky_inputs}"
     assert not step.get("continue-on-error"), "pip-audit step must not continue on error"
     assert not job.get("continue-on-error"), "pip-audit job must not continue on error"
+
+
+def test_the_summary_table_lists_every_accepted_advisory() -> None:
+    """The table keeps the accepted risks visible (issue #107), so it must be complete."""
+    table = _summary_table()
+    assert sorted(table) == sorted(set(_ignored_vulnerabilities())), (
+        "SECURITY.md's summary table must list exactly the IDs ignored in security.yml"
+    )
+    for advisory, (package, version) in table.items():
+        assert _locked_version(package) == version, (
+            f"{advisory}: the summary table says {package} {version}, "
+            f"but uv.lock has {_locked_version(package)}"
+        )
 
 
 @pytest.mark.parametrize("advisory", sorted(_documented_sections()))
