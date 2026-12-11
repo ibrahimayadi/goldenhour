@@ -63,7 +63,8 @@ jobs:
   # comes from uv.lock's `audit` group, so it is pinned and hash-checked like everything else.
   # The pylock export lists every locked package with its exact version; `--locked` audits that
   # list as written, without pip, re-resolution or environment markers; `--strict` fails the job
-  # when a package cannot be audited instead of skipping it. A policy test pins these commands.
+  # when a package cannot be audited instead of skipping it. A policy test pins these commands and
+  # every setting of this job and workflow that could change what they audit.
   pip-audit:
     name: pip-audit
     runs-on: ubuntu-24.04
@@ -79,7 +80,7 @@ jobs:
       - name: Install pip-audit from uv.lock
         run: uv sync --locked --only-group audit
       - name: Export the locked dependency set
-        run: uv export --locked --all-packages --all-groups --all-extras --no-emit-workspace --format pylock.toml --output-file audit/pylock.toml
+        run: uv export --locked --all-packages --all-groups --all-extras --no-emit-workspace --format pylock.toml --output-file audit/pylock.toml --quiet
       - name: Audit the locked dependency set
         env:
           # Accepted advisories, each justified in SECURITY.md ("Accepted advisories").
@@ -89,8 +90,9 @@ jobs:
           for id in $ACCEPTED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done
           uv run --no-sync pip-audit --locked audit --strict --vulnerability-service pypi "${ignore[@]}"
       # meteorjson forks orjson 3.13.0, and advisories against the code it inherits are filed under
-      # orjson's name, which is no longer in the lock. Auditing the fork's base release turns any
-      # new orjson advisory into a failure here, to be assessed for meteorjson. SECURITY.md
+      # orjson's name, which is no longer in the lock, so Dependabot no longer reports them either.
+      # Auditing the fork's base release, against both PyPI's and OSV's advisory data, turns any new
+      # orjson advisory into a failure here, to be assessed for meteorjson. SECURITY.md
       # ("Advisories inherited from orjson") assesses each ID this step ignores.
       - name: Audit the orjson release that meteorjson forks
         env:
@@ -102,3 +104,4 @@ jobs:
           ignore=()
           for id in $ASSESSED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done
           uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service pypi "${ignore[@]}"
+          uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service osv "${ignore[@]}"

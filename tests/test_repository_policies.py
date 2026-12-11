@@ -4,9 +4,10 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 
 * Accepted pip-audit advisories must be documented, must match the locked dependency version,
   and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
-* pip-audit audits exactly what uv.lock pins, with fixed commands, and so does the audit of the
-  orjson release that meteorjson forks; orjson stays out of the lock, and every advisory that
-  audit ignores is assessed in SECURITY.md ("Advisories inherited from orjson", ADR-0017).
+* pip-audit audits exactly what uv.lock pins, with fixed commands and settings, and so does the
+  audit of the orjson release that meteorjson forks; the audits run on every pull request; orjson
+  stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
+  ("Advisories inherited from orjson", ADR-0017).
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
@@ -58,7 +59,7 @@ AUDIT_STEP_COMMANDS = {
     "Install pip-audit from uv.lock": "uv sync --locked --only-group audit",
     "Export the locked dependency set": (
         "uv export --locked --all-packages --all-groups --all-extras --no-emit-workspace "
-        "--format pylock.toml --output-file audit/pylock.toml"
+        "--format pylock.toml --output-file audit/pylock.toml --quiet"
     ),
     "Audit the locked dependency set": (
         "ignore=()\n"
@@ -73,9 +74,18 @@ AUDIT_STEP_COMMANDS = {
         "ignore=()\n"
         'for id in $ASSESSED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done\n'
         "uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service pypi "
+        '"${ignore[@]}"\n'
+        "uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service osv "
         '"${ignore[@]}"'
     ),
 }
+# Everything the security workflow and its pip-audit job may set. Anything else (workflow or job
+# `env` and `defaults`, a container, a step's `working-directory` or `shell`, a checkout `ref`)
+# could change what the commands above audit, or stub them out, without changing their text.
+SECURITY_WORKFLOW_KEYS = {"name", "on", "permissions", "concurrency", "jobs"}
+AUDIT_JOB = {"name": "pip-audit", "runs-on": "ubuntu-24.04", "timeout-minutes": 10}
+CHECKOUT_INPUTS = {"persist-credentials": False}
+SETUP_UV_INPUTS = {"version", "enable-cache"}
 AUDIT_STEP_ENV = {
     "Audit the locked dependency set": {"ACCEPTED_ADVISORIES"},
     "Audit the orjson release that meteorjson forks": {"FORK_BASE_VERSION", "ASSESSED_ADVISORIES"},
@@ -195,22 +205,38 @@ def test_documented_advisories_are_actually_ignored() -> None:
 def test_pip_audit_is_not_weakened_by_other_means() -> None:
     """The audit runs exactly the reviewed commands, in order, and its failure fails the job.
 
-    Nothing may run between the export and the audits (it could edit the export), set pip-audit's
-    `PIP_AUDIT_*` environment variables, skip a step or ignore its failure.
+    The job and its workflow may set only what is listed above, so nothing can skip a step, ignore
+    its failure, run between the export and the audits (it could edit the export), point a step at
+    another directory, commit or interpreter, or set pip-audit's `PIP_AUDIT_*` variables.
     """
     workflow = _security_workflow()
+    # PyYAML reads the bare key `on` as the boolean True (YAML 1.1).
+    assert {"on" if key is True else key for key in workflow} <= SECURITY_WORKFLOW_KEYS
     job = workflow["jobs"]["pip-audit"]
-    steps = job["steps"]
-    assert str(steps[0].get("uses", "")).startswith(CHECKOUT_ACTION)
-    assert str(steps[1].get("uses", "")).startswith(SETUP_UV_ACTION)
-    assert [step.get("name") for step in steps[2:]] == list(AUDIT_STEP_COMMANDS)
-    for step in steps[2:]:
+    assert set(job) == {*AUDIT_JOB, "steps"}, "unexpected setting on the pip-audit job"
+    assert {key: job[key] for key in AUDIT_JOB} == AUDIT_JOB
+    checkout, setup_uv, *steps = job["steps"]
+    assert set(checkout) == {"uses", "with"}
+    assert str(checkout["uses"]).startswith(CHECKOUT_ACTION)
+    assert checkout["with"] == CHECKOUT_INPUTS
+    assert set(setup_uv) == {"uses", "with"}
+    assert str(setup_uv["uses"]).startswith(SETUP_UV_ACTION)
+    assert set(setup_uv["with"]) == SETUP_UV_INPUTS
+    assert [step.get("name") for step in steps] == list(AUDIT_STEP_COMMANDS)
+    for step in steps:
+        expected_keys = {"name", "run"} | ({"env"} if step["name"] in AUDIT_STEP_ENV else set())
+        assert set(step) == expected_keys, f"unexpected setting on step {step['name']!r}"
         assert step["run"].strip() == AUDIT_STEP_COMMANDS[step["name"]], step["name"]
         assert set(step.get("env", {})) == AUDIT_STEP_ENV.get(step["name"], set()), step["name"]
-    for step in steps:
-        assert not {"if", "continue-on-error", "shell"} & set(step), f"softened: {step}"
-    assert not {"if", "continue-on-error", "env", "defaults"} & set(job), "pip-audit job softened"
-    assert not any(key.startswith("PIP_AUDIT") for key in workflow.get("env", {}))
+
+
+def test_the_audits_run_on_every_pull_request_and_weekly() -> None:
+    """A path or branch filter would let a pull request that changes the lock skip the audit."""
+    workflow = _security_workflow()
+    triggers = workflow.get("on", workflow.get(True))
+    assert triggers["pull_request"] is None, "the audit must run on every pull request"
+    assert triggers["push"] == {"branches": ["main"]}
+    assert triggers["schedule"], "the weekly run catches advisories published after a merge"
 
 
 def test_orjson_stays_out_of_the_lock() -> None:
@@ -256,8 +282,17 @@ def test_fork_base_and_replacement_match_the_lock() -> None:
     assert replacement, "SECURITY.md must name the locked meteorjson version under Replacement"
     assert base, "SECURITY.md must name the orjson release meteorjson forks under Forked from"
     assert replacement.group(1) == _locked_version("meteorjson")
+    hook = re.search(r"`meteorjson-orjson` (\d[\w.+-]*\w)", _field(intro, "Replacement") or "")
+    assert hook, "SECURITY.md must name the locked meteorjson-orjson version under Replacement"
+    assert hook.group(1) == _locked_version("meteorjson-orjson")
     step = _pip_audit_step("Audit the orjson release that meteorjson forks")
     assert base.group(1) == str(step["env"]["FORK_BASE_VERSION"])
+    # meteorjson 3.13.0 keeps the version of the orjson release it forks. A meteorjson release
+    # must fail here, so that its base is found again and every assessment redone.
+    assert base.group(1) == _locked_version("meteorjson"), (
+        "meteorjson's version differs from its documented fork base: find the orjson release it "
+        "now forks, update FORK_BASE_VERSION and 'Forked from', and reassess every section"
+    )
 
 
 @pytest.mark.parametrize("advisory", sorted(_documented_sections()))
