@@ -24,8 +24,8 @@ path filter, and fail if:
 - a section here has no matching ignore;
 - a field is empty;
 - the locked version differs from the one documented;
-- the audit's commands differ from the reviewed ones, or a step could be skipped or its failure
-  ignored.
+- the audit job's commands or settings differ from the reviewed ones, including anything that
+  could skip a step, change what it audits or ignore its failure.
 
 Accepted advisories are temporary: each one is removed as soon as its revisit condition is
 met.
@@ -49,9 +49,9 @@ met.
 ## Advisories inherited from orjson
 
 DVC needs `orjson` (through `dvc-data` and `sqltrie`), and `mypy` and `jupyter_client` use it
-when it is installed. Every `orjson` release up to the latest, 3.13.0, has the memory-safety and
-key-substitution flaws below, with no fix and no reply from its maintainer to the reporters. The
-lock therefore excludes `orjson` and installs Trail of Bits' fork `meteorjson` with its import
+when it is installed. `orjson` 3.13.0, the latest release, has the memory-safety and
+key-substitution flaws below. No release fixes them, and its maintainer has not confirmed them to
+the reporters. The lock therefore excludes `orjson` and installs Trail of Bits' fork `meteorjson` with its import
 hook, so that `import orjson` returns `meteorjson` in every process of the environment
 (ADR-0017, issue #109). Excluding `orjson` without a replacement breaks DVC's `push`, `fetch`,
 `pull` and `checkout`.
@@ -60,14 +60,16 @@ hook, so that `import orjson` returns `meteorjson` in every process of the envir
 |---|---|
 | Replacement | `meteorjson` 3.13.0, with `meteorjson-orjson` 0.1.0 (the import hook), in the `dev` group |
 | Forked from | `orjson` 3.13.0 |
-| Where it runs | Development environments, CI and the Docker image, like DVC. Not in the API, which depends on none of these packages. |
+| Where it runs | Development environments, CI and the Docker image, like DVC. No API exists yet (milestone M4). |
 | Maintained until | 2027-05-31. Trail of Bits fixes confirmed security bugs until then and promises nothing after ([disclosure](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/)). |
-| Exit | ADR-0017: back to `orjson` once a release fixes these flaws, or no JSON hook at all once `dvc-data` and `sqltrie` stop needing `orjson`; otherwise a decision before 2027-05-31. |
-| Revisit when | At every milestone STOP. When either pip-audit step fails. When `orjson` publishes a release after 3.13.0, `meteorjson` publishes a release, or `dvc-data` or `sqltrie` drop `orjson` (treeverse/dvc-data#688, treeverse/sqltrie#103). On 2027-05-01 at the latest. |
+| Exit | ADR-0017: back to `orjson` once a release fixes these flaws, or no JSON hook at all once `dvc-data` and `sqltrie` stop needing `orjson`; otherwise a decision by 2027-05-01, a month before maintenance ends. |
+| Revisit when | At every milestone STOP. When either pip-audit step fails. When `orjson` publishes a release after 3.13.0, `meteorjson` publishes a release, or `dvc-data` or `sqltrie` drop `orjson` (treeverse/dvc-data#688, treeverse/sqltrie#103). When CVE-2026-120505 is published. On 2027-05-01 at the latest. |
 
 Advisories are filed under a package's name. Those against the code `meteorjson` inherits will
-be filed under `orjson`, which is no longer in the lock, so the pip-audit job also audits
-`orjson` at the fork's base version and fails on any advisory not assessed below. Each ID that
+be filed under `orjson`, which is no longer in the lock, so neither the main audit nor
+Dependabot reports them. The pip-audit job therefore also audits `orjson` at the fork's base
+version, against both PyPI's and OSV's advisory data, and fails on any advisory not assessed
+below. Each ID that
 audit ignores has its own section here. The policy tests fail if an ignored ID has no section, a
 section has no matching ignore, a field is empty, or the versions above differ from the lock or
 the workflow.
@@ -75,7 +77,10 @@ the workflow.
 Each flaw was checked on 2026-12-11 on Windows x86-64, CPython 3.12.7, with the PyPI wheels, in
 two ways: by comparing the code the advisory cites between `orjson` 3.13.0 (tag `3.13.0`) and
 `meteorjson` 3.13.0 (tag `v3.13.0`), and by running a trigger against both, each in its own
-process. The triggers run in `tests/test_orjson_replacement.py`, so CI repeats them on Linux.
+process. Each trigger was run several times and every run's exit code logged. The triggers also
+run in `tests/test_orjson_replacement.py`, on Linux in CI. There, only the 4403 and 4405 triggers
+are certain to fail against `orjson`: the overflows corrupt the heap on Linux too, but the damage
+can go unnoticed, so those tests guard `meteorjson`'s fixes rather than prove a crash.
 
 **Not yet published: CVE-2026-120505.** It is reserved, with no public record on cve.org, OSV or
 GitHub's advisory database (checked 2026-12-11), so no audit can see it. CERT/CC's note
@@ -85,8 +90,9 @@ serializing NumPy float64 arrays (8 bytes reserved per element, up to 24 needed)
 numbers them the other way round from the published CVE-2026-120506 record, which describes the
 bracket flaw, so CVE-2026-120505 is most likely the NumPy flaw. That is an inference, not
 confirmed. The NumPy flaw itself is fixed in `meteorjson`: it reserves the widest float per
-element (`src/serialize/numpy/array.rs`), and on arrays sized to cross a buffer boundary
-`orjson` 3.13.0 crashed in 11 of 12 runs while `meteorjson` returned the right bytes. None of
+element (`src/serialize/numpy/array.rs`). On arrays of 165 to 2,650 such floats, `orjson` 3.13.0
+crashed in 15 of 15 runs (arrays of 100 fit its first buffer and came out right), while
+`meteorjson` returned the right bytes in all 18 runs. None of
 the four users of `orjson` here passes `OPT_SERIALIZE_NUMPY`. Still unknown: what the record
 will say, whether it describes yet another flaw, and whether more flaws are undisclosed. When an
 advisory for it appears, the fork-base audit fails and it gets a section here.
@@ -98,7 +104,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Advisory | [PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403) (aliases CVE-2026-111182, GHSA-8w9h-qcf8-jg86) |
 | Flaw | `loads` caches object keys by a 64-bit hash and reuses a cached key without comparing the strings, so a colliding key comes back under another key's name, in the same document or a later one. |
 | Fixed in meteorjson | Yes, verified. The cache compares the cached key with the decoded one and builds a new key when they differ (`src/deserialize/cache.rs`, `CachedKey::get`). |
-| Evidence | The disclosure's demonstration decodes `{"group:tkim2bobgfja6gmln7n":true}` as `{'admin': True}` with `orjson` 3.13.0 and correctly with `meteorjson`. |
+| Evidence | The disclosure's demonstration decodes `{"group:tkim2bobgfja6gmln7n":true}` as `{'admin': True}` with `orjson` 3.13.0 and correctly with `meteorjson`, in 3 of 3 runs each. |
 | Reachable in this project | `loads` reads files DVC and mypy wrote themselves, and the Jupyter messages between the notebook client and its kernel on the same machine. |
 
 ### PYSEC-2026-4404
@@ -108,7 +114,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Advisory | [PYSEC-2026-4404](https://osv.dev/vulnerability/PYSEC-2026-4404) (aliases CVE-2026-111186, GHSA-gxwc-9pfr-x84p) |
 | Flaw | Compact `dumps` of a list or tuple: strings can use up the space reserved for the numbers after them, which are then written past the end of the buffer (heap overflow). |
 | Fixed in meteorjson | Yes, verified. `serialize` reserves space before every value, numbers included (`src/serialize/writer/container.rs`); `orjson` wrote numbers into whatever space was left. |
-| Evidence | Escaped strings sized to leave the least room `orjson` 3.13.0's reservations allow, then 64 numbers: `orjson` crashed with heap corruption (`0xC0000374`) in 3 of 3 runs; `meteorjson` returned the same bytes as `json`. |
+| Evidence | Escaped strings sized to leave the least room `orjson` 3.13.0's reservations allow, then 64 numbers: `orjson` crashed with heap corruption (`0xC0000374`) in 5 of 5 runs; `meteorjson` returned the same bytes as `json` in 5 of 5. |
 | Reachable in this project | `dumps` serializes data that DVC, mypy and jupyter_client build themselves. When the EDA notebook ran on 2026-12-11 with a recorder around `orjson`, no list with a string followed by a number passed through it. |
 
 ### PYSEC-2026-4405
@@ -118,7 +124,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Advisory | [PYSEC-2026-4405](https://osv.dev/vulnerability/PYSEC-2026-4405) (aliases CVE-2026-111189, GHSA-xx49-6mph-j9xm) |
 | Flaw | `loads` reads a `memoryview`'s buffer without checking whether the view was released; once its storage is freed, it reads freed memory. |
 | Fixed in meteorjson | Yes, verified. A released view is refused (`src/ffi/pymemoryview.rs`, `PyMemoryView_IsReleased`). |
-| Evidence | With the backing `bytearray` kept alive, so that the result is deterministic, `orjson` 3.13.0 decodes a released view and `meteorjson` raises `JSONDecodeError`. |
+| Evidence | With the backing `bytearray` kept alive, so that the result is deterministic, `orjson` 3.13.0 decodes a released view and `meteorjson` raises `JSONDecodeError`, in 3 of 3 runs each. |
 | Reachable in this project | No. The four users pass `bytes` or `str` to `loads`, never a `memoryview`. |
 
 ### PYSEC-2026-4406
@@ -128,7 +134,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Advisory | [PYSEC-2026-4406](https://osv.dev/vulnerability/PYSEC-2026-4406) (aliases CVE-2026-120506, GHSA-x24x-6cph-g679; CERT/CC's note numbers this flaw CVE-2026-120505, see above) |
 | Flaw | Compact `dumps` of nested arrays: the content can use up the space reserved for the closing brackets, and `]` is then written past the end of the buffer. The check is a `debug_assert!`, compiled out of release builds. |
 | Fixed in meteorjson | Yes, verified. `array_close` reserves space before writing `]` (`src/serialize/writer/byteswriter.rs`). |
-| Evidence | 250 nested arrays around escaped strings sized the same way: `orjson` 3.13.0 crashed in 3 of 3 runs (heap corruption twice, an access violation once); `meteorjson` returned the same bytes as `json`. |
+| Evidence | 250 nested arrays around escaped strings sized the same way: `orjson` 3.13.0 crashed in 5 of 5 runs (heap corruption four times, an access violation once); `meteorjson` returned the same bytes as `json` in 5 of 5. |
 | Reachable in this project | `dumps` serializes data that DVC, mypy and jupyter_client build themselves; Jupyter messages nest only a few levels. |
 
 ## Scope

@@ -12,8 +12,7 @@ decision-makers: project owner (chose replacing orjson with meteorjson, 2026-12-
 PYSEC-2026-4403 to 4406. Two are heap overflows in `dumps`, one is a use-after-free in `loads`,
 and one lets a colliding key take another key's name. A fifth CVE, CVE-2026-120505, is reserved
 and unpublished. The maintainer's last reply to the reporters, on 26 August 2026, confirmed
-nothing. Nothing in
-this project imports `orjson`, but four of its dependencies use it:
+nothing. Nothing in this project imports `orjson`, but four of its dependencies use it:
 - DVC, through `dvc-data` and `sqltrie`;
 - `mypy`;
 - `jupyter_client`, when the EDA notebook runs.
@@ -67,37 +66,46 @@ verified here, not taken from its changelog. For each of the four advisories:
 
 `orjson` 3.13.0 failed all four triggers:
 - 4403: it returned `{'admin': True}`;
-- 4404 and 4406: it crashed, with heap corruption or an access violation;
+- 4404 and 4406: it crashed, with heap corruption or an access violation, in 5 of 5 runs each;
 - 4405: it decoded a released `memoryview`.
 
-`meteorjson` passed all four. The same holds for CERT/CC's NumPy float64 overflow, which is
-probably the unpublished CVE.
+`meteorjson` passed all four, in every run. The same holds for CERT/CC's NumPy float64 overflow,
+which is probably the unpublished CVE.
 
 E5 audits every package version the lock pins, without pip, re-resolution or marker evaluation.
 pip-audit itself comes from `uv.lock`, so it is pinned and hash-checked. `--strict` fails the job
 when a package cannot be audited, instead of skipping it.
 
-A second step audits `orjson` at the fork's base version. It ignores only the IDs SECURITY.md
+A second step audits `orjson` at the fork's base version, against both PyPI's and OSV's advisory
+data, because Dependabot no longer watches `orjson` either. It ignores only the IDs SECURITY.md
 documents as verified fixed, so any new advisory against the inherited code fails the job.
+
+The policy tests pin the audit's commands, and allow only the settings the job uses: a
+workflow-level `defaults` or `env`, a step's `working-directory` or a checkout `ref` could
+otherwise change what the commands audit without changing their text.
 
 ### Consequences
 
 * Good, because no package in the lock has a known, unassessed vulnerability: `orjson` is gone,
   and the audit, run as committed, passes.
-* Good, because the audit now covers all 184 locked packages, including the three
-  platform-specific ones the old audit skipped on Linux. Seven deliberately weakened variants all
+* Good, because the audit now covers all 184 third-party packages in the lock, including the
+  three platform-specific ones the old audit skipped on Linux. Seven deliberately weakened variants all
   fail, for example a vulnerable Linux-only package, `orjson` put back, or a version PyPI lacks.
-* Good, because the failure mode is safe. If the hook does not load (`python -S`, or a tool that
-  imports `orjson` before `site` runs), `import orjson` fails loudly. No vulnerable copy is
-  installed to fall back to.
+* Good, because the failure mode is safe, though not loud. If the hook does not load
+  (`python -S`, or a tool that imports `orjson` before `site` runs), no vulnerable copy is
+  installed to fall back to. `import orjson` fails, and each of the four users silently uses the
+  standard `json` module instead; for DVC, transfers then fail (`AttributeError` in `sqltrie`).
+  `test_every_orjson_user_gets_meteorjson` catches a hook that does not load.
 * Bad, because the project now depends on a fork that Trail of Bits maintains only until
   2027-05-31, with no promised hand-over.
 * Bad, because the hook runs in every Python process of the environment. Another import hook
   could interfere with it, and a dependency could rely on an `orjson` API that `meteorjson` 3.13
   lacks. The four users work today; the tests check them.
-* Bad, because the main audit cannot see `orjson` advisories, since advisory databases file them
-  under `orjson`. The fork-base step covers this, but only for advisories that name the fork's
-  base version.
+* Bad, because neither the main audit nor Dependabot can see `orjson` advisories, since advisory
+  databases file them under `orjson`. The fork-base step covers this, but only for advisories that
+  name the fork's base version.
+* Bad, because only "CI OK" is a required check: a failing pip-audit job blocks no merge by
+  itself (this was already so). Making it required is a ruleset change, the owner's to make.
 * Neutral: the pip-audit job no longer writes a summary table to the run page; its log shows the
   result.
 
@@ -111,17 +119,22 @@ documents as verified fixed, so any new advisory against the inherited code fail
   - `push`, `fetch`, `checkout` and `pull` work through a local remote;
   - the triggers for 4403, 4404, 4405, 4406 and the NumPy flaw give correct results.
 
-  With `orjson` 3.13.0 installed, 12 of its 14 tests fail. With `orjson` excluded and nothing in
-  its place, 13 fail, the DVC tests among them.
+  With `orjson` 3.13.0 installed, 12 of its 14 tests fail. With `orjson` excluded and
+  nothing in its place, 13 fail, the DVC tests among them.
 * `tests/test_repository_policies.py` fails if:
   - `uv.lock` contains `orjson` or loses the exclusion;
-  - the audit's steps or commands differ from the reviewed ones;
+  - the audit's steps, commands or settings differ from the reviewed ones, or the workflow stops
+    running on every pull request;
   - an ignored ID has no section in SECURITY.md, or a section has no ignore;
   - an inherited flaw is not "Yes, verified." as fixed;
-  - the documented versions differ from the lock and the workflow.
+  - the documented versions differ from the lock and the workflow, or `meteorjson`'s version
+    stops matching its fork base.
 
-  Fifteen mutations were tried. Fourteen were caught; the fifteenth was a mutation that changed
-  nothing the test checks, and it was redone correctly.
+  Twenty-eight deliberate weakenings of the workflow, SECURITY.md and `uv.lock` were tried, each
+  bypass found in review among them (workflow `defaults` and `env`, a step's `working-directory`,
+  a checkout `ref`, a container); all 28 fail a test. An earlier round showed that the fork-base
+  audit could ignore a flaw `meteorjson` does not fix, which is why an inherited flaw must be
+  "Yes, verified." as fixed.
 
 ### Reassessment and exit
 
