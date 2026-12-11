@@ -113,8 +113,8 @@ owner's post-review decisions.
   pixels (ADR-0015). Its first run on another pull request, #88, reproduced every
   output; the largest float gap was 2.9e-13.
 - #90 (#14), release assets: `release-assets.yml`, dispatched by `release.yml` for every
-  release except v0.1.0, rebuilds the tag on GitHub's runner, stops unless it reproduced the
-  committed outputs, and attaches the model, the processed, feature and prediction Parquet
+  release (v0.1.0 is never cut, #100), rebuilds the tag on GitHub's runner, stops unless it
+  reproduced the committed outputs, and attaches the model, the processed, feature and prediction Parquet
   files, the metrics, the results table, the data-quality reports, the build's `dvc.lock`,
   `SOURCE_COMMIT` and `SHA256SUMS` (ADR-0016, accepted). The upload job holds the only write
   token and runs no repository code. A dry run on main at `a6ef252` (run
@@ -172,8 +172,9 @@ The M2 report, §4, records each decision:
    2025. The 547 quoted earlier was the gap with the narrower feature-column count (551), not a
    total.
 2. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
-3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
-   change without it.
+3. Releases: the first release is v0.2.0, with its assets (option (b), 2026-12-10, superseding
+   G; #100). Authorise each step listed in #66. No workflow approval, merge or ruleset change
+   without it.
 4. H: create the DagsHub account and token, choose the visibility, supply the credentials
    (#67). Item E is complete (#65), so the remote is configured once the credentials are
    supplied.

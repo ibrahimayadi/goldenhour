@@ -171,8 +171,8 @@ truth:
   `dvc.lock`, also attached, records their hashes, and `SHA256SUMS` lists every asset.
 * **No v0.1.0 (the owner's decision, 2026-12-10).** The owner had decided that the M1
   release, v0.1.0, would ship without assets (2026-12-07). It was never cut. The first release
-  is v0.2.0, which covers M0–M2 and gets its assets like every later release (#100). So no
-  release departs from the spec's rule that processed files are release assets (§2).
+  is v0.2.0, which covers M0–M2 and gets its assets like every later release (#100). No
+  release is planned without its assets (spec §2).
 
 ## Maintenance
 

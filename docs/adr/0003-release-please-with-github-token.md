@@ -69,8 +69,11 @@ The second runs only when a real release PR was created or updated (PR number > 
 
 ### Confirmation
 
-The first release is v0.2.0, not v0.1.0 (the owner's decision, 2026-12-10, #100). The steps
-of #66 and the amendment below apply to it.
+The first release is v0.2.0, not v0.1.0 (the owner's decision, 2026-12-10, #100); #66 lists its
+steps. This ADR is amended after that release with what actually worked. The evidence so far
+already departs from the Context above: on release PR #50 the bot's `pull_request` runs exist
+and await a maintainer's approval, and the dispatched `CI OK` did not show on the PR (STATUS,
+"Unconfirmed until later").
 
 When release-please opens its first PR, check that the PR shows a `CI OK` check from the
 dispatched run and can be merged. Record the result in `docs/STATUS.md`. If `CI OK` is
