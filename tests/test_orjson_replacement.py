@@ -7,11 +7,12 @@ orjson` return meteorjson in every process of the environment. These tests check
 * DVC still transfers data (excluding orjson without a replacement breaks this);
 * the flaws in SECURITY.md ("Advisories inherited from orjson") stay fixed.
 
-The inputs for the two dumps overflows and the NumPy flaw were sized by replaying orjson 3.13.0's
-buffer reservations, so that they write past its buffer. On Windows that crashed orjson 3.13.0
-in every run; elsewhere a small overflow can go unnoticed, so these tests guard meteorjson's
-fixes, and the hook tests are what keep orjson itself out. They run in a child process, so a
-regression fails one test instead of crashing the test run.
+The inputs for the two dumps overflows were sized by replaying orjson 3.13.0's buffer
+reservations, and the NumPy array has a size that crossed its buffer in a sweep of sizes, so that
+each writes past the buffer. On Windows, each crashed orjson 3.13.0 in every run recorded on
+2026-12-11. Elsewhere an overflow can go unnoticed, so these tests guard meteorjson's fixes, and
+the hook tests are what keep orjson itself out. They run in a child process, so a regression
+fails one test instead of crashing the test run.
 """
 
 from __future__ import annotations
@@ -80,10 +81,25 @@ def test_dvc_index_round_trip(tmp_path: Path) -> None:
 
 
 def test_dvc_transfers_through_a_local_remote(tmp_path: Path) -> None:
-    """`push`, `fetch`, `checkout` and `pull` round-trip a file through DVC's persisted index."""
+    """`push`, `fetch`, `checkout` and `pull` round-trip a file through DVC's persisted index.
+
+    DVC's global and system config come from empty folders here, so the developer's own settings
+    (a shared `cache.dir`, say, which would let `fetch` succeed without the remote) cannot apply.
+    """
     repo, remote, site_cache = tmp_path / "repo", tmp_path / "remote", tmp_path / "site-cache"
-    repo.mkdir()
-    env = {**os.environ, "DVC_SITE_CACHE_DIR": str(site_cache), "DVC_NO_ANALYTICS": "1"}
+    global_config, system_config = tmp_path / "global-config", tmp_path / "system-config"
+    for folder in (repo, global_config, system_config):
+        folder.mkdir()
+    (global_config / "config").write_text(
+        "[core]\n    check_update = false\n    analytics = false\n", encoding="utf-8"
+    )
+    env = {
+        **os.environ,
+        "DVC_GLOBAL_CONFIG_DIR": str(global_config),
+        "DVC_SYSTEM_CONFIG_DIR": str(system_config),
+        "DVC_SITE_CACHE_DIR": str(site_cache),
+        "DVC_NO_ANALYTICS": "1",
+    }
 
     def dvc(*args: str) -> None:
         subprocess.run(  # noqa: S603 - fixed arguments, this interpreter
@@ -105,11 +121,13 @@ def test_dvc_transfers_through_a_local_remote(tmp_path: Path) -> None:
     assert any(site_cache.rglob("db.db")), "push did not use DVC's persisted data index"
 
     def forget_local_copy() -> None:
+        """Deletes the file and the local cache, so only the remote holds the data."""
         data.unlink()
-        for cached in (repo / ".dvc" / "cache").rglob("*"):
-            if cached.is_file():
-                cached.chmod(stat.S_IWRITE)  # DVC makes cached files read-only
-                cached.unlink()
+        cached = [path for path in (repo / ".dvc" / "cache").rglob("*") if path.is_file()]
+        assert cached, "the data was not cached in the repository's own cache"
+        for path in cached:
+            path.chmod(stat.S_IWRITE)  # DVC makes cached files read-only
+            path.unlink()
 
     forget_local_copy()
     dvc("fetch")
