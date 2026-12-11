@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import tomllib
 import urllib.error
 from pathlib import Path
 from typing import Any
@@ -91,7 +92,9 @@ def pypi() -> FakePyPI:
 
 
 def _review(pypi: FakePyPI) -> list[str]:
-    return review(accepted_advisories(SECURITY_MD), UV_LOCK, pypi)
+    findings, unchecked = review(accepted_advisories(SECURITY_MD), UV_LOCK, pypi)
+    assert unchecked == []
+    return findings
 
 
 def test_the_sections_are_the_advisories() -> None:
@@ -163,9 +166,10 @@ def test_a_withdrawn_alias_record_does_not_hide_the_standing_one(pypi: FakePyPI)
 
 def test_a_package_gone_from_the_lock_is_reported(pypi: FakePyPI) -> None:
     lock = UV_LOCK.replace('[[package]]\nname = "diskcache"\nversion = "5.6.3"\n\n', "")
-    assert review(accepted_advisories(SECURITY_MD), lock, pypi) == [
-        "`diskcache` is no longer in `uv.lock`: remove the exceptions for PYSEC-2026-2447."
-    ]
+    assert review(accepted_advisories(SECURITY_MD), lock, pypi) == (
+        ["`diskcache` is no longer in `uv.lock`: remove the exceptions for PYSEC-2026-2447."],
+        [],
+    )
     assert all("diskcache" not in url for url in pypi.urls)
 
 
@@ -173,7 +177,10 @@ def test_a_package_gone_from_the_lock_is_reported(pypi: FakePyPI) -> None:
     "error", [urllib.error.URLError("no route"), TimeoutError("slow"), KeyError("info")]
 )
 def test_main_says_when_pypi_could_not_be_checked(
-    error: Exception, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    error: Exception,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """An outage must not look like a finding: it exits 2, not 1, and judges nothing."""
 
@@ -183,7 +190,35 @@ def test_main_says_when_pypi_could_not_be_checked(
     (tmp_path / "SECURITY.md").write_text(SECURITY_MD, encoding="utf-8")
     (tmp_path / "uv.lock").write_text(UV_LOCK, encoding="utf-8")
     assert main(["--root", str(tmp_path)], fetch=failing) == 2
-    assert "Could not check PyPI, so nothing was judged" in caplog.text
+    out = capsys.readouterr().out
+    assert "**Not checked:** PyPI could not be checked for `orjson`." in out
+    assert out.rstrip().endswith("**Not judged:** rerun; if it persists, investigate.")
+    assert "Could not check `diskcache` on PyPI" in caplog.text
+
+
+def test_an_outage_for_one_package_never_hides_anothers_finding(
+    pypi: FakePyPI, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pypi.latest["diskcache"] = "5.7.0"
+
+    def orjson_down(url: str) -> dict[str, Any]:
+        if "/orjson/" in url:
+            raise TimeoutError("slow")
+        return pypi(url)
+
+    (tmp_path / "SECURITY.md").write_text(SECURITY_MD, encoding="utf-8")
+    (tmp_path / "uv.lock").write_text(UV_LOCK, encoding="utf-8")
+    assert main(["--root", str(tmp_path)], fetch=orjson_down) == 1
+    out = capsys.readouterr().out
+    assert "PyPI's latest release is 5.7.0" in out
+    assert "**Not checked:** PyPI could not be checked for `orjson`." in out
+    assert out.rstrip().endswith("**Not as documented.**")
+
+
+def test_a_malformed_lock_is_a_local_error_not_an_outage(pypi: FakePyPI) -> None:
+    with pytest.raises(tomllib.TOMLDecodeError):
+        review(accepted_advisories(SECURITY_MD), "not = [toml", pypi)
+    assert pypi.urls == []
 
 
 def test_main_reports_and_sets_the_exit_status(

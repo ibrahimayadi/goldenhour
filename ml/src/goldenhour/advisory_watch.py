@@ -12,8 +12,9 @@ Each means the acceptance must be reassessed, and the exception removed once a f
 verified. It cannot notice a fix released only as a pre-release, or one that PyPI's records do
 not list. Run it from the repository root: ``python -m goldenhour.advisory_watch``. It reads
 ``SECURITY.md`` and ``uv.lock``, queries PyPI's JSON API and prints a Markdown report. It exits
-with status 1 if anything needs reassessment, and 2 if PyPI could not be checked. It uses only
-the standard library, so CI runs it without installing the project.
+with status 1 if anything needs reassessment; otherwise 2 if PyPI could not be checked for a
+package, and 0 if every acceptance holds. It uses only the standard library, so CI runs it
+without installing the project.
 """
 
 from __future__ import annotations
@@ -82,8 +83,37 @@ def locked_version(uv_lock: str, package: str) -> str:
     raise KeyError(f"{package} is not in uv.lock")
 
 
-def review(advisories: dict[str, str], uv_lock: str, fetch: Fetch) -> list[str]:
+def _review_package(package: str, ids: list[str], locked: str, fetch: Fetch) -> list[str]:
+    """What calls for reassessing one package's accepted advisories, according to PyPI."""
+    findings: list[str] = []
+    latest = str(fetch(f"{PYPI}/{package}/json")["info"]["version"])
+    if latest != locked:
+        findings.append(
+            f"`{package}`: PyPI's latest release is {latest}, `uv.lock` has {locked}. "
+            f"Check whether it fixes {', '.join(ids)}."
+        )
+    records = fetch(f"{PYPI}/{package}/{locked}/json").get("vulnerabilities") or []
+    for ident in ids:
+        listed = [r for r in records if ident in (r.get("id"), *(r.get("aliases") or []))]
+        # pip-audit skips withdrawn records too, so only the others still stand.
+        standing = [r for r in listed if r.get("withdrawn") is None]
+        if not listed:
+            findings.append(
+                f"{ident}: PyPI no longer lists it for `{package}` {locked} (renamed or removed?)."
+            )
+        elif not standing:
+            findings.append(f"{ident}: PyPI marks it withdrawn for `{package}` {locked}.")
+        fixes = sorted({str(v) for r in standing for v in r.get("fixed_in") or []})
+        if fixes:
+            findings.append(f"{ident}: PyPI lists a fix for `{package}`: {', '.join(fixes)}.")
+    return findings
+
+
+def review(advisories: dict[str, str], uv_lock: str, fetch: Fetch) -> tuple[list[str], list[str]]:
     """Everything that calls for reassessing an accepted advisory.
+
+    Each package is checked on its own, so a PyPI failure for one never hides another's finding.
+    A malformed ``uv.lock`` is a local error, not a PyPI failure: it is raised.
 
     Args:
         advisories: Each accepted advisory's ID, mapped to its package.
@@ -91,9 +121,11 @@ def review(advisories: dict[str, str], uv_lock: str, fetch: Fetch) -> list[str]:
         fetch: Returns the JSON document at a PyPI URL.
 
     Returns:
-        One line per finding; empty if every acceptance still holds as documented.
+        One line per finding, empty if every checked acceptance holds as documented; and the
+        packages PyPI could not be checked for.
     """
     findings: list[str] = []
+    unchecked: list[str] = []
     for package in sorted(set(advisories.values())):
         ids = sorted(i for i, p in advisories.items() if p == package)
         try:
@@ -104,36 +136,22 @@ def review(advisories: dict[str, str], uv_lock: str, fetch: Fetch) -> list[str]:
                 f"{', '.join(ids)}."
             )
             continue
-        latest = str(fetch(f"{PYPI}/{package}/json")["info"]["version"])
-        if latest != locked:
-            findings.append(
-                f"`{package}`: PyPI's latest release is {latest}, `uv.lock` has {locked}. "
-                f"Check whether it fixes {', '.join(ids)}."
-            )
-        records = fetch(f"{PYPI}/{package}/{locked}/json").get("vulnerabilities") or []
-        for ident in ids:
-            listed = [r for r in records if ident in (r.get("id"), *(r.get("aliases") or []))]
-            # pip-audit skips withdrawn records too, so only the others still stand.
-            standing = [r for r in listed if r.get("withdrawn") is None]
-            if not listed:
-                findings.append(
-                    f"{ident}: PyPI no longer lists it for `{package}` {locked} "
-                    "(renamed or removed?)."
-                )
-            elif not standing:
-                findings.append(f"{ident}: PyPI marks it withdrawn for `{package}` {locked}.")
-            fixes = sorted({str(v) for r in standing for v in r.get("fixed_in") or []})
-            if fixes:
-                findings.append(f"{ident}: PyPI lists a fix for `{package}`: {', '.join(fixes)}.")
-    return findings
+        try:
+            findings += _review_package(package, ids, locked, fetch)
+        except (OSError, ValueError, KeyError, TypeError):
+            # Network errors and timeouts are OSErrors; an unexpected answer raises the others.
+            logger.exception("Could not check `%s` on PyPI", package)
+            unchecked.append(package)
+    return findings, unchecked
 
 
-def report(advisories: dict[str, str], findings: list[str]) -> str:
+def report(advisories: dict[str, str], findings: list[str], unchecked: list[str]) -> str:
     """The Markdown report.
 
     Args:
         advisories: Each accepted advisory's ID, mapped to its package.
         findings: What `review` found.
+        unchecked: The packages PyPI could not be checked for.
 
     Returns:
         The report, with the verdict last.
@@ -141,8 +159,11 @@ def report(advisories: dict[str, str], findings: list[str]) -> str:
     watched = ", ".join(f"{i} (`{p}`)" for i, p in sorted(advisories.items()))
     lines = ["# Accepted advisories", "", f"Watched: {watched}.", ""]
     lines += [f"- **Reassess:** {f}" for f in findings]
+    lines += [f"- **Not checked:** PyPI could not be checked for `{p}`." for p in unchecked]
     if findings:
         lines += ["", "Reassess them (SECURITY.md, 'Accepted advisories'). **Not as documented.**"]
+    elif unchecked:
+        lines += ["", "**Not judged:** rerun; if it persists, investigate."]
     else:
         lines += ["**No fix and no newer release: every acceptance holds as documented.**"]
     return "\n".join(lines) + "\n"
@@ -170,21 +191,19 @@ def main(argv: Sequence[str] | None = None, fetch: Fetch = fetch_json) -> int:
         fetch: Returns the JSON document at a PyPI URL.
 
     Returns:
-        2 if PyPI could not be checked, 1 if an acceptance needs reassessing, else 0.
+        1 if an acceptance needs reassessing; else 2 if PyPI could not be checked for a package;
+        else 0.
     """
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--root", type=Path, default=Path(), help="the repository root")
     args = parser.parse_args(argv)
     advisories = accepted_advisories((args.root / "SECURITY.md").read_text(encoding="utf-8"))
     uv_lock = (args.root / "uv.lock").read_text(encoding="utf-8")
-    try:
-        findings = review(advisories, uv_lock, fetch)
-    except (OSError, ValueError, KeyError) as error:
-        # Network errors and timeouts are OSErrors; an unexpected answer raises the others.
-        logger.error("Could not check PyPI, so nothing was judged: %r", error)
-        return 2
-    sys.stdout.write(report(advisories, findings))
-    return 1 if findings else 0
+    findings, unchecked = review(advisories, uv_lock, fetch)
+    sys.stdout.write(report(advisories, findings, unchecked))
+    if findings:
+        return 1
+    return 2 if unchecked else 0
 
 
 if __name__ == "__main__":  # pragma: no cover
