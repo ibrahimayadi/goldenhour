@@ -106,6 +106,20 @@ can restore.
   write token goes to a job that runs no repository code.
 * The workflow's runs on PR #86 apply all of this to the real outputs.
 
+### Amendment (2026-12-10, #97): `uv.lock` as a dependency of the rendering stages
+
+On CI every stage with a DVC-cached output reruns, but the EDA and figure stages had rerun only
+because their inputs differ in bytes between platforms; locally, DVC reported them up to date
+after a package update. The owner decided that `uv.lock` is a dependency of `eda` and
+`plot_baselines`, so that a dependency change makes them out of date locally and on CI, rather
+than forcing their rerun on CI only. A policy test requires the dependency of every stage that
+draws a figure or executes a notebook.
+
+Cost: every `uv.lock` change, dev tools included, needs those stages rerun and `dvc.lock`
+committed in the same PR (CONTRIBUTING.md). Not covered: other stages with git-tracked outputs
+that depend on library versions (`validate_baselines`, `features`, `build`) are not invalidated
+locally by a dependency change; on CI they rerun anyway.
+
 ## Pros and Cons of the Options
 
 ### 1. Identical bytes

@@ -1,5 +1,7 @@
 version: 2
 updates:
+  # A uv.lock change needs dvc.lock updated in the same PR (CONTRIBUTING.md, "Updating Python
+  # dependencies"): two DVC stages depend on uv.lock (#97).
   - package-ecosystem: uv
     directory: /
     schedule:

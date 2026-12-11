@@ -562,12 +562,19 @@ def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
             assert current == value, f"{name}: params.yaml {key} changed without a re-run"
 
 
+RENDERED_DIRECTORIES = ("reports/figures", "notebooks")
+RENDERED_SUFFIXES = (".png", ".svg", ".pdf", ".jpg", ".jpeg", ".html", ".ipynb")
+
+
 def test_stages_that_render_depend_on_the_lock_file() -> None:
     """A figure or an executed notebook can change with a library version alone (#97).
 
-    With `uv.lock` among its dependencies, such a stage is stale after a dependency update: DVC
-    reruns it, and `test_dvc_lock_matches_the_files_in_git` fails until `dvc.lock` records the
-    rerun. M3's figure stages are covered as soon as they are added.
+    A stage renders if any output is a figure or notebook file (by suffix, in any case) or lies
+    in, or is, a figure or notebook directory. With `uv.lock` among its dependencies, DVC treats
+    the stage as changed after a dependency update and reruns it. This test checks only the
+    dependency. `test_dvc_lock_matches_the_files_in_git` then fails until `dvc.lock` records the
+    new `uv.lock`, but it cannot tell a rerun from a `dvc commit`: the rerun on CI (ADR-0015) is
+    what checks the outputs. M3's figure stages are covered as soon as they are added.
     """
     stages = _load_dvc_file(DVC_YAML)["stages"]
     rendering = {
@@ -575,7 +582,8 @@ def test_stages_that_render_depend_on_the_lock_file() -> None:
         for name, body in stages.items()
         for kind in ("outs", "metrics", "plots")
         for path in _dvc_paths(body.get(kind, []))
-        if path.endswith((".png", ".ipynb"))
+        if path.lower().endswith(RENDERED_SUFFIXES)
+        or any(path == d or path.startswith(f"{d}/") for d in RENDERED_DIRECTORIES)
     }
     assert rendering >= {"eda", "plot_baselines"}
     for name in sorted(rendering):
@@ -608,4 +616,7 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
                 continue
             if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
                 stale.append(f"{stage}: {name}")
-    assert stale == [], f"dvc.lock is stale; run `make repro` and commit dvc.lock: {stale}"
+    assert stale == [], (
+        "dvc.lock is stale; run `make repro` (or `uv run dvc repro`) and commit dvc.lock"
+        f" (CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
+    )
