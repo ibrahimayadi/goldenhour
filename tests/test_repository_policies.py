@@ -219,6 +219,24 @@ def test_uv_version_is_pinned_and_identical_everywhere() -> None:
     assert not mismatched, f"setup-uv steps not pinned to uv {docker.group(1)}: {mismatched}"
 
 
+def test_each_action_is_pinned_to_one_commit_everywhere() -> None:
+    """A partial bump (#83 left the reproduce action on the old setup-uv) fails here.
+
+    The workflows and the composite actions run together, so an action used in several places
+    must be the same commit in all of them.
+    """
+    pins: dict[str, set[str]] = {}
+    for steps in _step_lists().values():
+        for step in steps:
+            uses = str(step.get("uses", ""))
+            if "@" in uses and not uses.startswith("./"):
+                action, ref = uses.split("@", 1)
+                pins.setdefault(action.lower(), set()).add(ref)
+    assert pins, "no action found"
+    differing = {action: sorted(refs) for action, refs in pins.items() if len(refs) > 1}
+    assert not differing, f"actions pinned to more than one commit: {differing}"
+
+
 def test_coverage_badge_job_keeps_its_security_properties() -> None:
     """The badge job's write token: main pushes only, minimal permissions, no outside code."""
     jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
