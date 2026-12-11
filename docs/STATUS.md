@@ -195,10 +195,9 @@ The M2 report, §4, records each decision:
 8. Decide the merge of PR #110 (#109), which replaces `orjson` with `meteorjson` (ADR-0017,
    proposed). The owner agreed on 2026-12-11 that the migration evidence is sufficient. #107 and
    PR #108, which would accept the advisories instead, stay open until then. Until it merges,
-   `pip-audit` fails on every open PR whose audit ran after the `orjson` advisories were
-   published, because its lock still has `orjson` 3.13.0. Each passes once updated from `main`.
-   #84 and #89 still show a pass from 2026-12-10, from before the advisories, and #108 accepts
-   them.
+   `pip-audit` fails on every open PR audited after the `orjson` advisories were published whose
+   lock still has `orjson` 3.13.0, except #108, which accepts them. Each passes once updated from
+   `main`. #84 and #89 still show a pass from 2026-12-10, from before the advisories.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
@@ -231,8 +230,8 @@ After release-please creates a release:
   - a new `orjson` advisory: assess it for `meteorjson` (SECURITY.md, "Advisories inherited from
     orjson");
   - a package that cannot be audited: fix the lock;
-  - an outage of PyPI (advisory data or downloads), OSV or GitHub: rerun the job once the service
-    is back, or start a new run if none exists. There is no bypass. During a GitHub Actions
+  - an outage of PyPI (advisory data or downloads), OSV, GitHub Actions or the download of uv
+    (Astral's mirror, GitHub Releases as fallback): rerun the job once the service is back, or start a new run if none exists. There is no bypass. During a GitHub Actions
     outage, wait. For a PyPI or OSV outage, only the owner, or someone acting on their explicit
     authorisation, may lift the requirement: record it here with the dates and the PRs merged
     meanwhile, restore it, then dispatch the Security workflow on `main`;

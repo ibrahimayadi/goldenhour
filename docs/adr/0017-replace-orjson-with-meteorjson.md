@@ -123,8 +123,9 @@ A pull request whose own audit fails cannot merge until the cause is handled:
 4. **A package that cannot be audited.** `--strict` fails on a package or version that PyPI does
    not know, such as a git or URL dependency. This is neither an advisory nor an outage: fix the
    lock. `--strict` is not relaxed without an ADR.
-5. **An outage** of PyPI (advisory data or package downloads), of OSV, or of GitHub (Actions, or
-   the download of uv). The check fails or never reports. This is not an advisory, and nothing is
+5. **An outage** of PyPI (advisory data or package downloads), of OSV, of GitHub Actions, or of
+   the download of uv (Astral's mirror, with GitHub Releases as fallback). The check fails or
+   never reports. This is not an advisory, and nothing is
    accepted.
    - Once the service is back, rerun the failed job (`gh run rerun <run-id> --failed`). If no run
      exists, start one with a new `pull_request` event: "Update branch", a new push, or closing
