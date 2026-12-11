@@ -199,9 +199,10 @@ After release-please creates a release:
   with `gh workflow run release-assets.yml --ref <tag> -f tag=<tag>`;
 - download the assets into an empty directory (`gh release download <tag> --dir <dir>`),
   and run `python -m goldenhour.release_assets <dir> --commit <tag>` in a checkout that has the
-  tag (#99). It checks the checksums, `SOURCE_COMMIT`, the build's `dvc.lock`, the published
-  reports by ADR-0015's rules and the sealed years, and never unpickles anything. It passed on
-  the dry run's download (run 48583494665, commit `a6ef252`).
+  tag (#99). Against the tag's commit, it checks the checksums, that no unexpected file is
+  present, `SOURCE_COMMIT`, the build's `dvc.lock`, the published reports by ADR-0015's rules
+  at the commit's tolerance, and that no row is from a sealed year or lacks a year. It never
+  unpickles anything. It passed on the dry run's download (run 48583494665, commit `a6ef252`).
 
 ### Blockers and open items
 

@@ -15,21 +15,25 @@ import yaml
 
 from goldenhour import release_assets
 from goldenhour.release_assets import Report, asset_name, verify
-from goldenhour.reproduction import REPO_ROOT, Tolerance
+from goldenhour.reproduction import REPO_ROOT
 
-TOLERANCE = Tolerance(relative=1e-9, absolute=1e-12)
 COMMIT = "a" * 40
 # Not a pickle: the tool must hash the model without ever loading it.
 MODEL = b"not a pickle; loading it would fail"
+TOLERANCE_YAML = b"numbers:\n  relative: 1.0e-9\n  absolute: 1.0e-9\n"
+TIGHT_YAML = b"numbers:\n  relative: 1.0e-15\n  absolute: 1.0e-15\n"
 
 
 def _md5(data: bytes) -> str:
     return hashlib.md5(data, usedforsecurity=False).hexdigest()
 
 
-def _parquet(path: Path, years: list[int], column: str = "collision_year") -> bytes:
-    pd.DataFrame({column: years, "x": range(len(years))}).to_parquet(path)
-    return path.read_bytes()
+def _parquet(path: Path, years: list[int | None], column: str = "collision_year") -> bytes:
+    frame = pd.DataFrame({column: pd.array(years, dtype="Int64"), "x": range(len(years))})
+    frame.to_parquet(path)
+    data = path.read_bytes()
+    path.unlink()
+    return data
 
 
 def _lock(outs: dict[str, str], cmd: str = "python -m goldenhour.build") -> dict[str, Any]:
@@ -46,17 +50,23 @@ def _lock(outs: dict[str, str], cmd: str = "python -m goldenhour.build") -> dict
     }
 
 
+def _verdict(failures: list[str]) -> str:
+    count = len(failures)
+    return f"**{count} failure{'' if count == 1 else 's'}.**"
+
+
 class Assets:
     """A downloaded assets directory and the commit it comes from, both editable by a test."""
 
     def __init__(self, root: Path) -> None:
         self.directory = root / "dist"
         self.directory.mkdir()
-        scratch = root / "scratch.parquet"
-        processed = _parquet(scratch, [2019, 2019, 2023, 2025])
+        self.scratch = root / "scratch.parquet"
+        processed = _parquet(self.scratch, [2019, 2019, 2023, 2025])
         metrics = json.dumps({"pr_auc": 0.3624401, "n": 82468}).encode()
         self.committed: dict[str, bytes] = {
             "params.yaml": b"splits:\n  test_years: [2024]\n",
+            "ml/configs/reproduction.yaml": TOLERANCE_YAML,
             "reports/metrics/baselines.json": metrics,
             "reports/tables/baselines_validation.md": b"| a |\n|---|\n",
             "reports/data_quality/contracts.json": b'{"rows": 3}',
@@ -84,6 +94,11 @@ class Assets:
             "SOURCE_COMMIT": f"{COMMIT}\n".encode(),
         }
 
+    def set_processed(self, data: bytes) -> None:
+        """Replace the processed Parquet asset, and its md5 in the build's lock."""
+        self.files["collisions_processed.parquet"] = data
+        self.build_lock["stages"]["build"]["outs"][0]["md5"] = _md5(data)
+
     def write(self, checksums: bool = True) -> Path:
         """Write the files, the build's lock and, unless told not to, SHA256SUMS."""
         files = {**self.files, "dvc.lock": yaml.safe_dump(self.build_lock).encode()}
@@ -97,10 +112,8 @@ class Assets:
         return self.directory
 
     def verify(self) -> Report:
-        """Run the tool on the written directory."""
-        return verify(
-            self.directory, COMMIT, sorted(self.committed), self.committed.__getitem__, TOLERANCE
-        )
+        """Run the tool on the written directory, with the commit's own tolerance."""
+        return verify(self.directory, COMMIT, sorted(self.committed), self.committed.__getitem__)
 
 
 @pytest.fixture
@@ -116,7 +129,7 @@ def test_a_faithful_download_passes(assets: Assets) -> None:
     assert text.rstrip().endswith("**All checks pass.**")
     # The Parquet hash differs from the committed lock's: listed, not judged (ADR-0015).
     assert "| build | `data/processed/collisions.parquet` |" in text
-    assert "| `collisions_processed.parquet` | 2019: 2, 2023: 1, 2025: 1 |" in text
+    assert "| `collisions_processed.parquet` | 4 | 2019: 2, 2023: 1, 2025: 1 |" in text
 
 
 def test_a_float_within_the_tolerance_is_reproduced(assets: Assets) -> None:
@@ -125,6 +138,42 @@ def test_a_float_within_the_tolerance_is_reproduced(assets: Assets) -> None:
     assets.build_lock["stages"]["build"]["outs"][2]["md5"] = _md5(metrics)
     assets.write()
     assert assets.verify().failures == []
+
+
+def test_the_tolerance_is_the_commits(assets: Assets) -> None:
+    """The same gap fails when the commit's reproduction.yaml is tighter."""
+    assets.committed["ml/configs/reproduction.yaml"] = TIGHT_YAML
+    failures = _gap_failures(assets)
+    assert any(f.startswith("reports/metrics/baselines.json: 1 values differ") for f in failures)
+
+
+def _gap_failures(assets: Assets) -> list[str]:
+    metrics = json.dumps({"pr_auc": 0.3624401 + 1e-13, "n": 82468}).encode()
+    assets.files["baselines.json"] = metrics
+    assets.build_lock["stages"]["build"]["outs"][2]["md5"] = _md5(metrics)
+    assets.write()
+    return assets.verify().failures
+
+
+def test_the_sealed_years_are_the_commits(assets: Assets) -> None:
+    """With 2023 sealed at the commit, the 2023 rows fail: no year is hard-coded."""
+    assets.committed["params.yaml"] = b"splits:\n  test_years: [2023]\n"
+    assets.write()
+    failures = assets.verify().failures
+    assert "collisions_processed.parquet: holds the sealed year(s) [2023]" in failures
+
+
+def test_binary_mode_checksum_lines_are_read(assets: Assets) -> None:
+    directory = assets.write()
+    sums = directory / "SHA256SUMS"
+    sums.write_text(sums.read_text(encoding="utf-8").replace("  ", " *"), encoding="utf-8")
+    assert assets.verify().failures == []
+
+
+def test_an_empty_directory_fails(assets: Assets) -> None:
+    failures = assets.verify().failures
+    for expected in ("no SHA256SUMS", "no SOURCE_COMMIT", "no dvc.lock among the assets"):
+        assert expected in failures
 
 
 def _tamper(assets: Assets) -> None:
@@ -147,8 +196,30 @@ def _malformed(assets: Assets) -> None:
         handle.write("abc  short.txt\n")
 
 
+def _twice(assets: Assets) -> None:
+    assets.write()
+    sums = assets.directory / "SHA256SUMS"
+    sums.write_text(f"{'0' * 64}  baselines.pkl\n" + sums.read_text(encoding="utf-8"))
+
+
+def _unexpected(assets: Assets) -> None:
+    # A Parquet file under another suffix, listed in SHA256SUMS: only check 2 catches it.
+    assets.files["test_rows.bin"] = _parquet(assets.scratch, [2024])
+    assets.write()
+
+
 def _wrong_commit(assets: Assets) -> None:
     assets.files["SOURCE_COMMIT"] = b"b" * 40
+    assets.write()
+
+
+def _no_source_commit(assets: Assets) -> None:
+    del assets.files["SOURCE_COMMIT"]
+    assets.write()
+
+
+def _missing_output(assets: Assets) -> None:
+    del assets.files["collisions_processed.parquet"]
     assets.write()
 
 
@@ -162,8 +233,18 @@ def _command(assets: Assets) -> None:
     assets.write()
 
 
+def _params(assets: Assets) -> None:
+    assets.build_lock["stages"]["build"]["params"]["params.yaml"]["splits.test_years"] = []
+    assets.write()
+
+
 def _stage(assets: Assets) -> None:
     assets.build_lock["stages"]["extra"] = {"cmd": "true"}
+    assets.write()
+
+
+def _deps(assets: Assets) -> None:
+    assets.build_lock["stages"]["build"]["deps"][0]["path"] = "ml/src/goldenhour/other.py"
     assets.write()
 
 
@@ -193,18 +274,22 @@ def _missing_report(assets: Assets) -> None:
 
 
 def _sealed_year(assets: Assets) -> None:
-    data = _parquet(assets.directory / "scratch", [2023, 2024])
-    (assets.directory / "scratch").unlink()
-    assets.files["collisions_processed.parquet"] = data
-    assets.build_lock["stages"]["build"]["outs"][0]["md5"] = _md5(data)
+    assets.set_processed(_parquet(assets.scratch, [2023, 2024]))
+    assets.write()
+
+
+def _null_years(assets: Assets) -> None:
+    assets.set_processed(_parquet(assets.scratch, [2023, None, None]))
     assets.write()
 
 
 def _no_year_column(assets: Assets) -> None:
-    data = _parquet(assets.directory / "scratch", [2023], column="year")
-    (assets.directory / "scratch").unlink()
-    assets.files["collisions_processed.parquet"] = data
-    assets.build_lock["stages"]["build"]["outs"][0]["md5"] = _md5(data)
+    assets.set_processed(_parquet(assets.scratch, [2023], column="year"))
+    assets.write()
+
+
+def _unreadable(assets: Assets) -> None:
+    assets.set_processed(b"not a Parquet file")
     assets.write()
 
 
@@ -215,16 +300,28 @@ def _no_year_column(assets: Assets) -> None:
         (_unlisted, "listed and present files differ: ['extra.txt']"),
         (_no_checksums, "no SHA256SUMS"),
         (_malformed, "malformed line in SHA256SUMS"),
+        (_twice, "listed twice in SHA256SUMS: ['baselines.pkl']"),
+        (_unexpected, "unexpected assets: ['test_rows.bin']"),
         (_wrong_commit, f"SOURCE_COMMIT is {'b' * 40}, not {COMMIT}"),
+        (_no_source_commit, "no SOURCE_COMMIT"),
+        (
+            _missing_output,
+            "data/processed/collisions.parquet: not among the assets as "
+            "collisions_processed.parquet",
+        ),
         (_lock_md5, "models/baselines.pkl: the md5 of baselines.pkl is not the build lock's"),
         (_command, "build: a different command or parameters"),
+        (_params, "build: a different command or parameters"),
         (_stage, "different stages: ['extra']"),
+        (_deps, "build: different deps"),
         (_outs, "build: different outs: ['reports/figures/f.png']"),
         (_no_lock, "no dvc.lock among the assets"),
         (_number, "reports/metrics/baselines.json: 1 values differ: $.pr_auc"),
         (_missing_report, "reports/data_quality/contracts.json: committed, but not among"),
         (_sealed_year, "collisions_processed.parquet: holds the sealed year(s) [2024]"),
+        (_null_years, "collisions_processed.parquet: 2 rows without a collision_year"),
         (_no_year_column, "collisions_processed.parquet: no collision_year column"),
+        (_unreadable, "collisions_processed.parquet: cannot be read as Parquet"),
     ],
 )
 def test_each_check_fails_on_its_own_damage(
@@ -233,11 +330,14 @@ def test_each_check_fails_on_its_own_damage(
     damage(assets)
     report = assets.verify()
     assert any(f.startswith(failure) for f in report.failures), report.failures
-    assert report.text().rstrip().endswith(f"**{len(report.failures)} failures.**")
+    assert report.text().rstrip().endswith(_verdict(report.failures))
 
 
 def test_the_command_line_reads_the_commit_through_git(
-    assets: Assets, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    assets: Assets,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     directory = assets.write()
     calls: list[tuple[str, ...]] = []
@@ -254,9 +354,15 @@ def test_the_command_line_reads_the_commit_through_git(
     assert release_assets.main([str(directory), "--commit", "v0.2.0"]) == 0
     assert calls[0] == ("rev-parse", "--verify", "v0.2.0^{commit}")
     assert ("show", f"{COMMIT}:params.yaml") in calls
+    assert ("show", f"{COMMIT}:ml/configs/reproduction.yaml") in calls
     assert capsys.readouterr().out.rstrip().endswith("**All checks pass.**")
-    (directory / "SOURCE_COMMIT").write_text("c" * 40, encoding="utf-8")
-    assert release_assets.main([str(directory), "--commit", "v0.2.0"]) == 1
+    # An explicit --config replaces the commit's tolerance.
+    tight = tmp_path / "tight.yaml"
+    tight.write_bytes(TIGHT_YAML)
+    _gap_failures(assets)
+    assert release_assets.main([str(directory), "--commit", "v0.2.0"]) == 0
+    assert release_assets.main([str(directory), "--commit", "v0.2.0", "--config", str(tight)]) == 1
+    assert capsys.readouterr().out.rstrip().endswith("**1 failure.**")
 
 
 def test_the_names_match_the_release_workflow() -> None:

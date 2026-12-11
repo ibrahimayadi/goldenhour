@@ -85,8 +85,9 @@ assets (M1 STOP, item G).
   on this point.
 * Bad, because `SHA256SUMS` only detects corruption between the two jobs, since the build wrote
   both. It is not a signature. The release checklist therefore also runs
-  `goldenhour.release_assets` on the downloaded assets (#99), which checks them against the
-  tag's commit.
+  `goldenhour.release_assets` on the downloaded assets (#99). It checks the set of files, the
+  reports, the lock's structure and the sealed years against the tag's commit; the binaries
+  only against the build's own lock, since their bytes differ between platforms.
 * Bad, because the release's `dvc.lock` is the build's, not the tag's. On Linux, the Parquet and
   model bytes differ from the owner's Windows build (ADR-0015).
 * Bad, because a dispatched build that fails after a release shows only in the Actions tab. The
