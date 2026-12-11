@@ -1,0 +1,227 @@
+---
+status: proposed
+date: 2026-12-11
+decision-makers: project owner (chose replacing orjson with meteorjson, 2026-12-11); Claude Code (investigation and proposal, #109)
+---
+
+# Replace orjson with meteorjson, and audit exactly the locked dependencies
+
+## Context and Problem Statement
+
+`orjson` 3.13.0, the latest release, has four advisories with no fixed version:
+PYSEC-2026-4403 to 4406. Two are heap overflows in `dumps`, one is a use-after-free in `loads`,
+and one lets a colliding key take another key's name. A fifth CVE, CVE-2026-120505, is reserved
+and unpublished. The maintainer's last reply to the reporters, on 26 August 2026, confirmed
+nothing. Nothing in
+this project imports `orjson`, but four of its dependencies use it:
+- DVC, through `dvc-data` and `sqltrie`;
+- `mypy`;
+- `jupyter_client`, when the EDA notebook runs.
+
+The owner compared three options (#109; evidence in the git-ignored
+`evidence/orjson-removal-2026-12-11/`). Excluding `orjson` alone breaks DVC: `sqltrie`'s fallback
+to the standard `json` module cannot read DVC's persisted index, so `push`, `fetch`, `pull` and
+`checkout` fail. The owner chose the replacement on 2026-12-11.
+
+Replacing it raised a second problem: pip-audit no longer audited what the lock installs. The
+pinned action (`pypa/gh-action-pip-audit` v1.1.0, its latest release) reinstalls the exported
+list with pip, which resolves it again. Its `no-deps` input does not stop that in pip-audit
+2.10. pip then puts back the excluded `orjson` and skips every package whose environment marker
+does not match the Linux runner. That is three packages today, among them `pywin32`, which the
+owner's Windows machine installs.
+
+## Decision Drivers
+
+* No package with a known vulnerability in the lock without a documented reason (SECURITY.md).
+* DVC must keep working: CI and the release workflow run the pipeline through it.
+* The audit must see exactly what the lock installs, on every platform.
+* Renaming the package must not hide advisories against the code it inherits.
+* A dependency on a fork must have an end date and a way out.
+
+## Considered Options
+
+* A. Keep `orjson` and accept the four advisories (#107, PR #108, open).
+* B. Exclude `orjson` with nothing in its place.
+* C. Exclude `orjson` and install `meteorjson[orjson]`, Trail of Bits' fork, through its import
+  hook.
+* D. Exclude `orjson` and patch `sqltrie`'s fallback ourselves.
+
+For the audit:
+* E1. Keep the action at v1.1.0.
+* E2. Pin the action to a commit on its unreleased `main`, which has `disable-pip` and `locked`
+  inputs.
+* E3. Pass `--disable-pip` through v1.1.0's `internal-be-careful-extra-flags` input.
+* E4. Run pip-audit directly, installed from `uv.lock`, on a `requirements.txt` export with
+  `--disable-pip`.
+* E5. Run pip-audit directly, installed from `uv.lock`, on a `pylock.toml` export with
+  `--locked --strict`.
+
+## Decision Outcome
+
+Chosen options: C and E5.
+
+C is the only option that removes the vulnerable code and keeps DVC working. Its fixes are
+verified here, not taken from its changelog. For each of the four advisories:
+- the code the advisory cites was compared between `orjson` 3.13.0 and `meteorjson` 3.13.0;
+- a trigger was run against both libraries.
+
+`orjson` 3.13.0 failed all four triggers:
+- 4403: it returned `{'admin': True}`;
+- 4404 and 4406: it crashed, with heap corruption or an access violation;
+- 4405: it decoded a released `memoryview`.
+
+`meteorjson` passed all four. The same holds for CERT/CC's NumPy float64 overflow, which is
+probably the unpublished CVE.
+
+E5 audits every package version the lock pins, without pip, re-resolution or marker evaluation.
+pip-audit itself comes from `uv.lock`, so it is pinned and hash-checked. `--strict` fails the job
+when a package cannot be audited, instead of skipping it.
+
+A second step audits `orjson` at the fork's base version. It ignores only the IDs SECURITY.md
+documents as verified fixed, so any new advisory against the inherited code fails the job.
+
+### Consequences
+
+* Good, because no package in the lock has a known, unassessed vulnerability: `orjson` is gone,
+  and the audit, run as committed, passes.
+* Good, because the audit now covers all 184 locked packages, including the three
+  platform-specific ones the old audit skipped on Linux. Seven deliberately weakened variants all
+  fail, for example a vulnerable Linux-only package, `orjson` put back, or a version PyPI lacks.
+* Good, because the failure mode is safe. If the hook does not load (`python -S`, or a tool that
+  imports `orjson` before `site` runs), `import orjson` fails loudly. No vulnerable copy is
+  installed to fall back to.
+* Bad, because the project now depends on a fork that Trail of Bits maintains only until
+  2027-05-31, with no promised hand-over.
+* Bad, because the hook runs in every Python process of the environment. Another import hook
+  could interfere with it, and a dependency could rely on an `orjson` API that `meteorjson` 3.13
+  lacks. The four users work today; the tests check them.
+* Bad, because the main audit cannot see `orjson` advisories, since advisory databases file them
+  under `orjson`. The fork-base step covers this, but only for advisories that name the fork's
+  base version.
+* Neutral: the pip-audit job no longer writes a summary table to the run page; its log shows the
+  result.
+
+### Confirmation
+
+* `tests/test_orjson_replacement.py`:
+  - `orjson` is not installed;
+  - `import orjson` gives `meteorjson` in new processes, isolated ones included;
+  - each of the four users gets `meteorjson`;
+  - DVC's index round-trips;
+  - `push`, `fetch`, `checkout` and `pull` work through a local remote;
+  - the triggers for 4403, 4404, 4405, 4406 and the NumPy flaw give correct results.
+
+  With `orjson` 3.13.0 installed, 12 of its 14 tests fail. With `orjson` excluded and nothing in
+  its place, 13 fail, the DVC tests among them.
+* `tests/test_repository_policies.py` fails if:
+  - `uv.lock` contains `orjson` or loses the exclusion;
+  - the audit's steps or commands differ from the reviewed ones;
+  - an ignored ID has no section in SECURITY.md, or a section has no ignore;
+  - an inherited flaw is not "Yes, verified." as fixed;
+  - the documented versions differ from the lock and the workflow.
+
+  Fifteen mutations were tried. Fourteen were caught; the fifteenth was a mutation that changed
+  nothing the test checks, and it was redone correctly.
+
+### Reassessment and exit
+
+Reassess at every milestone STOP, and whenever:
+- either pip-audit step fails;
+- `orjson` publishes a release after 3.13.0;
+- `meteorjson` publishes a release;
+- `dvc-data` or `sqltrie` drop `orjson` (treeverse/dvc-data#688, treeverse/sqltrie#103);
+- CVE-2026-120505 is published.
+
+The last date to decide is 2027-05-01, a month before maintenance ends.
+
+Exits, in order of preference:
+1. A fixed `orjson` release:
+   - remove the exclusion, `meteorjson` and the fork-base step;
+   - keep the audit procedure;
+   - check the new release against the four advisories and the NumPy flaw first.
+2. `dvc-data` and `sqltrie` no longer need `orjson`: remove `meteorjson`, and keep the exclusion
+   while `orjson` is unfixed. `mypy` and `jupyter_client` fall back to the standard library;
+   both were checked to work without `orjson`.
+3. Neither by 2027-05-01: choose among
+   - a fixed `sqltrie` fallback, contributed upstream or carried as a patch (option D);
+   - Trail of Bits extending maintenance;
+   - another maintained library, if DVC adopts one.
+
+   Trail of Bits recommends migrating to the standard `json` module or to `jiter`. It named
+   `jiter` in place of `pydantic_core` in an update of 2026-12-11.
+
+## Pros and Cons of the Options
+
+### A. Keep `orjson` and accept the advisories
+
+* Good, because nothing changes; DVC is unaffected.
+* Bad, because the vulnerable code stays installed, with no end date: its maintainer does not
+  respond.
+
+### B. Exclude `orjson` with nothing in its place
+
+* Good, because no third-party fork is needed; `dvc-data`, `mypy` and `jupyter_client` fall back
+  to the standard library.
+* Bad, because `sqltrie`'s fallback calls `json.load` on a string, so DVC's `push`, `fetch`,
+  `pull` and `checkout` fail. The project's tests did not notice, because none transfers DVC
+  data; that test now exists. Homebrew's DVC formula did this on 2026-12-11.
+
+### C. Exclude `orjson`, install `meteorjson[orjson]`
+
+* Good, because the four advisories and the NumPy flaw are fixed (verified), and every user
+  works unchanged.
+* Good, because the packages are published by trusted publishing from `trailofbits/meteorjson`.
+  The fork's licence (MPL-2.0 AND (Apache-2.0 OR MIT)) is orjson's.
+* Bad, because the fork is young (first release 2026-12-09) and time-boxed. The import hook is
+  global to the environment.
+
+### D. Exclude `orjson` and patch `sqltrie`
+
+* Good, because no JSON library is replaced and all four users would use the standard library.
+* Bad, because the project would carry a patch to a dependency's internals until upstream fixes
+  it, and that path was not tested. It stays the fallback for exit 3.
+
+### E1. The action at v1.1.0
+
+* Bad, because it re-resolves with pip: `orjson` comes back and the audit fails on it, while
+  packages for other platforms are never audited.
+
+### E2. The action pinned to an unreleased commit
+
+* Good, because its `main` has `disable-pip` and `locked` inputs.
+* Bad, because that code has not been released since v1.1.0 (2024-08-08). It still installs
+  pip-audit unpinned at run time (`pip-audit ~= 2.0, >= 2.5.6`). Dependabot cannot propose
+  updates for an untagged commit.
+
+### E3. `internal-be-careful-extra-flags`
+
+* Bad, because the action marks the input internal, and the policy tests forbid it for that
+  reason.
+
+### E4. `requirements.txt` with `--disable-pip`
+
+* Good, because no pip resolution is involved.
+* Bad, because pip-audit evaluates environment markers and silently skips what does not match the
+  runner. A vulnerable package injected with a Linux-only marker passed unnoticed on Windows.
+
+### E5. `pylock.toml` with `--locked --strict` (chosen)
+
+* Good, because pip-audit audits every listed version as written, with no pip and no markers.
+  Its own version and dependencies are locked and audited, and Dependabot updates them.
+* Bad, because the policy test pins shell commands, which is stricter and more verbose than
+  pinning action inputs.
+
+## More Information
+
+* Issue #109; the alternative is #107 and PR #108, kept open.
+* SECURITY.md, "Advisories inherited from orjson": each flaw, the evidence, the unpublished CVE
+  and what remains unknown.
+* Trail of Bits' disclosure:
+  <https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/>.
+* CERT/CC VU#691395: <https://kb.cert.org/vuls/id/691395>.
+* Evidence, git-ignored and kept by the owner, in `evidence/meteorjson-pr-2026-12-11/`:
+  - the source diffs;
+  - the trigger scripts and their output;
+  - the audit's negative checks;
+  - the policy mutations;
+  - the regression tests run in three environments.
