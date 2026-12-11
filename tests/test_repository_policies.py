@@ -4,6 +4,9 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 
 * Accepted pip-audit advisories must be documented, must match the locked dependency version,
   and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
+* pip-audit audits exactly what uv.lock pins, with fixed commands, and so does the audit of the
+  orjson release that meteorjson forks; orjson stays out of the lock, and every advisory that
+  audit ignores is assessed in SECURITY.md ("Advisories inherited from orjson", ADR-0017).
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
@@ -48,7 +51,42 @@ DVC_YAML = REPO_ROOT / "dvc.yaml"
 PARAMS_YAML = REPO_ROOT / "params.yaml"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
-PIP_AUDIT_ACTION = "pypa/gh-action-pip-audit@"
+CHECKOUT_ACTION = "actions/checkout@"
+# The pip-audit job, step by step: name and exact command (ADR-0017). Any change to how the
+# dependency audit runs must change this table too, so that it is reviewed as a security change.
+AUDIT_STEP_COMMANDS = {
+    "Install pip-audit from uv.lock": "uv sync --locked --only-group audit",
+    "Export the locked dependency set": (
+        "uv export --locked --all-packages --all-groups --all-extras --no-emit-workspace "
+        "--format pylock.toml --output-file audit/pylock.toml"
+    ),
+    "Audit the locked dependency set": (
+        "ignore=()\n"
+        'for id in $ACCEPTED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done\n'
+        "uv run --no-sync pip-audit --locked audit --strict --vulnerability-service pypi "
+        '"${ignore[@]}"'
+    ),
+    "Audit the orjson release that meteorjson forks": (
+        "mkdir fork-base\n"
+        'printf \'lock-version = "1.0"\\ncreated-by = "security.yml"\\n\\n[[packages]]\\n'
+        'name = "orjson"\\nversion = "%s"\\n\' "$FORK_BASE_VERSION" > fork-base/pylock.toml\n'
+        "ignore=()\n"
+        'for id in $ASSESSED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done\n'
+        "uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service pypi "
+        '"${ignore[@]}"'
+    ),
+}
+AUDIT_STEP_ENV = {
+    "Audit the locked dependency set": {"ACCEPTED_ADVISORIES"},
+    "Audit the orjson release that meteorjson forks": {"FORK_BASE_VERSION", "ASSESSED_ADVISORIES"},
+}
+INHERITED_FIELDS = (
+    "Advisory",
+    "Flaw",
+    "Fixed in meteorjson",
+    "Evidence",
+    "Reachable in this project",
+)
 REQUIRED_FIELDS = (
     "Advisory",
     "Package",
@@ -86,26 +124,48 @@ def _load_dvc_file(path: Path) -> Any:
     return yaml.load(path.read_text(encoding="utf-8"), Loader=_DvcLoader)  # noqa: S506 - safe loader
 
 
-def _pip_audit_job_and_step() -> tuple[dict[str, Any], dict[str, Any]]:
-    workflow = yaml.safe_load(SECURITY_WORKFLOW.read_text(encoding="utf-8"))
-    job = workflow["jobs"]["pip-audit"]
-    for step in job["steps"]:
-        if str(step.get("uses", "")).startswith(PIP_AUDIT_ACTION):
-            return job, step
-    pytest.fail("pip-audit step not found in security.yml")
+def _security_workflow() -> dict[Any, Any]:
+    workflow: dict[Any, Any] = yaml.safe_load(SECURITY_WORKFLOW.read_text(encoding="utf-8"))
+    return workflow
+
+
+def _pip_audit_step(name: str) -> dict[str, Any]:
+    for step in _security_workflow()["jobs"]["pip-audit"]["steps"]:
+        if step.get("name") == name:
+            return dict(step)
+    pytest.fail(f"pip-audit step {name!r} not found in security.yml")
 
 
 def _ignored_vulnerabilities() -> list[str]:
-    _, step = _pip_audit_job_and_step()
-    # The action splits ignore-vulns on whitespace only (action.py: `.split()`); match it.
-    return str(step.get("with", {}).get("ignore-vulns", "")).split()
+    step = _pip_audit_step("Audit the locked dependency set")
+    # The step's shell loop splits the list on whitespace; match it.
+    return str(step["env"]["ACCEPTED_ADVISORIES"]).split()
+
+
+def _assessed_inherited_advisories() -> list[str]:
+    step = _pip_audit_step("Audit the orjson release that meteorjson forks")
+    return str(step["env"]["ASSESSED_ADVISORIES"]).split()
+
+
+def _security_section(heading: str) -> str:
+    text = SECURITY_POLICY.read_text(encoding="utf-8")
+    marker = f"\n## {heading}\n"
+    if marker not in text:
+        pytest.fail(f"SECURITY.md has no '## {heading}' section")
+    return text.split(marker, 1)[1].split("\n## ", 1)[0]
+
+
+def _subsections(section: str) -> dict[str, str]:
+    parts = re.split(r"^### (\S+)\s*$", section, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
 def _documented_sections() -> dict[str, str]:
-    text = SECURITY_POLICY.read_text(encoding="utf-8")
-    accepted = text.split("## Accepted advisories", 1)[1].split("\n## ", 1)[0]
-    parts = re.split(r"^### (\S+)\s*$", accepted, flags=re.MULTILINE)
-    return dict(zip(parts[1::2], parts[2::2], strict=True))
+    return _subsections(_security_section("Accepted advisories"))
+
+
+def _inherited_sections() -> dict[str, str]:
+    return _subsections(_security_section("Advisories inherited from orjson"))
 
 
 def _field(section: str, name: str) -> str | None:
@@ -133,11 +193,71 @@ def test_documented_advisories_are_actually_ignored() -> None:
 
 
 def test_pip_audit_is_not_weakened_by_other_means() -> None:
-    job, step = _pip_audit_job_and_step()
-    risky_inputs = [key for key in step.get("with", {}) if key.startswith("internal-be-careful")]
-    assert not risky_inputs, f"pip-audit uses escape-hatch inputs: {risky_inputs}"
-    assert not step.get("continue-on-error"), "pip-audit step must not continue on error"
-    assert not job.get("continue-on-error"), "pip-audit job must not continue on error"
+    """The audit runs exactly the reviewed commands, in order, and its failure fails the job.
+
+    Nothing may run between the export and the audits (it could edit the export), set pip-audit's
+    `PIP_AUDIT_*` environment variables, skip a step or ignore its failure.
+    """
+    workflow = _security_workflow()
+    job = workflow["jobs"]["pip-audit"]
+    steps = job["steps"]
+    assert str(steps[0].get("uses", "")).startswith(CHECKOUT_ACTION)
+    assert str(steps[1].get("uses", "")).startswith(SETUP_UV_ACTION)
+    assert [step.get("name") for step in steps[2:]] == list(AUDIT_STEP_COMMANDS)
+    for step in steps[2:]:
+        assert step["run"].strip() == AUDIT_STEP_COMMANDS[step["name"]], step["name"]
+        assert set(step.get("env", {})) == AUDIT_STEP_ENV.get(step["name"], set()), step["name"]
+    for step in steps:
+        assert not {"if", "continue-on-error", "shell"} & set(step), f"softened: {step}"
+    assert not {"if", "continue-on-error", "env", "defaults"} & set(job), "pip-audit job softened"
+    assert not any(key.startswith("PIP_AUDIT") for key in workflow.get("env", {}))
+
+
+def test_orjson_stays_out_of_the_lock() -> None:
+    """orjson 3.13.0 has unfixed advisories; meteorjson's import hook stands in for it (ADR-0017).
+
+    A lock regenerated without the exclusion (by an older uv, say) would bring orjson back.
+    """
+    lock = tomllib.loads(UV_LOCK.read_text(encoding="utf-8"))
+    assert "orjson" in lock["manifest"].get("excludes", [])
+    names = {entry["name"] for entry in lock["package"]}
+    assert "orjson" not in names
+    assert {"meteorjson", "meteorjson-orjson"} <= names
+
+
+def test_fork_base_audit_ignores_only_assessed_advisories() -> None:
+    ignored = set(_assessed_inherited_advisories())
+    documented = set(_inherited_sections())
+    assert ignored == documented, (
+        f"ignored but not assessed: {sorted(ignored - documented)}; "
+        f"assessed but not ignored: {sorted(documented - ignored)}"
+    )
+
+
+@pytest.mark.parametrize("advisory", sorted(_inherited_sections()))
+def test_inherited_advisory_has_every_field(advisory: str) -> None:
+    """The fork-base audit may ignore only flaws verified as fixed in meteorjson.
+
+    One that meteorjson does not fix is a vulnerability in the lock, not an inherited advisory: it
+    needs the owner's decision, and this test must change with it.
+    """
+    section = _inherited_sections()[advisory]
+    for name in INHERITED_FIELDS:
+        assert _field(section, name), f"{advisory}: missing or empty field {name!r}"
+    fixed = _field(section, "Fixed in meteorjson") or ""
+    assert fixed.startswith("Yes, verified."), f"{advisory}: not verified as fixed: {fixed!r}"
+
+
+def test_fork_base_and_replacement_match_the_lock() -> None:
+    """When meteorjson moves, its fork base and every assessment must be checked again."""
+    intro = _security_section("Advisories inherited from orjson").split("\n### ", 1)[0]
+    replacement = re.fullmatch(r"`meteorjson` (\S+)\b.*", _field(intro, "Replacement") or "")
+    base = re.fullmatch(r"`orjson` (\S+)\b.*", _field(intro, "Forked from") or "")
+    assert replacement, "SECURITY.md must name the locked meteorjson version under Replacement"
+    assert base, "SECURITY.md must name the orjson release meteorjson forks under Forked from"
+    assert replacement.group(1) == _locked_version("meteorjson")
+    step = _pip_audit_step("Audit the orjson release that meteorjson forks")
+    assert base.group(1) == str(step["env"]["FORK_BASE_VERSION"])
 
 
 @pytest.mark.parametrize("advisory", sorted(_documented_sections()))
