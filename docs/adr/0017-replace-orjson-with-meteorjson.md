@@ -89,8 +89,9 @@ otherwise change what the commands audit without changing their text.
 * Good, because no package in the lock has a known, unassessed vulnerability: `orjson` is gone,
   and the audit, run as committed, passes.
 * Good, because the audit now covers all 184 third-party packages in the lock, including the
-  three platform-specific ones the old audit skipped on Linux. Seven deliberately weakened variants all
-  fail, for example a vulnerable Linux-only package, `orjson` put back, or a version PyPI lacks.
+  three platform-specific ones the old audit skipped on Linux. Eight deliberately weakened or
+  injected variants all fail, for example a vulnerable Linux-only package, `orjson` put back, a
+  version PyPI lacks, or the fork base's OSV query with an assessed ID dropped.
 * Good, because the failure mode is safe, though not loud. If the hook does not load
   (`python -S`, or a tool that imports `orjson` before `site` runs), no vulnerable copy is
   installed to fall back to. `import orjson` fails, and each of the four users silently uses the

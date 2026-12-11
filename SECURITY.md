@@ -24,8 +24,8 @@ path filter, and fail if:
 - a section here has no matching ignore;
 - a field is empty;
 - the locked version differs from the one documented;
-- the audit job's commands or settings differ from the reviewed ones, including anything that
-  could skip a step, change what it audits or ignore its failure.
+- the audit job's commands or settings differ from the reviewed ones, including any setting in
+  `security.yml` that could skip a step, change what it audits or ignore its failure.
 
 Accepted advisories are temporary: each one is removed as soon as its revisit condition is
 met.
@@ -51,10 +51,10 @@ met.
 DVC needs `orjson` (through `dvc-data` and `sqltrie`), and `mypy` and `jupyter_client` use it
 when it is installed. `orjson` 3.13.0, the latest release, has the memory-safety and
 key-substitution flaws below. No release fixes them, and its maintainer has not confirmed them to
-the reporters. The lock therefore excludes `orjson` and installs Trail of Bits' fork `meteorjson` with its import
-hook, so that `import orjson` returns `meteorjson` in every process of the environment
-(ADR-0017, issue #109). Excluding `orjson` without a replacement breaks DVC's `push`, `fetch`,
-`pull` and `checkout`.
+the reporters. The lock therefore excludes `orjson` and installs Trail of Bits' fork `meteorjson`
+with its import hook, so that `import orjson` returns `meteorjson` in every process of the
+environment (ADR-0017, issue #109). Excluding `orjson` without a replacement breaks DVC's `push`,
+`fetch`, `pull` and `checkout`.
 
 | Field | Value |
 |---|---|
@@ -69,10 +69,10 @@ Advisories are filed under a package's name. Those against the code `meteorjson`
 be filed under `orjson`, which is no longer in the lock, so neither the main audit nor
 Dependabot reports them. The pip-audit job therefore also audits `orjson` at the fork's base
 version, against both PyPI's and OSV's advisory data, and fails on any advisory not assessed
-below. Each ID that
-audit ignores has its own section here. The policy tests fail if an ignored ID has no section, a
-section has no matching ignore, a field is empty, or the versions above differ from the lock or
-the workflow.
+below. Each ID that audit ignores has its own section here. The policy tests fail if an ignored
+ID has no section, a section has no matching ignore, a field is empty, the versions above differ
+from the lock or the workflow, or `meteorjson`'s version stops matching its fork base (so that
+any `meteorjson` release brings a reassessment).
 
 Each flaw was checked on 2026-12-11 on Windows x86-64, CPython 3.12.7, with the PyPI wheels, in
 two ways: by comparing the code the advisory cites between `orjson` 3.13.0 (tag `3.13.0`) and
@@ -90,10 +90,10 @@ serializing NumPy float64 arrays (8 bytes reserved per element, up to 24 needed)
 numbers them the other way round from the published CVE-2026-120506 record, which describes the
 bracket flaw, so CVE-2026-120505 is most likely the NumPy flaw. That is an inference, not
 confirmed. The NumPy flaw itself is fixed in `meteorjson`: it reserves the widest float per
-element (`src/serialize/numpy/array.rs`). On arrays of 165 to 2,650 such floats, `orjson` 3.13.0
-crashed in 15 of 15 runs (arrays of 100 fit its first buffer and came out right), while
-`meteorjson` returned the right bytes in all 18 runs. None of
-the four users of `orjson` here passes `OPT_SERIALIZE_NUMPY`. Still unknown: what the record
+element (`src/serialize/numpy/array.rs`). On arrays of five sizes from 165 to 2,650 such
+floats, `orjson` 3.13.0 crashed in 15 of 15 runs (arrays of 100 fit its first buffer and came out
+right), while `meteorjson` returned the right bytes in all 18 runs. None of the four users of
+`orjson` here passes `OPT_SERIALIZE_NUMPY`. Still unknown: what the record
 will say, whether it describes yet another flaw, and whether more flaws are undisclosed. When an
 advisory for it appears, the fork-base audit fails and it gets a section here.
 

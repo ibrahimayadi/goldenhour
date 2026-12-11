@@ -291,7 +291,8 @@ def test_fork_base_and_replacement_match_the_lock() -> None:
     # must fail here, so that its base is found again and every assessment redone.
     assert base.group(1) == _locked_version("meteorjson"), (
         "meteorjson's version differs from its documented fork base: find the orjson release it "
-        "now forks, update FORK_BASE_VERSION and 'Forked from', and reassess every section"
+        "now forks, update FORK_BASE_VERSION and 'Forked from', reassess every section, and "
+        "change this assertion if meteorjson's version no longer equals its base"
     )
 
 
