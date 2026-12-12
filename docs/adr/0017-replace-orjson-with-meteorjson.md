@@ -39,7 +39,8 @@ owner's Windows machine installs.
 
 ## Considered Options
 
-* A. Keep `orjson` and accept the four advisories (#107, PR #108, open).
+* A. Keep `orjson` and accept the four advisories (#107, PR #108; closed as superseded on
+  2026-12-12).
 * B. Exclude `orjson` with nothing in its place.
 * C. Exclude `orjson` and install `meteorjson[orjson]`, Trail of Bits' fork, through its import
   hook.
@@ -146,7 +147,7 @@ wait for a maintainer's approval (observed on #50, whose runs are `action_requir
 Security workflow's run on the release pull request is approved, or the workflow is dispatched on
 the release branch (`gh workflow run security.yml --ref <branch>`). Whether a dispatched run
 satisfies the pull request's required check is the open question #66 already tracks for
-"CI OK"; #66's steps name only "CI OK" so far.
+"CI OK"; since 2026-12-12, #66's steps 1, 5 and 7 include `pip-audit`.
 
 ### Consequences
 
@@ -299,7 +300,8 @@ Exits, in order of preference:
 
 ## More Information
 
-* Issue #109; the alternative is #107 and PR #108, kept open.
+* Issue #109; the alternative was #107 and PR #108, closed as superseded on 2026-12-12 (#108's
+  branch is kept).
 * SECURITY.md, "Advisories inherited from orjson": each flaw, the evidence, the unpublished CVE
   and what remains unknown.
 * Trail of Bits' disclosure:
