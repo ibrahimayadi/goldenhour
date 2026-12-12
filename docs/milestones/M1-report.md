@@ -210,7 +210,7 @@ Both are fixed and covered by regression tests.
 * The protocol fixes the selection, calibration, metric and test-run rules in advance, with every
   number in `params.yaml`, pinned by a test. Version 1.2 records your decisions F1, F2 and J;
   the details they did not fix awaited your confirmation (§4): all but detail 3 were confirmed
-  on 2026-12-10.
+  on 2026-12-10, and detail 3 on 2026-12-12.
 
 **ADR-0006 in plain language** (you accepted it on 2026-12-07, with conditions; §4):
 * **The problem.** Forces moved at different times from officers judging severity to
@@ -267,7 +267,7 @@ some details that your decisions did not fix. Each follows from what you accepte
 choice, so it is listed here, and marked in the protocol as pending your confirmation, rather
 than assumed. Until you confirm them they are proposals. A change to any of them before model
 code is a protocol version 1.3, with its history. **On 2026-12-10 you confirmed details 1, 2 and
-4–9. Detail 3 awaits your decision on its revised explanation.**
+4–9, and on 2026-12-12 detail 3, after its revised explanation.**
 1. **No influence on development, for every sensitivity analysis.** S2, S3 and S4 run only after
    the primary model, its calibrator and its thresholds are frozen on 2023; S1 is computed on the
    frozen primary model. This extends your conditions on S4b and S2 to S3 and S4a.
@@ -280,7 +280,8 @@ code is a protocol version 1.3, with its history. **On 2026-12-10 you confirmed 
    with both sides observed within the EDA's 12-month window: Sussex 2019-06, Police Scotland
    2019-07, Nottinghamshire 2022-01, Dyfed-Powys 2023-05. Unlike the option put to you (§5,
    item F), DfT's adjusted share is not used as evidence, because it carries 2024 information
-   (finding 10).
+   (finding 10). Accepted on 2026-12-12: these are flag-derived switch months, never verified
+   adoption dates, stated with the limitations in the protocol, §3.
 4. **S4a's calibrator, thresholds and years.** S4a gets its own calibrator and thresholds,
    refitted on 2023 in the same way as the primary model's, because its raw scores differ (the
    alternative: reuse the primary model's). It is scored on 2023 and, in the test run, on 2024;

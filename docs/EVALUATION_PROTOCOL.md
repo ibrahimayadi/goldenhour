@@ -7,7 +7,8 @@ conditions, then S2 as a validation-only analysis (decision F2) and both S4 anal
 F1). Version 1.2 specified them before any model code. The details that the owner's decisions
 did not fix are marked **pending the owner's confirmation**, with their number in the M1
 report's list (§4). Until confirmed they are proposals; a change to any of them is a new
-version. On 2026-12-10 the owner confirmed details 1, 2 and 4–9; detail 3 is still pending._
+version. On 2026-12-10 the owner confirmed details 1, 2 and 4–9, and on 2026-12-12 detail 3, so
+no detail is pending._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
@@ -24,8 +25,8 @@ unnoticed:
 * `evaluation.*`: resamples, confidence level, budgets, the primary budget, calibration bins,
   the decision-curve range, the subgroup minimums, and the calibrator choice (`calibration.*`);
 * `baselines.*`: the heuristic and the logistic regression;
-* `sensitivity.*`: S4's evidence-based switch months and date shifts. A second test checks them
-  against `eda.json`.
+* `sensitivity.*`: S4a's flag-derived switch months (`evidence_switch_months`) and S4b's date
+  shifts. A second test checks them against `eda.json`.
 
 ## 1. Questions
 
@@ -160,13 +161,14 @@ unnoticed:
     metadata about forces.
     * **S4a, the known errors of 2019–2023.**
       * For the four switchers whose DfT date disagrees with the record flag (`eda.json` →
-        `switch_month_mismatches`), the month from which the flag shows injury-based recording
-        replaces DfT's date (pending the owner's confirmation, detail 3). A month counts as
-        injury-based when at least half of the force's records that month carry the flag
-        (`ml/configs/eda.yaml` → `injury_based_majority`, 0.5). The flag must switch once,
-        cleanly, with both sides of the switch observed within the EDA's 12-month window:
+        `switch_month_mismatches`), the **flag-derived switch month**, the month from which the
+        flag shows injury-based recording, replaces DfT's date (confirmed by the owner,
+        2026-12-12, detail 3). A month counts as injury-based when at least half of the force's
+        records that month carry the flag (`ml/configs/eda.yaml` → `injury_based_majority`,
+        0.5). The flag must switch once, cleanly, with both sides of the switch observed within
+        the EDA's 12-month window:
 
-        | Force | DfT's date | Evidence-based month | Offset |
+        | Force | DfT's date | Flag-derived switch month | Offset |
         |---|---|---|---|
         | Sussex | 2019-04 | 2019-06 | +2 |
         | Police Scotland | 2019-06 | 2019-07 | +1 |
@@ -187,6 +189,19 @@ unnoticed:
         adjusted labels nor any 2024 information. The option put to the owner also used DfT's
         adjustments as evidence; they are left out because they carry 2024 information (M1
         report, finding 10; detail 3).
+      * **Not adoption dates** (confirmed by the owner, 2026-12-12, detail 3). These four months
+        are flag-derived switch months, never verified adoption dates, and every S4a result
+        calls them that. They are fixed from the 2019–2023 records alone and never revised with
+        later data, 2024's included. Every S4a result states their limitations:
+        * a flag-derived switch month is the month from which most of the force's records carry
+          the flag, which need not be the month the force adopted its system: a roll-out can be
+          gradual, and records can be entered late;
+        * the majority threshold, 0.5, is a convention, fixed before any model;
+        * the resolution is one month;
+        * only these four forces are corrected; every other force keeps DfT's date, which DfT
+          calls indicative;
+        * all four months precede 2024, so in 2024 S4a and the primary model receive the same
+          inputs, and S4a shows only what training with these months changes.
     * **S4b, the unknown errors of the test-year switchers.** Performed **only inside the
       authorised final test evaluation** (§10).
       * The five forces whose DfT date falls in 2024 (Leicestershire, Northamptonshire,
@@ -413,7 +428,7 @@ Each metric is computed on one evaluation year at a time.
     * LightGBM with each of the five seeds;
     * LightGBM with the `borderline` tier and S3 (without the regime), each with the first
       seed;
-    * S4a (evidence-based dates, first seed), on 2024 only (§3);
+    * S4a (flag-derived switch months, first seed), on 2024 only (§3);
     * S4b: the primary LightGBM (first seed) re-scored on 2024 with each shifted date (§3).
       This is the only place S4b exists.
   * Never scored on 2024 or 2025: S2, the run without 2020, tuning models, and any candidate
@@ -479,3 +494,9 @@ Each metric is computed on one evaluation year at a time.
   report's list as written: each mark in §3 now says so. No rule changed, so the version is
   unchanged. Detail 3, the source of S4a's alternative months, is still pending: the owner
   asked for a revised explanation first.
+* **1.3, detail 3 (2026-12-12, #96).** After the revised explanation, the owner accepted detail
+  3 as written: S4a uses the four flag-derived switch months, described as such and never as
+  verified adoption dates, fixed from 2019–2023 records only; the primary model keeps DfT's
+  dates (decision J). §3 now says so, with the limitations that every S4a result states, and
+  the list of `params.yaml` values and §10 use the same name. The analysis is unchanged, so the
+  version is unchanged. No detail of the M1 report's list is pending.

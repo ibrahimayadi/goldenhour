@@ -1,9 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-12 (ADR-0017 accepted and #110's follow-ups done: #107 and #108 closed,
-the older PRs updated from `main`, #66's steps include `pip-audit`; after the M2 STOP, the
-owner's decisions on B, the protocol details, `uv.lock`, the required check, v0.2.0, DagsHub
-and Dependabot; detail 3 and the M3 go awaited)_
+_Last updated: 2026-12-12 (protocol detail 3 accepted, so no protocol detail is pending; ADR-0017
+accepted and #110's follow-ups done: #107 and #108 closed, the older PRs updated from `main`,
+#66's steps include `pip-audit`; after the M2 STOP, the owner's decisions on B, the protocol
+details, `uv.lock`, the required check, v0.2.0, DagsHub and Dependabot; the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -196,7 +196,11 @@ The M2 report, §4, records each decision:
 The M2 report, §4, records the first six; the last two are recorded here only:
 - B: ADR-0008's counts are final, with the rule unchanged: 1,098 of 447,483 collisions in
   2019–2023 (0.25%), 369 of 78,512 in 2025 (0.47%) (#96);
-- protocol 1.2's details 1, 2 and 4–9 confirmed as written; detail 3 not yet accepted (#96);
+- protocol 1.2's details 1, 2 and 4–9 confirmed as written; detail 3 accepted as written on
+  2026-12-12, after a revised explanation: S4a uses the four flag-derived switch months (Sussex
+  2019-06, Police Scotland 2019-07, Nottinghamshire 2022-01, Dyfed-Powys 2023-05), never
+  described as verified adoption dates, fixed from 2019–2023 records only and stated with their
+  limitations; the primary model keeps DfT's dates (#96);
 - `uv.lock` is to become a dependency of the EDA and figure stages, so that DVC treats them as
   out of date after a package update, locally and on CI (#97, PR #101). A forced rerun on CI
   only was not accepted;
@@ -215,29 +219,25 @@ The M2 report, §4, records the first six; the last two are recorded here only:
 
 ### Next: with the owner (M1 report, §7; M2 report, §4)
 
-1. Protocol 1.2, detail 3: the source of S4a's alternative switch months. The revised
-   explanation (DfT's adjusted series is revised with every publication, so its current
-   edition carries 2024 information; the months derived from the record-level flag are not
-   verified adoption dates) awaits the owner's decision. The protocol is final only then.
-2. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
-   every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions; held
-   until detail 3 is decided), and Dependabot's #83, #84 and #89. Nothing is merged without it.
+1. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
+   every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions), and
+   Dependabot's #83, #84 and #89. Nothing is merged without it.
    All were updated from `main` on 2026-12-12. Each merge to `main` puts the others behind
    again, so each needs another update and a fresh `pip-audit` before its merge is authorised.
    Whichever of #89 and #101 merges second needs #101's rerun of the two stages for its
    `uv.lock`.
-3. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
+2. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
    owner's). Verified so far: the job ran on a pipeline pull request and was skipped on a
    docs-only one (#102). Not yet observed: a docs-only pull request merging with the check
    required. Making the change after v0.2.0 spares the release pull request an extra run.
-4. v0.2.0: the owner-only steps listed in #66, in order (merge what the release should contain,
+3. v0.2.0: the owner-only steps listed in #66, in order (merge what the release should contain,
    update the branch, approve the runs, authorise the merge). The release checklist below then
    runs.
-5. H: create the DagsHub account and token, and agree where the token is kept (#67). It does
+4. H: create the DagsHub account and token, and agree where the token is kept (#67). It does
    not block M3.
-6. The scratch worktrees: nothing is deleted until the owner approves it.
-7. The owner's "go" for M3.
-8. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
+5. The scratch worktrees: nothing is deleted until the owner approves it.
+6. The owner's "go" for M3.
+7. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
    workflow, could satisfy a required check is unverified. A policy test could forbid such a
    name outside its own job. The gap predates #110.
 

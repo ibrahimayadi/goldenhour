@@ -360,10 +360,10 @@ dispatches the same workflow from `release.yml`, with `--ref <tag> -f tag=<tag>`
    - Before v0.2.0: should the dry run's artifact check (§3) become a committed tool that the
      release checklist runs on the attached assets? The checklist's `sha256sum --check` detects
      only corruption in transit (ADR-0016).
-8. **Still open from M1:** decided by you on 2026-12-10, except detail 3.
+8. **Still open from M1:** decided by you on 2026-12-10, except detail 3, accepted on 2026-12-12.
    - B, the ADR-0008 counts: **final**, with the rule unchanged (#96);
-   - the nine protocol 1.2 details: **1, 2 and 4–9 confirmed**; detail 3 awaits a revised
-     explanation (#96);
+   - the nine protocol 1.2 details: **all confirmed**, 1, 2 and 4–9 on 2026-12-10 and detail 3,
+     after a revised explanation, on 2026-12-12 (#96);
    - H, the DagsHub credentials (#67): **DagsHub accepted as the backup**. Public visibility
      is preferred, provided the data licence and its attribution requirement permit it. The
      token is never in git, project files or chat. It does not block M3.
