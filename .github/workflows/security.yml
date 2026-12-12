@@ -75,7 +75,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.12" # same as the Dockerfile and dev container (policy test)
+          version: "0.13.13" # same as the Dockerfile and dev container (policy test)
           enable-cache: true
       - name: Install pip-audit from uv.lock
         run: uv sync --locked --only-group audit
