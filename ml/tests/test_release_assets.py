@@ -163,6 +163,16 @@ def test_the_sealed_years_are_the_commits(assets: Assets) -> None:
     assert "collisions_processed.parquet: holds the sealed year(s) [2023]" in failures
 
 
+@pytest.mark.parametrize("test_years", [b"[]", b"['2024']", b"2024", b"[true]", b"null"], ids=repr)
+def test_sealed_years_that_are_not_a_list_of_years_fail(assets: Assets, test_years: bytes) -> None:
+    """An empty or malformed list cannot let a sealed-year row through unremarked."""
+    assets.committed["params.yaml"] = b"splits:\n  test_years: " + test_years + b"\n"
+    assets.set_processed(_parquet(assets.scratch, [2023, 2024]))
+    assets.write()
+    failures = assets.verify().failures
+    assert any(f.startswith("the commit's sealed years are not a non-empty list") for f in failures)
+
+
 def test_binary_mode_checksum_lines_are_read(assets: Assets) -> None:
     directory = assets.write()
     sums = directory / "SHA256SUMS"
@@ -206,6 +216,13 @@ def _unexpected(assets: Assets) -> None:
     # A Parquet file under another suffix, listed in SHA256SUMS: only check 2 catches it.
     assets.files["test_rows.bin"] = _parquet(assets.scratch, [2024])
     assets.write()
+
+
+def _subdirectory(assets: Assets) -> None:
+    # Sealed-year rows one level down: no other check reads a subdirectory.
+    assets.write()
+    (assets.directory / "extra").mkdir()
+    (assets.directory / "extra" / "rows.parquet").write_bytes(_parquet(assets.scratch, [2024]))
 
 
 def _wrong_commit(assets: Assets) -> None:
@@ -302,6 +319,7 @@ def _unreadable(assets: Assets) -> None:
         (_malformed, "malformed line in SHA256SUMS"),
         (_twice, "listed twice in SHA256SUMS: ['baselines.pkl']"),
         (_unexpected, "unexpected assets: ['test_rows.bin']"),
+        (_subdirectory, "not regular files: ['extra']"),
         (_wrong_commit, f"SOURCE_COMMIT is {'b' * 40}, not {COMMIT}"),
         (_no_source_commit, "no SOURCE_COMMIT"),
         (

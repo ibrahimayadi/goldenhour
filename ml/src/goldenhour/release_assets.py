@@ -6,8 +6,10 @@ checksums and the tag's commit, which catch corruption in transit, not a wrong b
 checks a downloaded copy of the assets against the commit they claim to come from:
 
 1. ``SHA256SUMS`` lists every other file once, and every hash matches.
-2. Every file is an expected asset: a published output of the committed ``dvc.lock``, a published
-   file git tracks at the commit, ``SHA256SUMS``, ``SOURCE_COMMIT`` or ``dvc.lock``.
+2. Every entry is a regular file and an expected asset: a published output of the committed
+   ``dvc.lock``, a published file git tracks at the commit, ``SHA256SUMS``, ``SOURCE_COMMIT`` or
+   ``dvc.lock``. A download is flat, so a subdirectory or a link fails: the other checks would
+   not look inside it.
 3. ``SOURCE_COMMIT`` is the expected commit.
 4. Each published DVC output has the md5 that the build's own ``dvc.lock`` records for it.
 5. The build's ``dvc.lock`` has the committed one's stages, commands, parameters and paths. Its
@@ -15,8 +17,8 @@ checks a downloaded copy of the assets against the commit they claim to come fro
 6. Each asset with a committed counterpart is judged by ADR-0015's rules
    (``goldenhour.reproduction.judge``), at the tolerance in the commit's ``reproduction.yaml``.
 7. No Parquet asset holds a sealed test year (``splits.test_years`` in the commit's
-   ``params.yaml``), and every row has a year. A Parquet asset that cannot be read, or has no
-   ``collision_year`` column, fails: it cannot show that.
+   ``params.yaml``, which must be a non-empty list of years), and every row has a year. A Parquet
+   asset that cannot be read, or has no ``collision_year`` column, fails: it cannot show that.
 
 The binaries (Parquet files, model) are checked only against the build's own ``dvc.lock``, which
 the same build wrote; their bytes differ between platforms (ADR-0015). The tool reads and hashes
@@ -212,11 +214,16 @@ def check_expected(directory: Path, expected: set[str], report: Report) -> None:
         report: Where the result goes.
     """
     report.note("\n## 2. Only expected assets\n")
+    failed = len(report.failures)
+    # A download is flat: a subdirectory or a link could hold files no other check reads.
+    irregular = sorted(p.name for p in directory.iterdir() if p.is_symlink() or not p.is_file())
+    if irregular:
+        report.fail(f"not regular files: {irregular}")
     unexpected = sorted(_present(directory) - expected)
     if unexpected:
         report.fail(f"unexpected assets: {unexpected}")
-    else:
-        report.note("Every file is a published output or file of the commit.")
+    if len(report.failures) == failed:
+        report.note("Every entry is a regular file and a published output or file of the commit.")
 
 
 def check_source_commit(directory: Path, commit: str, report: Report) -> None:
@@ -338,17 +345,26 @@ def check_reports(
             report.note(f"| `{path}` | `{name}` | {verdict.outcome}: {verdict.detail} |")
 
 
-def check_years(directory: Path, sealed: Iterable[int], report: Report) -> None:
+def check_years(directory: Path, sealed: object, report: Report) -> None:
     """Check 7: no Parquet asset holds a sealed test year, and every row has a year.
 
     Args:
         directory: The downloaded assets.
-        sealed: The test years.
+        sealed: The test years, as the commit's ``params.yaml`` gives them. Anything but a
+            non-empty list of integers fails: a check against no years would pass vacuously.
         report: Where the result goes.
     """
     report.note("\n## 7. Years in the Parquet assets\n")
+    sealed_years: set[int] = set()
+    if (
+        isinstance(sealed, list)
+        and sealed
+        and all(isinstance(year, int) and not isinstance(year, bool) for year in sealed)
+    ):
+        sealed_years = set(sealed)
+    else:
+        report.fail(f"the commit's sealed years are not a non-empty list of years: {sealed!r}")
     report.note("| Asset | Rows | Rows per year |\n|---|---|---|")
-    sealed_years = set(sealed)
     for path in sorted(directory.glob("*.parquet")):
         try:
             rows = len(pd.read_parquet(path, columns=[]))
