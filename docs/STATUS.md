@@ -147,13 +147,13 @@ owner's post-review decisions.
   - #83, #84, #101, #102, #104, #105 and #106 updated from `main`, none merged. #83 and #84
     carry our own commits, which Dependabot will not rebase and a recreate would drop, so
     `main` was merged into them by hand. #89 carried only a merge from `main`, so Dependabot was
-    asked to recreate it; it did not act (no reaction, no update job), so `main` was merged into
-    #89 by hand too. Its merged `uv.lock` passes `uv lock --check` and has no `orjson`, and
-    Dependabot will no longer update #89. #101 also records the rerun of its two stages for the
-    new `uv.lock`, by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and
-    the notebook came out byte-identical. #106's STATUS conflicts with `main`, after #112 and
-    again after #114, were resolved by keeping its own "Next" items and folding `main`'s into
-    them.
+    asked to recreate it; it did not act (no reaction, no update job), so, with the owner's go,
+    `main` was merged into #89 by hand too. Its merged `uv.lock` passes `uv lock --check` and has
+    no `orjson`. As before, Dependabot will not rebase #89 on its own, since it carries our
+    commits. #101 also records the rerun of its two stages for the new `uv.lock`, by its own
+    procedure: only `dvc.lock` changed, so every figure, `eda.json` and the notebook came out
+    byte-identical. #106's STATUS conflicts with `main`, after #112 and again after #114, were
+    resolved by keeping its own "Next" items and folding `main`'s into them.
 
 ### Decided at the M1 STOP (2026-12-07)
 
