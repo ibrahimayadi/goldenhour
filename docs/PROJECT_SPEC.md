@@ -185,6 +185,8 @@ All workflows: third-party actions pinned to commit SHAs, least-privilege `permi
 | M6 | Production | production deploys of web + api; uptime workflow; retrain workflow dry run; e2e on production | v1.0.0-rc.1 |
 | M7 | Docs & review | report + PDF, model card, data card, INTERVIEW_PREP; `/committee-review` pass; fix every finding; final README polish. **STOP** | v1.0.0 + DOI |
 
+v0.1.0 was never cut: the owner decided on 2026-12-10 that the first release is v0.2.0, which covers M0–M2, with its assets (#100).
+
 ---
 
 ## 10. Project Definition of Done (the "10/10" checklist)

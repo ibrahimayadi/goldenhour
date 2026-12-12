@@ -115,17 +115,17 @@ owner's post-review decisions.
   reproduced the committed outputs: floats within 1e-9, everything else exact, figures by
   pixels (ADR-0015). Its first run on another pull request, #88, reproduced every
   output; the largest float gap was 2.9e-13.
-- #90 (#14), release assets: `release-assets.yml`, dispatched by `release.yml` for every
-  release except v0.1.0, rebuilds the tag on GitHub's runner, stops unless it reproduced the
-  committed outputs, and attaches the model, the processed, feature and prediction Parquet
-  files, the metrics, the results table, the data-quality reports, the build's `dvc.lock`,
-  `SOURCE_COMMIT` and `SHA256SUMS` (ADR-0016, accepted). The upload job holds the only write
-  token and runs no repository code. A dry run on main at `a6ef252` (run
-  [48583494665](https://github.com/ibrahimayadi/goldenhour/actions/runs/48583494665)) judged
-  the build reproduced and skipped the upload. Its downloaded artifact passed every check:
-  the checksums, `SOURCE_COMMIT`, each output against the build's `dvc.lock`, the reports
-  against the committed ones, the metrics recomputed from the predictions, and no 2024 row
-  (M2 report, §3). The upload job first runs at v0.2.0.
+- #90 (#14), release assets: `release-assets.yml`, dispatched by `release.yml` for every release
+  (v0.1.0 is never cut, #100), rebuilds the tag on GitHub's runner, stops unless it reproduced the
+  committed outputs, and attaches the model, the processed, feature and prediction Parquet files,
+  the metrics, the results table, the data-quality reports, the build's `dvc.lock`, `SOURCE_COMMIT`
+  and `SHA256SUMS` (ADR-0016, accepted). The upload job holds the only write token and runs no
+  repository code. A dry run on main at `a6ef252` (run
+  [48583494665](https://github.com/ibrahimayadi/goldenhour/actions/runs/48583494665)) judged the
+  build reproduced and skipped the upload. Its downloaded artifact passed every check: the
+  checksums, `SOURCE_COMMIT`, each output against the build's `dvc.lock`, the reports against the
+  committed ones, the metrics recomputed from the predictions, and no 2024 row (M2 report, §3). The
+  upload job first runs at v0.2.0.
 - Issue #87 (M3): pin one Python patch release for CI, the image and the dev container. CI runs
   3.12.3 and the committed outputs were made with 3.12.7; so far only the notebook's kernel
   version shows it.

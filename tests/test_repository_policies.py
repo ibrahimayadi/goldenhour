@@ -12,7 +12,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * CI, the Docker image and the dev container use the same pinned uv version, and every action
   is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
-* Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
+* Releases follow spec §9: v0.2.0 to v0.5.0 for M2 to M5 (v0.1.0 was never cut, the owner's
+  decision of 2026-12-10), v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
 * Every stage that draws a figure or executes a notebook depends on `uv.lock`, so a dependency
@@ -22,8 +23,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   write token to a job that runs no repository code (issue #13).
 * "Reproduce the pipeline" reports on every pull request: the workflow has no path filter, and
   its job is skipped only when a successful change detection found no pipeline file (#98).
-* Every release after v0.1.0 gets its model, metrics and processed data as assets, built by a
-  read-only job that reproduces the pipeline first (issue #14).
+* Every release gets its model, metrics and processed data as assets, built by a read-only job
+  that reproduces the pipeline first (issue #14).
 """
 
 from __future__ import annotations
@@ -687,13 +688,13 @@ def test_release_assets_are_attached_by_a_job_that_runs_no_repository_code() -> 
         assert "timeout-minutes" in job
 
 
-def test_every_release_but_v0_1_0_dispatches_its_assets() -> None:
-    """The owner decided v0.1.0 has no assets (M1 STOP, item G); later releases get them."""
+def test_every_release_dispatches_its_assets() -> None:
+    """Every release, the first (v0.2.0) included, gets its assets (the owner, 2026-12-10, #100).
+
+    This replaces the M1 decision that v0.1.0 would have none (item G): v0.1.0 was never cut.
+    """
     job = yaml.safe_load(RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release-assets"]
-    assert " ".join(job["if"].split()) == (
-        "needs.release-please.outputs.release_created == 'true' &&"
-        " needs.release-please.outputs.tag_name != 'v0.1.0'"
-    )
+    assert job["if"] == "needs.release-please.outputs.release_created == 'true'"
     assert job["permissions"] == {"actions": "write"}
     (step,) = job["steps"]
     assert step["run"].strip() == (
@@ -707,14 +708,15 @@ def _release_option(config: dict[str, Any], name: str) -> Any:
 
 
 def test_release_versions_follow_the_milestones() -> None:
-    """Spec section 9: v0.1.0 at M1, a minor per milestone to v0.5.0, then v1.0.0-rc.1 at M6.
+    """Spec section 9: a minor per milestone to v0.5.0 at M5, then v1.0.0-rc.1 at M6.
 
+    The first release is v0.2.0, at M2: M1's v0.1.0 was never cut (the owner, 2026-12-10, #100).
     Without `initial-version`, release-please makes the first release 1.0.0 (issue #56).
     """
     config = json.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
     manifest = json.loads(RELEASE_MANIFEST.read_text(encoding="utf-8"))
     if manifest["."] == "0.0.0":  # no release yet
-        assert _release_option(config, "initial-version") == "0.1.0", "first release is v0.1.0"
+        assert _release_option(config, "initial-version") == "0.2.0", "first release is v0.2.0"
     assert _release_option(config, "release-as") is None, "no forced version in the config"
     assert _release_option(config, "bump-minor-pre-major") is True, "breaking change: 0.x minor"
     assert _release_option(config, "bump-patch-for-minor-pre-major") is False, "feat: 0.x minor"

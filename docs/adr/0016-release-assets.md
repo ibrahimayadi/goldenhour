@@ -70,8 +70,9 @@ tables, which their stages rebuild.
 **The upload.** A separate job with `contents: write` and `actions: read` runs no repository
 code. It downloads the build's artifact, checks it against `SHA256SUMS`, and checks that the
 tag still points at `SOURCE_COMMIT`. Only then does it attach the assets. `release.yml`
-dispatches the workflow for every release except v0.1.0, which the owner decided ships without
-assets (M1 STOP, item G).
+dispatches the workflow for every release. v0.1.0, which the owner had decided would ship
+without assets (M1 STOP, item G), was never cut: the first release is v0.2.0 (the owner's
+decision, 2026-12-10, #100).
 
 ### Consequences
 
