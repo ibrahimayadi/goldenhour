@@ -15,6 +15,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
+* Every stage that draws a figure or executes a notebook depends on `uv.lock`, so a dependency
+  update reruns it, locally and on CI (the owner's decision, #97).
 * The ML pipeline workflow checks the raw data against the committed manifest before it reruns
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
@@ -735,6 +737,34 @@ def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
             assert current == value, f"{name}: params.yaml {key} changed without a re-run"
 
 
+RENDERED_DIRECTORIES = ("reports/figures", "notebooks")
+RENDERED_SUFFIXES = (".png", ".svg", ".pdf", ".jpg", ".jpeg", ".html", ".ipynb")
+
+
+def test_stages_that_render_depend_on_the_lock_file() -> None:
+    """A figure or an executed notebook can change with a library version alone (#97).
+
+    A stage renders if any output is a figure or notebook file (by suffix, in any case) or lies
+    in, or is, a figure or notebook directory. With `uv.lock` among its dependencies, DVC treats
+    the stage as changed after a dependency update and reruns it. This test checks only the
+    dependency. `test_dvc_lock_matches_the_files_in_git` then fails until `dvc.lock` records the
+    new `uv.lock`, but it cannot tell a rerun from a `dvc commit`: the rerun on CI (ADR-0015) is
+    what checks the outputs. M3's figure stages are covered as soon as they are added.
+    """
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    rendering = {
+        name
+        for name, body in stages.items()
+        for kind in ("outs", "metrics", "plots")
+        for path in _dvc_paths(body.get(kind, []))
+        if path.lower().endswith(RENDERED_SUFFIXES)
+        or any(path == d or path.startswith(f"{d}/") for d in RENDERED_DIRECTORIES)
+    }
+    assert rendering >= {"eda", "plot_baselines"}
+    for name in sorted(rendering):
+        assert "uv.lock" in _dvc_paths(stages[name]["deps"]), f"{name}: no dependency on uv.lock"
+
+
 def test_dvc_lock_matches_the_files_in_git() -> None:
     """Code, configs and uncached outputs recorded in `dvc.lock` must be the committed ones.
 
@@ -761,4 +791,7 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
                 continue
             if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
                 stale.append(f"{stage}: {name}")
-    assert stale == [], f"dvc.lock is stale; run `make repro` and commit dvc.lock: {stale}"
+    assert stale == [], (
+        "dvc.lock is stale; run `make repro` and commit dvc.lock (without make, see"
+        f" CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
+    )
