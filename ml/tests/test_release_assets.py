@@ -163,7 +163,9 @@ def test_the_sealed_years_are_the_commits(assets: Assets) -> None:
     assert "collisions_processed.parquet: holds the sealed year(s) [2023]" in failures
 
 
-@pytest.mark.parametrize("test_years", [b"[]", b"['2024']", b"2024", b"[true]", b"null"], ids=repr)
+@pytest.mark.parametrize(
+    "test_years", [b"[]", b"['2024']", b"[2024, '2025']", b"2024", b"[true]", b"null"], ids=repr
+)
 def test_sealed_years_that_are_not_a_list_of_years_fail(assets: Assets, test_years: bytes) -> None:
     """An empty or malformed list cannot let a sealed-year row through unremarked."""
     assets.committed["params.yaml"] = b"splits:\n  test_years: " + test_years + b"\n"
@@ -223,6 +225,18 @@ def _subdirectory(assets: Assets) -> None:
     assets.write()
     (assets.directory / "extra").mkdir()
     (assets.directory / "extra" / "rows.parquet").write_bytes(_parquet(assets.scratch, [2024]))
+
+
+def _link(assets: Assets) -> None:
+    # A link to a faithful copy of the model: every other check reads through it and passes.
+    assets.write()
+    copy = assets.scratch.with_name("baselines.pkl")
+    copy.write_bytes(MODEL)
+    (assets.directory / "baselines.pkl").unlink()
+    try:
+        (assets.directory / "baselines.pkl").symlink_to(copy)
+    except OSError:  # Windows without the symlink privilege; CI runs on Linux
+        pytest.skip("cannot create a symbolic link here")
 
 
 def _wrong_commit(assets: Assets) -> None:
@@ -320,6 +334,7 @@ def _unreadable(assets: Assets) -> None:
         (_twice, "listed twice in SHA256SUMS: ['baselines.pkl']"),
         (_unexpected, "unexpected assets: ['test_rows.bin']"),
         (_subdirectory, "not regular files: ['extra']"),
+        (_link, "not regular files: ['baselines.pkl']"),
         (_wrong_commit, f"SOURCE_COMMIT is {'b' * 40}, not {COMMIT}"),
         (_no_source_commit, "no SOURCE_COMMIT"),
         (
