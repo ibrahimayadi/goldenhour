@@ -122,7 +122,8 @@ to 1,098. The figures were right, but the report did not say what 547 was, nor g
   the denominator, the feature-column count and the allowlist it used, so every figure above
   comes from `contracts.json`. The rule and the population are unchanged (the processed table's
   hash is unchanged).
-* **Status.** The counts are reconciled. The owner finalises them at the M1 STOP.
+* **Status.** Final: the owner accepted the reconciled counts on 2026-12-10, with the rule
+  unchanged.
 
 ### Consequences
 

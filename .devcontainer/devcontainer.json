@@ -8,7 +8,7 @@
   "containerEnv": {
     "DVC_SITE_CACHE_DIR": "${containerWorkspaceFolder}/.dvc/tmp/site-cache"
   },
-  "postCreateCommand": "pipx install uv==0.13.12 && make setup",
+  "postCreateCommand": "pipx install uv==0.13.13 && make setup",
   "customizations": {
     "vscode": {
       "extensions": [

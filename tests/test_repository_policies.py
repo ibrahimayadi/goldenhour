@@ -9,11 +9,14 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
   ("Advisories inherited from orjson", ADR-0017).
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
-* CI, the Docker image and the dev container use the same pinned uv version.
+* CI, the Docker image and the dev container use the same pinned uv version, and every action
+  is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
+* Every stage that draws a figure or executes a notebook depends on `uv.lock`, so a dependency
+  update reruns it, locally and on CI (the owner's decision, #97).
 * The ML pipeline workflow checks the raw data against the committed manifest before it reruns
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
@@ -374,6 +377,24 @@ def test_uv_version_is_pinned_and_identical_everywhere() -> None:
     assert steps, "no setup-uv step found in .github/workflows"
     mismatched = {step: v for step, v in steps.items() if v != docker.group(1)}
     assert not mismatched, f"setup-uv steps not pinned to uv {docker.group(1)}: {mismatched}"
+
+
+def test_each_action_is_pinned_to_one_commit_everywhere() -> None:
+    """A partial bump (#83 left the reproduce action on the old setup-uv) fails here.
+
+    The workflows and the composite actions run together, so an action used in several places
+    must be the same commit in all of them.
+    """
+    pins: dict[str, set[str]] = {}
+    for steps in _step_lists().values():
+        for step in steps:
+            uses = str(step.get("uses", ""))
+            if "@" in uses and not uses.startswith("./"):
+                action, ref = uses.split("@", 1)
+                pins.setdefault(action.lower(), set()).add(ref)
+    assert pins, "no action found"
+    differing = {action: sorted(refs) for action, refs in pins.items() if len(refs) > 1}
+    assert not differing, f"actions pinned to more than one commit: {differing}"
 
 
 def test_coverage_badge_job_keeps_its_security_properties() -> None:
@@ -753,6 +774,34 @@ def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
             assert current == value, f"{name}: params.yaml {key} changed without a re-run"
 
 
+RENDERED_DIRECTORIES = ("reports/figures", "notebooks")
+RENDERED_SUFFIXES = (".png", ".svg", ".pdf", ".jpg", ".jpeg", ".html", ".ipynb")
+
+
+def test_stages_that_render_depend_on_the_lock_file() -> None:
+    """A figure or an executed notebook can change with a library version alone (#97).
+
+    A stage renders if any output is a figure or notebook file (by suffix, in any case) or lies
+    in, or is, a figure or notebook directory. With `uv.lock` among its dependencies, DVC treats
+    the stage as changed after a dependency update and reruns it. This test checks only the
+    dependency. `test_dvc_lock_matches_the_files_in_git` then fails until `dvc.lock` records the
+    new `uv.lock`, but it cannot tell a rerun from a `dvc commit`: the rerun on CI (ADR-0015) is
+    what checks the outputs. M3's figure stages are covered as soon as they are added.
+    """
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    rendering = {
+        name
+        for name, body in stages.items()
+        for kind in ("outs", "metrics", "plots")
+        for path in _dvc_paths(body.get(kind, []))
+        if path.lower().endswith(RENDERED_SUFFIXES)
+        or any(path == d or path.startswith(f"{d}/") for d in RENDERED_DIRECTORIES)
+    }
+    assert rendering >= {"eda", "plot_baselines"}
+    for name in sorted(rendering):
+        assert "uv.lock" in _dvc_paths(stages[name]["deps"]), f"{name}: no dependency on uv.lock"
+
+
 def test_dvc_lock_matches_the_files_in_git() -> None:
     """Code, configs and uncached outputs recorded in `dvc.lock` must be the committed ones.
 
@@ -779,4 +828,7 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
                 continue
             if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
                 stale.append(f"{stage}: {name}")
-    assert stale == [], f"dvc.lock is stale; run `make repro` and commit dvc.lock: {stale}"
+    assert stale == [], (
+        "dvc.lock is stale; run `make repro` and commit dvc.lock (without make, see"
+        f" CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
+    )

@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-11
-decision-makers: project owner (chose replacing orjson with meteorjson, and made pip-audit a required check, 2026-12-11); Claude Code (investigation and proposal, #109)
+status: accepted
+date: 2026-12-12
+decision-makers: project owner (chose replacing orjson with meteorjson, and made pip-audit a required check, 2026-12-11; accepted, 2026-12-12); Claude Code (investigation and proposal, #109)
 ---
 
 # Replace orjson with meteorjson, and audit exactly the locked dependencies as a required check
@@ -39,7 +39,8 @@ owner's Windows machine installs.
 
 ## Considered Options
 
-* A. Keep `orjson` and accept the four advisories (#107, PR #108, open).
+* A. Keep `orjson` and accept the four advisories (#107, PR #108; closed as superseded on
+  2026-12-12).
 * B. Exclude `orjson` with nothing in its place.
 * C. Exclude `orjson` and install `meteorjson[orjson]`, Trail of Bits' fork, through its import
   hook.
@@ -86,7 +87,7 @@ otherwise change what the commands audit without changing their text.
 
 ### pip-audit as a required check
 
-This part is in effect since 2026-12-11, whatever this ADR's status. That day the owner had
+This part has been in effect since 2026-12-11, before the rest was accepted. That day the owner had
 `pip-audit` added to the required status checks of the `main` ruleset, beside "CI OK", both from
 GitHub Actions: "The security benefit outweighs the operational inconvenience." Until then, a
 failing audit blocked no merge. Nothing else in the ruleset changed: no actor can bypass it, and
@@ -146,7 +147,7 @@ wait for a maintainer's approval (observed on #50, whose runs are `action_requir
 Security workflow's run on the release pull request is approved, or the workflow is dispatched on
 the release branch (`gh workflow run security.yml --ref <branch>`). Whether a dispatched run
 satisfies the pull request's required check is the open question #66 already tracks for
-"CI OK"; #66's steps name only "CI OK" so far.
+"CI OK"; since 2026-12-12, #66's steps 1, 5 and 7 include `pip-audit`.
 
 ### Consequences
 
@@ -299,7 +300,8 @@ Exits, in order of preference:
 
 ## More Information
 
-* Issue #109; the alternative is #107 and PR #108, kept open.
+* Issue #109; the alternative was #107 and PR #108, closed as superseded on 2026-12-12 (#108's
+  branch is kept).
 * SECURITY.md, "Advisories inherited from orjson": each flaw, the evidence, the unpublished CVE
   and what remains unknown.
 * Trail of Bits' disclosure:

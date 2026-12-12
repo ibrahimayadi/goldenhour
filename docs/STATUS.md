@@ -1,7 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-12 (PR #110 merged: `orjson` replaced by `meteorjson`, the audit run on
-exactly the locked set; `pip-audit` required since 2026-12-11; the M3 go awaited)_
+_Last updated: 2026-12-12 (#106 merged: the owner's decisions after the M2 STOP and protocol
+1.4, so no protocol detail is pending; ADR-0017 accepted and #110's follow-ups done: #107 and
+#108 closed, the older PRs updated from `main`, #66's steps include `pip-audit`; the M3 go
+awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -130,7 +132,7 @@ owner's post-review decisions.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
-- #110 (#109), `orjson` replaced by `meteorjson` (ADR-0017, proposed): merged on 2026-12-12 as
+- #110 (#109), `orjson` replaced by `meteorjson` (ADR-0017, accepted): merged on 2026-12-12 as
   `59d7078`, with the owner's authorisation. The owner had made `pip-audit` a required check on
   2026-12-11. Both required checks passed at the head, `067cef7`, and `pip-audit` passed again
   on 2026-12-12 before the merge, as ADR-0017 asks of an audit from an earlier day. The lock
@@ -138,6 +140,27 @@ owner's post-review decisions.
   `59d7078`, every workflow passed: CI (run 48965123675), Security with `pip-audit` (run
   48965123624), the ML pipeline's reproduction (run 48965123580), Release, Scorecard and the
   dependency graph's submission.
+- After #110's merge, on the owner's decision of 2026-12-12 (#113):
+  - ADR-0017 accepted;
+  - issue #107 and PR #108 closed as superseded; #108's branch is kept;
+  - #66's steps 1, 5 and 7 include `pip-audit`;
+  - #83, #84, #101, #102, #104, #105 and #106 updated from `main`; of these, only #106 has merged
+    (below). #83 and #84 carry our own commits, which Dependabot will not rebase and a recreate
+    would drop, so `main` was merged into them by hand. #89 carried only a merge from `main`, so
+    Dependabot was asked to recreate it; it did not act (no reaction, no update job), so, with the
+    owner's go, `main` was merged into #89 by hand too. Its merged `uv.lock` passes
+    `uv lock --check` and has no `orjson`. As before, Dependabot will not rebase #89 on its own,
+    since it carries our commits. #101 also records the rerun of its two stages for the new
+    `uv.lock`, by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and the
+    notebook came out byte-identical. #106's STATUS conflicts with `main`, after #112 and again
+    after #114, were resolved by keeping its own "Next" items and folding `main`'s into them.
+- #106 (#96), the owner's decisions after the M2 STOP and protocol 1.4 (detail 3 accepted):
+  merged on 2026-12-12 as `6b3809f`, with the owner's authorisation, at its reviewed head
+  `5bb62d9`, where both required checks passed. The squash commit's message is the PR
+  description, without the superseded individual commit messages. On `main` at `6b3809f`,
+  every workflow that ran passed: CI (run 48976205292), Security with `pip-audit` (run
+  48976205300), Release and Scorecard. The ML pipeline did not run: no file in its path filter
+  changed.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -153,7 +176,8 @@ The M1 report, §4, records each decision, its conditions and its state:
 - F1: both S4 analyses, specified in protocol 1.2; S4b only inside the authorised final test
   evaluation;
 - F2: S2 validation only, with its 2024-information caveat;
-- G: v0.1.0 without assets (data card); ADR-0003 amended after the release (#66);
+- G: v0.1.0 without assets (data card); ADR-0003 amended after the release (#66). Superseded
+  on 2026-12-10: v0.1.0 is never cut, and the first release is v0.2.0, with assets (#100);
 - H: DagsHub, the preferred DVC backup; the remote is configured only after E is complete and
   the owner has supplied the credentials (#67);
 - I: Dependabot alert #1 kept open, reassessed at every milestone STOP (#68);
@@ -174,40 +198,58 @@ The M2 report, §4, records each decision:
 - protocol 1.3: §6 points PR-AUC's ties to ADR-0014 and its history;
 - ADR-0011's two checks that no artifact records go into the data-quality report in M3 (#94).
 
+### Decided after the M2 STOP (2026-12-10 and 2026-12-12)
+
+The M2 report, §4, records the first six; the last two are recorded here only:
+- B: ADR-0008's counts are final, with the rule unchanged: 1,098 of 447,483 collisions in
+  2019–2023 (0.25%), 369 of 78,512 in 2025 (0.47%) (#96);
+- protocol 1.2's details 1, 2 and 4–9 confirmed as written; detail 3 accepted as written on
+  2026-12-12, after a revised explanation: S4a uses the four flag-derived switch months (Sussex
+  2019-06, Police Scotland 2019-07, Nottinghamshire 2022-01, Dyfed-Powys 2023-05), never
+  described as verified adoption dates, fixed from 2019–2023 records only and stated with their
+  limitations; the primary model keeps DfT's dates (protocol 1.4, #96);
+- `uv.lock` is to become a dependency of the EDA and figure stages, so that DVC treats them as
+  out of date after a package update, locally and on CI (#97, PR #101). A forced rerun on CI
+  only was not accepted;
+- "Reproduce the pipeline" is to become a required check, subject to verification: the
+  workflow is to run on every pull request and skip only its job when no pipeline file changed
+  (#98, PR #102);
+- releases, option (b): the first release is v0.2.0, with its assets; v0.1.0 is never cut,
+  which supersedes G (#100, PR #105). Before the release, the dry run's artifact check becomes
+  a tested tool (#99, PR #104);
+- H: DagsHub accepted as the backup; public visibility preferred, provided the data licence
+  and its attribution requirement permit it; the token never in git, project files or chat; it
+  does not block M3 (#67). Where the token is kept is still to be agreed with the owner;
+- Dependabot #83, #84 and #89: updated and checked, not merged without the owner's
+  authorisation;
+- the scratch worktrees: nothing is deleted yet; the owner asked for an inventory first.
+
 ### Next: with the owner (M1 report, §7; M2 report, §4)
 
-1. B: finalise the reconciled counts (#63). The rule (any column) excludes 1,098 of the 447,483
-   collisions that are not self-completion reports in 2019–2023 (0.25%), and 369 of 78,512 in
-   2025. The 547 quoted earlier was the gap with the narrower feature-column count (551), not a
-   total.
-2. Confirm or change the nine specification details of protocol 1.2 (M1 report, §4).
-3. G: authorise each step of the v0.1.0 release (#66). No workflow approval, merge or ruleset
-   change without it.
-4. H: create the DagsHub account and token, choose the visibility, supply the credentials
-   (#67). Item E is complete (#65), so the remote is configured once the credentials are
-   supplied.
-5. A question from #82's review: should `uv.lock` be a dependency of the stages whose outputs
-   git tracks byte for byte (the EDA and the figures)? A new matplotlib or numpy could change a
-   figure while DVC reports the stage up to date. New evidence from #86 (M2 report, §3): on CI,
-   every stage with a DVC-cached output reruns on every run, because the runner's DVC cache is
-   empty, and a change to `uv.lock` triggers the workflow. The EDA stage has rerun so far only
-   because the processed Parquet file's bytes differ between platforms, and the figure stage
-   because the validation stage's outputs differ in their last bits; nothing guarantees either.
-   Recommendation: force those two stages to rerun in the workflow only
-   (`dvc repro --force --single-item eda plot_baselines`; without `--single-item`, `--force`
-   also reruns every upstream stage, the download included), rather than make `uv.lock` a
-   dependency, which would also rerun them locally after every package update.
-6. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
-   owner's to make. Until then, a red run does not block a merge.
-7. The M2 STOP: the owner's "go" for M3.
-8. After #110's merge (2026-12-12):
-   - ADR-0017 is still `proposed`: accept it, or not;
-   - issue #107 and PR #108, which would have accepted the `orjson` advisories instead, are
-     superseded: close them, or not;
-   - the open PRs other than #50 (see the release item) predate the merge. Each must be
-     updated from `main` and pass `pip-audit` on its new head before it can merge; #106 and
-     #108 conflict with `main`.
-9. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
+1. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
+   every pull request), #104 (the asset verifier), #105 (v0.2.0), and Dependabot's #83, #84 and
+   #89. Nothing is merged without it.
+   All were updated from `main` on 2026-12-12; since #106's merge, all are behind `main` again,
+   and #105 conflicts with it in STATUS. Each merge to `main` puts the others behind again, so
+   each needs another update and a fresh `pip-audit` before its merge is authorised.
+   Whichever of #89 and #101 merges second needs #101's rerun of the two stages for its
+   `uv.lock`.
+2. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
+   owner's). Verified so far: the job ran on a pipeline pull request and was skipped on a
+   docs-only one (#102). Not yet observed: a docs-only pull request merging with the check
+   required. Making the change after v0.2.0 spares the release pull request an extra run.
+3. v0.2.0: the owner-only steps listed in #66, in order (merge what the release should contain,
+   update the branch, approve the runs, authorise the merge). The release checklist below then
+   runs.
+4. H: create the DagsHub account and token, and agree where the token is kept (#67). It does
+   not block M3.
+5. The scratch worktrees: nothing is deleted until the owner approves it.
+6. With the owner's agreement, update issue #61 (S1–S4) for protocol 1.4: S4a's results name
+   the months flag-derived switch months and state their limitations, and S4a's pull request
+   renames the `params.yaml` key `evidence_switch_months` and its code. `params.py` is an input
+   to six DVC stages, so the rename belongs in a pull request that reruns the pipeline anyway.
+7. The owner's "go" for M3.
+8. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
    workflow, could satisfy a required check is unverified. A policy test could forbid such a
    name outside its own job. The gap predates #110.
 
@@ -261,12 +303,15 @@ After release-please creates a release:
     dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show
     it and stays blocked, while GitHub's `pull_request` runs for the bot's PR await a
     maintainer's approval. #66 lists the steps and fallbacks, each to be authorised by the
-    owner; ADR-0003 is amended after the first release. Release PRs will usually need "Update
-    branch" before merging (ADR-0004). They now also need a passing `pip-audit`. The release
-    workflow dispatches only `ci.yml`, so the Security workflow's run is approved, or the workflow
-    is dispatched on the release branch (ADR-0017). #66's steps name only `CI OK` so far.
-    release-please rebuilt #50 from `59d7078`, so its lock has no `orjson`; its Security run is
-    among those awaiting approval, so it has no `pip-audit` result yet;
+    owner; they now apply to v0.2.0, the first release (#100). ADR-0003 is amended after it.
+    Release PRs will usually need "Update branch" before merging (ADR-0004). They now also need
+    a passing `pip-audit`. The release workflow dispatches only `ci.yml`, so the Security
+    workflow's run is approved, or the workflow is dispatched on the release branch (ADR-0017).
+    #66's steps 1, 5 and 7 have included `pip-audit` since 2026-12-12. release-please rebuilds
+    #50 from `main` after each `docs`, `feat` or `fix` merge, and has after others too;
+    otherwise "Update branch" (#66, step 3) brings `main` in. Either way its lock is then
+    `main`'s, which has no `orjson`. Its Security run is among the `pull_request` runs awaiting
+    approval, so it has no `pip-audit` result yet;
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
@@ -303,7 +348,7 @@ After release-please creates a release:
   2026-12-10, option (a) at the M2 STOP). Spec §7's workflow table is amended to match, and
   ADR-0003's consequence is superseded on this point.
 - ADR-0017: `orjson` replaced by `meteorjson`, and pip-audit run on exactly the locked set
-  (proposed; the owner chose the replacement on 2026-12-11; merged in #110 on 2026-12-12).
+  (owner: chose the replacement on 2026-12-11, accepted on 2026-12-12; merged in #110).
   `pip-audit` is a required check (owner, 2026-12-11), with an exception process for advisories
   without a fix and for outages.
 
