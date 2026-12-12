@@ -144,10 +144,14 @@ block every pull request that does not touch the pipeline. So the workflow runs 
 request, and its `repro` job is skipped only when a change-detection job succeeds and finds no
 pipeline file. If the detection fails, the job runs. A job skipped by its `if:` reports success.
 
-Verified before the ruleset change: the job ran on #102, which changes the pipeline, and was
-skipped on the docs-only draft #103 (comment on #102). The ruleset change is the owner's. Not yet
-observed: a docs-only pull request merging with the check required, and a release-please pull
-request, whose runs need a maintainer's approval (STATUS).
+Observed before the ruleset change: the job ran on #102, which changes the pipeline. The
+docs-only draft #103 skipped it (comment on #102), but #103 ran the first version of the condition
+(`needs.changes.outputs.pipeline == 'true'`, at `a6c5bdd`), before the fail-safe clause was added.
+The policy tests pin the condition and the detection's wiring to it. The ruleset change is the
+owner's. Not yet observed: a docs-only pull request skipping the job under the fail-safe condition
+(the first one after #102 merges will show it), a failed detection running it, a docs-only pull
+request merging with the check required, and a release-please pull request, whose runs need a
+maintainer's approval (STATUS).
 
 ## Pros and Cons of the Options
 
