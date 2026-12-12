@@ -9,7 +9,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
   ("Advisories inherited from orjson", ADR-0017).
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
-* CI, the Docker image and the dev container use the same pinned uv version.
+* CI, the Docker image and the dev container use the same pinned uv version, and every action
+  is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
 * Releases follow spec §9: v0.1.0 to v0.5.0 for M1 to M5, v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
@@ -375,6 +376,24 @@ def test_uv_version_is_pinned_and_identical_everywhere() -> None:
     assert steps, "no setup-uv step found in .github/workflows"
     mismatched = {step: v for step, v in steps.items() if v != docker.group(1)}
     assert not mismatched, f"setup-uv steps not pinned to uv {docker.group(1)}: {mismatched}"
+
+
+def test_each_action_is_pinned_to_one_commit_everywhere() -> None:
+    """A partial bump (#83 left the reproduce action on the old setup-uv) fails here.
+
+    The workflows and the composite actions run together, so an action used in several places
+    must be the same commit in all of them.
+    """
+    pins: dict[str, set[str]] = {}
+    for steps in _step_lists().values():
+        for step in steps:
+            uses = str(step.get("uses", ""))
+            if "@" in uses and not uses.startswith("./"):
+                action, ref = uses.split("@", 1)
+                pins.setdefault(action.lower(), set()).add(ref)
+    assert pins, "no action found"
+    differing = {action: sorted(refs) for action, refs in pins.items() if len(refs) > 1}
+    assert not differing, f"actions pinned to more than one commit: {differing}"
 
 
 def test_coverage_badge_job_keeps_its_security_properties() -> None:
