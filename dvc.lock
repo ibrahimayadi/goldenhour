@@ -242,8 +242,8 @@ stages:
       size: 10958
     - path: uv.lock
       hash: md5
-      md5: 3d21c494791e1c80a407b7ffcb2f1b1d
-      size: 306638
+      md5: 92f9e7d151d71a325627c04dd243bcad
+      size: 324094
     params:
       params.yaml:
         splits.train_years:
@@ -511,8 +511,8 @@ stages:
       size: 5864
     - path: uv.lock
       hash: md5
-      md5: 3d21c494791e1c80a407b7ffcb2f1b1d
-      size: 306638
+      md5: 92f9e7d151d71a325627c04dd243bcad
+      size: 324094
     params:
       params.yaml:
         evaluation.calibration_bins: 10
