@@ -6,10 +6,10 @@ flag-derived switch months, and version 1.3 the owner's M2 STOP decisions, both 
 has seen the test year. On 2026-12-07 the owner accepted the label decision (ADR-0006) with
 conditions, then S2 as a validation-only analysis (decision F2) and both S4 analyses (decision
 F1). Version 1.2 specified them before any model code. The details that the owner's decisions
-did not fix are marked **pending the owner's confirmation**, with their number in the M1
-report's list (§4). Until confirmed they are proposals; a change to any of them is a new
-version. On 2026-12-10 the owner confirmed details 1, 2 and 4–9, and on 2026-12-12 detail 3, so
-no detail is pending._
+did not fix, numbered as in the M1 report's list (§4), were proposals until confirmed; a change
+to any of them is a new version. On 2026-12-10 the owner confirmed details 1, 2 and 4–9, and on
+2026-12-12 detail 3, so no detail is pending: each mark in §3 gives the date of its
+confirmation._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
@@ -177,14 +177,14 @@ unnoticed:
         | Dyfed-Powys | 2023-06 | 2023-05 | −1 |
 
         Every other force keeps DfT's date.
-      * The primary configuration (above) is retrained on 2019–2022 with the regime feature
-        built from these dates. It gets its own calibrator and thresholds, refitted on 2023 in
-        the same way as the primary model's, because its raw scores differ from the primary
-        model's (confirmed by the owner, 2026-12-10, detail 4, rather than reusing the primary
-        model's).
+      * The primary configuration (above) is retrained on 2019–2022 with the regime feature built
+        from these months (and DfT's dates for every other force). It gets its own calibrator and
+        thresholds, refitted on 2023 in the same way as the primary model's, because its raw scores
+        differ from the primary model's (confirmed by the owner, 2026-12-10, detail 4, rather than
+        reusing the primary model's).
       * It is compared with the primary model (first seed) on 2023 and, in the single test run,
         on 2024, with the §6 metrics. It is not scored on 2025 (detail 4). In 2024 both models
-        receive the same inputs, because all four dates precede 2024; only the model differs.
+        receive the same inputs, because all four months precede 2024; only the model differs.
       * The flag is used here only as evidence about these four dates, inside a sensitivity
         analysis. The primary feature keeps DfT's dates (decision J). S4a uses neither DfT's
         adjusted labels nor any 2024 information. The option put to the owner also used DfT's
@@ -495,11 +495,12 @@ Each metric is computed on one evaluation year at a time.
   report's list as written: each mark in §3 now says so. No rule changed, so the version is
   unchanged. Detail 3, the source of S4a's alternative months, is still pending: the owner
   asked for a revised explanation first.
-* **1.4 (2026-12-12, #96).** After the revised explanation, the owner accepted detail 3 as
-  written, still before any model code: S4a uses the four flag-derived switch months, described
-  as such and never as verified adoption dates, fixed from 2019–2023 records only; the primary
-  model keeps DfT's dates (decision J). §3 now says so, under "Not adoption dates", with the
-  limitations that every S4a result states. That text adds rules on how S4a's months are named,
-  fixed and reported, so this is a new version. The list of `params.yaml` values and §10 use the
-  same name; the key keeps its name, `evidence_switch_months`. The analysis, its months and its
-  data are unchanged. No detail of the M1 report's list is pending.
+* **1.4 (2026-12-12, #96).** After the revised explanation, the owner accepted detail 3 as written,
+  before any model has seen the test year and before any LightGBM model or S4a analysis code exists
+  (only S4a's parameters and their validation do; the M2 baselines are the only models): S4a uses
+  the four flag-derived switch months, described as such and never as verified adoption dates, fixed
+  from 2019–2023 records only; the primary model keeps DfT's dates (decision J). §3 now says so,
+  under "Not adoption dates", with the limitations that every S4a result states. That text adds
+  rules on how S4a's months are named, fixed and reported, so this is a new version. The list of
+  `params.yaml` values and §10 use the same name; the key keeps its name, `evidence_switch_months`.
+  The analysis, its months and its data are unchanged. No detail of the M1 report's list is pending.

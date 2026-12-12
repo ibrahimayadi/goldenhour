@@ -191,7 +191,7 @@ The M2 report, §4, records each decision:
 - protocol 1.3: §6 points PR-AUC's ties to ADR-0014 and its history;
 - ADR-0011's two checks that no artifact records go into the data-quality report in M3 (#94).
 
-### Decided after the M2 STOP (2026-12-10)
+### Decided after the M2 STOP (2026-12-10 and 2026-12-12)
 
 The M2 report, §4, records the first six; the last two are recorded here only:
 - B: ADR-0008's counts are final, with the rule unchanged: 1,098 of 447,483 collisions in
@@ -200,7 +200,10 @@ The M2 report, §4, records the first six; the last two are recorded here only:
   2026-12-12, after a revised explanation: S4a uses the four flag-derived switch months (Sussex
   2019-06, Police Scotland 2019-07, Nottinghamshire 2022-01, Dyfed-Powys 2023-05), never
   described as verified adoption dates, fixed from 2019–2023 records only and stated with their
-  limitations; the primary model keeps DfT's dates (protocol 1.4, #96);
+  limitations; the primary model keeps DfT's dates (protocol 1.4, #96). The `params.yaml` key
+  keeps its name, `evidence_switch_months`, until S4a's own pull request (#61) renames it and
+  its code to "flag-derived switch months": `params.py` is an input to six DVC stages, so the
+  rename belongs in a pull request that reruns the pipeline anyway;
 - `uv.lock` is to become a dependency of the EDA and figure stages, so that DVC treats them as
   out of date after a package update, locally and on CI (#97, PR #101). A forced rerun on CI
   only was not accepted;
