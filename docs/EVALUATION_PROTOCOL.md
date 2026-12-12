@@ -1,13 +1,15 @@
 # Evaluation protocol
 
-_Status: committed in M1, before any model code exists (spec §3). Version 1.3, 2026-12-10,
-with its history at the end. Version 1.3 records the owner's M2 STOP decisions, before any model
+_Status: committed in M1, before any model code exists (spec §3). Version 1.4, 2026-12-12,
+with its history at the end. Version 1.4 records the owner's acceptance of detail 3, S4a's
+flag-derived switch months, and version 1.3 the owner's M2 STOP decisions, both before any model
 has seen the test year. On 2026-12-07 the owner accepted the label decision (ADR-0006) with
 conditions, then S2 as a validation-only analysis (decision F2) and both S4 analyses (decision
 F1). Version 1.2 specified them before any model code. The details that the owner's decisions
-did not fix are marked **pending the owner's confirmation**, with their number in the M1
-report's list (§4). Until confirmed they are proposals; a change to any of them is a new
-version._
+did not fix, numbered as in the M1 report's list (§4), were proposals until confirmed; a change
+to any of them is a new version. On 2026-12-10 the owner confirmed details 1, 2 and 4–9, and on
+2026-12-12 detail 3, so no detail is pending: each mark in §3 gives the date of its
+confirmation._
 
 This protocol fixes, **before any model is trained**, how GoldenHour will be evaluated: the
 population, the label, the splits, the comparisons, the metrics and the statistics. Anything done
@@ -24,8 +26,8 @@ unnoticed:
 * `evaluation.*`: resamples, confidence level, budgets, the primary budget, calibration bins,
   the decision-curve range, the subgroup minimums, and the calibrator choice (`calibration.*`);
 * `baselines.*`: the heuristic and the logistic regression;
-* `sensitivity.*`: S4's evidence-based switch months and date shifts. A second test checks them
-  against `eda.json`.
+* `sensitivity.*`: S4a's flag-derived switch months (`evidence_switch_months`) and S4b's date
+  shifts. A second test checks them against `eda.json`.
 
 ## 1. Questions
 
@@ -98,7 +100,7 @@ unnoticed:
     record-level flag. The regime feature, the S1 groups, S2, S3's model with the regime, the
     key secondary analysis and the drift year all use it unchanged. The one use of the flag's
     months is the sensitivity analysis S4a (decision F1), which changes nothing in the primary
-    model (this reading of J's scope is pending the owner's confirmation, detail 9).
+    model (this reading of J's scope was confirmed by the owner, 2026-12-10, detail 9).
   * **Limitation.** DfT calls its dates indicative. In 2019–2023, 4 of the 6 switchers' dates
     were off by at least a month (`eda.json` → `switch_month_mismatches`). Five forces switched
     in 2024 (Leicestershire, Northamptonshire, Cheshire, Cleveland, Derbyshire), and their dates
@@ -116,8 +118,8 @@ unnoticed:
   * **No influence on development.** No sensitivity analysis feeds feature selection, tuning,
     model selection, calibration, thresholds or any other development decision. S2, S3 and S4
     run only after the primary model, its calibrator and its thresholds are frozen on 2023 (§4),
-    and S1 is computed on the frozen primary model (pending the owner's confirmation, detail 1).
-  * **Same configuration** (pending the owner's confirmation, detail 2). S2 and S4a reuse the
+    and S1 is computed on the frozen primary model (confirmed by the owner, 2026-12-10, detail 1).
+  * **Same configuration** (confirmed by the owner, 2026-12-10, detail 2). S2 and S4a reuse the
     primary LightGBM's tuned hyperparameters, its number of boosting rounds and its
     class-weighting choice (§5), with no tuning, early stopping or weighting choice of their
     own, and the first seed.
@@ -127,7 +129,7 @@ unnoticed:
     * Where feasible: the primary configuration (above), trained on 2019–2022 with DfT-adjusted
       soft labels (ADR-0006), compared with the primary model on 2023, against both the recorded
       and the adjusted label.
-    * **How** (pending the owner's confirmation, detail 5):
+    * **How** (confirmed by the owner, 2026-12-10, detail 5):
       * a soft label p (DfT's adjusted KSI probability) enters training as two weighted rows,
         KSI with weight p and not KSI with weight 1 − p. If the primary model weights the
         positive class, the KSI rows are weighted by the same kind of ratio, computed on these
@@ -160,13 +162,14 @@ unnoticed:
     metadata about forces.
     * **S4a, the known errors of 2019–2023.**
       * For the four switchers whose DfT date disagrees with the record flag (`eda.json` →
-        `switch_month_mismatches`), the month from which the flag shows injury-based recording
-        replaces DfT's date (pending the owner's confirmation, detail 3). A month counts as
-        injury-based when at least half of the force's records that month carry the flag
-        (`ml/configs/eda.yaml` → `injury_based_majority`, 0.5). The flag must switch once,
-        cleanly, with both sides of the switch observed within the EDA's 12-month window:
+        `switch_month_mismatches`), the **flag-derived switch month**, the month from which the
+        flag shows injury-based recording, replaces DfT's date (confirmed by the owner,
+        2026-12-12, detail 3). A month counts as injury-based when at least half of the force's
+        records that month carry the flag (`ml/configs/eda.yaml` → `injury_based_majority`,
+        0.5). The flag must switch once, cleanly, with both sides of the switch observed within
+        the EDA's 12-month window:
 
-        | Force | DfT's date | Evidence-based month | Offset |
+        | Force | DfT's date | Flag-derived switch month | Offset |
         |---|---|---|---|
         | Sussex | 2019-04 | 2019-06 | +2 |
         | Police Scotland | 2019-06 | 2019-07 | +1 |
@@ -174,26 +177,39 @@ unnoticed:
         | Dyfed-Powys | 2023-06 | 2023-05 | −1 |
 
         Every other force keeps DfT's date.
-      * The primary configuration (above) is retrained on 2019–2022 with the regime feature
-        built from these dates. It gets its own calibrator and thresholds, refitted on 2023 in
-        the same way as the primary model's, because its raw scores differ from the primary
-        model's (pending the owner's confirmation, detail 4; the alternative is to reuse the
-        primary model's).
+      * The primary configuration (above) is retrained on 2019–2022 with the regime feature built
+        from these months (and DfT's dates for every other force). It gets its own calibrator and
+        thresholds, refitted on 2023 in the same way as the primary model's, because its raw scores
+        differ from the primary model's (confirmed by the owner, 2026-12-10, detail 4, rather than
+        reusing the primary model's).
       * It is compared with the primary model (first seed) on 2023 and, in the single test run,
         on 2024, with the §6 metrics. It is not scored on 2025 (detail 4). In 2024 both models
-        receive the same inputs, because all four dates precede 2024; only the model differs.
+        receive the same inputs, because all four months precede 2024; only the model differs.
       * The flag is used here only as evidence about these four dates, inside a sensitivity
         analysis. The primary feature keeps DfT's dates (decision J). S4a uses neither DfT's
         adjusted labels nor any 2024 information. The option put to the owner also used DfT's
         adjustments as evidence; they are left out because they carry 2024 information (M1
         report, finding 10; detail 3).
+      * **Not adoption dates** (confirmed by the owner, 2026-12-12, detail 3). These four months
+        are flag-derived switch months, never verified adoption dates, and every S4a result
+        calls them that. They are fixed from the 2019–2023 records alone and never revised with
+        later data, 2024's included. Every S4a result states their limitations:
+        * a flag-derived switch month is the month from which most of the force's records carry
+          the flag, which need not be the month the force adopted its system: a roll-out can be
+          gradual, and records can be entered late;
+        * the majority threshold, 0.5, is a convention, fixed before any model;
+        * the resolution is one month;
+        * only these four forces are corrected; every other force keeps DfT's date, which DfT
+          calls indicative;
+        * all four months precede 2024, so in 2024 S4a and the primary model receive the same
+          inputs, and S4a shows only what training with these months changes.
     * **S4b, the unknown errors of the test-year switchers.** Performed **only inside the
       authorised final test evaluation** (§10).
       * The five forces whose DfT date falls in 2024 (Leicestershire, Northamptonshire,
         Cheshire, Cleveland, Derbyshire) have their dates shifted together by the same whole
         number of months, one run per offset, for every offset from −1 (a month before DfT's
-        date) to +11, except 0. The range is that of S4a's offsets (pending the owner's
-        confirmation, detail 6, with the two items below).
+        date) to +11, except 0. The range is that of S4a's offsets (confirmed by the owner,
+        2026-12-10, detail 6, with the two items below).
       * The frozen primary model (first seed), calibrator and thresholds re-score 2024 with the
         shifted regime feature. Nothing is retrained, recalibrated or re-thresholded.
       * Reported for each offset: the §6 metrics on all of 2024 and on the five forces' 2024
@@ -201,9 +217,9 @@ unnoticed:
         of collisions whose regime changes. No offset is chosen; all are reported.
       * Only the model's input changes: S1 groups keep DfT's dates.
       * Before the test run, S4b's code is exercised only by unit tests on synthetic data, never
-        on real data of any year (pending the owner's confirmation, detail 8). Shifting the
+        on real data of any year (confirmed by the owner, 2026-12-10, detail 8). Shifting the
         2019–2023 switchers on real data would be a new analysis of development data.
-      * Scope (pending the owner's confirmation, detail 7): 2024 only. The six forces dated in
+      * Scope (confirmed by the owner, 2026-12-10, detail 7): 2024 only. The six forces dated in
         2025 (Avon and Somerset, Dorset, Wiltshire, Hampshire, Thames Valley, South Wales) are
         not shifted, so the one case that would reach back into 2024 (Avon and Somerset,
         January 2025, at −1) is not covered. The 2025 drift
@@ -413,7 +429,7 @@ Each metric is computed on one evaluation year at a time.
     * LightGBM with each of the five seeds;
     * LightGBM with the `borderline` tier and S3 (without the regime), each with the first
       seed;
-    * S4a (evidence-based dates, first seed), on 2024 only (§3);
+    * S4a (flag-derived switch months, first seed), on 2024 only (§3);
     * S4b: the primary LightGBM (first seed) re-scored on 2024 with each shifted date (§3).
       This is the only place S4b exists.
   * Never scored on 2024 or 2025: S2, the run without 2020, tuning models, and any candidate
@@ -475,3 +491,16 @@ Each metric is computed on one evaluation year at a time.
 
   The header is updated to match. The nine details pending since 1.2 are still pending. Nothing
   else changed.
+* **1.3, confirmations (2026-12-10, #96).** The owner confirmed details 1, 2 and 4–9 of the M1
+  report's list as written: each mark in §3 now says so. No rule changed, so the version is
+  unchanged. Detail 3, the source of S4a's alternative months, is still pending: the owner
+  asked for a revised explanation first.
+* **1.4 (2026-12-12, #96).** After the revised explanation, the owner accepted detail 3 as written,
+  before any model has seen the test year and before any LightGBM model or S4a analysis code exists
+  (only S4a's parameters and their validation do; the M2 baselines are the only models): S4a uses
+  the four flag-derived switch months, described as such and never as verified adoption dates, fixed
+  from 2019–2023 records only; the primary model keeps DfT's dates (decision J). §3 now says so,
+  under "Not adoption dates", with the limitations that every S4a result states. That text adds
+  rules on how S4a's months are named, fixed and reported, so this is a new version. The list of
+  `params.yaml` values and §10 use the same name; the key keeps its name, `evidence_switch_months`.
+  The analysis, its months and its data are unchanged. No detail of the M1 report's list is pending.

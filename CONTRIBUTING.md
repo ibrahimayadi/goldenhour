@@ -36,6 +36,26 @@ in `.devcontainer/devcontainer.json` (`pipx install uv==<version>`) and in the `
 every `astral-sh/setup-uv` step in `.github/workflows/`. A policy test fails if they differ. When
 Dependabot bumps the Dockerfile image, update the other places in the same PR.
 
+### Updating Python dependencies (`uv.lock`)
+
+The stages that draw figures or execute the notebook (`eda`, `plot_baselines`) depend on
+`uv.lock` (the owner's decision, 2026-12-10, #97; ADR-0015). Every change to `uv.lock`, Dependabot's
+included and even a dev-tool bump that cannot change a figure, therefore needs a rerun of those
+stages and a new `dvc.lock` in the same PR, or `test_dvc_lock_matches_the_files_in_git` fails:
+
+1. Bring the branch up to date with `main`, then `uv sync --all-packages --locked`.
+2. `make repro`. It reruns the stages whose dependencies changed. Without `make` (on Windows,
+   for example), first set `DVC_SITE_CACHE_DIR` to `.dvc/tmp/site-cache`, as the Makefile does
+   (SECURITY.md, accepted advisory PYSEC-2026-2447), then run `uv run dvc repro`.
+3. Check that `git status` shows `dvc.lock` and no changed report, figure or notebook. A changed
+   output means the update changed a result: say so in the PR.
+4. Commit `dvc.lock`, and any output that changed, to the PR's branch.
+
+The rerun needs the raw data, so it is done locally. Two shortcuts satisfy the test without a
+rerun and must not be used: `dvc commit` (or editing a hash by hand), and copying `dvc.lock` from
+CI's artifact, whose hashes are the Linux build's (ADR-0015). Once you commit to a Dependabot
+PR, Dependabot stops rebasing it, so update open Dependabot PRs one at a time.
+
 ## Standards
 
 - Python 3.12, `ruff` (lint and format), `mypy --strict`, Google-style docstrings, `logging`
