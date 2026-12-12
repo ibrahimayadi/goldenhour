@@ -8,6 +8,9 @@ license = "MIT"
 
 [tool.uv]
 package = false
+# orjson 3.13.0 has unfixed advisories; meteorjson[orjson] (dev group) stands in for it
+# (ADR-0017, SECURITY.md). A policy test keeps orjson out of uv.lock.
+exclude-dependencies = ["orjson"]
 
 [tool.uv.workspace]
 members = ["ml"]
@@ -18,6 +21,7 @@ goldenhour = { workspace = true }
 [dependency-groups]
 dev = [
     "dvc>=3.50",
+    "meteorjson[orjson]>=3.13,<4",
     "goldenhour",
     "hypothesis>=6.100",
     "mypy>=1.11",
@@ -29,6 +33,9 @@ dev = [
     "types-openpyxl>=3.1",
     "types-pyyaml>=6.0",
 ]
+# Not installed by default: CI's pip-audit job installs it alone, so the auditor is pinned
+# and hash-checked by uv.lock like everything else (ADR-0017).
+audit = ["pip-audit>=2.10.1,<3"]
 
 [tool.ruff]
 line-length = 100
