@@ -1,9 +1,9 @@
 # Project status
 
 _Last updated: 2026-12-12 (ADR-0017 accepted and #110's follow-ups done: #107 and #108 closed,
-the older PRs updated from `main` (#89 awaits Dependabot), #66's steps include `pip-audit`; after
-the M2 STOP, the owner's decisions on B, the protocol details, `uv.lock`, the required check,
-v0.2.0, DagsHub and Dependabot; detail 3 and the M3 go awaited)_
+the older PRs updated from `main`, #66's steps include `pip-audit`; after the M2 STOP, the
+owner's decisions on B, the protocol details, `uv.lock`, the required check, v0.2.0, DagsHub
+and Dependabot; detail 3 and the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -146,11 +146,14 @@ owner's post-review decisions.
   - #66's steps 1, 5 and 7 include `pip-audit`;
   - #83, #84, #101, #102, #104, #105 and #106 updated from `main`, none merged. #83 and #84
     carry our own commits, which Dependabot will not rebase and a recreate would drop, so
-    `main` was merged into them by hand. #89 carries only a merge from `main`, so Dependabot was
-    asked to recreate it. #101 also records the rerun of its two stages for the new `uv.lock`,
-    by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and the notebook
-    came out byte-identical. #106's STATUS conflicts with `main`, after #112 and again after
-    #114, were resolved by keeping its own "Next" items and folding `main`'s into them.
+    `main` was merged into them by hand. #89 carried only a merge from `main`, so Dependabot was
+    asked to recreate it; it did not act (no reaction, no update job), so `main` was merged into
+    #89 by hand too. Its merged `uv.lock` passes `uv lock --check` and has no `orjson`, and
+    Dependabot will no longer update #89. #101 also records the rerun of its two stages for the
+    new `uv.lock`, by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and
+    the notebook came out byte-identical. #106's STATUS conflicts with `main`, after #112 and
+    again after #114, were resolved by keeping its own "Next" items and folding `main`'s into
+    them.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -219,10 +222,10 @@ The M2 report, §4, records the first six; the last two are recorded here only:
 2. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
    every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions; held
    until detail 3 is decided), and Dependabot's #83, #84 and #89. Nothing is merged without it.
-   All but #89 were updated from `main` on 2026-12-12. Each merge to `main` puts the others
-   behind again, so each needs another update and a fresh `pip-audit` before its merge is
-   authorised. #89 awaits Dependabot's recreate; whichever of #89 and #101 merges second needs
-   #101's rerun of the two stages for its `uv.lock`.
+   All were updated from `main` on 2026-12-12. Each merge to `main` puts the others behind
+   again, so each needs another update and a fresh `pip-audit` before its merge is authorised.
+   Whichever of #89 and #101 merges second needs #101's rerun of the two stages for its
+   `uv.lock`.
 3. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
    owner's). Verified so far: the job ran on a pipeline pull request and was skipped on a
    docs-only one (#102). Not yet observed: a docs-only pull request merging with the check
