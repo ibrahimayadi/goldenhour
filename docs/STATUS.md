@@ -149,8 +149,8 @@ owner's post-review decisions.
     `main` was merged into them by hand. #89 carries only a merge from `main`, so Dependabot was
     asked to recreate it. #101 also records the rerun of its two stages for the new `uv.lock`,
     by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and the notebook
-    came out byte-identical. #106's STATUS conflict with `main` was resolved by keeping its own
-    "Next" items and folding `main`'s into them.
+    came out byte-identical. #106's STATUS conflicts with `main`, after #112 and again after
+    #114, were resolved by keeping its own "Next" items and folding `main`'s into them.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -293,9 +293,10 @@ After release-please creates a release:
     a passing `pip-audit`. The release workflow dispatches only `ci.yml`, so the Security
     workflow's run is approved, or the workflow is dispatched on the release branch (ADR-0017).
     #66's steps 1, 5 and 7 have included `pip-audit` since 2026-12-12. release-please rebuilds
-    #50 from `main` after each `docs`, `feat` or `fix` merge, so its lock follows `main`'s and
-    has no `orjson`; its Security run is among the `pull_request` runs awaiting approval, so it
-    has no `pip-audit` result yet;
+    #50 from `main` after each `docs`, `feat` or `fix` merge, and has after others too;
+    otherwise "Update branch" (#66, step 3) brings `main` in. Either way its lock is then
+    `main`'s, which has no `orjson`. Its Security run is among the `pull_request` runs awaiting
+    approval, so it has no `pip-audit` result yet;
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
