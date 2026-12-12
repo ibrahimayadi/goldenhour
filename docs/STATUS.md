@@ -200,7 +200,7 @@ The M2 report, §4, records the first six; the last two are recorded here only:
   2026-12-12, after a revised explanation: S4a uses the four flag-derived switch months (Sussex
   2019-06, Police Scotland 2019-07, Nottinghamshire 2022-01, Dyfed-Powys 2023-05), never
   described as verified adoption dates, fixed from 2019–2023 records only and stated with their
-  limitations; the primary model keeps DfT's dates (#96);
+  limitations; the primary model keeps DfT's dates (protocol 1.4, #96);
 - `uv.lock` is to become a dependency of the EDA and figure stages, so that DVC treats them as
   out of date after a package update, locally and on CI (#97, PR #101). A forced rerun on CI
   only was not accepted;

@@ -1,7 +1,8 @@
 # Evaluation protocol
 
-_Status: committed in M1, before any model code exists (spec §3). Version 1.3, 2026-12-10,
-with its history at the end. Version 1.3 records the owner's M2 STOP decisions, before any model
+_Status: committed in M1, before any model code exists (spec §3). Version 1.4, 2026-12-12,
+with its history at the end. Version 1.4 records the owner's acceptance of detail 3, S4a's
+flag-derived switch months, and version 1.3 the owner's M2 STOP decisions, both before any model
 has seen the test year. On 2026-12-07 the owner accepted the label decision (ADR-0006) with
 conditions, then S2 as a validation-only analysis (decision F2) and both S4 analyses (decision
 F1). Version 1.2 specified them before any model code. The details that the owner's decisions
@@ -494,9 +495,11 @@ Each metric is computed on one evaluation year at a time.
   report's list as written: each mark in §3 now says so. No rule changed, so the version is
   unchanged. Detail 3, the source of S4a's alternative months, is still pending: the owner
   asked for a revised explanation first.
-* **1.3, detail 3 (2026-12-12, #96).** After the revised explanation, the owner accepted detail
-  3 as written: S4a uses the four flag-derived switch months, described as such and never as
-  verified adoption dates, fixed from 2019–2023 records only; the primary model keeps DfT's
-  dates (decision J). §3 now says so, with the limitations that every S4a result states, and
-  the list of `params.yaml` values and §10 use the same name. The analysis is unchanged, so the
-  version is unchanged. No detail of the M1 report's list is pending.
+* **1.4 (2026-12-12, #96).** After the revised explanation, the owner accepted detail 3 as
+  written, still before any model code: S4a uses the four flag-derived switch months, described
+  as such and never as verified adoption dates, fixed from 2019–2023 records only; the primary
+  model keeps DfT's dates (decision J). §3 now says so, under "Not adoption dates", with the
+  limitations that every S4a result states. That text adds rules on how S4a's months are named,
+  fixed and reported, so this is a new version. The list of `params.yaml` values and §10 use the
+  same name; the key keeps its name, `evidence_switch_months`. The analysis, its months and its
+  data are unchanged. No detail of the M1 report's list is pending.
