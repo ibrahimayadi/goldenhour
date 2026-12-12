@@ -1,7 +1,7 @@
 ---
-status: proposed
-date: 2026-12-11
-decision-makers: project owner (chose replacing orjson with meteorjson, and made pip-audit a required check, 2026-12-11); Claude Code (investigation and proposal, #109)
+status: accepted
+date: 2026-12-12
+decision-makers: project owner (chose replacing orjson with meteorjson, and made pip-audit a required check, 2026-12-11; accepted, 2026-12-12); Claude Code (investigation and proposal, #109)
 ---
 
 # Replace orjson with meteorjson, and audit exactly the locked dependencies as a required check
@@ -86,7 +86,7 @@ otherwise change what the commands audit without changing their text.
 
 ### pip-audit as a required check
 
-This part is in effect since 2026-12-11, whatever this ADR's status. That day the owner had
+This part has been in effect since 2026-12-11, before the rest was accepted. That day the owner had
 `pip-audit` added to the required status checks of the `main` ruleset, beside "CI OK", both from
 GitHub Actions: "The security benefit outweighs the operational inconvenience." Until then, a
 failing audit blocked no merge. Nothing else in the ruleset changed: no actor can bypass it, and
