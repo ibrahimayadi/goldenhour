@@ -1,7 +1,7 @@
 # Project status
 
-_Last updated: 2026-12-12 (PR #110 merged: `orjson` replaced by `meteorjson`, and `pip-audit` a
-required check; the M3 go awaited)_
+_Last updated: 2026-12-12 (PR #110 merged: `orjson` replaced by `meteorjson`, the audit run on
+exactly the locked set; `pip-audit` required since 2026-12-11; the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -136,7 +136,8 @@ owner's post-review decisions.
   on 2026-12-12 before the merge, as ADR-0017 asks of an audit from an earlier day. The lock
   has no `orjson`; it has `meteorjson` 3.13.0 and `meteorjson-orjson` 0.1.0. On `main` at
   `59d7078`, every workflow passed: CI (run 48965123675), Security with `pip-audit` (run
-  48965123624), the ML pipeline's reproduction (run 48965123580), Release and Scorecard.
+  48965123624), the ML pipeline's reproduction (run 48965123580), Release, Scorecard and the
+  dependency graph's submission.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -203,8 +204,9 @@ The M2 report, §4, records each decision:
    - ADR-0017 is still `proposed`: accept it, or not;
    - issue #107 and PR #108, which would have accepted the `orjson` advisories instead, are
      superseded: close them, or not;
-   - the other open PRs predate the merge. Each must be updated from `main` before it can
-     merge, which runs `pip-audit` on its new head; #106 and #108 conflict with `main`.
+   - the open PRs other than #50 (see the release item) predate the merge. Each must be
+     updated from `main` and pass `pip-audit` on its new head before it can merge; #106 and
+     #108 conflict with `main`.
 9. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
    workflow, could satisfy a required check is unverified. A policy test could forbid such a
    name outside its own job. The gap predates #110.
@@ -263,9 +265,8 @@ After release-please creates a release:
     branch" before merging (ADR-0004). They now also need a passing `pip-audit`. The release
     workflow dispatches only `ci.yml`, so the Security workflow's run is approved, or the workflow
     is dispatched on the release branch (ADR-0017). #66's steps name only `CI OK` so far.
-    release-please rebuilt #50 from `59d7078`, so its lock has no `orjson`; its dispatched CI
-    passed, and its `pull_request` runs, Security's included, await approval, so it has no
-    `pip-audit` result yet;
+    release-please rebuilt #50 from `59d7078`, so its lock has no `orjson`; its Security run is
+    among those awaiting approval, so it has no `pip-audit` result yet;
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
