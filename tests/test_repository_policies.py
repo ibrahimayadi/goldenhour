@@ -9,21 +9,27 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
   ("Advisories inherited from orjson", ADR-0017).
 * The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
-* CI, the Docker image and the dev container use the same pinned uv version.
+* CI, the Docker image and the dev container use the same pinned uv version, and every action
+  is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
 * Releases follow spec §9: v0.2.0 to v0.5.0 for M2 to M5 (v0.1.0 was never cut, the owner's
   decision of 2026-12-10), v1.0.0-rc.1 at M6, v1.0.0 at M7.
 * `dvc.lock` matches `dvc.yaml`, `params.yaml` and every git-tracked file it records, so the
   committed pipeline state is never stale.
+* Every stage that draws a figure or executes a notebook depends on `uv.lock`, so a dependency
+  update reruns it, locally and on CI (the owner's decision, #97).
 * The ML pipeline workflow checks the raw data against the committed manifest before it reruns
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
+* "Reproduce the pipeline" reports on every pull request: the workflow has no path filter, and
+  its job is skipped only when a successful change detection found no pipeline file (#98).
 * Every release gets its model, metrics and processed data as assets, built by a read-only job
   that reproduces the pipeline first (issue #14).
 """
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import re
@@ -376,6 +382,24 @@ def test_uv_version_is_pinned_and_identical_everywhere() -> None:
     assert not mismatched, f"setup-uv steps not pinned to uv {docker.group(1)}: {mismatched}"
 
 
+def test_each_action_is_pinned_to_one_commit_everywhere() -> None:
+    """A partial bump (#83 left the reproduce action on the old setup-uv) fails here.
+
+    The workflows and the composite actions run together, so an action used in several places
+    must be the same commit in all of them.
+    """
+    pins: dict[str, set[str]] = {}
+    for steps in _step_lists().values():
+        for step in steps:
+            uses = str(step.get("uses", ""))
+            if "@" in uses and not uses.startswith("./"):
+                action, ref = uses.split("@", 1)
+                pins.setdefault(action.lower(), set()).add(ref)
+    assert pins, "no action found"
+    differing = {action: sorted(refs) for action, refs in pins.items() if len(refs) > 1}
+    assert not differing, f"actions pinned to more than one commit: {differing}"
+
+
 def test_coverage_badge_job_keeps_its_security_properties() -> None:
     """The badge job's write token: main pushes only, minimal permissions, no outside code."""
     jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
@@ -423,20 +447,74 @@ def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
-    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
-    triggers = _ml_pipeline()[True]
+    """Spec section 7: pull requests that change the pipeline rerun it.
+
+    The workflow runs on every pull request and only the job is skipped, so "Reproduce the
+    pipeline" reports on every pull request and can be a required check (#98): a workflow
+    skipped by path filtering would leave it pending for good. The job is skipped only when the
+    detection succeeded and found nothing, so a failed detection cannot pass the check.
+    """
+    workflow = _ml_pipeline()
+    triggers = workflow[True]
     # No `pull_request_target`: it would run with a write token on a fork's code.
-    assert set(triggers) == {"pull_request", "push"}
-    for event in ("pull_request", "push"):
-        paths = set(triggers[event]["paths"])
-        assert {
-            "ml/**",
-            "params.yaml",
-            "dvc.yaml",
-            "dvc.lock",
-            ".github/actions/reproduce/**",
-        } <= paths
-    assert triggers["push"]["branches"] == ["main"]
+    assert set(triggers) == {"pull_request", "push", "workflow_dispatch"}
+    assert triggers["pull_request"] is None, "no filter may skip the whole workflow"
+    assert triggers["push"] == {"branches": ["main"]}
+    jobs = workflow["jobs"]
+    (_, step) = jobs["changes"]["steps"]
+    assert step["uses"].startswith("dorny/paths-filter@")
+    filters = yaml.safe_load(step["with"]["filters"])
+    assert set(filters) == {"pipeline"}
+    assert set(filters["pipeline"]) == {
+        "ml/**",
+        "params.yaml",
+        "dvc.yaml",
+        "dvc.lock",
+        "data/manifest.json",
+        "reports/**",
+        "uv.lock",
+        "pyproject.toml",
+        ".python-version",
+        ".github/workflows/ml-pipeline.yml",
+        ".github/actions/reproduce/**",
+        ".dvc/**",
+        ".dvcignore",
+        ".gitattributes",
+    }
+    # paths-filter's `*` does not cross `/` and fnmatch's does: keep to the two forms both read
+    # alike, so the coverage check below is exact.
+    for glob in filters["pipeline"]:
+        assert not set("*?[") & set(glob.removesuffix("/**")), f"{glob}: literal or `dir/**` only"
+    # Every file a stage depends on and no stage writes (git-tracked: code, configs, the
+    # manifest) is in the filter.
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    written = {path for body in stages.values() for path in _dvc_paths(body.get("outs", []))}
+    for body in stages.values():
+        for path in _dvc_paths(body.get("deps", [])):
+            if not any(path == out or path.startswith(f"{out}/") for out in written):
+                assert any(fnmatch.fnmatch(path, glob) for glob in filters["pipeline"]), path
+    assert jobs["changes"]["permissions"] == {"contents": "read", "pull-requests": "read"}
+    # The detection reaches the job's condition only through this wiring. A renamed step, a step
+    # or job allowed to fail quietly, or another filter option could skip the rerun on every pull
+    # request while the check still passes.
+    changes = jobs["changes"]
+    assert set(changes) == {"name", "runs-on", "timeout-minutes", "permissions", "outputs", "steps"}
+    assert changes["outputs"] == {"pipeline": "${{ steps.filter.outputs.pipeline }}"}
+    (checkout, _) = changes["steps"]
+    assert set(checkout) == {"uses", "with"}
+    assert checkout["uses"].startswith(CHECKOUT_ACTION)
+    assert checkout["with"] == CHECKOUT_INPUTS
+    assert set(step) == {"uses", "id", "with"}
+    assert step["id"] == "filter"
+    assert set(step["with"]) == {"filters"}
+    repro = jobs["repro"]
+    assert "continue-on-error" not in repro, "softened: repro"
+    assert repro["name"] == "Reproduce the pipeline"
+    assert repro["needs"] == "changes"
+    assert " ".join(repro["if"].split()) == (
+        "${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
+        " || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -718,6 +796,34 @@ def test_dvc_lock_matches_dvc_yaml_and_params() -> None:
             assert current == value, f"{name}: params.yaml {key} changed without a re-run"
 
 
+RENDERED_DIRECTORIES = ("reports/figures", "notebooks")
+RENDERED_SUFFIXES = (".png", ".svg", ".pdf", ".jpg", ".jpeg", ".html", ".ipynb")
+
+
+def test_stages_that_render_depend_on_the_lock_file() -> None:
+    """A figure or an executed notebook can change with a library version alone (#97).
+
+    A stage renders if any output is a figure or notebook file (by suffix, in any case) or lies
+    in, or is, a figure or notebook directory. With `uv.lock` among its dependencies, DVC treats
+    the stage as changed after a dependency update and reruns it. This test checks only the
+    dependency. `test_dvc_lock_matches_the_files_in_git` then fails until `dvc.lock` records the
+    new `uv.lock`, but it cannot tell a rerun from a `dvc commit`: the rerun on CI (ADR-0015) is
+    what checks the outputs. M3's figure stages are covered as soon as they are added.
+    """
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    rendering = {
+        name
+        for name, body in stages.items()
+        for kind in ("outs", "metrics", "plots")
+        for path in _dvc_paths(body.get(kind, []))
+        if path.lower().endswith(RENDERED_SUFFIXES)
+        or any(path == d or path.startswith(f"{d}/") for d in RENDERED_DIRECTORIES)
+    }
+    assert rendering >= {"eda", "plot_baselines"}
+    for name in sorted(rendering):
+        assert "uv.lock" in _dvc_paths(stages[name]["deps"]), f"{name}: no dependency on uv.lock"
+
+
 def test_dvc_lock_matches_the_files_in_git() -> None:
     """Code, configs and uncached outputs recorded in `dvc.lock` must be the committed ones.
 
@@ -744,4 +850,7 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
                 continue
             if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != entry["md5"]:
                 stale.append(f"{stage}: {name}")
-    assert stale == [], f"dvc.lock is stale; run `make repro` and commit dvc.lock: {stale}"
+    assert stale == [], (
+        "dvc.lock is stale; run `make repro` and commit dvc.lock (without make, see"
+        f" CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
+    )

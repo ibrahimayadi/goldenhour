@@ -138,6 +138,8 @@ stages:
       - ml/configs/eda.yaml
       - ml/configs/codebook.yaml
       - ml/configs/reporting_systems.yaml
+      # A figure or an executed notebook can change with a library version alone (#97).
+      - uv.lock
     params:
       - splits.train_years
       - splits.validation_years
@@ -213,6 +215,8 @@ stages:
       - ml/src/goldenhour/evaluation/validation.py
       - ml/src/goldenhour/params.py
       - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
     params:
       - evaluation.calibration_bins
     outs:
