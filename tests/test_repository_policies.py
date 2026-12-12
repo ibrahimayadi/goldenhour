@@ -20,12 +20,15 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 * The ML pipeline workflow checks the raw data against the committed manifest before it reruns
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
+* "Reproduce the pipeline" reports on every pull request: the workflow has no path filter, and
+  its job is skipped only when a successful change detection found no pipeline file (#98).
 * Every release after v0.1.0 gets its model, metrics and processed data as assets, built by a
   read-only job that reproduces the pipeline first (issue #14).
 """
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import re
@@ -443,20 +446,74 @@ def _with_local_actions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
-    """Spec section 7: pull requests touching `ml/` or `params.yaml` rerun the pipeline."""
-    triggers = _ml_pipeline()[True]
+    """Spec section 7: pull requests that change the pipeline rerun it.
+
+    The workflow runs on every pull request and only the job is skipped, so "Reproduce the
+    pipeline" reports on every pull request and can be a required check (#98): a workflow
+    skipped by path filtering would leave it pending for good. The job is skipped only when the
+    detection succeeded and found nothing, so a failed detection cannot pass the check.
+    """
+    workflow = _ml_pipeline()
+    triggers = workflow[True]
     # No `pull_request_target`: it would run with a write token on a fork's code.
-    assert set(triggers) == {"pull_request", "push"}
-    for event in ("pull_request", "push"):
-        paths = set(triggers[event]["paths"])
-        assert {
-            "ml/**",
-            "params.yaml",
-            "dvc.yaml",
-            "dvc.lock",
-            ".github/actions/reproduce/**",
-        } <= paths
-    assert triggers["push"]["branches"] == ["main"]
+    assert set(triggers) == {"pull_request", "push", "workflow_dispatch"}
+    assert triggers["pull_request"] is None, "no filter may skip the whole workflow"
+    assert triggers["push"] == {"branches": ["main"]}
+    jobs = workflow["jobs"]
+    (_, step) = jobs["changes"]["steps"]
+    assert step["uses"].startswith("dorny/paths-filter@")
+    filters = yaml.safe_load(step["with"]["filters"])
+    assert set(filters) == {"pipeline"}
+    assert set(filters["pipeline"]) == {
+        "ml/**",
+        "params.yaml",
+        "dvc.yaml",
+        "dvc.lock",
+        "data/manifest.json",
+        "reports/**",
+        "uv.lock",
+        "pyproject.toml",
+        ".python-version",
+        ".github/workflows/ml-pipeline.yml",
+        ".github/actions/reproduce/**",
+        ".dvc/**",
+        ".dvcignore",
+        ".gitattributes",
+    }
+    # paths-filter's `*` does not cross `/` and fnmatch's does: keep to the two forms both read
+    # alike, so the coverage check below is exact.
+    for glob in filters["pipeline"]:
+        assert not set("*?[") & set(glob.removesuffix("/**")), f"{glob}: literal or `dir/**` only"
+    # Every file a stage depends on and no stage writes (git-tracked: code, configs, the
+    # manifest) is in the filter.
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    written = {path for body in stages.values() for path in _dvc_paths(body.get("outs", []))}
+    for body in stages.values():
+        for path in _dvc_paths(body.get("deps", [])):
+            if not any(path == out or path.startswith(f"{out}/") for out in written):
+                assert any(fnmatch.fnmatch(path, glob) for glob in filters["pipeline"]), path
+    assert jobs["changes"]["permissions"] == {"contents": "read", "pull-requests": "read"}
+    # The detection reaches the job's condition only through this wiring. A renamed step, a step
+    # or job allowed to fail quietly, or another filter option could skip the rerun on every pull
+    # request while the check still passes.
+    changes = jobs["changes"]
+    assert set(changes) == {"name", "runs-on", "timeout-minutes", "permissions", "outputs", "steps"}
+    assert changes["outputs"] == {"pipeline": "${{ steps.filter.outputs.pipeline }}"}
+    (checkout, _) = changes["steps"]
+    assert set(checkout) == {"uses", "with"}
+    assert checkout["uses"].startswith(CHECKOUT_ACTION)
+    assert checkout["with"] == CHECKOUT_INPUTS
+    assert set(step) == {"uses", "id", "with"}
+    assert step["id"] == "filter"
+    assert set(step["with"]) == {"filters"}
+    repro = jobs["repro"]
+    assert "continue-on-error" not in repro, "softened: repro"
+    assert repro["name"] == "Reproduce the pipeline"
+    assert repro["needs"] == "changes"
+    assert " ".join(repro["if"].split()) == (
+        "${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
+        " || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}"
+    )
 
 
 @pytest.mark.parametrize(

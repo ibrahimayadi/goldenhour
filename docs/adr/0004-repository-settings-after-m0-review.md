@@ -136,6 +136,23 @@ was left unchanged.
 * The settings in the table above were read back through the API after they were applied,
   except where the table says otherwise.
 
+### Amendment (2026-12-10, #98): "Reproduce the pipeline" as a required check
+
+The owner decided at the M2 STOP that `ml-pipeline.yml`'s check becomes required, subject to
+verification. A workflow skipped by path filtering leaves a required check pending, which would
+block every pull request that does not touch the pipeline. So the workflow runs on every pull
+request, and its `repro` job is skipped only when a change-detection job succeeds and finds no
+pipeline file. If the detection fails, the job runs. A job skipped by its `if:` reports success.
+
+Observed before the ruleset change: the job ran on #102, which changes the pipeline. The
+docs-only draft #103 skipped it (comment on #102), but #103 ran the first version of the condition
+(`needs.changes.outputs.pipeline == 'true'`, at `a6c5bdd`), before the fail-safe clause was added.
+The policy tests pin the condition and the detection's wiring to it. The ruleset change is the
+owner's. Not yet observed: a docs-only pull request skipping the job under the fail-safe condition
+(the first one after #102 merges will show it), a failed detection running it, a docs-only pull
+request merging with the check required, and a release-please pull request, whose runs need a
+maintainer's approval (STATUS).
+
 ## Pros and Cons of the Options
 
 ### Hosted coverage service
