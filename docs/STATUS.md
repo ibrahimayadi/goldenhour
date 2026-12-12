@@ -1,9 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-12 (protocol detail 3 accepted, so no protocol detail is pending; ADR-0017
-accepted and #110's follow-ups done: #107 and #108 closed, the older PRs updated from `main`,
-#66's steps include `pip-audit`; after the M2 STOP, the owner's decisions on B, the protocol
-details, `uv.lock`, the required check, v0.2.0, DagsHub and Dependabot; the M3 go awaited)_
+_Last updated: 2026-12-12 (#106 merged: the owner's decisions after the M2 STOP and protocol
+1.4, so no protocol detail is pending; ADR-0017 accepted and #110's follow-ups done: #107 and
+#108 closed, the older PRs updated from `main`, #66's steps include `pip-audit`; the M3 go
+awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -144,16 +144,23 @@ owner's post-review decisions.
   - ADR-0017 accepted;
   - issue #107 and PR #108 closed as superseded; #108's branch is kept;
   - #66's steps 1, 5 and 7 include `pip-audit`;
-  - #83, #84, #101, #102, #104, #105 and #106 updated from `main`, none merged. #83 and #84
-    carry our own commits, which Dependabot will not rebase and a recreate would drop, so
-    `main` was merged into them by hand. #89 carried only a merge from `main`, so Dependabot was
-    asked to recreate it; it did not act (no reaction, no update job), so, with the owner's go,
-    `main` was merged into #89 by hand too. Its merged `uv.lock` passes `uv lock --check` and has
-    no `orjson`. As before, Dependabot will not rebase #89 on its own, since it carries our
-    commits. #101 also records the rerun of its two stages for the new `uv.lock`, by its own
-    procedure: only `dvc.lock` changed, so every figure, `eda.json` and the notebook came out
-    byte-identical. #106's STATUS conflicts with `main`, after #112 and again after #114, were
-    resolved by keeping its own "Next" items and folding `main`'s into them.
+  - #83, #84, #101, #102, #104, #105 and #106 updated from `main`; of these, only #106 has merged
+    (below). #83 and #84 carry our own commits, which Dependabot will not rebase and a recreate
+    would drop, so `main` was merged into them by hand. #89 carried only a merge from `main`, so
+    Dependabot was asked to recreate it; it did not act (no reaction, no update job), so, with the
+    owner's go, `main` was merged into #89 by hand too. Its merged `uv.lock` passes
+    `uv lock --check` and has no `orjson`. As before, Dependabot will not rebase #89 on its own,
+    since it carries our commits. #101 also records the rerun of its two stages for the new
+    `uv.lock`, by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and the
+    notebook came out byte-identical. #106's STATUS conflicts with `main`, after #112 and again
+    after #114, were resolved by keeping its own "Next" items and folding `main`'s into them.
+- #106 (#96), the owner's decisions after the M2 STOP and protocol 1.4 (detail 3 accepted):
+  merged on 2026-12-12 as `6b3809f`, with the owner's authorisation, at its reviewed head
+  `5bb62d9`, where both required checks passed. The squash commit's message is the PR
+  description, without the superseded individual commit messages. On `main` at `6b3809f`,
+  every workflow that ran passed: CI (run 48976205292), Security with `pip-audit` (run
+  48976205300), Release and Scorecard. The ML pipeline did not run: no file in its path filter
+  changed.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -220,10 +227,11 @@ The M2 report, §4, records the first six; the last two are recorded here only:
 ### Next: with the owner (M1 report, §7; M2 report, §4)
 
 1. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
-   every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions), and
-   Dependabot's #83, #84 and #89. Nothing is merged without it.
-   All were updated from `main` on 2026-12-12. Each merge to `main` puts the others behind
-   again, so each needs another update and a fresh `pip-audit` before its merge is authorised.
+   every pull request), #104 (the asset verifier), #105 (v0.2.0), and Dependabot's #83, #84 and
+   #89. Nothing is merged without it.
+   All were updated from `main` on 2026-12-12; since #106's merge, all are behind `main` again,
+   and #105 conflicts with it in STATUS. Each merge to `main` puts the others behind again, so
+   each needs another update and a fresh `pip-audit` before its merge is authorised.
    Whichever of #89 and #101 merges second needs #101's rerun of the two stages for its
    `uv.lock`.
 2. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
