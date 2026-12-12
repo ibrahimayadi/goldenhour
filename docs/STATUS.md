@@ -1,6 +1,7 @@
 # Project status
 
-_Last updated: 2026-12-10 (M2 STOP: ADRs 0011–0016 and protocol 1.3 accepted; the M3 go awaited)_
+_Last updated: 2026-12-11 (pip-audit made a required check; orjson replaced by meteorjson in PR
+#110, awaiting the owner's merge decision; the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -191,6 +192,12 @@ The M2 report, §4, records each decision:
 6. Make "Reproduce the pipeline" (`ml-pipeline.yml`) a required check: a ruleset change, the
    owner's to make. Until then, a red run does not block a merge.
 7. The M2 STOP: the owner's "go" for M3.
+8. Decide the merge of PR #110 (#109), which replaces `orjson` with `meteorjson` (ADR-0017,
+   proposed). The owner agreed on 2026-12-11 that the migration evidence is sufficient. #107 and
+   PR #108, which would accept the advisories instead, stay open until then. Until it merges,
+   `pip-audit` fails on every open PR audited after the `orjson` advisories were published whose
+   lock still has `orjson` 3.13.0, except #108, which accepts them. Each passes once updated from
+   `main`. #84 and #89 still show a pass from 2026-12-10, from before the advisories.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
@@ -214,13 +221,38 @@ After release-please creates a release:
     (#68, moved to M3; next at the M3 STOP).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
+- **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
+  `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
+  "pip-audit as a required check"):
+  - a fixed version exists: update the package;
+  - no fix: the owner decides; an accepted advisory gets its ID in `ACCEPTED_ADVISORIES` and a
+    section in SECURITY.md, in one PR;
+  - a new `orjson` advisory: assess it for `meteorjson` (SECURITY.md, "Advisories inherited from
+    orjson");
+  - a package that cannot be audited: fix the lock;
+  - an outage of PyPI (advisory data or downloads), OSV, GitHub Actions or the download of uv
+    (Astral's mirror, GitHub Releases as fallback): rerun the job once the service is back, or start a new run if none exists. There is no bypass. During a GitHub Actions
+    outage, wait. For a PyPI or OSV outage, only the owner, or someone acting on their explicit
+    authorisation, may lift the requirement: record it here with the dates and the PRs merged
+    meanwhile, restore it, then dispatch the Security workflow on `main`;
+  - a pass is not re-checked when an advisory is published later: before merging a PR whose
+    audit ran on an earlier day, rerun it.
+- **`orjson` replaced by `meteorjson` (#109, ADR-0017, if merged):**
+  - `meteorjson` is a fork that Trail of Bits maintains only until 2027-05-31; decide the exit
+    by 2027-05-01;
+  - reassess at every milestone STOP, and whenever either pip-audit step fails, a new `orjson`
+    or `meteorjson` release appears, `dvc-data` or `sqltrie` drop `orjson`, or CVE-2026-120505
+    is published (SECURITY.md, "Advisories inherited from orjson").
 - **Unconfirmed until later:**
   - release-please end to end. ADR-0003's mechanism did not work as designed. On #50 the
     dispatched CI passed and its `CI OK` check is on the head commit, but the PR does not show
     it and stays blocked, while GitHub's `pull_request` runs for the bot's PR await a
     maintainer's approval. #66 lists the steps and fallbacks, each to be authorised by the
     owner; ADR-0003 is amended after the first release. Release PRs will usually need "Update
-    branch" before merging (ADR-0004);
+    branch" before merging (ADR-0004). They now also need a passing `pip-audit`. The release
+    workflow dispatches only `ci.yml`, so the Security workflow's run is approved, or the workflow
+    is dispatched on the release branch (ADR-0017). #66's steps name only `CI OK` so far, and #50
+    cannot pass `pip-audit` while `main`'s lock has `orjson` 3.13.0;
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
@@ -256,6 +288,9 @@ After release-please creates a release:
 - ADR-0016: release assets from a dispatched workflow that publishes one reproduced build (owner,
   2026-12-10, option (a) at the M2 STOP). Spec §7's workflow table is amended to match, and
   ADR-0003's consequence is superseded on this point.
+- ADR-0017: `orjson` replaced by `meteorjson`, and pip-audit run on exactly the locked set
+  (proposed; the owner chose the replacement on 2026-12-11). `pip-audit` is a required check
+  (owner, 2026-12-11), with an exception process for advisories without a fix and for outages.
 
 ## Test-set evaluation log
 
