@@ -200,10 +200,7 @@ The M2 report, §4, records the first six; the last two are recorded here only:
   2026-12-12, after a revised explanation: S4a uses the four flag-derived switch months (Sussex
   2019-06, Police Scotland 2019-07, Nottinghamshire 2022-01, Dyfed-Powys 2023-05), never
   described as verified adoption dates, fixed from 2019–2023 records only and stated with their
-  limitations; the primary model keeps DfT's dates (protocol 1.4, #96). The `params.yaml` key
-  keeps its name, `evidence_switch_months`, until S4a's own pull request (#61) renames it and
-  its code to "flag-derived switch months": `params.py` is an input to six DVC stages, so the
-  rename belongs in a pull request that reruns the pipeline anyway;
+  limitations; the primary model keeps DfT's dates (protocol 1.4, #96);
 - `uv.lock` is to become a dependency of the EDA and figure stages, so that DVC treats them as
   out of date after a package update, locally and on CI (#97, PR #101). A forced rerun on CI
   only was not accepted;
@@ -239,8 +236,12 @@ The M2 report, §4, records the first six; the last two are recorded here only:
 4. H: create the DagsHub account and token, and agree where the token is kept (#67). It does
    not block M3.
 5. The scratch worktrees: nothing is deleted until the owner approves it.
-6. The owner's "go" for M3.
-7. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
+6. With the owner's agreement, update issue #61 (S1–S4) for protocol 1.4: S4a's results name
+   the months flag-derived switch months and state their limitations, and S4a's pull request
+   renames the `params.yaml` key `evidence_switch_months` and its code. `params.py` is an input
+   to six DVC stages, so the rename belongs in a pull request that reruns the pipeline anyway.
+7. The owner's "go" for M3.
+8. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
    workflow, could satisfy a required check is unverified. A policy test could forbid such a
    name outside its own job. The gap predates #110.
 
