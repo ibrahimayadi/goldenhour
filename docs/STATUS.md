@@ -1,8 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-12 (PR #110 merged: `orjson` replaced by `meteorjson`, `pip-audit`
-required since 2026-12-11; after the M2 STOP, the owner's decisions on B, the protocol details,
-`uv.lock`, the required check, v0.2.0, DagsHub and Dependabot; detail 3 and the M3 go awaited)_
+_Last updated: 2026-12-12 (ADR-0017 accepted and #110's follow-ups done: #107 and #108 closed,
+the older PRs updated from `main` (#89 awaits Dependabot), #66's steps include `pip-audit`; after
+the M2 STOP, the owner's decisions on B, the protocol details, `uv.lock`, the required check,
+v0.2.0, DagsHub and Dependabot; detail 3 and the M3 go awaited)_
 
 ## Current milestone: M2 (Baselines): **complete; STOP**
 
@@ -131,7 +132,7 @@ owner's post-review decisions.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
-- #110 (#109), `orjson` replaced by `meteorjson` (ADR-0017, proposed): merged on 2026-12-12 as
+- #110 (#109), `orjson` replaced by `meteorjson` (ADR-0017, accepted): merged on 2026-12-12 as
   `59d7078`, with the owner's authorisation. The owner had made `pip-audit` a required check on
   2026-12-11. Both required checks passed at the head, `067cef7`, and `pip-audit` passed again
   on 2026-12-12 before the merge, as ADR-0017 asks of an audit from an earlier day. The lock
@@ -139,6 +140,17 @@ owner's post-review decisions.
   `59d7078`, every workflow passed: CI (run 48965123675), Security with `pip-audit` (run
   48965123624), the ML pipeline's reproduction (run 48965123580), Release, Scorecard and the
   dependency graph's submission.
+- After #110's merge, on the owner's decision of 2026-12-12 (#113):
+  - ADR-0017 accepted;
+  - issue #107 and PR #108 closed as superseded; #108's branch is kept;
+  - #66's steps 1, 5 and 7 include `pip-audit`;
+  - #83, #84, #101, #102, #104, #105 and #106 updated from `main`, none merged. #83 and #84
+    carry our own commits, which Dependabot will not rebase and a recreate would drop, so
+    `main` was merged into them by hand. #89 carries only a merge from `main`, so Dependabot was
+    asked to recreate it. #101 also records the rerun of its two stages for the new `uv.lock`,
+    by its own procedure: only `dvc.lock` changed, so every figure, `eda.json` and the notebook
+    came out byte-identical. #106's STATUS conflict with `main` was resolved by keeping its own
+    "Next" items and folding `main`'s into them.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -207,6 +219,10 @@ The M2 report, §4, records the first six; the last two are recorded here only:
 2. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
    every pull request), #104 (the asset verifier), #105 (v0.2.0), #106 (these decisions; held
    until detail 3 is decided), and Dependabot's #83, #84 and #89. Nothing is merged without it.
+   All but #89 were updated from `main` on 2026-12-12. Each merge to `main` puts the others
+   behind again, so each needs another update and a fresh `pip-audit` before its merge is
+   authorised. #89 awaits Dependabot's recreate; whichever of #89 and #101 merges second needs
+   #101's rerun of the two stages for its `uv.lock`.
 3. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
    owner's). Verified so far: the job ran on a pipeline pull request and was skipped on a
    docs-only one (#102). Not yet observed: a docs-only pull request merging with the check
@@ -218,14 +234,7 @@ The M2 report, §4, records the first six; the last two are recorded here only:
    not block M3.
 6. The scratch worktrees: nothing is deleted until the owner approves it.
 7. The owner's "go" for M3.
-8. After #110's merge (2026-12-12):
-   - ADR-0017 is still `proposed`: accept it, or not;
-   - issue #107 and PR #108, which would have accepted the `orjson` advisories instead, are
-     superseded: close them, or not;
-   - the open PRs other than #50 (see the release item) predate the merge. Each must be
-     updated from `main` and pass `pip-audit` on its new head before it can merge; #106 and
-     #108 conflict with `main`.
-9. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
+8. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
    workflow, could satisfy a required check is unverified. A policy test could forbid such a
    name outside its own job. The gap predates #110.
 
@@ -283,9 +292,10 @@ After release-please creates a release:
     Release PRs will usually need "Update branch" before merging (ADR-0004). They now also need
     a passing `pip-audit`. The release workflow dispatches only `ci.yml`, so the Security
     workflow's run is approved, or the workflow is dispatched on the release branch (ADR-0017).
-    #66's steps name only `CI OK` so far. release-please rebuilt #50 from `59d7078`, so its lock
-    has no `orjson`; its Security run is among those awaiting approval, so it has no `pip-audit`
-    result yet;
+    #66's steps 1, 5 and 7 have included `pip-audit` since 2026-12-12. release-please rebuilds
+    #50 from `main` after each `docs`, `feat` or `fix` merge, so its lock follows `main`'s and
+    has no `orjson`; its Security run is among the `pull_request` runs awaiting approval, so it
+    has no `pip-audit` result yet;
   - SHA-pinning enforcement on Dependabot's own workflows (Release and Scorecard ran with it);
   - the full dev container in a Codespace.
 - **Owner decision, optional:** protect the `badges` branch with a ruleset (no deletion, no
@@ -322,7 +332,7 @@ After release-please creates a release:
   2026-12-10, option (a) at the M2 STOP). Spec §7's workflow table is amended to match, and
   ADR-0003's consequence is superseded on this point.
 - ADR-0017: `orjson` replaced by `meteorjson`, and pip-audit run on exactly the locked set
-  (proposed; the owner chose the replacement on 2026-12-11; merged in #110 on 2026-12-12).
+  (owner: chose the replacement on 2026-12-11, accepted on 2026-12-12; merged in #110).
   `pip-audit` is a required check (owner, 2026-12-11), with an exception process for advisories
   without a fix and for outages.
 
