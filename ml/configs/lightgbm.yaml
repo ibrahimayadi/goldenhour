@@ -1,0 +1,38 @@
+# LightGBM, the main model (docs/EVALUATION_PROTOCOL.md section 5, ADR-0018).
+#
+# Everything here is fixed before the first tuning run. Changing it after a run is a protocol
+# deviation and needs an ADR. The trial count, the early-stopping patience and the seeds are in
+# params.yaml (`tuning`, `seeds`), which the protocol pins.
+
+# Settings every LightGBM model uses, tuned or not. `deterministic` and `force_row_wise` make
+# a fit repeatable on one machine with the same inputs, parameters and thread count; the thread
+# count is therefore fixed too. The seed is not set here: each fit takes it from params.yaml.
+fixed:
+  objective: binary
+  deterministic: true
+  force_row_wise: true
+  num_threads: 4
+  verbosity: -1
+  # Bagging is resampled every round; its share of rows is tuned (bagging_fraction).
+  bagging_freq: 1
+
+# The most boosting rounds any fit may run. Early stopping on the inner validation year ends a
+# tuning fit sooner.
+max_rounds: 5000
+
+# LightGBM's own average precision, which LightGBM computes at every round, decides when to stop.
+# The trial's score is the protocol's PR-AUC (section 6, ADR-0014) at the round it stopped at.
+early_stopping_metric: average_precision
+
+# Optuna's search space, sampled by the TPE sampler seeded with the first seed. `log` samples on
+# a log scale; `integer` draws whole numbers.
+search_space:
+  learning_rate: {low: 0.02, high: 0.3, log: true}
+  num_leaves: {low: 15, high: 255, log: true, integer: true}
+  min_data_in_leaf: {low: 20, high: 1000, log: true, integer: true}
+  feature_fraction: {low: 0.5, high: 1.0}
+  bagging_fraction: {low: 0.5, high: 1.0}
+  lambda_l1: {low: 1.0e-8, high: 10.0, log: true}
+  lambda_l2: {low: 1.0e-8, high: 10.0, log: true}
+  # Smoothing of the categorical splits: police_force and local_authority have many levels.
+  cat_smooth: {low: 1.0, high: 100.0, log: true}

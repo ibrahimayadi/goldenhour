@@ -228,3 +228,32 @@ stages:
           cache: false
       - reports/figures/baselines_4_decision_curve.png:
           cache: false
+  tune_lightgbm:
+    desc: >-
+      LightGBM's hyperparameter search (protocol section 5, ADR-0018): Optuna trials sampled with
+      the first seed, each model fitted through the gate on the inner training years, stopped early
+      on the inner validation year and scored by PR-AUC on it. Reads only the inner split's years
+      (2019-2022), never the validation, test or drift years. Writes every trial and the best.
+    cmd: python -m goldenhour.models.tuning
+    deps:
+      - data/features/collisions.parquet
+      - ml/src/goldenhour/models/tuning.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.inner_train_years
+      - splits.inner_validation_years
+      - tuning
+    outs:
+      - reports/metrics/lightgbm_tuning.json:
+          cache: false
