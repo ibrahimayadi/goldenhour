@@ -70,7 +70,9 @@ jobs:
       ${{ !cancelled() && (github.event_name == 'workflow_dispatch'
       || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # LightGBM's 100-trial search alone took about 59 minutes locally (ADR-0018); the limit was 60
+    # minutes for the whole job. Raised by the owner (2026-12-15) to measure the job on CI.
+    timeout-minutes: 180
     outputs:
       comment: ${{ steps.report.outputs.comment }}
     steps:
