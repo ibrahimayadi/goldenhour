@@ -11,7 +11,13 @@ allowlist check like the baselines'. It uses the feature table's types (ADR-0011
 * a flag becomes 0.0 or 1.0.
 
 Early stopping needs a second frame, the inner validation year, which the gate does not see: it is
-given in :class:`EarlyStopping` and must have exactly the columns the gate checked for the fit.
+given in :class:`EarlyStopping` and must have exactly the columns the gate checked for the fit. The
+fit releases it, so a fitted model holds none of its rows.
+
+The config may set only the LightGBM settings in :data:`SETTINGS`, by their main names: an alias
+or a misspelt name is refused rather than passed to LightGBM, whose warning about an unknown
+setting the config's ``verbosity: -1`` would hide. The settings in :data:`SET_BY_THE_CODE` are
+refused in both of the config's sections.
 """
 
 from __future__ import annotations
@@ -42,6 +48,45 @@ REPO_ROOT = DEFAULT_PARAMS_PATH.parent
 DEFAULT_CONFIG_PATH = REPO_ROOT / "ml" / "configs" / "lightgbm.yaml"
 
 type Setting = StrictBool | StrictInt | StrictFloat | str
+
+SETTINGS = frozenset(
+    {
+        "objective",
+        "deterministic",
+        "force_row_wise",
+        "num_threads",
+        "verbosity",
+        "bagging_freq",
+        "learning_rate",
+        "num_leaves",
+        "max_depth",
+        "min_data_in_leaf",
+        "min_sum_hessian_in_leaf",
+        "min_gain_to_split",
+        "feature_fraction",
+        "bagging_fraction",
+        "lambda_l1",
+        "lambda_l2",
+        "path_smooth",
+        "extra_trees",
+        "cat_smooth",
+        "cat_l2",
+        "max_cat_threshold",
+    }
+)
+"""The LightGBM settings the config may fix or search, by their main names."""
+
+SET_BY_THE_CODE = frozenset(
+    {
+        "seed",  # params.yaml's seeds
+        "metric",  # the early-stopping metric
+        "num_iterations",  # the rounds
+        "early_stopping_round",  # tuning.early_stopping_rounds
+        "scale_pos_weight",  # the class weighting, chosen on the validation year (protocol §5)
+        "is_unbalance",  # the same
+    }
+)
+"""Settings the code sets: the config may not, in either section."""
 
 
 class BoostingError(ValueError):
@@ -86,16 +131,29 @@ class BoostingConfig(BaseModel):
         overlap = sorted(set(self.fixed) & set(self.search_space))
         if overlap:
             raise ValueError(f"both fixed and searched: {overlap}")
-        reserved = sorted({"seed", "metric", "scale_pos_weight"} & set(self.fixed))
+        named = set(self.fixed) | set(self.search_space)
+        reserved = sorted(named & SET_BY_THE_CODE)
         if reserved:
             raise ValueError(f"set by the code, never in the config: {reserved}")
+        unknown = sorted(named - SETTINGS)
+        if unknown:
+            raise ValueError(f"not a setting the config may use, or not its main name: {unknown}")
+        if self.fixed.get("objective") != "binary":
+            raise ValueError("the objective must be fixed to binary")
         if not self.search_space:
             raise ValueError("the search space is empty")
         return self
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> BoostingConfig:
-    """Read and validate LightGBM's settings."""
+    """Read and validate LightGBM's settings.
+
+    Args:
+        path: The YAML file.
+
+    Returns:
+        The validated config.
+    """
     with path.open(encoding="utf-8") as handle:
         return BoostingConfig.model_validate(yaml.safe_load(handle))
 
@@ -114,7 +172,8 @@ class Boosting:
     """A LightGBM binary classifier with the interface :mod:`goldenhour.models.gate` expects.
 
     The fitted model keeps the categories each categorical feature had in the fit, the LightGBM
-    booster, and the number of rounds its predictions use.
+    booster, and the number of rounds its predictions use. Only the gate calls :meth:`fit` and
+    :meth:`predict_proba`, after checking the columns against the allowlist.
     """
 
     def __init__(
@@ -129,7 +188,8 @@ class Boosting:
         Args:
             params: LightGBM's parameters, the seed included.
             rounds: The most boosting rounds; with ``early_stopping``, the fit may stop sooner.
-            early_stopping: The frame and settings that end the fit early, if any.
+            early_stopping: The frame and settings that end the fit early, if any. The fit
+                releases it.
 
         Raises:
             BoostingError: Without a seed, or with no boosting round.
@@ -146,41 +206,30 @@ class Boosting:
         self.booster_: lightgbm.Booster | None = None
         self.best_iteration_ = 0
 
-    def _encode(self, features: pd.DataFrame) -> pd.DataFrame:
-        if list(features.columns) != self.columns_:
-            raise BoostingError(
-                f"the columns differ from the fit's: {list(features.columns)} != {self.columns_}"
-            )
-        encoded: dict[str, pd.Categorical | npt.NDArray[np.float64]] = {}
-        for name in features.columns:
-            column = features[name]
-            if name in self.categories_:
-                # A value not seen in training becomes missing.
-                known = self.categories_[name]
-                encoded[name] = pd.Categorical(column.where(column.isin(known)), categories=known)
-            elif pd.api.types.is_bool_dtype(column.dtype):
-                encoded[name] = column.to_numpy(dtype=np.float64)
-            elif pd.api.types.is_float_dtype(column.dtype):
-                encoded[name] = column.to_numpy(dtype=np.float64, na_value=np.nan)
-            else:
-                raise BoostingError(f"{name}: no encoding for type {column.dtype}")
-        return pd.DataFrame(encoded, index=features.index)
-
     def fit(self, features: pd.DataFrame, target: pd.Series) -> Boosting:
-        """Fit on ``features`` and the binary ``target``, through the gate.
+        """Fit on ``features`` and the binary ``target``; the gate has checked the columns.
+
+        Args:
+            features: The training frame, with the feature table's types.
+            target: The binary label, one value per row of ``features``.
+
+        Returns:
+            The fitted model.
 
         Raises:
             BoostingError: If a column has a type the feature table does not use, or the
                 early-stopping frame's columns differ from ``features``'.
         """
-        self.columns_ = [str(name) for name in features.columns]
-        self.categories_ = {
+        columns = [str(name) for name in features.columns]
+        categories = {
             str(name): sorted(str(value) for value in features[name].dropna().unique())
             for name in features.columns
             if isinstance(features[name].dtype, pd.StringDtype)
         }
         labels = np.asarray(target, dtype=np.float64)
-        train = lightgbm.Dataset(self._encode(features), label=labels, free_raw_data=True)
+        train = lightgbm.Dataset(
+            _encode(features, columns, categories), label=labels, free_raw_data=True
+        )
         params: dict[str, Setting] = dict(self.params)
         valid_sets: list[lightgbm.Dataset] = []
         callbacks: list[Callable[..., Any]] = []
@@ -188,7 +237,9 @@ class Boosting:
             stopping = self.early_stopping
             valid_sets.append(
                 lightgbm.Dataset(
-                    self._encode(stopping.features), label=stopping.target, reference=train
+                    _encode(stopping.features, columns, categories),
+                    label=stopping.target,
+                    reference=train,
                 )
             )
             params["metric"] = stopping.metric
@@ -196,20 +247,57 @@ class Boosting:
         booster = lightgbm.train(
             params, train, num_boost_round=self.rounds, valid_sets=valid_sets, callbacks=callbacks
         )
-        self.booster_ = booster
-        self.best_iteration_ = int(booster.best_iteration) or self.rounds
+        self.columns_, self.categories_, self.booster_ = columns, categories, booster
+        # Early stopping sets the best round; without it, LightGBM may still stop adding trees
+        # when no split is left, so the rounds used are the trees built.
+        self.best_iteration_ = int(booster.best_iteration) or int(booster.current_iteration())
+        self.early_stopping = None
         return self
 
     def predict_proba(self, features: pd.DataFrame) -> npt.NDArray[np.float64]:
         """Each collision's probability of each class, the positive class last.
 
+        Args:
+            features: A frame with exactly the fit's columns, in the fit's order.
+
+        Returns:
+            An array of shape (rows, 2).
+
         Raises:
             BoostingError: If the model is not fitted, or the columns differ from the fit's.
         """
-        if self.booster_ is None:
+        if self.booster_ is None or self.columns_ is None:
             raise BoostingError("the model is not fitted")
+        encoded = _encode(features, self.columns_, self.categories_)
         positive = np.asarray(
-            self.booster_.predict(self._encode(features), num_iteration=self.best_iteration_),
-            dtype=np.float64,
+            self.booster_.predict(encoded, num_iteration=self.best_iteration_), dtype=np.float64
         )
         return np.column_stack([1.0 - positive, positive])
+
+
+def _encode(
+    features: pd.DataFrame, columns: list[str], categories: Mapping[str, list[str]]
+) -> pd.DataFrame:
+    """LightGBM's input: categorical features with the fit's categories, the rest as floats.
+
+    Raises:
+        BoostingError: If the columns differ from ``columns``, or a column has another type.
+    """
+    if list(features.columns) != columns:
+        raise BoostingError(
+            f"the columns differ from the fit's: {list(features.columns)} != {columns}"
+        )
+    encoded: dict[str, pd.Categorical | npt.NDArray[np.float64]] = {}
+    for name in columns:
+        column = features[name]
+        if name in categories:
+            # A value not seen in training becomes missing.
+            known = categories[name]
+            encoded[name] = pd.Categorical(column.where(column.isin(known)), categories=known)
+        elif pd.api.types.is_bool_dtype(column.dtype):
+            encoded[name] = column.to_numpy(dtype=np.float64)
+        elif pd.api.types.is_float_dtype(column.dtype):
+            encoded[name] = column.to_numpy(dtype=np.float64, na_value=np.nan)
+        else:
+            raise BoostingError(f"{name}: no encoding for type {column.dtype}")
+    return pd.DataFrame(encoded, index=features.index)

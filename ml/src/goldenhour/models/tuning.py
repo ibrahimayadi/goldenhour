@@ -1,13 +1,15 @@
 """LightGBM's hyperparameter search on the inner split (``docs/EVALUATION_PROTOCOL.md`` §5).
 
-``tuning.optuna_trials`` Optuna trials, sampled by the TPE sampler seeded with the first seed.
+``tuning.optuna_trials`` Optuna trials, sampled by Optuna's TPE sampler with its defaults
+(ADR-0018) and seeded with the first seed. Every fit uses the first seed too.
 Each trial fits one LightGBM model through the gate on the inner training years (2019-2021),
 stops it early on the inner validation year (2022) after ``tuning.early_stopping_rounds``
 rounds without improvement, and scores it by the protocol's PR-AUC on 2022 (§6, ADR-0014). The
 trials run one after another, so the sampler sees the same history on every run.
 
 The best trial has the highest PR-AUC; an exact tie keeps the earliest trial. Its parameters and
-its number of rounds are the ones the main model is refit with on 2019-2022 (§5, ADR-0018).
+its number of rounds are the ones the main model is refit with on 2019-2022 (§5, ADR-0018). The
+record holds every trial, the best, and the settings and search space it ran with.
 
 The stage reads only the inner split's years. The validation year (2023), the test year and the
 drift year are never read: :func:`goldenhour.evaluation.validation.read_years` filters the file
@@ -44,14 +46,22 @@ from goldenhour.models.boosting import (
 from goldenhour.models.gate import fit, predict_risk
 from goldenhour.params import DEFAULT_PARAMS_PATH, Params, load_params
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 REPO_ROOT = DEFAULT_PARAMS_PATH.parent
 DEFAULT_TUNING_PATH = REPO_ROOT / "reports" / "metrics" / "lightgbm_tuning.json"
 
 
 def suggest(trial: optuna.Trial, space: Mapping[str, Range]) -> dict[str, Setting]:
-    """One trial's hyperparameters, drawn from the search space in its order."""
+    """One trial's hyperparameters, drawn from the search space in its order.
+
+    Args:
+        trial: The Optuna trial that draws them.
+        space: Each hyperparameter's range.
+
+    Returns:
+        The drawn value of each hyperparameter.
+    """
     drawn: dict[str, Setting] = {}
     for name, bounds in space.items():
         if bounds.integer:
@@ -76,6 +86,15 @@ def tune(
     """Run the search: fit on ``train``, stop early and score on ``validation``.
 
     Every fit and prediction goes through the gate, on the primary feature set.
+
+    Args:
+        train: The inner training years' rows.
+        validation: The inner validation year's rows.
+        allowlist: The feature allowlist the gate checks.
+        config: LightGBM's fixed settings, search space and most rounds.
+        seed: The sampler's seed and every fit's.
+        trials: How many trials to run.
+        early_stopping_rounds: Rounds without improvement that end a fit.
 
     Returns:
         Every trial's parameters, rounds and PR-AUC, in the order they ran, and the best trial.
@@ -106,7 +125,7 @@ def tune(
                 "pr_auc": score,
             }
         )
-        LOGGER.info(
+        logger.info(
             "trial %d: PR-AUC %.4f after %d rounds", trial.number, score, model.best_iteration_
         )
         return score
@@ -114,9 +133,19 @@ def tune(
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed))
     study.optimize(objective, n_trials=trials, n_jobs=1)
-    # The highest PR-AUC; an exact tie keeps the earliest trial.
-    best = max(records, key=lambda record: (record["pr_auc"], -record["number"]))
-    return {"trials": records, "best": best}
+    return {"trials": records, "best": best_trial(records)}
+
+
+def best_trial(records: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
+    """The trial with the highest PR-AUC; an exact tie keeps the earliest (lowest number).
+
+    Args:
+        records: The trials' records, each with its ``number`` and ``pr_auc``.
+
+    Returns:
+        The best trial's record.
+    """
+    return max(records, key=lambda record: (record["pr_auc"], -record["number"]))
 
 
 def run(
@@ -128,6 +157,16 @@ def run(
     tuning_path: Path = DEFAULT_TUNING_PATH,
 ) -> dict[str, Any]:
     """Read the inner split's years, run the search and write its record.
+
+    Args:
+        features_path: The feature table.
+        params: The pipeline's parameters: splits, seeds and tuning settings.
+        allowlist: The feature allowlist the gate checks.
+        config: LightGBM's fixed settings, search space and most rounds.
+        tuning_path: Where to write the record.
+
+    Returns:
+        The record.
 
     Raises:
         ValueError: Unless the inner split has exactly one validation year.
@@ -162,13 +201,17 @@ def run(
         },
         "seed": params.seeds[0],
         "early_stopping_rounds": params.tuning.early_stopping_rounds,
+        "sampler": (
+            "Optuna's TPESampler with its defaults, seeded with the seed; one trial at a time"
+        ),
+        "config": config.model_dump(mode="json"),
         "versions": {"lightgbm": version("lightgbm"), "optuna": version("optuna")},
         **result,
     }
     tuning_path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, indent=2, allow_nan=False) + "\n"
     tuning_path.write_bytes(text.encode("utf-8"))
-    LOGGER.info(
+    logger.info(
         "best trial %d: PR-AUC %.4f after %d rounds",
         result["best"]["number"],
         result["best"]["pr_auc"],
@@ -178,7 +221,14 @@ def run(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the tuning stage."""
+    """Run the tuning stage.
+
+    Args:
+        argv: The command-line arguments; ``None`` reads the process's.
+
+    Returns:
+        The exit status.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--features", type=Path, default=DEFAULT_FEATURES_PATH)
     args = parser.parse_args(argv)
@@ -187,5 +237,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     raise SystemExit(main())

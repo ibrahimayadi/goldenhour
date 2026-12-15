@@ -12,9 +12,10 @@ import pandas as pd
 import pytest
 
 from goldenhour.evaluation import metrics
-from goldenhour.features.allowlist import load_allowlist
-from goldenhour.models import baselines, tuning
-from goldenhour.models.boosting import Range, load_config
+from goldenhour.features.allowlist import Allowlist, load_allowlist
+from goldenhour.features.table import select
+from goldenhour.models import baselines, gate, tuning
+from goldenhour.models.boosting import Boosting, Range, load_config
 from goldenhour.params import load_params
 
 BASE = load_params()
@@ -112,6 +113,54 @@ def test_the_stage_reads_only_the_inner_split(
     }
 
 
+def test_it_fits_on_the_inner_training_years_and_stops_and_scores_on_the_validation_year(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fitted: list[tuple[pd.DataFrame, pd.DataFrame, Any]] = []
+    scored: list[pd.DataFrame] = []
+    seeds: list[Any] = []
+    real_fit, real_predict, real_sampler = gate.fit, gate.predict_risk, optuna.samplers.TPESampler
+
+    def fit_spy(model: Boosting, features: pd.DataFrame, target: Any, allowlist: Allowlist) -> Any:
+        assert model.early_stopping is not None
+        fitted.append((features, model.early_stopping.features, model.params["seed"]))
+        return real_fit(model, features, target, allowlist)
+
+    def predict_spy(model: Boosting, features: pd.DataFrame, allowlist: Allowlist) -> Any:
+        scored.append(features)
+        return real_predict(model, features, allowlist)
+
+    def sampler_spy(**kwargs: Any) -> optuna.samplers.BaseSampler:
+        seeds.append(kwargs)
+        return real_sampler(**kwargs)
+
+    monkeypatch.setattr(tuning, "fit", fit_spy)
+    monkeypatch.setattr(tuning, "predict_risk", predict_spy)
+    monkeypatch.setattr(optuna.samplers, "TPESampler", sampler_spy)
+    _run(tmp_path)
+
+    table = pd.read_parquet(tmp_path / "features.parquet")
+
+    def rows(years: Any) -> pd.DataFrame:
+        # In the order the stage reads them (validation.read_years).
+        chosen = table[table["collision_year"].isin(years)]
+        ordered = chosen.sort_values(["collision_year", "collision_index"], kind="stable")
+        return select(ordered.reset_index(drop=True), SMALL)
+
+    inner_train, inner_validation = (
+        rows(BASE.splits.inner_train_years),
+        rows(BASE.splits.inner_validation_years),
+    )
+    assert seeds == [{"seed": BASE.seeds[0]}]
+    assert len(fitted) == len(scored) == TRIALS
+    for features, stopping, seed in fitted:
+        pd.testing.assert_frame_equal(features, inner_train)
+        pd.testing.assert_frame_equal(stopping, inner_validation)
+        assert seed == BASE.seeds[0]
+    for features in scored:
+        pd.testing.assert_frame_equal(features, inner_validation)
+
+
 def test_it_records_every_trial_and_the_best(stage: tuple[dict[str, Any], Path]) -> None:
     payload, path = stage
     assert json.loads(path.read_text(encoding="utf-8")) == payload
@@ -123,6 +172,7 @@ def test_it_records_every_trial_and_the_best(stage: tuple[dict[str, Any], Path])
         assert 0.0 <= trial["pr_auc"] <= 1.0
     assert payload["best"] == max(trials, key=lambda trial: trial["pr_auc"])
     assert payload["seed"] == BASE.seeds[0]
+    assert payload["config"] == CONFIG.model_dump(mode="json")
     assert set(payload["versions"]) == {"lightgbm", "optuna"}
 
 
@@ -135,6 +185,17 @@ def test_a_tie_keeps_the_earliest_trial(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(metrics, "pr_auc", lambda y, score: 0.5)
     payload, _ = _run(tmp_path)
     assert payload["best"]["number"] == 0
+
+
+def test_the_best_is_the_highest_and_a_tie_keeps_the_lowest_number() -> None:
+    records = [
+        {"number": 2, "pr_auc": 0.5},
+        {"number": 0, "pr_auc": 0.5},
+        {"number": 3, "pr_auc": 0.4},
+        {"number": 1, "pr_auc": 0.5},
+    ]
+    assert tuning.best_trial(records)["number"] == 0
+    assert tuning.best_trial([*records, {"number": 4, "pr_auc": 0.6}])["number"] == 4
 
 
 def test_the_inner_split_needs_one_validation_year(tmp_path: Path) -> None:

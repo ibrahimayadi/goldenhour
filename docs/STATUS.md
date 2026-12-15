@@ -276,13 +276,25 @@ The five choices of the readiness assessment, and six boundaries:
 M3, in the order of the readiness assessment:
 1. #15, LightGBM:
    - the search on the inner split (ADR-0018) and CI's cross-platform and runtime check (this
-     pull request). The search took about 59 minutes locally, against a 60-minute limit for
-     CI's whole rerun. Work stopped (boundary 5), and on 2026-12-15 the owner approved raising
-     the limit to 180 minutes to measure the job on CI. Two items wait for the owner:
-     - the CI evidence, before anything merges;
+     pull request, #121):
+     - The search took about 59 minutes locally, against a 60-minute limit for CI's whole
+       rerun. Work stopped (boundary 5), and on 2026-12-15 the owner approved raising the limit
+       to 180 minutes to measure the job on CI.
+     - That CI run measured nothing: DVC skipped the stage (run 49573077865). The stage's inputs
+       reproduced byte for byte on Linux, and its one output is committed, so DVC treated it
+       as up to date. The check passed in 5 min 32 s without rerunning the search.
+     - Fixes from the review were applied. The search's rerun after them, on 2026-12-15 (55
+       minutes), reproduced all 100 trials of 2026-12-12 exactly. The record now also holds the
+       config and the sampler.
+     Three items wait for the owner:
+     - how CI checks the search, since it skips it as things stand: a forced rerun once, a
+       forced rerun always, or accepting the skip. The response to a failed cross-platform
+       rerun should be decided before its result is seen. The release-asset build runs the same
+       reproduction with a 60-minute limit, which a forced rerun would exceed;
      - an exemption in the gate's policy test for the two LightGBM calls inside the model's own
        `fit` and `predict_proba`, which only the gate reaches. Until the owner decides, that
        test fails;
+     - accepting ADR-0018 before the merge;
    - then the class-weighting choice on 2023. Before it, the owner decides how weighting
      combines with the tuning;
    - the five-seed refit, the registry and MLflow.

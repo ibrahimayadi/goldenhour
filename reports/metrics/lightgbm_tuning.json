@@ -16,6 +16,69 @@
   },
   "seed": 0,
   "early_stopping_rounds": 100,
+  "sampler": "Optuna's TPESampler with its defaults, seeded with the seed; one trial at a time",
+  "config": {
+    "fixed": {
+      "objective": "binary",
+      "deterministic": true,
+      "force_row_wise": true,
+      "num_threads": 4,
+      "verbosity": -1,
+      "bagging_freq": 1
+    },
+    "max_rounds": 5000,
+    "early_stopping_metric": "average_precision",
+    "search_space": {
+      "learning_rate": {
+        "low": 0.02,
+        "high": 0.3,
+        "log": true,
+        "integer": false
+      },
+      "num_leaves": {
+        "low": 15,
+        "high": 255,
+        "log": true,
+        "integer": true
+      },
+      "min_data_in_leaf": {
+        "low": 20,
+        "high": 1000,
+        "log": true,
+        "integer": true
+      },
+      "feature_fraction": {
+        "low": 0.5,
+        "high": 1.0,
+        "log": false,
+        "integer": false
+      },
+      "bagging_fraction": {
+        "low": 0.5,
+        "high": 1.0,
+        "log": false,
+        "integer": false
+      },
+      "lambda_l1": {
+        "low": 1e-08,
+        "high": 10.0,
+        "log": true,
+        "integer": false
+      },
+      "lambda_l2": {
+        "low": 1e-08,
+        "high": 10.0,
+        "log": true,
+        "integer": false
+      },
+      "cat_smooth": {
+        "low": 1.0,
+        "high": 100.0,
+        "log": true,
+        "integer": false
+      }
+    }
+  },
   "versions": {
     "lightgbm": "4.7.0",
     "optuna": "5.1.0"

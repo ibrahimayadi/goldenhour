@@ -32,9 +32,8 @@ second pull request.
 
 ## Decision Drivers
 
-* Everything is fixed before any LightGBM model is fitted on real data, and no year after 2022
-  is read. The validation year 2023 is first used by the weighting choice; the test year is
-  sealed.
+* Everything is fixed before the search runs, and no year after 2022 is read. The validation
+  year 2023 is first used by the weighting choice; the test year is sealed.
 * Leakage control: every fit and prediction goes through the gate (ADR-0007).
 * Reproducibility: the same inputs give the same model on one machine, and CI's rerun must
   reproduce the committed record (ADR-0015).
@@ -64,10 +63,22 @@ become 0.0 and 1.0.
   * `objective: binary`;
   * `deterministic: true` and `force_row_wise: true`;
   * `num_threads: 4`;
+  * `verbosity: -1`, which silences LightGBM's log;
   * `bagging_freq: 1`.
 
-  The seed comes from `params.yaml` for each fit.
-* **Searched**, by Optuna's TPE sampler seeded with the first seed, one trial after another:
+  Every tuning fit uses the first seed of `params.yaml` (`seeds[0]`). The five seeds are for
+  the refit, in #15's second pull request.
+* **What the config may set:** only the LightGBM settings that `boosting.SETTINGS` lists, by
+  their main names. An alias or a misspelt name is refused, because LightGBM would only warn
+  about it, and `verbosity: -1` hides the warning. The settings the code sets are refused in
+  both sections: the seed, the metric, the rounds, early stopping, and the class weighting
+  (`scale_pos_weight`, `is_unbalance`), which is chosen on 2023 (protocol §5). The objective
+  must be `binary`.
+* **The sampler:** Optuna 5.1.0's TPE sampler with its defaults, seeded with the first seed.
+  The first 10 trials are drawn at random, then multivariate TPE draws the rest. Trials run one
+  at a time, so the sampler sees the same history on every run. `uv.lock` pins the version, and
+  the record names it.
+* **Searched:**
 
   | Parameter | Range | Scale |
   |---|---|---|
@@ -89,7 +100,9 @@ become 0.0 and 1.0.
   fit after 100 rounds without improvement on 2022. The fit keeps its best round.
 * The trial's score is the protocol's PR-AUC (§6, ADR-0014) on 2022 at that round. Computing
   the protocol's PR-AUC at every round would cost a sort of 2022's 88,030 collisions per round.
-  The two differ only when tied scores span the cut, and LightGBM's continuous scores rarely tie.
+  LightGBM's average precision differs from it only where a group of tied scores holds both KSI
+  and non-KSI collisions. That can change only which round a fit keeps, never how a trial is
+  scored.
 * The best trial has the highest PR-AUC. An exact tie keeps the earliest trial.
 * Its parameters and its number of rounds are the ones refit on 2019–2022.
 
@@ -98,40 +111,62 @@ become 0.0 and 1.0.
 * its parameters, rounds and 2022 PR-AUC;
 * the best trial;
 * the years and collision counts read;
-* the seed;
+* the seed and the sampler;
+* the config it ran with: the fixed settings, the search space, the most rounds and the
+  early-stopping metric;
 * the LightGBM and Optuna versions.
 
 The stage reads only 2019–2022.
 
 ### Consequences
 
-* Good, because every choice that shapes the search is in the reviewed diff before the first
-  run, and the record shows every trial, not just the winner.
+* Good, because the record shows every trial, not just the winner, with the config it ran
+  with.
+* Neutral, on the order of events, which git cannot show: the config, this ADR and the record
+  are committed together. On 2026-12-12 the config and the code came first. Then a two-trial
+  timing test ran on the inner split and scored 2022 (PR-AUC 0.4530 and 0.4472). The config was
+  not changed after it. Then this ADR was written, and then the full search ran. The code
+  changes made in review after the full run do not change what the search does. The rerun after
+  them, on 2026-12-15, reproduced all 100 trials exactly; the record gained only the config and
+  the sampler.
 * Good, because the gate checks every fit, and the early-stopping frame must have exactly the
   columns the gate checked.
 * Bad, because LightGBM documents that results can differ between systems and compilers even
-  with `deterministic: true`. CI's Linux rerun is the check. If it does not reproduce the
-  record within ADR-0015's rule, work stops and the owner decides; the tolerance is not
-  widened (ADR-0015).
+  with `deterministic: true`. The sampler also picks each trial from the earlier scores, so one
+  differing score can change every later trial. Whether CI's Linux rerun reproduces the record
+  is not yet known (next point). If it does not, within ADR-0015's rule, work stops and the
+  owner decides; the tolerance is not widened (ADR-0015).
 * Bad, because the search is slow. The 100 trials took about 59 minutes on the development
   machine (2026-12-12), and CI's rerun of the whole pipeline was limited to 60 minutes. The owner
-  raised that limit to 180 minutes on 2026-12-15 so the job's real duration on CI can be
-  measured. How the search is handled on CI from then on is decided with that evidence.
-* Bad, because the search space is a judgement. It is reported with the result, and it is not
-  revised after a run.
+  raised that limit to 180 minutes on 2026-12-15 so the job's real duration on CI could be
+  measured. That run measured nothing: DVC skipped the stage (run 49573077865). The stage's
+  inputs reproduced byte for byte on Linux and its one output is committed, so DVC treated it as
+  up to date. CI reruns this stage only if it is forced to, or if its inputs change on Linux.
+  How the search is checked on CI is the owner's decision. The release-asset build runs the
+  same reproduction with a 60-minute limit, which a forced rerun would also exceed.
+* Bad, because the search space is a judgement, and it is not revised after a run. In the run
+  of 2026-12-12, the ten best trials sit at edges of the space: `learning_rate` 0.021–0.030
+  (floor 0.02), `feature_fraction` 0.501–0.541 (floor 0.5), and `cat_smooth` 56.7–99.9 (ceiling
+  100). A better optimum may lie outside the space. The ten best scores span 0.4578–0.4581.
 * Neutral: the optional enrichment (spec §2) is not built, by the owner's choice at the M3 GO.
 
 ### Confirmation
 
 * `ml/tests/test_boosting.py` and `ml/tests/test_tuning.py`, on synthetic data:
-  * the gate refuses the label;
-  * one seed gives identical predictions;
+  * the gate refuses the label, in the fit and in the early-stopping frame;
+  * one seed gives identical predictions, and another seed different ones;
   * categories come from the fit, and an unseen one is treated as missing;
-  * early stopping sets the rounds the predictions use;
+  * early stopping uses the configured metric and sets the rounds the predictions use;
+  * the fitted model holds no early-stopping rows;
+  * the config is pinned to this ADR's values, and a setting the code sets, an alias, or a
+    misspelt name is refused;
+  * every fit is on the inner training years with the first seed, and every fit stops early
+    and is scored on the inner validation year;
   * the stage reads only the inner split's years;
   * two runs write the same bytes;
   * a tie keeps the earliest trial.
-* `ml-pipeline.yml` reruns the stage on Linux and judges the record by ADR-0015.
+* `ml-pipeline.yml` judges the record by ADR-0015 when it reruns the stage on Linux. On
+  2026-12-15 it did not rerun it (see Consequences).
 
 ## More Information
 
