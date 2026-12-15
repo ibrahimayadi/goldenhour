@@ -1,23 +1,21 @@
 # Project status
 
-_Last updated: 2026-12-12 (#106 merged: the owner's decisions after the M2 STOP and protocol
-1.4, so no protocol detail is pending; ADR-0017 accepted and #110's follow-ups done: #107 and
-#108 closed, the older PRs updated from `main`, #66's steps include `pip-audit`; the M3 go
-awaited)_
+_Last updated: 2026-12-15 (the M3 GO; the seven pull requests the owner authorised are merged;
+release preparation paused by the owner; #15's first pull request: LightGBM's search on the
+inner split, with the pipeline check's limit raised to measure it on CI)_
 
-## Current milestone: M2 (Baselines): **complete; STOP**
+## Current milestone: M3 (Model & analysis): **in progress**
 
-M2's deliverables are done. The completion report,
-[`docs/milestones/M2-report.md`](milestones/M2-report.md), gives the results on the validation
-year (2023), the CI and reproducibility evidence and the decisions for the owner (§4). M3
-does not start without the owner's explicit "go".
+The owner gave the M3 GO on 2026-12-12, with the five choices of the readiness assessment and
+six boundaries ("Decided at the M3 GO" below). M3 delivers (spec §9) the tuning, the
+calibration, five seeds and every analysis of spec §4 on the validation year, then stops before
+the test set (STOP 1). The single test evaluation runs only with the owner's separate approval
+at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gates.
 
-The owner gave the "go" for M2 on 2026-12-08. They also authorised merging M2's pull requests
-once CI is green and the reviewer subagent's findings are fixed or answered. Releases, workflow
-approvals and ruleset changes still need their explicit authorisation. M2 delivers (spec §9) the
-evaluation framework (#11), the three baselines on validation (#12) and the metrics-diff bot
-(#13), and ends with a STOP and the results table. #49 (feature table and gate) and #53
-(reporting regime) come first.
+M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
+results on the validation year (2023), the CI and reproducibility evidence and the owner's
+decisions (§4). The owner gave the go for M2 on 2026-12-08; the M2 milestone was closed on
+2026-12-12.
 
 M1 is complete, and the owner decided items A–J on 2026-12-07. The items still open with the
 owner are listed under "Next" below; [`docs/milestones/M1-report.md`](milestones/M1-report.md)
@@ -51,7 +49,7 @@ owner's post-review decisions.
   - #55: the EDA, with each collision's reporting regime from DfT's published adoption dates
     (ADR-0010) checked month by month, and the `DATA_CARD.md` draft;
   - #54: `EVALUATION_PROTOCOL.md` and the label ADR-0006, before any model code;
-  - #57: the first release is v0.1.0, not v1.0.0.
+  - #57: the first release is v0.1.0, not v1.0.0 (superseded: v0.1.0 is never cut, #100).
 - After the owner's review: #63 reconciles ADR-0008's counts, with their denominator and the
   allowlist used in the build's report. It also made `dvc.lock` current: it had been stale since
   #54 changed `params.py` without a re-run. A policy test now checks the lock against
@@ -161,6 +159,30 @@ owner's post-review decisions.
   every workflow that ran passed: CI (run 48976205292), Security with `pip-audit` (run
   48976205300), Release and Scorecard. The ML pipeline did not run: no file in its path filter
   changed.
+- The seven pull requests the owner authorised on 2026-12-12, in the owner's order. Each was
+  updated from `main`, reviewed afresh, and squash-merged at its verified head with both
+  required checks green:
+
+  | PR | What | Merged as | Closes |
+  |---|---|---|---|
+  | #83 | setup-uv 10.4.2 everywhere | `974b311` | |
+  | #84 | uv 0.13.13 everywhere | `9cff9eb` | |
+  | #89 | hypothesis, pandas-stubs, types-openpyxl and types-pyyaml | `738568d` | |
+  | #101 | `uv.lock` a dependency of the EDA and figure stages | `a4ee729` | #97 |
+  | #102 | "Reproduce the pipeline" on every pull request, failing safe | `c02b861` | #98 |
+  | #104 | the release-asset verifier | `0caf46b` | #99 |
+  | #105 | the first release is v0.2.0, with assets | `9520044` | #100 |
+
+  - #101 reran its two stages after #89 changed `uv.lock`: only `dvc.lock` changed.
+  - #102's review found that its test did not pin how the change detection feeds the job. It
+    was fixed in the pull request with the owner's approval. The step-level gap, which predates
+    #102, is #120.
+  - #104's review hardened the verifier: a subdirectory, a link, or sealed years that are not a
+    non-empty list of years now fail. It still passes the dry run's download.
+  - On `main` at `9520044`, every workflow passed, both required checks included.
+  - Left untouched, by the owner's decision: Dependabot #117, #118 and #119, and release PR #50.
+- Issue #61 updated for protocol 1.4, with the owner's agreement: S4a's requirements, and the
+  rename of `evidence_switch_months` to `flag_switch_months` in S4a's pull request.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -220,38 +242,68 @@ The M2 report, §4, records the first six; the last two are recorded here only:
 - H: DagsHub accepted as the backup; public visibility preferred, provided the data licence
   and its attribution requirement permit it; the token never in git, project files or chat; it
   does not block M3 (#67). Where the token is kept is still to be agreed with the owner;
-- Dependabot #83, #84 and #89: updated and checked, not merged without the owner's
-  authorisation;
+- Dependabot #83, #84 and #89: merged on 2026-12-12 with the owner's authorisation (above);
 - the scratch worktrees: nothing is deleted yet; the owner asked for an inventory first.
 
-### Next: with the owner (M1 report, §7; M2 report, §4)
+### Decided at the M3 GO (2026-12-12)
 
-1. Authorise the merge of each pull request: #101 (`uv.lock`), #102 (the pipeline check on
-   every pull request), #104 (the asset verifier), #105 (v0.2.0), and Dependabot's #83, #84 and
-   #89. Nothing is merged without it.
-   All were updated from `main` on 2026-12-12; since #106's merge, all are behind `main` again,
-   and #105 conflicts with it in STATUS. Each merge to `main` puts the others behind again, so
-   each needs another update and a fresh `pip-audit` before its merge is authorised.
-   Whichever of #89 and #101 merges second needs #101's rerun of the two stages for its
-   `uv.lock`.
-2. After #102 merges: make "Reproduce the pipeline" a required check (a ruleset change, the
-   owner's). Verified so far: the job ran on a pipeline pull request and was skipped on a
-   docs-only one (#102). Not yet observed: a docs-only pull request merging with the check
-   required. Making the change after v0.2.0 spares the release pull request an extra run.
-3. v0.2.0: the owner-only steps listed in #66, in order (merge what the release should contain,
-   update the branch, approve the runs, authorise the merge). The release checklist below then
-   runs.
-4. H: create the DagsHub account and token, and agree where the token is kept (#67). It does
-   not block M3.
-5. The scratch worktrees: nothing is deleted until the owner approves it.
-6. With the owner's agreement, update issue #61 (S1–S4) for protocol 1.4: S4a's results name
-   the months flag-derived switch months and state their limitations, and S4a's pull request
-   renames the `params.yaml` key `evidence_switch_months` and its code. `params.py` is an input
-   to six DVC stages, so the rename belongs in a pull request that reruns the pipeline anyway.
-7. The owner's "go" for M3.
-8. A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
-   workflow, could satisfy a required check is unverified. A policy test could forbid such a
-   name outside its own job. The gap predates #110.
+The five choices of the readiness assessment, and six boundaries:
+- no CatBoost and no optional enrichment (ADR-0018);
+- MLflow kept minimal: local runs only, never in git;
+- the seven merges and the GO recorded in M3's first pull request (here);
+- #17, #20 and #21 amended to match protocol 1.4. The four gaps were in these three issues:
+  - #17 planned a 2025 drift check before the test run, which §4 forbids; it moves to #21;
+  - the run without 2020 that §4 pre-specifies was in no issue; it is in #17;
+  - #20's expected-risk model must exclude the `location` group (§9);
+  - #21 cited protocol 1.2, and its checks before a frozen model is loaded were only in a
+    comment;
+- if CI's cross-platform reproduction or runtime check fails, work stops, and the evidence and
+  options go to the owner. No workaround without the owner's approval;
+- M3 stays within the specification and the agreed issues: no optional infrastructure, no
+  unnecessary refactoring, no scope expansion;
+- the validation year is protected. The protocol is followed as pre-specified, every experiment
+  and deviation is documented, and no decision is tuned again and again to improve 2023 results;
+- the 2024 test set stays completely sealed. Nothing downloads, reads, processes, scores or
+  evaluates it before the owner's explicit approval at STOP 1, which is a separate decision
+  from the GO;
+- STOP 1 and STOP 2 are approval gates. Neither is passed without the owner's authorisation;
+- release preparation is paused: #50 is not merged and no release is created. The Dependabot
+  pull requests are left as they are, and no unrelated infrastructure work is done without
+  authorisation.
+
+### Next
+
+M3, in the order of the readiness assessment:
+1. #15, LightGBM:
+   - the search on the inner split (ADR-0018) and CI's cross-platform and runtime check (this
+     pull request). The search took about 59 minutes locally, against a 60-minute limit for
+     CI's whole rerun. Work stopped (boundary 5), and on 2026-12-15 the owner approved raising
+     the limit to 180 minutes to measure the job on CI. Two items wait for the owner:
+     - the CI evidence, before anything merges;
+     - an exemption in the gate's policy test for the two LightGBM calls inside the model's own
+       `fit` and `predict_proba`, which only the gate reaches. Until the owner decides, that
+       test fails;
+   - then the class-weighting choice on 2023. Before it, the owner decides how weighting
+     combines with the tuning;
+   - the five-seed refit, the registry and MLflow.
+2. #16: calibration, thresholds and five seeds. The primary model is then frozen.
+3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
+4. #21's command, tested on synthetic data only; then STOP 1.
+
+With the owner, none of them blocking M3:
+- v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
+  so the first release will hold the M3 work merged by then, still labelled 0.2.0.
+- Dependabot #117, #118 and #119: left untouched until the owner decides.
+- "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
+  observations (ADR-0004).
+- H: the DagsHub account and token, and where the token is kept (#67).
+- #104's two questions:
+  - should the build's dependency hashes be judged against the commit, not just listed?
+  - should the verifier require a checkout *at* the tag?
+- The scratch worktrees: nothing is deleted until the owner approves it.
+- A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
+  workflow, could satisfy a required check is unverified. A policy test could forbid such a
+  name outside its own job. The gap predates #110.
 
 ### Release checklist (from v0.2.0; ADR-0016)
 
