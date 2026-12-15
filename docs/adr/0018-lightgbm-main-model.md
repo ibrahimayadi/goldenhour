@@ -133,17 +133,19 @@ The stage reads only 2019–2022.
   columns the gate checked.
 * Bad, because LightGBM documents that results can differ between systems and compilers even
   with `deterministic: true`. The sampler also picks each trial from the earlier scores, so one
-  differing score can change every later trial. Whether CI's Linux rerun reproduces the record
-  is not yet known (next point). If it does not, within ADR-0015's rule, work stops and the
-  owner decides; the tolerance is not widened (ADR-0015).
-* Bad, because the search is slow. The 100 trials took about 59 minutes on the development
-  machine (2026-12-12), and CI's rerun of the whole pipeline was limited to 60 minutes. The owner
-  raised that limit to 180 minutes on 2026-12-15 so the job's real duration on CI could be
-  measured. That run measured nothing: DVC skipped the stage (run 49573077865). The stage's
-  inputs reproduced byte for byte on Linux and its one output is committed, so DVC treated it as
-  up to date. CI reruns this stage only if it is forced to, or if its inputs change on Linux.
-  How the search is checked on CI is the owner's decision. The release-asset build runs the
-  same reproduction with a 60-minute limit, which a forced rerun would also exceed.
+  differing score can change every later trial. Whether the search reproduces on Linux is not
+  known. LightGBM's cross-platform reproduction is checked on the refit instead, in #15's second
+  pull request (ADR-0015, amendment of 2026-12-15).
+* Bad, because the search is slow: the 100 trials took about 59 minutes on the development
+  machine (2026-12-12), and 55 on 2026-12-15. CI does not rerun it, by the owner's decision of
+  2026-12-15 (option C; ADR-0015, amendment of 2026-12-15).
+  * The owner first raised the pipeline job's limit to 180 minutes to measure the search on CI.
+    That run measured nothing: DVC skipped the stage (run 49573077865), because its inputs
+    reproduced byte for byte on Linux and its one output is committed. The limit is back at 60
+    minutes.
+  * CI checks that the search's inputs reproduce exactly. If they ever do not, DVC reruns the
+    search, and the job fails at its 60-minute limit.
+  * The search is reproduced on the development machine. Its two runs gave identical trials.
 * Bad, because the search space is a judgement, and it is not revised after a run. In the run
   of 2026-12-12, the ten best trials sit at edges of the space: `learning_rate` 0.021–0.030
   (floor 0.02), `feature_fraction` 0.501–0.541 (floor 0.5), and `cat_smooth` 56.7–99.9 (ceiling
@@ -165,8 +167,10 @@ The stage reads only 2019–2022.
   * the stage reads only the inner split's years;
   * two runs write the same bytes;
   * a tie keeps the earliest trial.
-* `ml-pipeline.yml` judges the record by ADR-0015 when it reruns the stage on Linux. On
-  2026-12-15 it did not rerun it (see Consequences).
+* `ml-pipeline.yml` checks on Linux that the search's inputs reproduce exactly. It does not
+  rerun the search unless they differ (ADR-0015, amendment of 2026-12-15).
+* `tests/test_repository_policies.py` checks that `dvc.lock` matches the committed code, config
+  and record.
 
 ## More Information
 

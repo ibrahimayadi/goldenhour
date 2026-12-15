@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-15 (the M3 GO; the seven pull requests the owner authorised are merged;
 release preparation paused by the owner; #15's first pull request: LightGBM's search on the
-inner split, with the pipeline check's limit raised to measure it on CI)_
+inner split, which CI does not rerun, by the owner's decision)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -286,18 +286,20 @@ M3, in the order of the readiness assessment:
      - Fixes from the review were applied. The search's rerun after them, on 2026-12-15 (55
        minutes), reproduced all 100 trials of 2026-12-12 exactly. The record now also holds the
        config and the sampler.
-     Three items wait for the owner:
-     - how CI checks the search, since it skips it as things stand: a forced rerun once, a
-       forced rerun always, or accepting the skip. The response to a failed cross-platform
-       rerun should be decided before its result is seen. The release-asset build runs the same
-       reproduction with a 60-minute limit, which a forced rerun would exceed;
+     - The owner decided on 2026-12-15 (option C) that CI does not rerun the search. CI checks
+       that its inputs reproduce exactly on Linux, and the search is reproduced on the
+       development machine. The job's limit is back at 60 minutes. LightGBM's cross-platform
+       reproduction is checked on the refit in #15's second pull request; if that fails, work
+       stops for the owner (ADR-0015, amendment of 2026-12-15).
+     Two items wait for the owner:
      - an exemption in the gate's policy test for the two LightGBM calls inside the model's own
        `fit` and `predict_proba`, which only the gate reaches. Until the owner decides, that
        test fails;
      - accepting ADR-0018 before the merge;
    - then the class-weighting choice on 2023. Before it, the owner decides how weighting
      combines with the tuning;
-   - the five-seed refit, the registry and MLflow.
+   - the five-seed refit, the registry and MLflow. The refit model is a DVC-cached output, so
+     CI must refit it: that is LightGBM's cross-platform check.
 2. #16: calibration, thresholds and five seeds. The primary model is then frozen.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
