@@ -242,8 +242,8 @@ stages:
       size: 10958
     - path: uv.lock
       hash: md5
-      md5: 6b87eb3dd625da492a6522074d6feecd
-      size: 324099
+      md5: 50b359de0a2c1231be0284cdb3eef8e5
+      size: 338881
     params:
       params.yaml:
         splits.train_years:
@@ -511,8 +511,8 @@ stages:
       size: 5864
     - path: uv.lock
       hash: md5
-      md5: 6b87eb3dd625da492a6522074d6feecd
-      size: 324099
+      md5: 50b359de0a2c1231be0284cdb3eef8e5
+      size: 338881
     params:
       params.yaml:
         evaluation.calibration_bins: 10
@@ -533,3 +533,76 @@ stages:
       hash: md5
       md5: 3d85360a92b9bee8da99b6aac7cc89b0
       size: 51768
+  tune_lightgbm:
+    cmd: python -m goldenhour.models.tuning
+    deps:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 178f6ba996e193aada269b56f08007b3
+      size: 17951
+    - path: ml/configs/lightgbm.yaml
+      hash: md5
+      md5: 40fe19b5ad8d34263185c3b2ae42ef90
+      size: 1855
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: de2e1f0a9f4d3df6710b5eac2be3e7bf
+      size: 7071
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/models/boosting.py
+      hash: md5
+      md5: fb77486ac233d10b678eb85271a13da9
+      size: 11377
+    - path: ml/src/goldenhour/models/gate.py
+      hash: md5
+      md5: e88c2fdceff41f0392dc894a39358568
+      size: 8103
+    - path: ml/src/goldenhour/models/tuning.py
+      hash: md5
+      md5: ad61354e8250144db6ef255b14f70208
+      size: 8920
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: uv.lock
+      hash: md5
+      md5: 50b359de0a2c1231be0284cdb3eef8e5
+      size: 338881
+    params:
+      params.yaml:
+        seeds:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        splits.inner_train_years:
+        - 2019
+        - 2020
+        - 2021
+        splits.inner_validation_years:
+        - 2022
+        tuning:
+          optuna_trials: 100
+          early_stopping_rounds: 100
+    outs:
+    - path: reports/metrics/lightgbm_tuning.json
+      hash: md5
+      md5: 32bc2632b5ecf27768e6837d25a4a705
+      size: 46345

@@ -120,6 +120,34 @@ committed in the same PR (CONTRIBUTING.md). Not covered: other stages with git-t
 that depend on library versions (`validate_baselines`, `features`, `build`) are not invalidated
 locally by a dependency change; on CI they rerun anyway.
 
+### Amendment (2026-12-15, #121): a stage CI does not rerun
+
+This amendment corrects the consequence that "every committed output is regenerated on each
+run". The feature table reproduces byte for byte on Linux, even though the processed Parquet
+file does not. A stage whose outputs are all committed to git, and whose inputs all reproduce,
+is up to date for DVC, so CI does not rerun it. The first such stage is `tune_lightgbm`,
+LightGBM's search (ADR-0018). On PR #121, DVC skipped it (run 49573077865).
+
+The owner accepted this on 2026-12-15 (option C). The search is not forced to rerun on CI,
+because it takes about an hour, against the job's 60-minute limit, on every pipeline pull
+request and release build. For such a stage:
+* CI checks that its inputs reproduce exactly on Linux. If they do not, DVC reruns the stage.
+  The search cannot finish within the job's 60-minute limit, so the job fails.
+* The policy test checks that `dvc.lock` matches the files committed with it. It cannot tell a
+  rerun from a `dvc commit`, which CONTRIBUTING.md forbids for this reason. A record left stale
+  by a `dvc commit` would pass both checks: that is option C's residual risk, and the rule in
+  CONTRIBUTING.md is what stands against it.
+* The stage itself is reproduced on the development machine: the search's two runs, on
+  2026-12-12 and 2026-12-15, gave identical trials.
+
+LightGBM's cross-platform reproduction is checked where CI must rerun a LightGBM fit. #15's
+second pull request keeps the refit model as a DVC-cached output, and commits what it computes
+from it, such as its scores on the validation year. The judge compares only committed outputs,
+so the model alone would give it nothing to compare. CI must then refit the model, and the
+judge compares those outputs. If the rerun differs beyond the tolerance, work stops and the
+owner decides; the tolerance is not widened (above). This response was fixed before that
+rerun.
+
 ## Pros and Cons of the Options
 
 ### 1. Identical bytes

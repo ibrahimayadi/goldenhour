@@ -144,6 +144,29 @@ that no module but the gate constructs a `Risk`, next to the unchanged check tha
 but the gate fits a model or asks it for predictions. This extends the gate to calibrators;
 it adds no exception to it (ADR-0013). The owner accepted this note at the M2 STOP (2026-12-10).
 
+### Note (2026-12-16, #121): LightGBM's own two calls, the gate test's one exemption
+
+`goldenhour.models.boosting.Boosting` (ADR-0018) is a model like the baselines: only the gate
+calls its `fit` and `predict_proba`, after `enforce` has checked the columns. Inside them it
+calls LightGBM itself, `lightgbm.train(` and `self.booster_.predict(`. The test that no module
+but the gate fits a model or asks it for predictions now allows exactly those two calls, as
+written, in that one file. Another call there or anywhere else fails the test, and so do a
+second copy of either call and a missing one. The early-stopping frame reaches LightGBM
+without passing the gate, so `Boosting` refuses it unless its columns are exactly the ones the
+gate checked for the fit, and a test checks that the label is refused there.
+
+The scan became stricter at the same time:
+* it also catches `.cv(` and `.refit(`;
+* a second test requires that LightGBM is imported whole, as `import lightgbm`, in that module
+  only, since `from lightgbm import train` would hide a call from the scan;
+* a third test reads the module's syntax tree and requires each exempt call to sit in its
+  method, `Boosting.fit` or `Boosting.predict_proba`, so it cannot move into a helper that
+  another module could call.
+
+A mutation check confirmed that each of these fails the tests: a third call, a second copy, an
+imported `train`, and the call moved into a helper. The owner approved the exemption on
+2026-12-16.
+
 ### Confirmation
 
 `ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:

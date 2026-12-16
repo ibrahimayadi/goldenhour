@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -140,20 +141,72 @@ def test_a_flag_that_is_not_boolean_is_refused() -> None:
         features.build_table(processed, {}, SPECS)
 
 
-def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
-    """Every model call goes through goldenhour.models.gate (a new exemption needs review)."""
+# The only model calls outside the gate, each exactly as written: LightGBM's own, inside the
+# model whose fit and predictions only the gate reaches (ADR-0007, note of 2026-12-16, approved
+# by the owner). Another call, a second copy or a missing one fails the test below.
+GATE_EXEMPTIONS: dict[str, list[str]] = {
+    "ml/src/goldenhour/models/boosting.py": ["lightgbm.train(", "self.booster_.predict("],
+}
+
+
+def _package_sources() -> dict[str, str]:
+    """Every Python file of the package and the API but the gate, by its path in the repo."""
     package = Path(features.__file__).parents[1]
     gate = package / "models" / "gate.py"
     repo = package.parents[2]
     roots = [package, *(root for root in [repo / "api"] if root.is_dir())]
-    call = re.compile(r"\.(fit|predict|predict_proba|train)\(")
-    offenders = [
-        str(path.relative_to(repo))
+    return {
+        path.relative_to(repo).as_posix(): path.read_text(encoding="utf-8")
         for root in roots
         for path in sorted(root.rglob("*.py"))
-        if path != gate and call.search(path.read_text(encoding="utf-8"))
+        if path != gate
+    }
+
+
+def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
+    """Every model call goes through goldenhour.models.gate. An exemption needs the owner's
+    approval and a note in ADR-0007."""
+    call = re.compile(r"[\w.]*\.(?:fit|predict|predict_proba|train|cv|refit)\(")
+    found = {name: sorted(call.findall(text)) for name, text in _package_sources().items()}
+    allowed = {name: sorted(calls) for name, calls in GATE_EXEMPTIONS.items()}
+    offenders = {name: calls for name, calls in found.items() if calls != allowed.get(name, [])}
+    assert offenders == {}
+    assert set(GATE_EXEMPTIONS) <= set(found)
+
+
+def test_the_exempt_calls_sit_in_the_methods_only_the_gate_calls() -> None:
+    """Each exempt call is inside the method the gate calls, Boosting.fit or
+    Boosting.predict_proba, not in a helper another module could call."""
+    name = "ml/src/goldenhour/models/boosting.py"
+    exempt = {call.removesuffix("(") for call in GATE_EXEMPTIONS[name]}
+    found: list[tuple[str, str]] = []
+
+    def visit(node: ast.AST, scope: tuple[str, ...]) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                visit(child, (*scope, child.name))
+                continue
+            if isinstance(child, ast.Call) and ast.unparse(child.func) in exempt:
+                found.append((ast.unparse(child.func), ".".join(scope)))
+            visit(child, scope)
+
+    visit(ast.parse(_package_sources()[name]), ())
+    assert sorted(found) == [
+        ("lightgbm.train", "Boosting.fit"),
+        ("self.booster_.predict", "Boosting.predict_proba"),
     ]
-    assert offenders == []
+
+
+def test_only_the_model_module_imports_a_boosting_library() -> None:
+    """LightGBM is imported whole, in goldenhour.models.boosting only, so the scan above sees
+    every call to it: ``from lightgbm import train`` would hide one."""
+    library = re.compile(r"^\s*(?:import|from)\s+(?:lightgbm|xgboost|catboost)\b.*$", re.MULTILINE)
+    found = {
+        name: [line.strip() for line in library.findall(text)]
+        for name, text in _package_sources().items()
+        if library.search(text)
+    }
+    assert found == {"ml/src/goldenhour/models/boosting.py": ["import lightgbm"]}
 
 
 def test_only_the_gate_makes_a_risk() -> None:
