@@ -275,8 +275,7 @@ The five choices of the readiness assessment, and six boundaries:
 
 M3, in the order of the readiness assessment:
 1. #15, LightGBM:
-   - the search on the inner split (ADR-0018) and CI's cross-platform and runtime check (this
-     pull request, #121):
+   - the search on the inner split (ADR-0018), in this pull request (#121):
      - The search took about 59 minutes locally, against a 60-minute limit for CI's whole
        rerun. Work stopped (boundary 5), and on 2026-12-15 the owner approved raising the limit
        to 180 minutes to measure the job on CI.
@@ -297,8 +296,15 @@ M3, in the order of the readiness assessment:
      Waiting for the owner: accepting ADR-0018, and the merge;
    - then the class-weighting choice on 2023. Before it, the owner decides how weighting
      combines with the tuning;
-   - the five-seed refit, the registry and MLflow. The refit model is a DVC-cached output, so
-     CI must refit it: that is LightGBM's cross-platform check.
+   - the five-seed refit, the registry and MLflow. The refit model is a DVC-cached output, and
+     what is computed from it is committed, so CI must refit it and the judge compares those
+     outputs: that is LightGBM's cross-platform check. Also from #121's review:
+     - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
+       would run every round without early stopping. Refuse a second fit, or document it;
+     - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's
+       record stale and pass every check (CONTRIBUTING.md forbids it). The stage could write
+       its inputs' hashes into the record, with a policy test against them. That is not done
+       without the owner.
 2. #16: calibration, thresholds and five seeds. The primary model is then frozen.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.

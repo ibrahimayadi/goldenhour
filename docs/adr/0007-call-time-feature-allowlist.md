@@ -158,10 +158,14 @@ gate checked for the fit, and a test checks that the label is refused there.
 The scan became stricter at the same time:
 * it also catches `.cv(` and `.refit(`;
 * a second test requires that LightGBM is imported whole, as `import lightgbm`, in that module
-  only, since `from lightgbm import train` would hide a call from the scan.
+  only, since `from lightgbm import train` would hide a call from the scan;
+* a third test reads the module's syntax tree and requires each exempt call to sit in its
+  method, `Boosting.fit` or `Boosting.predict_proba`, so it cannot move into a helper that
+  another module could call.
 
-A mutation check confirmed that each of these fails the tests: a third call, a second copy, and
-an imported `train`. The owner approved the exemption on 2026-12-16.
+A mutation check confirmed that each of these fails the tests: a third call, a second copy, an
+imported `train`, and the call moved into a helper. The owner approved the exemption on
+2026-12-16.
 
 ### Confirmation
 

@@ -35,8 +35,9 @@ second pull request.
 * Everything is fixed before the search runs, and no year after 2022 is read. The validation
   year 2023 is first used by the weighting choice; the test year is sealed.
 * Leakage control: every fit and prediction goes through the gate (ADR-0007).
-* Reproducibility: the same inputs give the same model on one machine, and CI's rerun must
-  reproduce the committed record (ADR-0015).
+* Reproducibility: the same inputs give the same record on one machine. CI checks that the
+  search's inputs reproduce on Linux, and LightGBM's cross-platform reproduction is checked on
+  the refit (ADR-0015, amendment of 2026-12-15).
 * Fewer forking paths: the owner chose no CatBoost and no optional enrichment at the M3 GO.
 
 ## Considered Options
@@ -156,7 +157,8 @@ The stage reads only 2019–2022.
 ### Confirmation
 
 * `ml/tests/test_boosting.py` and `ml/tests/test_tuning.py`, on synthetic data:
-  * the gate refuses the label, in the fit and in the early-stopping frame;
+  * the gate refuses the label in the fit, and `Boosting` refuses it in the early-stopping
+    frame;
   * one seed gives identical predictions, and another seed different ones;
   * categories come from the fit, and an unseen one is treated as missing;
   * early stopping uses the configured metric and sets the rounds the predictions use;

@@ -131,17 +131,22 @@ LightGBM's search (ADR-0018). On PR #121, DVC skipped it (run 49573077865).
 The owner accepted this on 2026-12-15 (option C). The search is not forced to rerun on CI,
 because it takes about an hour, against the job's 60-minute limit, on every pipeline pull
 request and release build. For such a stage:
-* CI checks that its inputs reproduce exactly on Linux. If they do not, DVC reruns the stage,
-  and the judge compares its outputs; a rerun longer than the job's limit fails the job.
-* The policy test checks that `dvc.lock` matches the files committed with it, so the committed
-  record cannot be stale.
+* CI checks that its inputs reproduce exactly on Linux. If they do not, DVC reruns the stage.
+  The search cannot finish within the job's 60-minute limit, so the job fails.
+* The policy test checks that `dvc.lock` matches the files committed with it. It cannot tell a
+  rerun from a `dvc commit`, which CONTRIBUTING.md forbids for this reason. A record left stale
+  by a `dvc commit` would pass both checks: that is option C's residual risk, and the rule in
+  CONTRIBUTING.md is what stands against it.
 * The stage itself is reproduced on the development machine: the search's two runs, on
   2026-12-12 and 2026-12-15, gave identical trials.
 
 LightGBM's cross-platform reproduction is checked where CI must rerun a LightGBM fit. #15's
-second pull request keeps the refit model as a DVC-cached output, so CI refits it and the judge
-compares what it publishes. If the rerun differs beyond the tolerance, work stops and the owner
-decides; the tolerance is not widened (above). This response was fixed before that rerun.
+second pull request keeps the refit model as a DVC-cached output, and commits what it computes
+from it, such as its scores on the validation year. The judge compares only committed outputs,
+so the model alone would give it nothing to compare. CI must then refit the model, and the
+judge compares those outputs. If the rerun differs beyond the tolerance, work stops and the
+owner decides; the tolerance is not widened (above). This response was fixed before that
+rerun.
 
 ## Pros and Cons of the Options
 

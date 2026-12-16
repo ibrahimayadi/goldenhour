@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -171,6 +172,29 @@ def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
     offenders = {name: calls for name, calls in found.items() if calls != allowed.get(name, [])}
     assert offenders == {}
     assert set(GATE_EXEMPTIONS) <= set(found)
+
+
+def test_the_exempt_calls_sit_in_the_methods_only_the_gate_calls() -> None:
+    """Each exempt call is inside the method the gate calls, Boosting.fit or
+    Boosting.predict_proba, not in a helper another module could call."""
+    name = "ml/src/goldenhour/models/boosting.py"
+    exempt = {call.removesuffix("(") for call in GATE_EXEMPTIONS[name]}
+    found: list[tuple[str, str]] = []
+
+    def visit(node: ast.AST, scope: tuple[str, ...]) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                visit(child, (*scope, child.name))
+                continue
+            if isinstance(child, ast.Call) and ast.unparse(child.func) in exempt:
+                found.append((ast.unparse(child.func), ".".join(scope)))
+            visit(child, scope)
+
+    visit(ast.parse(_package_sources()[name]), ())
+    assert sorted(found) == [
+        ("lightgbm.train", "Boosting.fit"),
+        ("self.booster_.predict", "Boosting.predict_proba"),
+    ]
 
 
 def test_only_the_model_module_imports_a_boosting_library() -> None:
