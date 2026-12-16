@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-16
-decision-makers: project owner (one search, then refits with and without weighting: option B, 2026-12-16); Claude Code (proposed in #15)
+decision-makers: project owner (one search, then refits with and without weighting: option B, 2026-12-16; accepted on 2026-12-16 knowing the result, #125); Claude Code (proposed in #15)
 ---
 
 # LightGBM's refit, and class weighting chosen with one search

@@ -302,8 +302,8 @@ M3, in the order of the readiness assessment:
        best trial's 646 rounds, no early stopping, and weighting kept only if its uncalibrated
        PR-AUC is strictly higher. The commit that fixed it (3869a2a) precedes the run. The
        owner chose B; Claude Code set the rest (which seed decides, no early stopping, what the
-       stage writes) while ADR-0019 was proposed. The owner is asked to accept it knowing the
-       result.
+       stage writes) while ADR-0019 was proposed. The owner accepted ADR-0019 knowing the
+       result, and authorised #125's merge, on 2026-12-16.
      - The stage `refit_lightgbm` ran once, on 2026-12-16, in 36 seconds. PR-AUC on 2023:
        0.4713 without weighting, 0.4706 with it (`reports/metrics/lightgbm.json`), so no
        weighting is kept. The rule decides on the point estimates, with no interval: this
