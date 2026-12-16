@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-12
-decision-makers: project owner (no CatBoost and no optional enrichment, at the M3 GO, 2026-12-12); Claude Code (proposed in #15)
+decision-makers: project owner (no CatBoost and no optional enrichment, at the M3 GO, 2026-12-12; accepted on 2026-12-16, #121); Claude Code (proposed in #15)
 ---
 
 # LightGBM as the main model: no CatBoost, a fixed search space, deterministic settings

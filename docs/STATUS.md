@@ -293,7 +293,7 @@ M3, in the order of the readiness assessment:
      - The owner approved on 2026-12-16 the gate test's exemption for the two LightGBM calls
        inside the model's own `fit` and `predict_proba`, which only the gate reaches. The scan
        became stricter at the same time (ADR-0007, note of 2026-12-16).
-     Waiting for the owner: accepting ADR-0018, and the merge;
+     - The owner accepted ADR-0018 and authorised #121's merge on 2026-12-16;
    - then the class-weighting choice on 2023. Before it, the owner decides how weighting
      combines with the tuning;
    - the five-seed refit, the registry and MLflow. The refit model is a DVC-cached output, and
