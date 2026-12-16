@@ -130,7 +130,8 @@ The stage reads only 2019–2022.
   them, on 2026-12-15, reproduced all 100 trials exactly; the record gained only the config and
   the sampler.
 * Good, because the gate checks every fit, and the early-stopping frame must have exactly the
-  columns the gate checked.
+  columns the gate checked. LightGBM's own two calls inside `Boosting` are the gate test's only
+  exemption, approved by the owner (ADR-0007, note of 2026-12-16).
 * Bad, because LightGBM documents that results can differ between systems and compilers even
   with `deterministic: true`. The sampler also picks each trial from the earlier scores, so one
   differing score can change every later trial. Whether the search reproduces on Linux is not

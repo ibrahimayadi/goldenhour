@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (the M3 GO; the seven pull requests the owner authorised are merged;
+_Last updated: 2026-12-16 (the M3 GO; the seven pull requests the owner authorised are merged;
 release preparation paused by the owner; #15's first pull request: LightGBM's search on the
 inner split, which CI does not rerun, by the owner's decision)_
 
@@ -291,11 +291,10 @@ M3, in the order of the readiness assessment:
        development machine. The job's limit is back at 60 minutes. LightGBM's cross-platform
        reproduction is checked on the refit in #15's second pull request; if that fails, work
        stops for the owner (ADR-0015, amendment of 2026-12-15).
-     Two items wait for the owner:
-     - an exemption in the gate's policy test for the two LightGBM calls inside the model's own
-       `fit` and `predict_proba`, which only the gate reaches. Until the owner decides, that
-       test fails;
-     - accepting ADR-0018 before the merge;
+     - The owner approved on 2026-12-16 the gate test's exemption for the two LightGBM calls
+       inside the model's own `fit` and `predict_proba`, which only the gate reaches. The scan
+       became stricter at the same time (ADR-0007, note of 2026-12-16).
+     Waiting for the owner: accepting ADR-0018, and the merge;
    - then the class-weighting choice on 2023. Before it, the owner decides how weighting
      combines with the tuning;
    - the five-seed refit, the registry and MLflow. The refit model is a DVC-cached output, so
