@@ -300,14 +300,21 @@ M3, in the order of the readiness assessment:
        with and without weighting, compared once on 2023.
      - ADR-0019 fixed the rule before the stage first read 2023: the first seed's models, the
        best trial's 646 rounds, no early stopping, and weighting kept only if its uncalibrated
-       PR-AUC is strictly higher. The commit that fixed it (3869a2a) precedes the run.
+       PR-AUC is strictly higher. The commit that fixed it (3869a2a) precedes the run. The
+       owner chose B; Claude Code set the rest (which seed decides, no early stopping, what the
+       stage writes) while ADR-0019 was proposed. The owner is asked to accept it knowing the
+       result.
      - The stage `refit_lightgbm` ran once, on 2026-12-16, in 36 seconds. PR-AUC on 2023:
        0.4713 without weighting, 0.4706 with it (`reports/metrics/lightgbm.json`), so no
        weighting is kept. The rule decides on the point estimates, with no interval: this
        does not show that weighting hurts. B also leans towards no weighting, since the
        search was unweighted (ADR-0019).
      - The chosen model, `models/lightgbm.pkl`, is DVC-cached, so CI refits it and judges the
-       record: LightGBM's cross-platform check (ADR-0015, amendment of 2026-12-15);
+       record: LightGBM's cross-platform check (ADR-0015, amendment of 2026-12-15). Its first
+       run, on #125 (run 49864547832), reproduced the record byte for byte: one run, with one
+       seed, LightGBM 4.7.0 and four threads.
+     - The choice is final (ADR-0019): a test pins it, so a later rerun that changes it fails
+       and stops work for the owner;
    - last, the registry and MLflow. MLflow's file store (spec §4) has been legacy since MLflow
      3.7, which made SQLite the default. That pull request checks the current behaviour and
      records the choice in an ADR. Also from #121's review:
@@ -316,7 +323,9 @@ M3, in the order of the readiness assessment:
      - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's
        record stale and pass every check (CONTRIBUTING.md forbids it). The stage could write
        its inputs' hashes into the record, with a policy test against them. That is not done
-       without the owner.
+       without the owner. The same holds for `dvc repro -s refit_lightgbm`, which reruns the
+       refit alone: the refit checks the search's config and seed, not the feature table or
+       allowlist it ran with.
 2. #16: calibration, thresholds and five seeds: the other four seeds are fitted with the
    chosen weighting (ADR-0019). The primary model is then frozen.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
@@ -349,7 +358,9 @@ After release-please creates a release:
   subdirectory or link is present, `SOURCE_COMMIT`, the build's `dvc.lock`, the published
   reports by ADR-0015's rules at the commit's tolerance, and that no row is from a sealed year
   or lacks a year. It never unpickles anything. It passed on the dry run's download (run
-  48583494665, commit `a6ef252`).
+  48583494665, commit `a6ef252`);
+- until #16 freezes the primary model, `lightgbm.pkl` is the uncalibrated first-seed refit
+  (ADR-0019). If a release comes first, its notes say so.
 
 ### Blockers and open items
 

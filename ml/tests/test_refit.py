@@ -151,12 +151,12 @@ def test_the_stage_reads_only_the_training_and_validation_years(
 def test_both_refits_are_the_best_trial_on_the_training_years_scored_on_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fitted: list[tuple[Boosting, pd.DataFrame]] = []
+    fitted: list[tuple[Boosting, pd.DataFrame, Any]] = []
     scored: list[pd.DataFrame] = []
     original_fit, original_predict = gate.fit, gate.predict_risk
 
     def fit_spy(model: Boosting, features: pd.DataFrame, target: Any, allowlist: Allowlist) -> Any:
-        fitted.append((model, features.copy()))
+        fitted.append((model, features.copy(), target.copy()))
         assert model.early_stopping is None
         return original_fit(model, features, target, allowlist)
 
@@ -171,11 +171,13 @@ def test_both_refits_are_the_best_trial_on_the_training_years_scored_on_validati
     train = _rows(paths, SPLITS.train_years)
     ratio = refit.positive_weight(outcomes(train))
     shared = {**CONFIG.fixed, **BEST["params"], "seed": PARAMS.seeds[0]}
-    assert [model.params for model, _ in fitted] == [shared, {**shared, "scale_pos_weight": ratio}]
-    assert [model.rounds for model, _ in fitted] == [BEST["rounds"]] * 2
-    assert [model.best_iteration_ for model, _ in fitted] == [BEST["rounds"]] * 2
-    for _, features in fitted:
+    weighted = {**shared, "scale_pos_weight": ratio}
+    assert [model.params for model, _, _ in fitted] == [shared, weighted]
+    assert [model.rounds for model, _, _ in fitted] == [BEST["rounds"]] * 2
+    assert [model.best_iteration_ for model, _, _ in fitted] == [BEST["rounds"]] * 2
+    for _, features, target in fitted:
         pd.testing.assert_frame_equal(features, select(train, SMALL))
+        np.testing.assert_array_equal(np.asarray(target, dtype=np.float64), outcomes(train))
     validation = select(_rows(paths, SPLITS.validation_years), SMALL)
     assert len(scored) == 2
     for features in scored:
@@ -203,7 +205,7 @@ def test_the_record_holds_both_scores_and_the_saved_model_is_the_chosen_one(
     assert isinstance(model, Boosting)
     assert ("scale_pos_weight" in model.params) == (payload["chosen"] == refit.WEIGHTED)
     validation = _rows(paths, SPLITS.validation_years)
-    risk = model.predict_proba(select(validation, SMALL))[:, 1]
+    risk = gate.predict_risk(model, select(validation, SMALL), SMALL).values
     assert metrics.pr_auc(outcomes(validation), risk) == scores[payload["chosen"]]
 
 
@@ -230,7 +232,7 @@ def test_the_positive_weight_is_the_negative_to_positive_ratio() -> None:
             refit.positive_weight(one_class)
 
 
-def test_two_runs_write_the_same_bytes(
+def test_two_runs_write_the_same_record(
     stage: tuple[dict[str, Any], dict[str, Path]], tmp_path: Path
 ) -> None:
     _, paths = _run(tmp_path)
@@ -247,12 +249,24 @@ def test_two_runs_write_the_same_bytes(
         ),
     ],
 )
-def test_a_search_with_another_config_or_seed_is_refused(
-    tmp_path: Path, change: dict[str, Any], message: str
+def test_a_search_with_another_config_or_seed_is_refused_before_any_data_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: dict[str, Any], message: str
 ) -> None:
+    paths = _paths(tmp_path)
+    _write_table(paths["features"])
+    reads: list[Any] = []
+    monkeypatch.setattr(pd, "read_parquet", lambda *args, **kwargs: reads.append(args))
     with pytest.raises(ValueError, match=message):
         _run(tmp_path, **change)
-    assert not _paths(tmp_path)["record"].exists()
+    assert reads == []
+    assert not paths["record"].exists()
+    assert not paths["model"].exists()
+
+
+def test_the_committed_choice_is_the_one_made_on_2026_12_16() -> None:
+    """ADR-0019: the choice is final. A rerun that changes it fails here and stops work."""
+    record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
+    assert record["chosen"] == refit.UNWEIGHTED
 
 
 def test_the_command_runs_the_stage_on_the_given_table(monkeypatch: pytest.MonkeyPatch) -> None:
