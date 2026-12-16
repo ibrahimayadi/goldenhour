@@ -257,3 +257,35 @@ stages:
     outs:
       - reports/metrics/lightgbm_tuning.json:
           cache: false
+  refit_lightgbm:
+    desc: >-
+      LightGBM refit on the training years with the search's best trial (protocol section 5,
+      ADR-0019): the first seed, the best trial's rounds, no early stopping, once without and once
+      with class weighting, each through the gate. Each model is scored uncalibrated by PR-AUC on
+      the validation year; weighting is kept only if strictly higher. Reads the training and
+      validation years only. Writes the chosen model and the record of the choice.
+    cmd: python -m goldenhour.models.refit
+    deps:
+      - data/features/collisions.parquet
+      - reports/metrics/lightgbm_tuning.json
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+    outs:
+      - models/lightgbm.pkl
+    metrics:
+      - reports/metrics/lightgbm.json:
+          cache: false
