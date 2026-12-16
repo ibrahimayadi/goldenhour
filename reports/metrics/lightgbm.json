@@ -1,0 +1,40 @@
+{
+  "description": "LightGBM refit on the training years with the search's best trial (protocol section 5, ADR-0019), with and without class weighting. Each model is scored uncalibrated by PR-AUC on the validation year; weighting is kept only if higher.",
+  "years": {
+    "train": [
+      2019,
+      2020,
+      2021,
+      2022
+    ],
+    "validation": [
+      2023
+    ]
+  },
+  "collisions": {
+    "train": 363917,
+    "validation": 82468
+  },
+  "seed": 0,
+  "trial": 59,
+  "rounds": 646,
+  "params": {
+    "learning_rate": 0.022171665959894695,
+    "num_leaves": 30,
+    "min_data_in_leaf": 380,
+    "feature_fraction": 0.5188361757790275,
+    "bagging_fraction": 0.8976384413321924,
+    "lambda_l1": 2.4906241339916115,
+    "lambda_l2": 0.4650661811363157,
+    "cat_smooth": 89.88168050369441
+  },
+  "positive_weight": 3.126043083900227,
+  "pr_auc": {
+    "unweighted": 0.47134681264361583,
+    "weighted": 0.4706313057573107
+  },
+  "chosen": "unweighted",
+  "versions": {
+    "lightgbm": "4.7.0"
+  }
+}
