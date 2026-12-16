@@ -69,6 +69,7 @@ SHA256_HEX_LENGTH = len(hashlib.sha256().hexdigest())
 # A policy test checks this against the workflow.
 _FIXED_NAMES = {
     "models/baselines.pkl": "baselines.pkl",
+    "models/lightgbm.pkl": "lightgbm.pkl",
     "data/processed/collisions.parquet": "collisions_processed.parquet",
     "data/features/collisions.parquet": "collisions_features.parquet",
     "data/predictions/baselines_validation.parquet": "baselines_validation_predictions.parquet",

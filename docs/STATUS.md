@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-16 (the M3 GO; the seven pull requests the owner authorised are merged;
-release preparation paused by the owner; #15's first pull request: LightGBM's search on the
-inner split, which CI does not rerun, by the owner's decision)_
+_Last updated: 2026-12-16 (#15: LightGBM's search merged (#121); the refit and the
+class-weighting choice on 2023 by the owner's option B, which kept no weighting (ADR-0019);
+release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -275,7 +275,7 @@ The five choices of the readiness assessment, and six boundaries:
 
 M3, in the order of the readiness assessment:
 1. #15, LightGBM:
-   - the search on the inner split (ADR-0018), in this pull request (#121):
+   - the search on the inner split (ADR-0018), in #121 (merged):
      - The search took about 59 minutes locally, against a 60-minute limit for CI's whole
        rerun. Work stopped (boundary 5), and on 2026-12-15 the owner approved raising the limit
        to 180 minutes to measure the job on CI.
@@ -293,26 +293,49 @@ M3, in the order of the readiness assessment:
      - The owner approved on 2026-12-16 the gate test's exemption for the two LightGBM calls
        inside the model's own `fit` and `predict_proba`, which only the gate reaches. The scan
        became stricter at the same time (ADR-0007, note of 2026-12-16).
-     - The owner accepted ADR-0018 and authorised #121's merge on 2026-12-16;
-   - then the class-weighting choice on 2023. Before it, the owner decides how weighting
-     combines with the tuning;
-   - the five-seed refit, the registry and MLflow. The refit model is a DVC-cached output, and
-     what is computed from it is committed, so CI must refit it and the judge compares those
-     outputs: that is LightGBM's cross-platform check. Also from #121's review:
+     - The owner accepted ADR-0018 and authorised #121's merge on 2026-12-16. #121 was
+       squash-merged on 2026-12-16 as b1a5484;
+   - the refit and the class-weighting choice on 2023 (ADR-0019), in #15's second pull request:
+     - The owner chose option B on 2026-12-16: one search, its best trial refit on 2019–2022
+       with and without weighting, compared once on 2023.
+     - ADR-0019 fixed the rule before the stage first read 2023: the first seed's models, the
+       best trial's 646 rounds, no early stopping, and weighting kept only if its uncalibrated
+       PR-AUC is strictly higher. The commit that fixed it (3869a2a) precedes the run. The
+       owner chose B; Claude Code set the rest (which seed decides, no early stopping, what the
+       stage writes) while ADR-0019 was proposed. The owner accepted ADR-0019 knowing the
+       result, and authorised #125's merge, on 2026-12-16.
+     - The stage `refit_lightgbm` ran once, on 2026-12-16, in 36 seconds. PR-AUC on 2023:
+       0.4713 without weighting, 0.4706 with it (`reports/metrics/lightgbm.json`), so no
+       weighting is kept. The rule decides on the point estimates, with no interval: this
+       does not show that weighting hurts. B also leans towards no weighting, since the
+       search was unweighted (ADR-0019).
+     - The chosen model, `models/lightgbm.pkl`, is DVC-cached, so CI refits it and judges the
+       record: LightGBM's cross-platform check (ADR-0015, amendment of 2026-12-15). Its first
+       run, on #125 (run 49864547832), reproduced the record byte for byte: one run, with one
+       seed, LightGBM 4.7.0 and four threads.
+     - The choice is final (ADR-0019): a test pins it, so a later rerun that changes it fails
+       and stops work for the owner;
+   - last, the registry and MLflow. MLflow's file store (spec §4) has been legacy since MLflow
+     3.7, which made SQLite the default. That pull request checks the current behaviour and
+     records the choice in an ADR. Also from #121's review:
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
        would run every round without early stopping. Refuse a second fit, or document it;
      - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's
        record stale and pass every check (CONTRIBUTING.md forbids it). The stage could write
        its inputs' hashes into the record, with a policy test against them. That is not done
-       without the owner.
-2. #16: calibration, thresholds and five seeds. The primary model is then frozen.
+       without the owner. The same holds for `dvc repro -s refit_lightgbm`, which reruns the
+       refit alone: the refit checks the search's config and seed, not the feature table or
+       allowlist it ran with.
+2. #16: calibration, thresholds and five seeds: the other four seeds are fitted with the
+   chosen weighting (ADR-0019). The primary model is then frozen.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
 With the owner, none of them blocking M3:
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
-- Dependabot #117, #118 and #119: left untouched until the owner decides.
+- Dependabot #117, #122, #123 and #124: left untouched until the owner decides. Dependabot
+  itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124.
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
   observations (ADR-0004).
 - H: the DagsHub account and token, and where the token is kept (#67).
@@ -335,7 +358,9 @@ After release-please creates a release:
   subdirectory or link is present, `SOURCE_COMMIT`, the build's `dvc.lock`, the published
   reports by ADR-0015's rules at the commit's tolerance, and that no row is from a sealed year
   or lacks a year. It never unpickles anything. It passed on the dry run's download (run
-  48583494665, commit `a6ef252`).
+  48583494665, commit `a6ef252`);
+- until #16 freezes the primary model, `lightgbm.pkl` is the uncalibrated first-seed refit
+  (ADR-0019). If a release comes first, its notes say so.
 
 ### Blockers and open items
 

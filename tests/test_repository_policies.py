@@ -588,6 +588,7 @@ def test_a_release_publishes_only_a_reproduced_build() -> None:
 COLLECT_ASSETS = [
     "mkdir dist",
     "cp models/baselines.pkl dist/baselines.pkl",
+    "cp models/lightgbm.pkl dist/lightgbm.pkl",
     "cp data/processed/collisions.parquet dist/collisions_processed.parquet",
     "cp data/features/collisions.parquet dist/collisions_features.parquet",
     "cp data/predictions/baselines_validation.parquet"
