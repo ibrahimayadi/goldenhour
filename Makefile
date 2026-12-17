@@ -4,7 +4,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help setup lint test repro api web e2e
+.PHONY: help setup lint test repro registry track api web e2e
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-8s %s\n", $$1, $$2}'
@@ -27,6 +27,12 @@ export DVC_SITE_CACHE_DIR := $(CURDIR)/.dvc/tmp/site-cache
 
 repro: ## Run the DVC pipeline (data -> features -> train -> evaluate -> maps -> export)
 	uv run dvc repro
+
+registry: ## Register merged model versions in models/registry.json (ADR-0020; needs main fetched)
+	uv run python -m goldenhour.models.registry
+
+track: ## Log the registered model versions to the local MLflow store, mlruns/ (ADR-0020)
+	uv run python -m goldenhour.tracking
 
 api: ## Run the FastAPI app locally (milestone M4)
 	@echo "The API does not exist yet: it is delivered in milestone M4." >&2; exit 1

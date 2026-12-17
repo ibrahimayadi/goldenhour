@@ -56,9 +56,10 @@ the configs, `params.yaml` and the `dvc.lock` that produced the model, and `main
 it from ever changing. A is unreachable from `main` once merged. C leaves every model between two
 releases without a reference, and releases are paused.
 
-The consequence: **a model version is registered after it is merged**, in a later pull request,
-so the registry can trail `main` by one pull request. The command refuses a model that `main`
-does not hold yet.
+The consequence: **a model version is registered after it is merged**, in a later pull request.
+The command refuses a model that `main` does not hold yet. The registry may trail each model's
+newest version by one, and no more: a pull request that changes a model whose previous version is
+not registered yet fails the check, so a version is never skipped.
 
 **The registry** is `models/registry.json`, committed and written by
 `python -m goldenhour.models.registry`. It is not a DVC stage: the merge it records comes after
@@ -78,6 +79,8 @@ the run. One entry per model version:
   * `evaluated`: scored once on the test year;
   * `superseded`: a later version replaced it.
 
+Every field but the status is read from the files at the source commit, so an entry describes
+the run that produced the model even after a later pull request edits its record or config.
 `ml/configs/registry.yaml` gives the status of each model's current version, so a promotion is a
 reviewed one-line change. A version that `dvc.lock` no longer holds stays listed as superseded.
 
@@ -99,6 +102,10 @@ holds:
 * artifacts: the model file, after its hash is checked against the registry, and the stage's
   records.
 
+A version already logged is not logged again; only its status tag follows the registry. MLflow 3
+sends usage telemetry to its servers by default, so the command switches it off
+(`MLFLOW_DISABLE_TELEMETRY`) before it imports MLflow.
+
 The command reads only committed files and the model. It is not part of `dvc repro` or CI, so
 MLflow cannot change a pipeline result. The committed records stay the source of truth, and MLflow
 is a local, browsable view of them. The spec's "every run" is read as every registered model
@@ -113,22 +120,34 @@ On 2026-12-16, `pip-audit` 2.10.1 found no known vulnerability in `mlflow-skinny
 * Good: every registry field is derived from committed files and `main`'s history, and a test
   checks it on every pull request.
 * Good: MLflow stays outside the pipeline, so it changes neither a result nor CI's run time.
-* Bad: the registry trails `main` by one pull request.
+* Bad: the registry trails `main` by one pull request, after each pull request that changes a
+  model.
+* Bad: adding the package changed `uv.lock`, so the four stages that depend on it reran, the
+  search among them. Their outputs came out byte for byte the same on 2026-12-16.
 * Bad: 22 more locked packages, FastAPI, Uvicorn, OpenTelemetry, the Databricks SDK and
   google-auth among them, audited like the rest.
 * Neutral: the spec's local file store is a local SQLite file, still gitignored.
-* Neutral: CI's policy job fetches `main`'s history, so the test can check each source commit.
+* Neutral: CI's `policy` and `python` jobs, which both run the check, fetch `main`'s history
+  (`fetch-depth: 0`), so it can find each source commit.
 
 ### Confirmation
 
-* `tests/test_registry.py`, on the committed files, in CI's policy job: every entry matches
-  `dvc.lock`, the records and `params.yaml`, and each source is the first commit on `main` whose
-  `dvc.lock` records the model's hash, with that pull request's number.
-* `ml/tests/test_registry.py`, on a temporary git repository with squash-style history: the
-  first merged commit is found, a model not yet merged is refused, a replaced version becomes
-  superseded, and statuses come from the config.
-* `ml/tests/test_tracking.py`, on a temporary SQLite store: each version is logged once, with
-  its params, metric, tags and artifacts, and a model file whose hash differs is refused.
+* `tests/test_model_registry.py`, on the committed files, in CI's `policy` and `python` jobs:
+  each entry is what the files at its source give, and each source is the first commit on
+  `main` whose `dvc.lock` records the model's hash, with that pull request's number. Each model
+  has one current entry, with the config's status, at most one version behind. A second test
+  pins the jobs' `fetch-depth: 0`.
+* `ml/tests/test_registry.py`, on temporary git repositories with squash-style history: the
+  first merged commit is found, a model not merged yet and a commit that is not a pull request's
+  are refused, an entry keeps its source's files, a replaced version becomes superseded, the
+  statuses come from the config, and the check finds each kind of error.
+* `ml/tests/test_tracking.py`, on a temporary SQLite store: telemetry is off, each version is
+  logged once with its params, metrics, tags and artifacts, a promotion updates the status tag,
+  and a model file whose hash differs is refused.
+
+Written before any code (5987dc0). Implementation added the limit of one version behind, the
+reading of each entry at its source commit, the telemetry switch and the `python` job's
+history; the rest is as first proposed.
 
 ## More Information
 
