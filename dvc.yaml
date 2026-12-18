@@ -228,6 +228,39 @@ stages:
           cache: false
       - reports/figures/baselines_4_decision_curve.png:
           cache: false
+  freeze_baseline_thresholds:
+    desc: >-
+      The baselines' thresholds frozen from the validation year for the test run (protocol sections
+      6 and 10, ADR-0021, D3). Loads models/baselines.pkl only after its MD5 matches the one
+      dvc.lock records for validate_baselines. Applies each frozen model and refit calibrator
+      through the gate, and the heuristic with its frozen speed limit, to the validation year's
+      features; checks every score against the saved one; and fixes each alert budget's cut-off
+      and tied fraction. Reads only the validation year, and no outcome.
+    cmd: python -m goldenhour.evaluation.baseline_thresholds
+    deps:
+      - data/features/collisions.parquet
+      - data/predictions/baselines_validation.parquet
+      - models/baselines.pkl
+      - ml/src/goldenhour/evaluation/baseline_thresholds.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/models/baselines.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      # The frozen models are unpickled with the locked scikit-learn, which the stage checks.
+      - uv.lock
+    params:
+      - splits.validation_years
+      - evaluation.alert_budgets
+      - evaluation.primary_alert_budget
+    metrics:
+      - reports/metrics/baselines_thresholds.json:
+          cache: false
   tune_lightgbm:
     desc: >-
       LightGBM's hyperparameter search (protocol section 5, ADR-0018): Optuna trials sampled with

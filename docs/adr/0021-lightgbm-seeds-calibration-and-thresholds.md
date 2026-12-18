@@ -290,3 +290,9 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
 * 2026-12-18: CI's pipeline reran the stage on Linux at `4fb04f8` and `d945e09` and reproduced
   its outputs by ADR-0015's rules (largest gap 2.2e-16); the job took 14 min 37 s at `4fb04f8`.
 * 2026-12-19: accepted by the owner, who authorised #129's merge.
+* 2026-12-19, #16's second part, before its run: `freeze_baseline_thresholds` adds two checks
+  to D3's rules. Neither changes a threshold.
+  * It refuses frozen baselines fitted with another scikit-learn version than the locked one.
+  * It stops unless each recomputed score equals, exactly, the one `validate_baselines` saved
+    for the same collision. From that file it reads only the collisions' keys and those scores,
+    never a label.
