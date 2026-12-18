@@ -332,6 +332,17 @@ M3, in the order of the readiness assessment:
      - `mlflow-skinny` adds 22 locked packages; `pip-audit` found no known vulnerability in
        them on 2026-12-16. The lock change reran the four stages that depend on `uv.lock`, the
        search among them (22 minutes in all), and every output came out byte for byte the same.
+     - The reviewer's pass on #126 found nothing blocking. Its fixes:
+       - a version that a revert makes current again is registered again, with its first
+         source;
+       - the check is stricter: entries on `main` stay; each model's entries follow its merged
+         versions in order, with no gap;
+       - the telemetry test now fails if the switch comes too late;
+       - a failed MLflow run is marked and logged again;
+       - git's output is read as UTF-8 on Windows;
+       - `evaluated` waits for the test evaluation.
+     - For #16: the pull request that changes LightGBM cannot also freeze it. The freeze goes in
+       the following pull request, which registers the new version (ADR-0020).
    - Still open from #121's review (a change to `boosting.py` reruns the search, so the first
      waits for #16):
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
