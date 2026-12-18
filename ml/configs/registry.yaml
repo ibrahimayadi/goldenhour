@@ -1,11 +1,12 @@
 # The models in models/registry.json (ADR-0020): which DVC stage writes each, and the promotion
-# status of its current version. A promotion is a reviewed change to `status` here, then
-# `python -m goldenhour.models.registry`. Every other field of an entry comes from dvc.lock, the
+# status of its current registered version. A promotion is a reviewed change to `status` here,
+# then `make registry`, in the pull request that registers the version: a pull request that
+# changes a model cannot promote it too. Every other field of an entry comes from dvc.lock, the
 # stage's record, params.yaml and main's history.
 #
 # Statuses: candidate (fitted, not frozen); frozen (frozen with its calibrator and thresholds for
-# the test run); evaluated (scored once on the test year). A version dvc.lock no longer holds is
-# kept in the registry as superseded.
+# the test run). `evaluated` comes with the single test evaluation, after STOP 1. A version
+# dvc.lock no longer holds is kept in the registry as superseded.
 models:
   baselines:
     stage: validate_baselines

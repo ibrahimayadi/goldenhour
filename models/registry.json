@@ -93,7 +93,8 @@
         "record": "reports/metrics/lightgbm.json",
         "validation": {
           "pr_auc": 0.47134681264361583,
-          "calibrated": false
+          "calibrated": false,
+          "chosen_on_this_year": true
         },
         "test": null
       }

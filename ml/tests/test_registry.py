@@ -122,6 +122,30 @@ def _both(repo: Repo) -> tuple[str, str]:
     return baselines, lightgbm
 
 
+def _register(repo: Repo, lightgbm: str, previous: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    lock_text = _lock(baselines="b1", lightgbm=lightgbm)
+    return registry.build(
+        CONFIG, repo=repo.path, lock_text=lock_text, previous=previous, ref="main"
+    )
+
+
+def _check(repo: Repo, entries: list[dict[str, Any]], lightgbm: str) -> list[str]:
+    lock_text = _lock(baselines="b1", lightgbm=lightgbm)
+    return registry.check(
+        {"models": entries}, CONFIG, repo=repo.path, lock_text=lock_text, ref="main"
+    )
+
+
+def _merge_registry(repo: Repo, entries: list[dict[str, Any]], number: int) -> None:
+    repo.commit(
+        f"chore: register (#{number})", {registry.REGISTRY: json.dumps({"models": entries})}
+    )
+
+
+def _summary(entries: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
+    return [(item["name"], item["model"]["md5"], item["status"]) for item in entries]
+
+
 def test_the_source_is_the_first_merged_commit_that_records_the_version(repo: Repo) -> None:
     baselines, lightgbm = _both(repo)
     # A later pull request that leaves the model alone does not move its source.
@@ -147,13 +171,23 @@ def test_a_version_not_merged_yet_is_refused(repo: Repo) -> None:
         registry.source(repo.path, LIGHTGBM, "m2", ref="feat/new")
 
 
-def test_versions_are_listed_oldest_first_at_their_first_commit(repo: Repo) -> None:
+def test_versions_are_listed_in_the_order_they_became_current(repo: Repo) -> None:
     _, first = _both(repo)
     second = repo.commit("feat: refit again (#5)", {registry.LOCK: _lock(lightgbm="m2")})
+    repo.commit('Revert "feat: refit again (#5)" (#6)', {registry.LOCK: _lock(lightgbm="m1")})
 
     found = registry.versions(repo.path, LIGHTGBM, ref="main")
 
-    assert [(v.md5, v.commit) for v in found] == [("m1", first), ("m2", second)]
+    # m1 is current again: it moves to the end and keeps its first commit as its source.
+    assert [(v.md5, v.commit) for v in found] == [("m2", second), ("m1", first)]
+
+
+def test_subjects_are_read_as_utf8(repo: Repo) -> None:
+    _both(repo)
+    subject = "feat: refit \u2010 caf\u00e9 \U0001f41b (#5)"
+    repo.commit(subject, {registry.LOCK: _lock(lightgbm="m2")})
+
+    assert registry.versions(repo.path, LIGHTGBM, ref="main")[-1].subject == subject
 
 
 def test_an_entry_is_read_from_the_files_at_its_source(repo: Repo) -> None:
@@ -186,7 +220,7 @@ def test_an_entry_is_read_from_the_files_at_its_source(repo: Repo) -> None:
         },
         "metrics": {
             "record": "reports/metrics/lightgbm.json",
-            "validation": {"pr_auc": 0.47, "calibrated": False},
+            "validation": {"pr_auc": 0.47, "calibrated": False, "chosen_on_this_year": True},
             "test": None,
         },
     }
@@ -208,8 +242,15 @@ def test_the_baselines_entry_holds_their_params_and_each_pr_auc(repo: Repo) -> N
 
 def test_a_model_without_a_description_is_refused(repo: Repo) -> None:
     other = Registered(stage="s", path="models/x.pkl", record="r.json", status="candidate")
+    head = repo.git("rev-parse", "HEAD").strip()
     with pytest.raises(RegistryError, match="no description of other"):
-        registry.entry("other", other, registry.reader_at(repo.path, "HEAD"), {})
+        registry.entry("other", other, registry.reader_at(repo.path, head), {})
+
+
+@pytest.mark.parametrize("commit", ["HEAD", "--output=x", "a" * 39, "A" * 40])
+def test_the_reader_takes_only_a_full_commit(repo: Repo, commit: str) -> None:
+    with pytest.raises(RegistryError, match="not a commit"):
+        registry.reader_at(repo.path, commit)
 
 
 def test_hashes_refuse_a_lock_without_the_stage_or_the_model() -> None:
@@ -222,37 +263,20 @@ def test_hashes_refuse_a_lock_without_the_stage_or_the_model() -> None:
 
 def test_a_replaced_version_stays_listed_as_superseded(repo: Repo) -> None:
     _both(repo)
-    before = registry.build(
-        CONFIG, repo=repo.path, lock_text=_lock(baselines="b1", lightgbm="m1"), ref="main"
-    )
+    before = _register(repo, "m1", [])
     second = repo.commit(
         "feat: refit again (#5)", {registry.LOCK: _lock(baselines="b1", lightgbm="m2")}
     )
 
-    after = registry.build(
-        CONFIG,
-        repo=repo.path,
-        lock_text=_lock(baselines="b1", lightgbm="m2"),
-        previous=before,
-        ref="main",
-    )
+    after = _register(repo, "m2", before)
 
-    assert [(item["name"], item["model"]["md5"], item["status"]) for item in after] == [
+    assert _summary(after) == [
         ("lightgbm", "m1", "superseded"),
         ("lightgbm", "m2", "candidate"),
         ("baselines", "b1", "frozen"),
     ]
     assert after[1]["source"] == {"commit": second, "pull_request": 5}
-    assert (
-        registry.check(
-            {"models": after},
-            CONFIG,
-            repo=repo.path,
-            lock_text=_lock(baselines="b1", lightgbm="m2"),
-            ref="main",
-        )
-        == []
-    )
+    assert _check(repo, after, "m2") == []
 
 
 def test_the_status_comes_from_the_config(repo: Repo) -> None:
@@ -276,28 +300,27 @@ def test_the_status_comes_from_the_config(repo: Repo) -> None:
     }
 
 
-def _registry(repo: Repo) -> dict[str, Any]:
-    lock_text = _lock(baselines="b1", lightgbm="m1")
-    return {"models": registry.build(CONFIG, repo=repo.path, lock_text=lock_text, ref="main")}
+def test_registry_at_reads_the_branchs_registry(repo: Repo) -> None:
+    _both(repo)
+    assert registry.registry_at(repo.path, "main") == []
+    entries = _register(repo, "m1", [])
+    _merge_registry(repo, entries, 4)
+
+    assert registry.registry_at(repo.path, "main") == entries
 
 
 def test_a_correct_registry_has_no_problems(repo: Repo) -> None:
     _both(repo)
-    lock_text = _lock(baselines="b1", lightgbm="m1")
 
-    assert (
-        registry.check(_registry(repo), CONFIG, repo=repo.path, lock_text=lock_text, ref="main")
-        == []
-    )
+    assert _check(repo, _register(repo, "m1", []), "m1") == []
 
 
 def test_check_finds_an_entry_that_differs_from_its_source(repo: Repo) -> None:
     _both(repo)
-    tampered = _registry(repo)
-    tampered["models"][0]["metrics"]["validation"]["pr_auc"] = 0.9
-    lock_text = _lock(baselines="b1", lightgbm="m1")
+    tampered = _register(repo, "m1", [])
+    tampered[0]["metrics"]["validation"]["pr_auc"] = 0.9
 
-    problems = registry.check(tampered, CONFIG, repo=repo.path, lock_text=lock_text, ref="main")
+    problems = _check(repo, tampered, "m1")
 
     assert len(problems) == 1
     assert problems[0].startswith("lightgbm m1: differs from what its source")
@@ -305,28 +328,25 @@ def test_check_finds_an_entry_that_differs_from_its_source(repo: Repo) -> None:
 
 def test_check_finds_unknown_unmerged_and_misconfigured_entries(repo: Repo) -> None:
     _both(repo)
-    wrong = _registry(repo)
-    unknown = {**wrong["models"][0], "name": "other"}
-    unmerged = {**wrong["models"][0], "model": {"path": "models/lightgbm.pkl", "md5": "m9"}}
+    wrong = _register(repo, "m1", [])
+    unknown = {**wrong[0], "name": "other"}
+    unmerged = {**wrong[0], "model": {"path": "models/lightgbm.pkl", "md5": "m9"}}
     unmerged["status"] = "superseded"
-    wrong["models"][1]["status"] = "candidate"
-    wrong["models"].extend([unknown, unmerged])
-    lock_text = _lock(baselines="b1", lightgbm="m1")
+    wrong[1]["status"] = "candidate"
+    wrong = [unmerged, *wrong, unknown]
 
-    problems = registry.check(wrong, CONFIG, repo=repo.path, lock_text=lock_text, ref="main")
-
-    assert problems == [
+    assert _check(repo, wrong, "m1") == [
+        "lightgbm m9: main does not hold models/lightgbm.pkl m9 yet: register a model version "
+        "after its pull request is merged, with main fetched",
         "other m1: not a model in the registry's config",
-        "lightgbm m9: main does not hold models/lightgbm.pkl m9 yet: "
-        "register a model version after its pull request is merged",
         "baselines: status candidate, the config says frozen",
     ]
 
 
-def test_check_wants_one_current_entry_per_model_with_the_configs_paths(repo: Repo) -> None:
+def test_check_wants_one_current_entry_last_with_the_configs_paths(repo: Repo) -> None:
     _both(repo)
-    built = _registry(repo)
-    built["models"][0]["status"] = "superseded"
+    built = _register(repo, "m1", [])
+    built[0]["status"] = "superseded"
     moved = CONFIG.model_copy(
         update={
             "models": {
@@ -339,30 +359,102 @@ def test_check_wants_one_current_entry_per_model_with_the_configs_paths(repo: Re
     )
     lock_text = _lock(baselines="b1", lightgbm="m1")
 
-    problems = registry.check(built, moved, repo=repo.path, lock_text=lock_text, ref="main")
+    problems = registry.check(
+        {"models": built}, moved, repo=repo.path, lock_text=lock_text, ref="main"
+    )
+    without = _check(repo, [item for item in built if item["name"] != "baselines"], "m1")
 
-    assert "lightgbm: 0 current entries, not one" in problems
+    assert (
+        "lightgbm: its last entry must be its only current one, the others superseded" in problems
+    )
     assert "baselines: its stage, path or record differs from the config's" in problems
+    assert "baselines: no entry" in without
 
 
 def test_the_registry_may_trail_the_newest_version_by_one_only(repo: Repo) -> None:
     _both(repo)
-    built = _registry(repo)
+    built = _register(repo, "m1", [])
     repo.commit("feat: refit again (#5)", {registry.LOCK: _lock(baselines="b1", lightgbm="m2")})
     stale = "lightgbm: the registry trails the newest version by more than one"
 
     # m2 is merged and not registered yet: one behind, allowed.
-    trailing = registry.check(
-        built, CONFIG, repo=repo.path, lock_text=_lock(baselines="b1", lightgbm="m2"), ref="main"
-    )
+    trailing = _check(repo, built, "m2")
     # A pull request then refits again: two behind.
-    behind = registry.check(
-        built, CONFIG, repo=repo.path, lock_text=_lock(baselines="b1", lightgbm="m3"), ref="main"
-    )
+    behind = _check(repo, built, "m3")
 
     assert trailing == []
     assert len(behind) == 1
     assert behind[0].startswith(stale)
+
+
+@pytest.mark.parametrize(
+    "history",
+    [["m1", "m2", "m1"], ["m1", "m2", "m3", "m1"]],
+    ids=["a-b-a", "a-b-c-a"],
+)
+def test_a_version_that_returns_is_registered_again_and_refits_go_on(
+    repo: Repo, history: list[str]
+) -> None:
+    _, first = _both(repo)
+    entries = _register(repo, "m1", [])
+    _merge_registry(repo, entries, 4)
+    number = 5
+    for md5 in history[1:]:
+        repo.commit(
+            f"feat: refit to {md5} (#{number})",
+            {registry.LOCK: _lock(baselines="b1", lightgbm=md5)},
+        )
+        # Merged, not registered yet: one behind.
+        assert _check(repo, entries, md5) == []
+        entries = _register(repo, md5, entries)
+        assert _check(repo, entries, md5) == []
+        _merge_registry(repo, entries, number + 1)
+        number += 2
+
+    # The returning version is current again, with its first source; a refit goes on.
+    current = [item for item in entries if item["name"] == "lightgbm"][-1]
+    assert current["source"] == {"commit": first, "pull_request": 3}
+    assert [md5 for name, md5, _ in _summary(entries) if name == "lightgbm"] == [
+        *history[1:-1],
+        "m1",
+    ]
+    assert _check(repo, entries, "m9") == []
+
+
+def test_entries_on_main_stay_unchanged_but_for_their_status(repo: Repo) -> None:
+    _both(repo)
+    _merge_registry(repo, _register(repo, "m1", []), 4)
+    repo.commit("feat: refit again (#5)", {registry.LOCK: _lock(baselines="b1", lightgbm="m2")})
+    entries = _register(repo, "m2", registry.registry_at(repo.path, "main"))
+    dropped = [item for item in entries if item["model"]["md5"] != "m1"]
+    changed = json.loads(json.dumps(entries))
+    changed[0]["params"]["seed"] = 1
+    kept = "lightgbm m1: main's registry holds it, so it stays, unchanged"
+
+    # m1 became superseded: a status change, allowed.
+    assert _check(repo, entries, "m2") == []
+    assert kept in _check(repo, dropped, "m2")
+    assert kept in _check(repo, changed, "m2")
+
+
+@pytest.mark.parametrize("order", [["m1", "m3"], ["m2", "m1", "m3"]], ids=["gap", "out-of-order"])
+def test_entries_follow_the_merged_versions_in_order(repo: Repo, order: list[str]) -> None:
+    _both(repo)
+    entries = _register(repo, "m1", [])
+    for number, md5 in ((5, "m2"), (6, "m3")):
+        repo.commit(
+            f"feat: refit (#{number})", {registry.LOCK: _lock(baselines="b1", lightgbm=md5)}
+        )
+        entries = _register(repo, md5, entries)
+    by_md5 = {item["model"]["md5"]: item for item in entries if item["name"] == "lightgbm"}
+    wrong = [by_md5[md5] for md5 in order] + [
+        item for item in entries if item["name"] == "baselines"
+    ]
+
+    assert _check(repo, wrong, "m3") == [
+        "lightgbm: its entries are not its merged versions in order, from the first registered "
+        "one to the current one"
+    ]
 
 
 def test_run_writes_the_registry_and_keeps_what_it_held(repo: Repo, tmp_path: Path) -> None:
