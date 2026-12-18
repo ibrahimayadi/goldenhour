@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-16 (#15: LightGBM's search merged (#121); the refit and the
-class-weighting choice on 2023 by the owner's option B, which kept no weighting (ADR-0019);
-release preparation paused by the owner)_
+_Last updated: 2026-12-18 (#15: the search (#121) and the refit (#125) merged; #15's last pull
+request, #126, adds the model registry and local MLflow logging (ADR-0020, accepted by the owner
+on 2026-12-18, with #126's merge); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -303,7 +303,8 @@ M3, in the order of the readiness assessment:
        PR-AUC is strictly higher. The commit that fixed it (3869a2a) precedes the run. The
        owner chose B; Claude Code set the rest (which seed decides, no early stopping, what the
        stage writes) while ADR-0019 was proposed. The owner accepted ADR-0019 knowing the
-       result, and authorised #125's merge, on 2026-12-16.
+       result, and authorised #125's merge, on 2026-12-16. #125 was squash-merged on
+       2026-12-16 as 3441c07.
      - The stage `refit_lightgbm` ran once, on 2026-12-16, in 36 seconds. PR-AUC on 2023:
        0.4713 without weighting, 0.4706 with it (`reports/metrics/lightgbm.json`), so no
        weighting is kept. The rule decides on the point estimates, with no interval: this
@@ -315,9 +316,38 @@ M3, in the order of the readiness assessment:
        seed, LightGBM 4.7.0 and four threads.
      - The choice is final (ADR-0019): a test pins it, so a later rerun that changes it fails
        and stops work for the owner;
-   - last, the registry and MLflow. MLflow's file store (spec §4) has been legacy since MLflow
-     3.7, which made SQLite the default. That pull request checks the current behaviour and
-     records the choice in an ADR. Also from #121's review:
+   - last, the registry and MLflow (ADR-0020), in #126:
+     - ADR-0020 was committed before any code (5987dc0), as the owner asked. A model version's
+       source is the squash commit on `main` whose `dvc.lock` first records its hash, with its
+       pull request: the merged, tested tree that produced it. So a version is registered after
+       its merge, and the registry may trail each model by one version, no more.
+     - `models/registry.json` (`make registry`) holds the baselines, frozen, from #81
+       (ecbf584), and LightGBM, candidate, from #125 (3441c07). A policy test checks every
+       entry against the files at its source; CI's `policy` and `python` jobs now fetch
+       `main`'s history for it.
+     - MLflow 3.18.1 refused the spec's file store when checked on 2026-12-16, so runs go to a
+       local SQLite store, `mlruns/mlflow.db`, gitignored (`make track`). The command logs each
+       registered version once and is not part of `dvc repro` or CI. MLflow 3 sends usage
+       telemetry by default; the command switches it off before importing MLflow.
+     - `mlflow-skinny` adds 22 locked packages; `pip-audit` found no known vulnerability in
+       them on 2026-12-16. The lock change reran the four stages that depend on `uv.lock`, the
+       search among them (22 minutes in all), and every output came out byte for byte the same.
+     - The reviewer's pass on #126 found nothing blocking. Its fixes:
+       - a version that a revert makes current again is registered again, with its first
+         source;
+       - the check is stricter: entries on `main` stay; each model's entries follow its merged
+         versions in order, with no gap;
+       - the telemetry test now fails if the switch comes too late;
+       - a failed MLflow run is marked and logged again;
+       - git's output is read as UTF-8 on Windows;
+       - `evaluated` waits for the test evaluation.
+     - For #16: the pull request that changes LightGBM cannot also freeze it. The freeze goes in
+       the following pull request, which registers the new version (ADR-0020).
+     - The owner accepted ADR-0020 and authorised #126's merge on 2026-12-18, once CI is
+       green. ADR-0020 records two departures from the spec's wording: a local SQLite store in
+       place of the file store, and "every run" read as every registered model version.
+   - Still open from #121's review (a change to `boosting.py` reruns the search, so the first
+     waits for #16):
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
        would run every round without early stopping. Refuse a second fit, or document it;
      - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's

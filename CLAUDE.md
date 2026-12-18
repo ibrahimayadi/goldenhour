@@ -33,6 +33,8 @@ make setup      # install everything (uv sync, pnpm install, pre-commit install)
 make lint       # ruff, mypy --strict, eslint, prettier --check, tsc
 make test       # pytest (+coverage) and vitest
 make repro      # dvc repro: data -> features -> train -> evaluate -> maps -> export
+make registry   # register merged model versions in models/registry.json (after the merge)
+make track      # log the registered versions to the local MLflow store (mlruns/, gitignored)
 make api        # run the FastAPI app locally
 make web        # run the Next.js app locally
 make e2e        # Playwright + axe against a local or preview URL

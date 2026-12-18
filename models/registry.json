@@ -1,0 +1,103 @@
+{
+  "description": "The model registry (spec section 4, ADR-0020): one entry per model version, read from the files at its source, the squash commit on main whose dvc.lock first records the model's hash.",
+  "models": [
+    {
+      "name": "baselines",
+      "status": "frozen",
+      "stage": "validate_baselines",
+      "model": {
+        "path": "models/baselines.pkl",
+        "md5": "561fb00f2cb620d8a947adddb7bf168d"
+      },
+      "data": {
+        "path": "data/features/collisions.parquet",
+        "md5": "32d5b0acdbde1c80e1667d0118221a97"
+      },
+      "source": {
+        "commit": "ecbf584073d7ca41d60c0f45e481fa393d022429",
+        "pull_request": 81
+      },
+      "params": {
+        "heuristic_min_speed_limit_mph": 60,
+        "logistic_regression_c": 1.0,
+        "logistic_regression_max_iter": 1000
+      },
+      "metrics": {
+        "record": "reports/metrics/baselines.json",
+        "validation": {
+          "prior_rate": {
+            "pr_auc": {
+              "estimate": 0.2785548697846718,
+              "lower": 0.27569262255565213,
+              "upper": 0.2815620025559419
+            }
+          },
+          "heuristic": {
+            "pr_auc": {
+              "estimate": 0.3624401036242139,
+              "lower": 0.35701540290197414,
+              "upper": 0.3679744604459678
+            }
+          },
+          "logistic_regression": {
+            "pr_auc": {
+              "estimate": 0.44097009958663824,
+              "lower": 0.43459701069302115,
+              "upper": 0.44741115373490403
+            }
+          }
+        },
+        "test": null
+      }
+    },
+    {
+      "name": "lightgbm",
+      "status": "candidate",
+      "stage": "refit_lightgbm",
+      "model": {
+        "path": "models/lightgbm.pkl",
+        "md5": "2f33d72846bf7642e26c4eb2bf024f9b"
+      },
+      "data": {
+        "path": "data/features/collisions.parquet",
+        "md5": "32d5b0acdbde1c80e1667d0118221a97"
+      },
+      "source": {
+        "commit": "3441c070471012e46cf68f493c734e88396dd5dc",
+        "pull_request": 125
+      },
+      "params": {
+        "fixed": {
+          "objective": "binary",
+          "deterministic": true,
+          "force_row_wise": true,
+          "num_threads": 4,
+          "verbosity": -1,
+          "bagging_freq": 1
+        },
+        "hyperparameters": {
+          "learning_rate": 0.022171665959894695,
+          "num_leaves": 30,
+          "min_data_in_leaf": 380,
+          "feature_fraction": 0.5188361757790275,
+          "bagging_fraction": 0.8976384413321924,
+          "lambda_l1": 2.4906241339916115,
+          "lambda_l2": 0.4650661811363157,
+          "cat_smooth": 89.88168050369441
+        },
+        "seed": 0,
+        "rounds": 646,
+        "class_weighting": "unweighted"
+      },
+      "metrics": {
+        "record": "reports/metrics/lightgbm.json",
+        "validation": {
+          "pr_auc": 0.47134681264361583,
+          "calibrated": false,
+          "chosen_on_this_year": true
+        },
+        "test": null
+      }
+    }
+  ]
+}

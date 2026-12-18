@@ -9,6 +9,7 @@ dependencies = [
     "ipykernel>=6.29",
     "lightgbm>=4.7.0",
     "matplotlib>=3.10",
+    "mlflow-skinny>=3.18.1",
     "nbclient>=0.10",
     "nbformat>=5.10",
     "odfpy>=1.4.1",

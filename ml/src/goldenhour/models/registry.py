@@ -1,0 +1,558 @@
+"""The model registry, ``models/registry.json`` (spec §4, ADR-0020).
+
+One entry per model version: its model and data hashes, its source, its params, its metrics and
+its promotion status. A version's **source** is the squash commit on ``main`` whose ``dvc.lock``
+first records the model's hash, with that pull request's number: ``main`` takes squash merges
+only and cannot be rewritten, so that commit holds exactly the code, configs, parameters and
+lock that produced the model, while the branch's own commits never reach ``main``.
+
+Everything in an entry is read from the files at its source commit, so the model's record and
+parameters are those of the run that produced it. Only the status comes from
+``ml/configs/registry.yaml``, and it applies to the current version: a promotion goes in the pull
+request that registers the version. A version is registered after its pull request is merged:
+the command refuses a model that ``main`` does not hold yet. A version the current ``dvc.lock`` no
+longer holds stays in the registry as superseded, and an entry on ``main`` is never removed or
+changed but for its status. A version that a revert makes current again keeps its first source.
+
+The status ``evaluated`` and the test year's metrics come with the single test evaluation, after
+STOP 1; until then every entry's test metrics are null.
+
+Run as ``python -m goldenhour.models.registry``, with ``main`` fetched.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import re
+import subprocess
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Literal, NamedTuple
+
+import yaml
+from pydantic import BaseModel, ConfigDict
+
+from goldenhour.params import DEFAULT_PARAMS_PATH
+
+logger = logging.getLogger(__name__)
+
+REPO_ROOT = DEFAULT_PARAMS_PATH.parent
+DEFAULT_CONFIG_PATH = REPO_ROOT / "ml" / "configs" / "registry.yaml"
+DEFAULT_REGISTRY_PATH = REPO_ROOT / "models" / "registry.json"
+MAIN = "origin/main"
+LOCK = "dvc.lock"
+FEATURES = "data/features/collisions.parquet"
+PARAMS = "params.yaml"
+LIGHTGBM_CONFIG = "ml/configs/lightgbm.yaml"
+SUPERSEDED = "superseded"
+_PULL_REQUEST = re.compile(r"\(#(\d+)\)$")
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+REGISTRY = "models/registry.json"
+
+type Status = Literal["candidate", "frozen"]
+type Reader = Callable[[str], str]
+"""Reads a repository file, by its path with forward slashes, at one commit."""
+
+
+class RegistryError(RuntimeError):
+    """A model version cannot be registered, or the registry does not match its sources."""
+
+
+class Registered(BaseModel):
+    """One registered model: the stage that writes it, its record and its current status."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    stage: str
+    path: str
+    record: str
+    status: Status
+
+
+class RegistryConfig(BaseModel):
+    """``ml/configs/registry.yaml``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    models: dict[str, Registered]
+
+
+def load_config(path: Path = DEFAULT_CONFIG_PATH) -> RegistryConfig:
+    """Read and validate the registry's config.
+
+    Args:
+        path: The YAML file.
+
+    Returns:
+        The validated config.
+    """
+    with path.open(encoding="utf-8") as handle:
+        return RegistryConfig.model_validate(yaml.safe_load(handle))
+
+
+def _git(repo: Path, *args: str) -> str:
+    # A fixed git command, on the repository's own history.
+    command = ["git", "-C", str(repo), *args]
+    result = subprocess.run(  # noqa: S603
+        command, check=True, capture_output=True, text=True, encoding="utf-8"
+    )
+    return result.stdout
+
+
+def reader_at(repo: Path, commit: str) -> Reader:
+    """A reader of the repository's files at ``commit``.
+
+    Args:
+        repo: The repository.
+        commit: The commit to read, as a full SHA-1.
+
+    Returns:
+        A function from a file's path to its text at that commit.
+
+    Raises:
+        RegistryError: If ``commit`` is not a full SHA-1, so a registry's value never reaches
+            git as an option.
+    """
+    if not _COMMIT.fullmatch(commit):
+        raise RegistryError(f"not a commit: {commit!r}")
+    return lambda path: _git(repo, "show", f"{commit}:{path}")
+
+
+def _stage(lock_text: str, stage: str) -> Mapping[str, Any]:
+    stages: Mapping[str, Any] = yaml.safe_load(lock_text)["stages"]
+    if stage not in stages:
+        raise RegistryError(f"dvc.lock has no stage {stage}")
+    body: Mapping[str, Any] = stages[stage]
+    return body
+
+
+def _md5(entries: Sequence[Mapping[str, Any]], path: str, stage: str) -> str:
+    for entry in entries:
+        if entry["path"] == path:
+            return str(entry["md5"])
+    raise RegistryError(f"{stage} does not record {path} in dvc.lock")
+
+
+def model_md5(lock_text: str, registered: Registered) -> str:
+    """The model's md5 among its stage's outputs.
+
+    Args:
+        lock_text: A ``dvc.lock``.
+        registered: The model.
+
+    Returns:
+        The model's md5.
+
+    Raises:
+        RegistryError: If the lock lacks the stage or the model.
+    """
+    return _md5(
+        _stage(lock_text, registered.stage).get("outs", []), registered.path, registered.stage
+    )
+
+
+def hashes(lock_text: str, registered: Registered) -> tuple[str, str]:
+    """The model's md5 among its stage's outputs, and the feature table's among its inputs.
+
+    Args:
+        lock_text: A ``dvc.lock``.
+        registered: The model.
+
+    Returns:
+        The model's md5 and the feature table's md5.
+
+    Raises:
+        RegistryError: If the lock lacks the stage, the model or the feature table.
+    """
+    deps = _stage(lock_text, registered.stage).get("deps", [])
+    return model_md5(lock_text, registered), _md5(deps, FEATURES, registered.stage)
+
+
+class Version(NamedTuple):
+    """A model version, at the first commit whose lock records it."""
+
+    md5: str
+    commit: str
+    subject: str
+
+
+def _walk(repo: Path, registered: Registered, ref: str) -> tuple[list[Version], list[str]]:
+    log = _git(repo, "log", "--first-parent", "--reverse", "--format=%H%x1f%s", ref, "--", LOCK)
+    found: dict[str, Version] = {}
+    changes: list[str] = []
+    current = None
+    for line in log.splitlines():
+        commit, subject = line.split("\x1f", 1)
+        try:
+            recorded = model_md5(reader_at(repo, commit)(LOCK), registered)
+        except RegistryError:
+            current = None
+            continue
+        if recorded != current:
+            found[recorded] = found.pop(recorded, Version(recorded, commit, subject))
+            changes.append(recorded)
+            current = recorded
+    return list(found.values()), changes
+
+
+def versions(repo: Path, registered: Registered, *, ref: str = MAIN) -> list[Version]:
+    """The model's versions on ``ref``'s first-parent history, in the order they became current.
+
+    A version that becomes current again, after a revert for instance, moves to the end and
+    keeps its first commit: that commit produced the same bytes first.
+
+    Args:
+        repo: The repository.
+        registered: The model.
+        ref: The branch that holds merged models.
+
+    Returns:
+        Each version, the current one last, at the first commit whose lock records it.
+    """
+    return _walk(repo, registered, ref)[0]
+
+
+def _latest_last(md5s: Sequence[str]) -> list[str]:
+    ordered: dict[str, None] = {}
+    for md5 in md5s:
+        ordered.pop(md5, None)
+        ordered[md5] = None
+    return list(ordered)
+
+
+def _source(found: Sequence[Version], registered: Registered, md5: str, ref: str) -> dict[str, Any]:
+    for version in found:
+        if version.md5 != md5:
+            continue
+        number = _PULL_REQUEST.search(version.subject)
+        if number is None:
+            raise RegistryError(
+                f"{version.commit} is not a pull request's squash commit: {version.subject}"
+            )
+        return {"commit": version.commit, "pull_request": int(number.group(1))}
+    raise RegistryError(
+        f"{ref} does not hold {registered.path} {md5} yet: register a model version after its "
+        f"pull request is merged, with {ref} fetched"
+    )
+
+
+def source(repo: Path, registered: Registered, md5: str, *, ref: str = MAIN) -> dict[str, Any]:
+    """The first commit on ``ref``'s first-parent history whose lock records the version.
+
+    Args:
+        repo: The repository.
+        registered: The model.
+        md5: The version's hash.
+        ref: The branch that holds merged models.
+
+    Returns:
+        The commit and its pull request's number.
+
+    Raises:
+        RegistryError: If ``ref`` does not hold the version, or its commit is not a pull
+            request's squash commit.
+    """
+    return _source(versions(repo, registered, ref=ref), registered, md5, ref)
+
+
+def _lightgbm(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    fixed = yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"]
+    params = {
+        "fixed": fixed,
+        "hyperparameters": record["params"],
+        "seed": record["seed"],
+        "rounds": record["rounds"],
+        "class_weighting": record["chosen"],
+    }
+    # The better of the two refits on this same year (ADR-0019): an optimistic estimate.
+    metrics = {
+        "pr_auc": record["pr_auc"][record["chosen"]],
+        "calibrated": False,
+        "chosen_on_this_year": True,
+    }
+    return params, metrics
+
+
+def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    params = yaml.safe_load(read(PARAMS))["baselines"]
+    metrics = {
+        name: {"pr_auc": model["metrics"]["pr_auc"]} for name, model in record["models"].items()
+    }
+    return params, metrics
+
+
+_DESCRIBE: dict[str, Callable[[Reader, Mapping[str, Any]], tuple[dict[str, Any], dict[str, Any]]]]
+_DESCRIBE = {"lightgbm": _lightgbm, "baselines": _baselines}
+"""Each registered model's params and validation metrics, from its record."""
+
+
+def entry(
+    name: str, registered: Registered, read: Reader, found: Mapping[str, Any]
+) -> dict[str, Any]:
+    """One version's entry, read from the files at its source commit.
+
+    Args:
+        name: The model's name in the config.
+        registered: The model.
+        read: A reader of the files at the source commit.
+        found: The source commit and its pull request.
+
+    Returns:
+        The entry, with its status from the config.
+
+    Raises:
+        RegistryError: If the model has no description of its params and metrics.
+    """
+    if name not in _DESCRIBE:
+        raise RegistryError(f"no description of {name}'s params and metrics")
+    model_md5, data_md5 = hashes(read(LOCK), registered)
+    params, validation = _DESCRIBE[name](read, json.loads(read(registered.record)))
+    return {
+        "name": name,
+        "status": registered.status,
+        "stage": registered.stage,
+        "model": {"path": registered.path, "md5": model_md5},
+        "data": {"path": FEATURES, "md5": data_md5},
+        "source": dict(found),
+        "params": params,
+        # The test year's metrics stay null until the single test evaluation, after STOP 1.
+        "metrics": {"record": registered.record, "validation": validation, "test": None},
+    }
+
+
+def build(
+    config: RegistryConfig,
+    *,
+    repo: Path,
+    lock_text: str,
+    previous: Sequence[Mapping[str, Any]] = (),
+    ref: str = MAIN,
+) -> list[dict[str, Any]]:
+    """The registry's entries: earlier versions, superseded, then each model's current version.
+
+    Args:
+        config: The registered models and their statuses.
+        repo: The repository.
+        lock_text: The current ``dvc.lock``.
+        previous: The registry's entries so far.
+        ref: The branch that holds merged models.
+
+    Returns:
+        The entries.
+
+    Raises:
+        RegistryError: If a current version is not on ``ref`` yet, or cannot be described.
+    """
+    current = []
+    for name, registered in config.models.items():
+        found = source(repo, registered, model_md5(lock_text, registered), ref=ref)
+        current.append(entry(name, registered, reader_at(repo, found["commit"]), found))
+    kept = {(item["name"], item["model"]["md5"]) for item in current}
+    older = [
+        {**item, "status": SUPERSEDED}
+        for item in previous
+        if (item["name"], item["model"]["md5"]) not in kept
+    ]
+    return [*older, *current]
+
+
+def registry_at(repo: Path, ref: str) -> list[dict[str, Any]]:
+    """The registry's entries at ``ref``.
+
+    Args:
+        repo: The repository.
+        ref: The branch.
+
+    Returns:
+        The entries; none if ``ref`` has no registry yet.
+    """
+    if not _git(repo, "ls-tree", "--name-only", ref, "--", REGISTRY).strip():
+        return []
+    entries: list[dict[str, Any]] = json.loads(_git(repo, "show", f"{ref}:{REGISTRY}"))["models"]
+    return entries
+
+
+def _facts(item: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in item.items() if key != "status"}
+
+
+def check(
+    registry: Mapping[str, Any],
+    config: RegistryConfig,
+    *,
+    repo: Path,
+    lock_text: str,
+    ref: str = MAIN,
+) -> list[str]:
+    """What is wrong with a registry, if anything.
+
+    * Every entry of ``ref``'s registry is still there, unchanged but for its status: an entry
+      is checked against its source when it first reaches ``ref``, and then only its status may
+      change.
+    * Every other entry is what the files at its source give.
+    * Each model in the config has entries for ``ref``'s versions in order, from its first
+      registered version to its current one, with no gap. The current entry comes last, with
+      the config's status and paths; the others are superseded.
+    * The current entry trails the model's newest version by at most one: a version is
+      registered after it is merged, so the newest may be on ``ref`` and not registered yet, or
+      only in ``lock_text``.
+
+    Args:
+        registry: The registry.
+        config: The registered models and their statuses.
+        repo: The repository.
+        lock_text: The current ``dvc.lock``.
+        ref: The branch that holds merged models.
+
+    Returns:
+        One line per problem; none if the registry is right.
+    """
+    problems = []
+    entries = registry["models"]
+    merged = registry_at(repo, ref)
+    held = {(item["name"], item["model"]["md5"]): _facts(item) for item in entries}
+    for item in merged:
+        label = f"{item['name']} {item['model']['md5']}"
+        if held.get((item["name"], item["model"]["md5"])) != _facts(item):
+            problems.append(f"{label}: {ref}'s registry holds it, so it stays, unchanged")
+    known = [_facts(item) for item in merged]
+    histories: dict[tuple[str, str], tuple[list[Version], list[str]]] = {}
+
+    def history(registered: Registered) -> tuple[list[Version], list[str]]:
+        key = (registered.stage, registered.path)
+        if key not in histories:
+            histories[key] = _walk(repo, registered, ref)
+        return histories[key]
+
+    for item in entries:
+        label = f"{item['name']} {item['model']['md5']}"
+        if item["name"] not in config.models:
+            problems.append(f"{label}: not a model in the registry's config")
+            continue
+        if _facts(item) in known:
+            continue
+        registered = Registered(
+            stage=item["stage"],
+            path=item["model"]["path"],
+            record=item["metrics"]["record"],
+            status=config.models[item["name"]].status,
+        )
+        try:
+            found = _source(history(registered)[0], registered, item["model"]["md5"], ref)
+            expected = entry(item["name"], registered, reader_at(repo, found["commit"]), found)
+        except RegistryError as error:
+            problems.append(f"{label}: {error}")
+            continue
+        if {**expected, "status": item["status"]} != item:
+            problems.append(f"{label}: differs from what its source {found['commit']} gives")
+    for name, registered in config.models.items():
+        walked, changes = history(registered)
+        problems.extend(_check_model(name, registered, entries, walked, changes, lock_text))
+    return problems
+
+
+def _check_model(
+    name: str,
+    registered: Registered,
+    entries: Sequence[Mapping[str, Any]],
+    found: Sequence[Version],
+    changes: Sequence[str],
+    lock_text: str,
+) -> list[str]:
+    mine = [item for item in entries if item["name"] == name]
+    if not mine:
+        return [f"{name}: no entry"]
+    *older, item = mine
+    if item["status"] == SUPERSEDED or any(old["status"] != SUPERSEDED for old in older):
+        return [f"{name}: its last entry must be its only current one, the others superseded"]
+    problems = []
+    if item["status"] != registered.status:
+        problems.append(f"{name}: status {item['status']}, the config says {registered.status}")
+    if (item["stage"], item["model"]["path"], item["metrics"]["record"]) != (
+        registered.stage,
+        registered.path,
+        registered.record,
+    ):
+        problems.append(f"{name}: its stage, path or record differs from the config's")
+    # The entries are the versions that were current on ref, in order, from the first time the
+    # oldest listed one was current to the last time the current one became current.
+    listed = [old["model"]["md5"] for old in mine]
+    if all(md5 in changes for md5 in listed):
+        start = changes.index(listed[0])
+        end = len(changes) - 1 - list(reversed(changes)).index(listed[-1])
+        if listed != _latest_last(changes[start : end + 1]):
+            problems.append(
+                f"{name}: its entries are not its merged versions in order, from the first "
+                "registered one to the current one"
+            )
+    working = model_md5(lock_text, registered)
+    newest = _latest_last([*(version.md5 for version in found), working])
+    if item["model"]["md5"] not in newest[-2:]:
+        problems.append(
+            f"{name}: the registry trails the newest version by more than one: "
+            "run python -m goldenhour.models.registry"
+        )
+    return problems
+
+
+def run(
+    *,
+    repo: Path = REPO_ROOT,
+    config_path: Path = DEFAULT_CONFIG_PATH,
+    registry_path: Path = DEFAULT_REGISTRY_PATH,
+    ref: str = MAIN,
+) -> dict[str, Any]:
+    """Rebuild the registry from the current ``dvc.lock`` and ``ref``'s history, and write it.
+
+    Args:
+        repo: The repository.
+        config_path: The registry's config.
+        registry_path: The registry.
+        ref: The branch that holds merged models.
+
+    Returns:
+        The registry.
+    """
+    previous: list[Mapping[str, Any]] = []
+    if registry_path.exists():
+        previous = json.loads(registry_path.read_text(encoding="utf-8"))["models"]
+    lock_text = (repo / LOCK).read_text(encoding="utf-8")
+    entries = build(
+        load_config(config_path), repo=repo, lock_text=lock_text, previous=previous, ref=ref
+    )
+    payload: dict[str, Any] = {
+        "description": (
+            "The model registry (spec section 4, ADR-0020): one entry per model version, read "
+            "from the files at its source, the squash commit on main whose dvc.lock first "
+            "records the model's hash."
+        ),
+        "models": entries,
+    }
+    registry_path.parent.mkdir(parents=True, exist_ok=True)
+    registry_path.write_bytes((json.dumps(payload, indent=2) + "\n").encode("utf-8"))
+    for item in entries:
+        logger.info("%s %s: %s", item["name"], item["model"]["md5"], item["status"])
+    return payload
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Write the registry.
+
+    Args:
+        argv: The command-line arguments; ``None`` reads the process's.
+
+    Returns:
+        The exit status.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--ref", default=MAIN, help="the branch that holds merged models")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    run(ref=args.ref)
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
