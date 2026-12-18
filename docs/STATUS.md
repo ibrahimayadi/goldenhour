@@ -1,8 +1,7 @@
 # Project status
 
-_Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16's plan approved by the
-owner; its first part, PR #129, authorised to merge with ADR-0021 accepted; release preparation
-paused by the owner)_
+_Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16 in progress: part 1
+merged (#129, ADR-0021 accepted), part 2 started; release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -385,7 +384,7 @@ M3, in the order of the readiness assessment:
        allowlist it ran with.
 2. #16: calibration, thresholds and five seeds. The owner approved its plan on 2026-12-18,
    with decisions D1 to D4 as recommended, recorded in ADR-0021 (accepted). Three pull requests:
-   - Part 1, PR #129 (open, not merged): the `validate_lightgbm` stage. Each of the five seeds
+   - Part 1, PR #129 (merged as `42cbc14`): the `validate_lightgbm` stage. Each of the five seeds
      refits the search's best trial (trial 59, 646 rounds, unweighted) on 2019–2022, is
      calibrated on 2023 by ADR-0013's rule, and gets its 10, 20 and 30% cut-offs. P1 is above
      the 10% cut-off, P2 above the 20% cut-off and not P1, P3 the rest (D2). It writes the
@@ -406,9 +405,14 @@ M3, in the order of the readiness assessment:
      - At `d945e09` (`main` merged in, and STATUS), every workflow passed again and the
        pipeline reproduced (run 50405012442).
      - The owner accepted ADR-0021 and authorised #129's merge on 2026-12-19, once its
-       required checks pass.
-   - Part 2: `freeze_baseline_thresholds`, the baselines' cut-offs from their 2023 predictions
-     (D3).
+       required checks pass. It merged by auto-merge at its head `e46d581` (2026-12-18,
+       23:15 UTC); the squash commit's tree is the same.
+     - On `main` at `42cbc14`, every workflow passed: CI (run 50408656537), Security with
+       `pip-audit` (run 50408656493), Release, Scorecard, and the ML pipeline (run
+       50408656568, 12 min 5 s). The pipeline reran every stage but `download` and the
+       search (option C), and reproduced every committed output by ADR-0015's rules.
+   - Part 2, started: `freeze_baseline_thresholds`, the baselines' cut-offs from their 2023
+     predictions (D3).
    - Part 3: registers the frozen model as `lightgbm_frozen`, and closes #16 (ADR-0020: a pull
      request that changes a model cannot promote it too).
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
@@ -443,7 +447,7 @@ After release-please creates a release:
   or lacks a year. It never unpickles anything. It passed on the dry run's download (run
   48583494665, commit `a6ef252`);
 - until #16 freezes the primary model, `lightgbm.pkl` is the uncalibrated first-seed refit
-  (ADR-0019). If a release comes first, its notes say so. PR #129 adds `lightgbm_frozen.pkl`
+  (ADR-0019). If a release comes first, its notes say so. #129 added `lightgbm_frozen.pkl`
   and its 2023 predictions to the assets; the frozen model is registered only in #16's third
   pull request.
 
