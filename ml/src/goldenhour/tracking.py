@@ -11,9 +11,12 @@ both are gitignored and never committed. A run holds:
   they are at its source commit.
 
 A version already logged is not logged again; only its ``status`` tag follows the registry. A
-superseded version whose file the workspace no longer holds is logged without it.
+superseded version whose file the workspace no longer holds is logged without it. Every record is
+read before a run starts; a run that still fails is marked FAILED, and the next call logs the
+version again.
 
-MLflow's usage telemetry is switched off before MLflow is imported.
+MLflow's usage telemetry is switched off before MLflow is imported. The experiment's artifact
+location is the store's absolute path: if the checkout moves, delete ``mlruns/`` and log again.
 
 The committed records stay the source of truth: this command reads them and the model files, and
 is not part of ``dvc repro`` or CI, so MLflow cannot change a pipeline result.
@@ -28,6 +31,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 from collections.abc import Mapping, Sequence
@@ -35,8 +39,10 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 # MLflow 3 sends usage telemetry to its servers unless this is set when it is imported. Tracking
-# stays local (ADR-0020), so it is set before the import, whatever the environment says.
+# stays local (ADR-0020), so it is set before the import, whatever the environment says. The
+# second switch silences a message MLflow logs on import.
 os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"
+os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 
 from mlflow import MlflowClient
 from mlflow.entities import Metric, Param
@@ -53,6 +59,8 @@ EXTRA_RECORDS: dict[str, tuple[str, ...]] = {
     "lightgbm": ("reports/metrics/lightgbm_tuning.json",),
 }
 """Records a model's run also holds besides its own: LightGBM's search and its 100 trials."""
+_NAME = re.compile(r"[A-Za-z0-9_]+")
+_MD5 = re.compile(r"[0-9a-f]{32}")
 
 
 class TrackingError(RuntimeError):
@@ -144,6 +152,9 @@ def log_version(
         TrackingError: If the workspace holds another version of a current model's file.
     """
     model = _model_file(repo, item)
+    read = reader_at(repo, item["source"]["commit"])
+    paths = (item["metrics"]["record"], *EXTRA_RECORDS.get(item["name"], ()))
+    records = {PurePosixPath(path).name: read(path) for path in paths}
     tags = {**_tags(item), "model_file": "logged" if model else "absent"}
     run = client.create_run(
         experiment_id, run_name=f"{item['name']} {item['model']['md5'][:8]}", tags=tags
@@ -156,15 +167,19 @@ def log_version(
         if isinstance(value, int | float) and not isinstance(value, bool)
     ]
     params = [Param(key, str(value)) for key, value in flatten(item["params"]).items()]
-    client.log_batch(run_id, metrics=metrics, params=params)
-    if model is not None:
-        client.log_artifact(run_id, str(model), "model")
-    read = reader_at(repo, item["source"]["commit"])
-    with tempfile.TemporaryDirectory() as directory:
-        for record in (item["metrics"]["record"], *EXTRA_RECORDS.get(item["name"], ())):
-            copy = Path(directory) / PurePosixPath(record).name
-            copy.write_text(read(record), encoding="utf-8")
-            client.log_artifact(run_id, str(copy), "records")
+    try:
+        client.log_batch(run_id, metrics=metrics, params=params)
+        if model is not None:
+            client.log_artifact(run_id, str(model), "model")
+        with tempfile.TemporaryDirectory() as directory:
+            for name, text in records.items():
+                copy = Path(directory) / name
+                # As git holds it, with LF line endings on every system.
+                copy.write_text(text, encoding="utf-8", newline="")
+                client.log_artifact(run_id, str(copy), "records")
+    except BaseException:
+        client.set_terminated(run_id, "FAILED")
+        raise
     client.set_terminated(run_id)
     return run_id
 
@@ -179,13 +194,21 @@ def log_registry(registry: Mapping[str, Any], *, repo: Path, store: Path) -> lis
 
     Returns:
         The new runs' ids.
+
+    Raises:
+        TrackingError: If an entry's name or hash is not one the registry could hold.
     """
     store.mkdir(parents=True, exist_ok=True)
     client = MlflowClient(tracking_uri(store))
     experiment_id = _experiment(client, store)
     logged = []
     for item in registry["models"]:
-        query = f"tags.name = '{item['name']}' AND tags.model_md5 = '{item['model']['md5']}'"
+        name, md5 = item["name"], item["model"]["md5"]
+        if not (_NAME.fullmatch(name) and _MD5.fullmatch(md5)):
+            raise TrackingError(f"not a registered version: {name!r} {md5!r}")
+        query = (
+            f"tags.name = '{name}' AND tags.model_md5 = '{md5}' AND attributes.status = 'FINISHED'"
+        )
         existing = client.search_runs([experiment_id], filter_string=query)
         if existing:
             for run in existing:
