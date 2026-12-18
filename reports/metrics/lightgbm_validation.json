@@ -1,0 +1,434 @@
+{
+  "description": "LightGBM refit on the training years once per seed with the search's best trial, calibrated and thresholded on the validation year (protocol sections 5 to 7, ADR-0021). The first seed is the primary model.",
+  "year": 2023,
+  "collisions": 82468,
+  "ksi": 22964,
+  "ksi_rate": 0.2784595236940389,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "primary_alert_budget": 0.2,
+  "refit": {
+    "trial": 59,
+    "rounds": 646,
+    "weighting": "unweighted"
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "primary": {
+    "seed": 0,
+    "metrics": {
+      "pr_auc": {
+        "estimate": 0.47134681264361583,
+        "lower": 0.46483247622069657,
+        "upper": 0.4780158696901841
+      },
+      "roc_auc": {
+        "estimate": 0.6896995819947599,
+        "lower": 0.6857660432183708,
+        "upper": 0.6936936043936354
+      },
+      "recall_at_10": {
+        "estimate": 0.20876153980142834,
+        "lower": 0.2050541475379139,
+        "upper": 0.21211820354451105
+      },
+      "precision_at_10": {
+        "estimate": 0.5813163893873988,
+        "lower": 0.5706455837415726,
+        "upper": 0.5914785128777224
+      },
+      "recall_at_20": {
+        "estimate": 0.3554520118446264,
+        "lower": 0.35081646515779297,
+        "upper": 0.3602738924466624
+      },
+      "precision_at_20": {
+        "estimate": 0.49489498957171274,
+        "lower": 0.48707286462627936,
+        "upper": 0.503164863947228
+      },
+      "recall_at_30": {
+        "estimate": 0.4819717819195262,
+        "lower": 0.4767993300651405,
+        "upper": 0.4873188900053695
+      },
+      "precision_at_30": {
+        "estimate": 0.4473654427575948,
+        "lower": 0.44114019983508757,
+        "upper": 0.4539962975537986
+      },
+      "brier": {
+        "estimate": 0.1814475503645204,
+        "lower": 0.180166709435415,
+        "upper": 0.1828711881262307
+      },
+      "log_loss": {
+        "estimate": 0.5432427543555748,
+        "lower": 0.5401948908976835,
+        "upper": 0.5466589745558939
+      },
+      "calibration_intercept": {
+        "estimate": -8.728633696396642e-06,
+        "lower": -0.01572794373336328,
+        "upper": 0.015552392813010935
+      },
+      "calibration_slope": {
+        "estimate": 0.9997324498093233,
+        "lower": 0.9762258573265253,
+        "upper": 1.022852459640043
+      },
+      "ece": {
+        "estimate": 0.005384348343250822,
+        "lower": 0.0042266420612287504,
+        "upper": 0.00886432647990162
+      }
+    }
+  },
+  "by_seed": [
+    {
+      "seed": 0,
+      "metrics": {
+        "pr_auc": 0.47134681264361583,
+        "roc_auc": 0.6896995819947599,
+        "recall_at_10": 0.20876153980142834,
+        "precision_at_10": 0.5813163893873988,
+        "recall_at_20": 0.3554520118446264,
+        "precision_at_20": 0.49489498957171274,
+        "recall_at_30": 0.4819717819195262,
+        "precision_at_30": 0.4473654427575948,
+        "brier": 0.1814475503645204,
+        "log_loss": 0.5432427543555748,
+        "calibration_intercept": -8.728633696396642e-06,
+        "calibration_slope": 0.9997324498093233,
+        "ece": 0.005384348343250822
+      },
+      "before_calibration": {
+        "brier": 0.18203845504037944,
+        "log_loss": 0.5450426195780332,
+        "calibration_intercept": 0.1409913016547036,
+        "calibration_slope": 0.9623890311176838,
+        "ece": 0.02474213144060814
+      },
+      "calibration": {
+        "method": "platt",
+        "platt_log_loss": 0.5432427543555748,
+        "isotonic_log_loss": 0.5437608393607836
+      },
+      "thresholds": {
+        "10": {
+          "score": 0.46808696071276296,
+          "tied_fraction": 0.8
+        },
+        "20": {
+          "score": 0.38395207650094104,
+          "tied_fraction": 0.6
+        },
+        "30": {
+          "score": 0.3334387488657566,
+          "tied_fraction": 0.4
+        }
+      }
+    },
+    {
+      "seed": 1,
+      "metrics": {
+        "pr_auc": 0.4704161528066152,
+        "roc_auc": 0.6892781600176041,
+        "recall_at_10": 0.20814318063055218,
+        "precision_at_10": 0.5795945093854586,
+        "recall_at_20": 0.3555129768333043,
+        "precision_at_20": 0.49497987098025903,
+        "recall_at_30": 0.48153631771468386,
+        "precision_at_30": 0.4469612455740408,
+        "brier": 0.18156172530489978,
+        "log_loss": 0.5434841819297653,
+        "calibration_intercept": -7.703202653874351e-06,
+        "calibration_slope": 0.9997185082182846,
+        "ece": 0.004949544453696955
+      },
+      "before_calibration": {
+        "brier": 0.18215714808631378,
+        "log_loss": 0.5452931505289944,
+        "calibration_intercept": 0.14135111471333592,
+        "calibration_slope": 0.9622683806185103,
+        "ece": 0.02481819429936574
+      },
+      "calibration": {
+        "method": "platt",
+        "platt_log_loss": 0.5434841819297653,
+        "isotonic_log_loss": 0.5440370137294075
+      },
+      "thresholds": {
+        "10": {
+          "score": 0.46785340122037117,
+          "tied_fraction": 0.8
+        },
+        "20": {
+          "score": 0.38402879225334585,
+          "tied_fraction": 0.6
+        },
+        "30": {
+          "score": 0.3327824959504128,
+          "tied_fraction": 0.4
+        }
+      }
+    },
+    {
+      "seed": 2,
+      "metrics": {
+        "pr_auc": 0.4705200733412218,
+        "roc_auc": 0.6891890930829736,
+        "recall_at_10": 0.20850026127852292,
+        "precision_at_10": 0.5805888344570016,
+        "recall_at_20": 0.3556261975265633,
+        "precision_at_20": 0.49513750788184513,
+        "recall_at_30": 0.4821024211809789,
+        "precision_at_30": 0.44748670191266104,
+        "brier": 0.18155891996811044,
+        "log_loss": 0.5434755177326374,
+        "calibration_intercept": -7.359943584742668e-06,
+        "calibration_slope": 0.9997127874759062,
+        "ece": 0.005652896677977163
+      },
+      "before_calibration": {
+        "brier": 0.18215774522510633,
+        "log_loss": 0.545294083048463,
+        "calibration_intercept": 0.14176159640106994,
+        "calibration_slope": 0.9624383155752643,
+        "ece": 0.02488747470436548
+      },
+      "calibration": {
+        "method": "platt",
+        "platt_log_loss": 0.5434755177326374,
+        "isotonic_log_loss": 0.5438577396634358
+      },
+      "thresholds": {
+        "10": {
+          "score": 0.4672517960365627,
+          "tied_fraction": 0.8
+        },
+        "20": {
+          "score": 0.38371446128018977,
+          "tied_fraction": 0.6
+        },
+        "30": {
+          "score": 0.33323049017939316,
+          "tied_fraction": 0.4
+        }
+      }
+    },
+    {
+      "seed": 3,
+      "metrics": {
+        "pr_auc": 0.47066262612106097,
+        "roc_auc": 0.6892738989757703,
+        "recall_at_10": 0.20845671485803868,
+        "precision_at_10": 0.5804675753019354,
+        "recall_at_20": 0.35584392962898453,
+        "precision_at_20": 0.4954406557695107,
+        "recall_at_30": 0.4821633861696568,
+        "precision_at_30": 0.4475432895183586,
+        "brier": 0.18154277388609413,
+        "log_loss": 0.5434608770016524,
+        "calibration_intercept": -1.0321311932991673e-05,
+        "calibration_slope": 0.9997088862011841,
+        "ece": 0.005593261307103545
+      },
+      "before_calibration": {
+        "brier": 0.18213461464283465,
+        "log_loss": 0.5452777955991357,
+        "calibration_intercept": 0.14139464130661475,
+        "calibration_slope": 0.9599745696783438,
+        "ece": 0.02481296884378179
+      },
+      "calibration": {
+        "method": "platt",
+        "platt_log_loss": 0.5434608770016524,
+        "isotonic_log_loss": 0.5435528149013358
+      },
+      "thresholds": {
+        "10": {
+          "score": 0.4679592078004373,
+          "tied_fraction": 0.8
+        },
+        "20": {
+          "score": 0.3839528205567629,
+          "tied_fraction": 0.6
+        },
+        "30": {
+          "score": 0.33328475134288815,
+          "tied_fraction": 0.4
+        }
+      }
+    },
+    {
+      "seed": 4,
+      "metrics": {
+        "pr_auc": 0.4702914730753955,
+        "roc_auc": 0.6889705490224736,
+        "recall_at_10": 0.20841316843755445,
+        "precision_at_10": 0.5803463161468692,
+        "recall_at_20": 0.35499041978749346,
+        "precision_at_20": 0.4942523160498618,
+        "recall_at_30": 0.4818411426580735,
+        "precision_at_30": 0.44724418360252866,
+        "brier": 0.18159871937371522,
+        "log_loss": 0.5436175040374176,
+        "calibration_intercept": -5.404538844124746e-06,
+        "calibration_slope": 0.9997178900673047,
+        "ece": 0.006156604547363229
+      },
+      "before_calibration": {
+        "brier": 0.18219183870912065,
+        "log_loss": 0.5454428924015003,
+        "calibration_intercept": 0.14166528636825473,
+        "calibration_slope": 0.9597413748824214,
+        "ece": 0.024868163006558773
+      },
+      "calibration": {
+        "method": "platt",
+        "platt_log_loss": 0.5436175040374176,
+        "isotonic_log_loss": 0.5440172262199018
+      },
+      "thresholds": {
+        "10": {
+          "score": 0.4678037198810533,
+          "tied_fraction": 0.8
+        },
+        "20": {
+          "score": 0.3837629590932494,
+          "tied_fraction": 0.6
+        },
+        "30": {
+          "score": 0.33359920938049603,
+          "tied_fraction": 0.4
+        }
+      }
+    }
+  ],
+  "across_seeds": {
+    "metrics": {
+      "pr_auc": {
+        "mean": 0.4706474275975818,
+        "sd": 0.00041405953531663546
+      },
+      "roc_auc": {
+        "mean": 0.6892822566187162,
+        "sd": 0.0002646167850749997
+      },
+      "recall_at_10": {
+        "mean": 0.20845497300121935,
+        "sd": 0.00022079366446195263
+      },
+      "precision_at_10": {
+        "mean": 0.5804627249357327,
+        "sd": 0.0006148209864073756
+      },
+      "recall_at_20": {
+        "mean": 0.3554851071241944,
+        "sd": 0.000314343630002389
+      },
+      "precision_at_20": {
+        "mean": 0.49494106805063787,
+        "sd": 0.00043765988743359505
+      },
+      "recall_at_30": {
+        "mean": 0.48192300992858383,
+        "sd": 0.00024928947036051576
+      },
+      "precision_at_30": {
+        "mean": 0.4473201726730368,
+        "sd": 0.00023139009059509611
+      },
+      "brier": {
+        "mean": 0.18154193777946798,
+        "sd": 5.659896976499912e-05
+      },
+      "log_loss": {
+        "mean": 0.5434561670114094,
+        "sd": 0.00013486666350712257
+      },
+      "calibration_intercept": {
+        "mean": -7.903526142426016e-06,
+        "sd": 1.8101822849394715e-06
+      },
+      "calibration_slope": {
+        "mean": 0.9997181043544007,
+        "sd": 8.933709302156144e-06
+      },
+      "ece": {
+        "mean": 0.005547331065878343,
+        "sd": 0.0004382864537993098
+      }
+    },
+    "before_calibration": {
+      "brier": {
+        "mean": 0.18213596034075094,
+        "sd": 5.821294594738535e-05
+      },
+      "log_loss": {
+        "mean": 0.5452701082312253,
+        "sd": 0.0001438491326027269
+      },
+      "calibration_intercept": {
+        "mean": 0.14143278808879578,
+        "sd": 0.0003021615234064195
+      },
+      "calibration_slope": {
+        "mean": 0.9613623343744448,
+        "sd": 0.001377149417275107
+      },
+      "ece": {
+        "mean": 0.024825786458935982,
+        "sd": 5.6615602198530495e-05
+      }
+    }
+  },
+  "comparisons": {
+    "lightgbm_minus_heuristic": {
+      "recall_at_20": {
+        "estimate": 0.08455605933777188,
+        "lower": 0.08005636433441805,
+        "upper": 0.08920109746388123
+      },
+      "pr_auc": {
+        "estimate": 0.10890670901940191,
+        "lower": 0.10370695868302392,
+        "upper": 0.11393659906605005
+      }
+    },
+    "lightgbm_minus_logistic_regression": {
+      "recall_at_20": {
+        "estimate": 0.01565929280613132,
+        "lower": 0.012147670415683367,
+        "upper": 0.019643142296766593
+      },
+      "pr_auc": {
+        "estimate": 0.03037671305697759,
+        "lower": 0.02703258598793211,
+        "upper": 0.033578877299338075
+      }
+    }
+  },
+  "priority_levels": {
+    "P1": "10",
+    "P2": "20"
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "scikit-learn": "1.9.1"
+  }
+}

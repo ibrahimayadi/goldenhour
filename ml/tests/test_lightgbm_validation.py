@@ -595,3 +595,12 @@ def test_the_command_runs_the_stage_on_the_given_table(monkeypatch: pytest.Monke
     monkeypatch.setattr(stage_module, "run", fake)
     assert stage_module.main(["--features", "table.parquet", "--workers", "2"]) == 0
     assert seen == {"features": Path("table.parquet"), "workers": 2}
+
+
+def test_the_committed_first_seed_is_the_committed_refit() -> None:
+    """ADR-0021: the frozen primary model is the refit's model, to the last bit of its PR-AUC."""
+    payload = json.loads(stage_module.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
+    assert payload["refit"]["weighting"] == record["chosen"]
+    assert payload["by_seed"][0]["metrics"]["pr_auc"] == record["pr_auc"][record["chosen"]]
+    assert payload["seeds"] == list(BASE.seeds)
