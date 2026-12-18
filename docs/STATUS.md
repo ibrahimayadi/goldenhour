@@ -361,9 +361,9 @@ M3, in the order of the readiness assessment:
        green. ADR-0020 records two departures from the spec's wording: a local SQLite store in
        place of the file store, and "every run" read as every registered model version.
    - Still open from #121's review. `boosting.py` is one of the search's inputs, so a change
-     to it makes CI rerun the search, which cannot finish within the pipeline job's 60-minute
-     limit (ADR-0018). The first item therefore needs the owner's decision; it is in #16's
-     plan:
+     to it reruns the search on the development machine (about an hour); CI then skips the
+     search only if its inputs reproduce on Linux (option C, ADR-0015). The first item is
+     therefore a decision for the owner, in #16's plan:
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
        would run every round without early stopping. Refuse a second fit, or document it;
      - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's
