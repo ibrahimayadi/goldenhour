@@ -192,11 +192,14 @@ owner's post-review decisions.
   | #125 | the refit and the class-weighting choice on 2023 | `3441c07` | ADR-0019 |
   | #126 | the model registry and local MLflow logging | `f8fbb8a` | ADR-0020 |
 
-  - #126 merged at its reviewed head `e4106aa`; the squash commit's tree is the same.
+  - #126 merged at its head `e4106aa`, where both required checks passed; the squash commit's
+    tree is the same. The reviewer's pass was on `05508c5`. Its findings were fixed in
+    `9717b8e`, `a5eb93d` and `51508ca`, which no second pass reviewed.
   - On `main` at `f8fbb8a`, every workflow passed: CI (run 50347757878), Security with
     `pip-audit` (run 50347757904), Release, Scorecard, and the ML pipeline (run 50347757853).
-    The pipeline reran every stage but the search, which DVC skipped as option C provides, and
-    reproduced every committed output.
+    The pipeline reran every stage but two: `download`, whose raw files came from the Actions
+    cache and matched `data/manifest.json`, and the search, which DVC skipped as option C
+    provides (ADR-0015). It reproduced every committed output, by ADR-0015's rules.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -288,7 +291,7 @@ The five choices of the readiness assessment, and six boundaries:
 ### Next
 
 M3, in the order of the readiness assessment:
-1. #15, LightGBM:
+1. #15, LightGBM: complete ("Done" above). Its record follows; only its last item is open:
    - the search on the inner split (ADR-0018), in #121 (merged):
      - The search took about 59 minutes locally, against a 60-minute limit for CI's whole
        rerun. Work stopped (boundary 5), and on 2026-12-15 the owner approved raising the limit
@@ -357,13 +360,20 @@ M3, in the order of the readiness assessment:
        - `evaluated` waits for the test evaluation.
      - For #16: the pull request that changes LightGBM cannot also freeze it. The freeze goes in
        the following pull request, which registers the new version (ADR-0020).
-     - The owner accepted ADR-0020 and authorised #126's merge on 2026-12-18, once CI is
-       green. ADR-0020 records two departures from the spec's wording: a local SQLite store in
-       place of the file store, and "every run" read as every registered model version.
+     - The owner accepted ADR-0020 and authorised #126's merge on 2026-12-18, once CI was
+       green; it merged as `f8fbb8a`. ADR-0020 records two departures from the spec's
+       wording: a local SQLite store in place of the file store, and "every run" read as every
+       registered model version.
    - Still open from #121's review. `boosting.py` is one of the search's inputs, so a change
-     to it reruns the search on the development machine (about an hour); CI then skips the
-     search only if its inputs reproduce on Linux (option C, ADR-0015). The first item is
-     therefore a decision for the owner, in #16's plan:
+     to it, even to a docstring, reruns the search on the development machine. CI then skips
+     the search only if its inputs reproduce on Linux (option C, ADR-0015); otherwise DVC
+     reruns it on CI, where it has never been timed.
+     The search's local timings so far: 59 and 55 minutes (2026-12-12 and 2026-12-15,
+     ADR-0018), then about 22 minutes on 2026-12-16 for the four stages rerun after #126's
+     lock change, almost all of it the search; the cause of the difference is not known.
+     ADR-0015 expects a rerun on CI to exceed the job's 60-minute limit, from the first two
+     timings. The third makes that uncertain; nothing has been changed because of it. The
+     first item is a decision for the owner, in #16's plan:
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
        would run every round without early stopping. Refuse a second fit, or document it;
      - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's
