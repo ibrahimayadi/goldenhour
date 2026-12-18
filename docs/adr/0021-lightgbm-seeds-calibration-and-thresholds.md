@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-18
-decision-makers: project owner (#16's plan and its decisions D1 to D4 approved on 2026-12-18); Claude Code (proposed in #16)
+decision-makers: project owner (#16's plan and its decisions D1 to D4 approved on 2026-12-18; accepted on 2026-12-19 knowing the results, #129); Claude Code (proposed in #16)
 ---
 
 # LightGBM's five seeds, their calibration, and the thresholds frozen from 2023
@@ -287,3 +287,6 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
   * It gives the number of collisions at each cut-off: one, at every cut-off of every seed.
   * The metrics file gained only those counts. Every other number is identical to the first
     run's. The curves, the predictions and the frozen models are identical byte for byte.
+* 2026-12-18: CI's pipeline reran the stage on Linux at `4fb04f8` and `d945e09` and reproduced
+  its outputs by ADR-0015's rules (largest gap 2.2e-16); the job took 14 min 37 s at `4fb04f8`.
+* 2026-12-19: accepted by the owner, who authorised #129's merge.

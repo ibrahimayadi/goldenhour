@@ -1,7 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-18 (#15 complete and recorded (#128, merged); #16's plan approved by the
-owner, its first part in PR #129, open and not merged; release preparation paused by the owner)_
+_Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16's plan approved by the
+owner; its first part, PR #129, authorised to merge with ADR-0021 accepted; release preparation
+paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -383,7 +384,7 @@ M3, in the order of the readiness assessment:
        refit alone: the refit checks the search's config and seed, not the feature table or
        allowlist it ran with.
 2. #16: calibration, thresholds and five seeds. The owner approved its plan on 2026-12-18,
-   with decisions D1 to D4 as recommended, recorded in ADR-0021 (proposed). Three pull requests:
+   with decisions D1 to D4 as recommended, recorded in ADR-0021 (accepted). Three pull requests:
    - Part 1, PR #129 (open, not merged): the `validate_lightgbm` stage. Each of the five seeds
      refits the search's best trial (trial 59, 646 rounds, unweighted) on 2019–2022, is
      calibrated on 2023 by ADR-0013's rule, and gets its 10, 20 and 30% cut-offs. P1 is above
@@ -402,7 +403,10 @@ M3, in the order of the readiness assessment:
        committed output by ADR-0015's rules (largest gap in `lightgbm_validation.json`:
        2.2e-16); the job took 14 min 37 s, of which `validate_lightgbm` 6 min 7 s, and the
        search was skipped (option C).
-     - Waiting on the owner: ADR-0021's acceptance and #129's merge.
+     - At `d945e09` (`main` merged in, and STATUS), every workflow passed again and the
+       pipeline reproduced (run 50405012442).
+     - The owner accepted ADR-0021 and authorised #129's merge on 2026-12-19, once its
+       required checks pass.
    - Part 2: `freeze_baseline_thresholds`, the baselines' cut-offs from their 2023 predictions
      (D3).
    - Part 3: registers the frozen model as `lightgbm_frozen`, and closes #16 (ADR-0020: a pull
@@ -539,7 +543,7 @@ After release-please creates a release:
   option B; accepted on 2026-12-16, #125).
 - ADR-0020: the model registry and local MLflow tracking (owner, accepted on 2026-12-18, #126).
 - ADR-0021: LightGBM's five seeds, their calibration and the thresholds frozen from 2023
-  (proposed; the owner approved #16's plan and D1 to D4 on 2026-12-18).
+  (owner: #16's plan and D1 to D4 approved on 2026-12-18; accepted on 2026-12-19, #129).
 
 ## Test-set evaluation log
 
