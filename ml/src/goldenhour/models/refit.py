@@ -12,7 +12,7 @@ owner's option B, ADR-0019):
 Each model scores the validation year (2023), uncalibrated, by the protocol's PR-AUC (§6,
 ADR-0014). Weighting is kept only if its PR-AUC is strictly higher: an exact tie keeps no
 weighting. The chosen model is the primary model's first-seed fit; #16 fits the other seeds with
-the chosen weighting and calibrates them.
+the chosen weighting and calibrates them (ADR-0021), with :func:`settings`.
 
 The stage reads the training and validation years only, never the test or drift years:
 :func:`goldenhour.evaluation.validation.read_years` filters the file as it decodes it and fails
@@ -87,6 +87,28 @@ def weighting_wins(unweighted: float, weighted: float) -> bool:
     return weighted > unweighted
 
 
+def settings(
+    config: BoostingConfig, best: Mapping[str, Any], *, seed: int, weight: float | None = None
+) -> dict[str, Setting]:
+    """LightGBM's settings for one refit of the search's best trial.
+
+    The refit here and the five seeds' fits (ADR-0021) both use this function, so their settings
+    differ only in the seed.
+
+    Args:
+        config: LightGBM's fixed settings.
+        best: The search's best trial: its ``params``.
+        seed: The fit's seed.
+        weight: The positive class's weight, LightGBM's ``scale_pos_weight``; ``None`` for no
+            weighting.
+
+    Returns:
+        The fixed settings, the best trial's hyperparameters and the seed, then the weight if any.
+    """
+    shared: dict[str, Setting] = {**config.fixed, **best["params"], "seed": seed}
+    return shared if weight is None else {**shared, "scale_pos_weight": weight}
+
+
 def compare(
     train: pd.DataFrame,
     validation: pd.DataFrame,
@@ -114,14 +136,13 @@ def compare(
     features, target = select(train, allowlist), train[LABEL].astype(bool)
     held_out, y = select(validation, allowlist), outcomes(validation)
     weight = positive_weight(outcomes(train))
-    shared: dict[str, Setting] = {**config.fixed, **best["params"], "seed": seed}
-    settings: dict[str, dict[str, Setting]] = {
-        UNWEIGHTED: shared,
-        WEIGHTED: {**shared, "scale_pos_weight": weight},
+    candidates: dict[str, dict[str, Setting]] = {
+        UNWEIGHTED: settings(config, best, seed=seed),
+        WEIGHTED: settings(config, best, seed=seed, weight=weight),
     }
     models: dict[str, Boosting] = {}
     scores: dict[str, float] = {}
-    for name, params in settings.items():
+    for name, params in candidates.items():
         model = fit(Boosting(params, int(best["rounds"])), features, target, allowlist)
         models[name] = model
         scores[name] = metrics.pr_auc(y, predict_risk(model, held_out, allowlist).values)
