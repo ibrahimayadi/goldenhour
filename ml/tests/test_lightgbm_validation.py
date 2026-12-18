@@ -18,7 +18,9 @@ from goldenhour.evaluation import metrics, suite, validation
 from goldenhour.evaluation.bootstrap import Interval
 from goldenhour.evaluation.calibration import (
     CalibrationChoice,
+    Calibrator,
     Constant,
+    Isotonic,
     Platt,
     choose_calibrator,
 )
@@ -252,6 +254,14 @@ def test_every_seed_refits_the_best_trial_through_the_gate(
     assert [model.params for model, _ in fitted] == [
         refit.settings(CONFIG, BEST, seed=seed, weight=weight) for seed in PARAMS.seeds
     ]
+    # Independently of refit.settings: each model has its own seed, and otherwise the same
+    # settings, the config's and the best trial's, with the weight only if it was chosen.
+    assert [model.params["seed"] for model, _ in fitted] == list(PARAMS.seeds)
+    shared = {**CONFIG.fixed, **BEST["params"]}
+    if weight is not None:
+        shared["scale_pos_weight"] = weight
+    for model, _ in fitted:
+        assert {key: value for key, value in model.params.items() if key != "seed"} == shared
     assert [model.rounds for model, _ in fitted] == [BEST["rounds"]] * len(PARAMS.seeds)
     frame = validation.read_years(inputs["features"], READ)
     train = frame[frame["collision_year"].isin(SPLITS.train_years)].reset_index(drop=True)
@@ -375,6 +385,7 @@ def test_each_seed_is_calibrated_and_thresholded_by_the_rules(
             predictions[f"seed_{entry['seed']}_calibrated"], choice.cross_fitted
         )
         np.testing.assert_array_equal(predictions["calibration_fold"], choice.folds)
+        _assert_same_calibrator(item.calibrator, choice.calibrator)
         calibrated = gate.calibrate(item.calibrator, risk).values
         for budget in PARAMS.evaluation.alert_budgets:
             name = suite.budget_name(budget)
@@ -383,9 +394,19 @@ def test_each_seed_is_calibrated_and_thresholded_by_the_rules(
             assert entry["thresholds"][name] == {
                 "score": cutoff.score,
                 "tied_fraction": cutoff.tied_fraction,
+                "collisions_at_cutoff": int(np.count_nonzero(calibrated == cutoff.score)),
             }
             flagged = metrics.alert_weights(calibrated, cutoff).sum()
             assert flagged == pytest.approx(budget * y.size)
+
+
+def _assert_same_calibrator(frozen: Calibrator, refitted: Calibrator) -> None:
+    assert type(frozen) is type(refitted)
+    if isinstance(frozen, Isotonic) and isinstance(refitted, Isotonic):
+        np.testing.assert_array_equal(frozen.knots, refitted.knots)
+        np.testing.assert_array_equal(frozen.values, refitted.values)
+    else:
+        assert frozen == refitted
 
 
 def test_thresholds_are_quantiles_of_the_calibrated_risk_with_the_tied_fraction() -> None:
@@ -399,6 +420,24 @@ def test_thresholds_are_quantiles_of_the_calibrated_risk_with_the_tied_fraction(
     # Two alerts out of five: 0.9, then one of the three collisions tied at 0.2.
     assert cutoffs["40"].score == pytest.approx(0.2)
     assert cutoffs["40"].tied_fraction == pytest.approx(1 / 3)
+    assert stage_module.collisions_at(identity, risk, cutoffs) == {"20": 1, "40": 3}
+
+
+def test_a_constant_seed_stops_the_stage(
+    inputs: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+    original = gate.predict_risk
+
+    def second_constant(model: Boosting, features: pd.DataFrame, allowlist: Allowlist) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            return original(model, features, allowlist)
+        return gate.Risk(np.full(len(features), 0.3))
+
+    monkeypatch.setattr(stage_module, "predict_risk", second_constant)
+    with pytest.raises(StageError, match=f"seed {PARAMS.seeds[1]}'s model is constant"):
+        _run(inputs, tmp_path)
 
 
 def test_the_first_seed_has_intervals_and_every_seed_point_estimates(
@@ -511,6 +550,7 @@ def test_seeds_with_different_folds_are_refused() -> None:
                 calibrator=Constant(rate=0.5),
             ),
             thresholds={},
+            at_cutoff={},
         )
         for seed, folds in ((0, [0, 1]), (1, [1, 0]))
     ]
@@ -527,6 +567,24 @@ def test_the_table_is_generated_from_the_metrics_file_alone(
     assert stage_module.results_table(payload) == table
     assert "| PR-AUC |" in table
     assert "P1 above the 10% cut-off, P2 above the 20% cut-off" in table
+    assert f"| {len(PARAMS.seeds)} seeds, mean ± sd |" in table
+
+
+def test_the_table_gives_the_first_seeds_rank_and_the_platt_caveat(
+    stage: tuple[dict[str, Any], dict[str, Path]],
+) -> None:
+    payload = json.loads(json.dumps(stage[0]))
+    by_seed = payload["by_seed"]
+    for rank, entry in enumerate(sorted(by_seed, key=lambda e: e["seed"])):
+        entry["metrics"]["pr_auc"] = 0.5 - 0.01 * rank
+        entry["calibration"]["method"] = "platt"
+    by_seed[0]["metrics"]["pr_auc"] = 0.45
+    table = stage_module.results_table(payload)
+    # Seeds 1 to 4 score 0.49 to 0.46; the first seed's 0.45 is the lowest.
+    assert f"the first seed's PR-AUC ranks {len(by_seed)} of {len(by_seed)}" in table
+    assert "and so is their spread across seeds, since every seed is Platt-calibrated" in table
+    by_seed[1]["calibration"]["method"] = "isotonic"
+    assert "spread across seeds" not in stage_module.results_table(payload)
 
 
 def test_the_curves_are_the_first_seeds_cross_fitted_predictions(

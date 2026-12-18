@@ -714,8 +714,8 @@ stages:
       size: 10281
     - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
       hash: md5
-      md5: ad1cecce5807bb2c3abf16c6c021c4dc
-      size: 29430
+      md5: b0bc36883535738d309f1de538241925
+      size: 31918
     - path: ml/src/goldenhour/evaluation/metrics.py
       hash: md5
       md5: fda72c849b7fc1a695e9d584d24fce4e
@@ -824,9 +824,9 @@ stages:
       size: 5848
     - path: reports/metrics/lightgbm_validation.json
       hash: md5
-      md5: 8cb0d1cd6657ee6da90dc3e3de0cac18
-      size: 12211
+      md5: 150ca5ae47e6927b5e7ed4d4a7126f46
+      size: 12766
     - path: reports/tables/lightgbm_validation.md
       hash: md5
-      md5: 5aa8a2d7c4dae0d724eb556ad9ca3ba0
-      size: 4435
+      md5: 0e47f24335bb89d4a9ee62b96646ab79
+      size: 5300

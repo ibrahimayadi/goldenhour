@@ -82,8 +82,9 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
   `read_years`, which fails on any other year.
 * The refit's record (`reports/metrics/lightgbm.json`): the best trial's hyperparameters, its
   rounds, the weighting choice and the positive weight.
-* The search's record, only to refuse a LightGBM config or first seed that differs from the
-  search's, as the refit does.
+* The search's record: its best trial, which must be the one the refit's record names, and its
+  config and seed, so that a LightGBM config or first seed that differs from the search's is
+  refused, as the refit does.
 * The baselines' saved 2023 predictions and metrics, for the comparisons and a check (below).
 
 **Five seeds.**
@@ -91,18 +92,23 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
 * Each seed of `params.yaml`, in order, refits LightGBM through the gate on 2019–2022. It uses the
   best trial's hyperparameters and rounds and the refit's weighting choice (unweighted, ADR-0019).
   The settings come from the same function as the refit's, moved out of `compare` in `refit.py`.
-  Only the seed differs between the five models. It drives the bagging and the feature
-  subsampling.
+  Only the seed differs between the five models. LightGBM derives its other seeds from it: the
+  bagging, the feature subsampling, and the sample of rows (200,000 of the training years'
+  363,917) from which it builds its histogram bins.
 * The first seed's model must be the refit's model. The stage stops unless its 2023 PR-AUC equals
   the refit record's exactly. This checks it without loading `models/lightgbm.pkl`.
 * No seed is chosen by its results. The first seed is the primary model because the protocol
   says so.
+* The search (on 2022) and the refit used the first seed, so the hyperparameters and the number
+  of rounds were chosen together with that seed's fits; seeds 1 to 4 reuse them. The first seed
+  may therefore fit better than a typical seed would. The table states this, with the first
+  seed's PR-AUC rank among the five (added after the review, below).
 
 **Calibration (D1).**
 
 * Each seed is calibrated by ADR-0013's code, unchanged. The method is chosen by pooled log loss
-  over the 5 stratified folds, shuffled with the first seed. A tie within `TIE_TOLERANCE` keeps
-  Platt.
+  over the 5 stratified folds, shuffled with the first seed. A tie within `TIE_TOLERANCE`, a relative
+  tolerance, keeps Platt.
 * The chosen method is refit on all of 2023. A Platt calibrator that reverses the ranking is
   refused, as for the baselines.
 * The folds depend only on the outcomes and the seed, so they are the baselines' folds. The stage
@@ -133,7 +139,8 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
     cross-fitted predictions;
   * the probability metrics before calibration, as a diagnostic.
 * **Every seed:** the point estimate of every metric, its calibration method and both log losses,
-  its before-calibration diagnostic and its thresholds.
+  its before-calibration diagnostic, and its thresholds with the number of collisions at each
+  cut-off.
 * **Across the five seeds:**
   * each metric's mean and sample standard deviation (n − 1), shown next to the first seed's
     estimate;
@@ -208,7 +215,8 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
 * Good: CI keeps no DVC-cached output, so it reruns the new stage on every pipeline run. The
   reproduction check judges its committed outputs. This extends LightGBM's cross-platform check
   to the four new seeds, the calibrators and the thresholds.
-* Bad: the stage reruns four LightGBM fits and a bootstrap on every pipeline run. Its runtime is
+* Bad: the stage reruns five LightGBM fits (the first seed's again, and four new ones) and a
+  bootstrap on every pipeline run. Its runtime is
   measured locally and on CI before the merge. If the job nears its 60-minute limit, or an output
   does not reproduce, work stops and the owner decides (the M3 GO's fifth boundary).
 * Bad: the method may differ between seeds (D1), so the across-seed spread of the calibration
@@ -263,3 +271,19 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
 * ADR-0013 (calibration), ADR-0014 (reporting), ADR-0015 (reproduction on CI), ADR-0018 (the
   search), ADR-0019 (the refit and the weighting), ADR-0020 (the registry).
 * Issue #16; #18 draws the figures.
+
+## History
+
+* 2026-12-18 (`6d1fe9c`): the stage's first run on the real data, 4 min 40 s locally.
+  * The first seed reproduced the refit's PR-AUC exactly.
+  * The baselines' recomputed intervals equalled `baselines.json`'s.
+  * Every seed chose Platt scaling.
+* 2026-12-18, after the reviewer's pass: the table's text was corrected, with tests, and the stage
+  was rerun once (4 min 40 s), as this ADR requires for any rerun.
+  * The table now says that the first seed is also the search's seed, with its PR-AUC rank: 1 of
+    5.
+  * It says that a Platt-calibrated model's cross-fitted calibration intercept and slope, and
+    here their spread across seeds, are close to 0 and 1 by construction.
+  * It gives the number of collisions at each cut-off: one, at every cut-off of every seed.
+  * The metrics file gained only those counts. Every other number is identical to the first
+    run's. The curves, the predictions and the frozen models are identical byte for byte.

@@ -130,15 +130,18 @@
       "thresholds": {
         "10": {
           "score": 0.46808696071276296,
-          "tied_fraction": 0.8
+          "tied_fraction": 0.8,
+          "collisions_at_cutoff": 1
         },
         "20": {
           "score": 0.38395207650094104,
-          "tied_fraction": 0.6
+          "tied_fraction": 0.6,
+          "collisions_at_cutoff": 1
         },
         "30": {
           "score": 0.3334387488657566,
-          "tied_fraction": 0.4
+          "tied_fraction": 0.4,
+          "collisions_at_cutoff": 1
         }
       }
     },
@@ -174,15 +177,18 @@
       "thresholds": {
         "10": {
           "score": 0.46785340122037117,
-          "tied_fraction": 0.8
+          "tied_fraction": 0.8,
+          "collisions_at_cutoff": 1
         },
         "20": {
           "score": 0.38402879225334585,
-          "tied_fraction": 0.6
+          "tied_fraction": 0.6,
+          "collisions_at_cutoff": 1
         },
         "30": {
           "score": 0.3327824959504128,
-          "tied_fraction": 0.4
+          "tied_fraction": 0.4,
+          "collisions_at_cutoff": 1
         }
       }
     },
@@ -218,15 +224,18 @@
       "thresholds": {
         "10": {
           "score": 0.4672517960365627,
-          "tied_fraction": 0.8
+          "tied_fraction": 0.8,
+          "collisions_at_cutoff": 1
         },
         "20": {
           "score": 0.38371446128018977,
-          "tied_fraction": 0.6
+          "tied_fraction": 0.6,
+          "collisions_at_cutoff": 1
         },
         "30": {
           "score": 0.33323049017939316,
-          "tied_fraction": 0.4
+          "tied_fraction": 0.4,
+          "collisions_at_cutoff": 1
         }
       }
     },
@@ -262,15 +271,18 @@
       "thresholds": {
         "10": {
           "score": 0.4679592078004373,
-          "tied_fraction": 0.8
+          "tied_fraction": 0.8,
+          "collisions_at_cutoff": 1
         },
         "20": {
           "score": 0.3839528205567629,
-          "tied_fraction": 0.6
+          "tied_fraction": 0.6,
+          "collisions_at_cutoff": 1
         },
         "30": {
           "score": 0.33328475134288815,
-          "tied_fraction": 0.4
+          "tied_fraction": 0.4,
+          "collisions_at_cutoff": 1
         }
       }
     },
@@ -306,15 +318,18 @@
       "thresholds": {
         "10": {
           "score": 0.4678037198810533,
-          "tied_fraction": 0.8
+          "tied_fraction": 0.8,
+          "collisions_at_cutoff": 1
         },
         "20": {
           "score": 0.3837629590932494,
-          "tied_fraction": 0.6
+          "tied_fraction": 0.6,
+          "collisions_at_cutoff": 1
         },
         "30": {
           "score": 0.33359920938049603,
-          "tied_fraction": 0.4
+          "tied_fraction": 0.4,
+          "collisions_at_cutoff": 1
         }
       }
     }

@@ -82,8 +82,10 @@ MODEL = "lightgbm"
 COMPARED = ("heuristic", "logistic_regression")
 """The baselines the first seed is compared with (ADR-0021)."""
 SD_DECIMALS = 4
-"""Decimals of a standard deviation across seeds in the table, one more than :data:`DECIMALS`:
-the spread due to the seed alone is small, and should not be rounded to zero."""
+"""Decimals of a standard deviation across seeds in the table, one more than :data:`DECIMALS`,
+because the spread due to the seed alone is small. A spread that is near zero by construction,
+such as that of a Platt-calibrated model's cross-fitted calibration slope, still shows as zero;
+the table says why."""
 LOG_LOSS_DECIMALS = 5
 """Decimals of the two calibrators' log losses in the table, so that their gap is visible."""
 
@@ -157,6 +159,18 @@ def thresholds(
     }
 
 
+def collisions_at(
+    calibrator: Calibrator, risk: gate.Risk, cutoffs: Mapping[str, metrics.Cutoff]
+) -> dict[str, int]:
+    """How many collisions sit exactly at each cut-off: the group its tied fraction splits.
+
+    With a single collision there, the tied fraction is only the non-whole part of the budget's
+    share of the year's collisions.
+    """
+    calibrated = gate.calibrate(calibrator, risk).values
+    return {name: int(np.count_nonzero(calibrated == cut.score)) for name, cut in cutoffs.items()}
+
+
 @dataclass(frozen=True, eq=False)
 class Seeded:
     """One seed's model, its validation-year risk, its calibration and its thresholds."""
@@ -166,6 +180,8 @@ class Seeded:
     risk: gate.Risk
     choice: CalibrationChoice
     thresholds: dict[str, metrics.Cutoff]
+    at_cutoff: dict[str, int]
+    """How many collisions sit exactly at each cut-off."""
 
     @property
     def predictions(self) -> suite.Predictions:
@@ -187,7 +203,8 @@ def fit_seeds(
     Every fit and prediction goes through the gate, on the primary feature set.
 
     Raises:
-        StageError: If the first seed's PR-AUC differs from the refit's.
+        StageError: If the first seed's PR-AUC differs from the refit's, or a seed's model is
+            constant, so that its calibration is only the year's KSI rate.
     """
     features, target = select(train, allowlist), train[LABEL].astype(bool)
     held_out, y = select(validation, allowlist), outcomes(validation)
@@ -209,9 +226,12 @@ def fit_seeds(
             seed=params.seeds[0],
             epsilon=calibration.probability_epsilon,
         )
+        if choice.method == "constant":
+            raise StageError(f"seed {seed}'s model is constant")
         check_order_preserving(f"seed {seed}", choice.calibrator)
         cutoffs = thresholds(choice.calibrator, risk, params.evaluation.alert_budgets)
-        seeded.append(Seeded(seed, model, risk, choice, cutoffs))
+        at_cutoff = collisions_at(choice.calibrator, risk, cutoffs)
+        seeded.append(Seeded(seed, model, risk, choice, cutoffs, at_cutoff))
         logger.info("seed %d: PR-AUC %.4f, calibrated by %s", seed, pr_auc, choice.method)
     return seeded
 
@@ -275,8 +295,7 @@ def point_estimates(
 ) -> dict[str, float]:
     """Every metric of one seed without an interval, in reporting order.
 
-    Raises:
-        StageError: If the model is constant, so a calibration metric is undefined.
+    The model is not constant: :func:`fit_seeds` refuses one, so every metric is defined.
     """
     if prediction.calibrated is None:  # pragma: no cover - every seed is calibrated
         raise StageError("a seed has no calibrated predictions")
@@ -319,8 +338,12 @@ def across(per_seed: Sequence[Mapping[str, float | None]]) -> dict[str, dict[str
     return spreads
 
 
-def _cutoff(value: metrics.Cutoff) -> dict[str, float]:
-    return {"score": value.score, "tied_fraction": value.tied_fraction}
+def _cutoff(value: metrics.Cutoff, at_cutoff: int) -> dict[str, float | int]:
+    return {
+        "score": value.score,
+        "tied_fraction": value.tied_fraction,
+        "collisions_at_cutoff": at_cutoff,
+    }
 
 
 def metrics_payload(
@@ -358,7 +381,9 @@ def metrics_payload(
                 "platt_log_loss": item.choice.platt_log_loss,
                 "isotonic_log_loss": item.choice.isotonic_log_loss,
             },
-            "thresholds": {name: _cutoff(cut) for name, cut in item.thresholds.items()},
+            "thresholds": {
+                name: _cutoff(cut, item.at_cutoff[name]) for name, cut in item.thresholds.items()
+            },
         }
         for item, point, before in zip(seeded, points, befores, strict=True)
     ]
@@ -456,7 +481,7 @@ def _rows(payload: Mapping[str, Any], columns: Mapping[str, str]) -> list[str]:
     primary = payload["primary"]["metrics"]
     spreads = payload["across_seeds"]["metrics"]
     return [
-        "| Metric | First seed (95% CI) | Five seeds, mean ± sd |",
+        f"| Metric | First seed (95% CI) | {len(payload['seeds'])} seeds, mean ± sd |",
         "|---|---|---|",
         *(
             f"| {label} | {_interval(primary[key])} | {_spread(spreads[key])} |"
@@ -486,6 +511,15 @@ def results_table(payload: Mapping[str, Any]) -> str:
     levels = payload["priority_levels"]
     before = payload["across_seeds"]["before_calibration"]
     first = payload["by_seed"][0]
+    rank = 1 + sum(
+        entry["metrics"]["pr_auc"] > first["metrics"]["pr_auc"] for entry in payload["by_seed"]
+    )
+    methods = {entry["calibration"]["method"] for entry in payload["by_seed"]}
+    spread_too = (
+        ", and so is their spread across seeds, since every seed is Platt-calibrated"
+        if methods == {"platt"}
+        else ""
+    )
     lines = [
         f"# LightGBM on the validation year ({payload['year']})",
         "",
@@ -502,6 +536,10 @@ def results_table(payload: Mapping[str, Any]) -> str:
         f"{bootstrap['seed']}), the same resamples as the baselines' table. Next to them is "
         f"the mean ± sd of the {len(seeds)} seeds' estimates: the sd is the spread due to the "
         "seed alone, not a sampling interval. ADR-0014 says which predictions each metric uses.",
+        "",
+        "The search (on 2022) and the refit used the first seed, so the hyperparameters and the "
+        "number of rounds were chosen with that seed's fits; the other seeds reuse them. On this "
+        f"year the first seed's PR-AUC ranks {rank} of {len(seeds)} (1 is the highest).",
         "",
         "These results are slightly optimistic: the class weighting (ADR-0019) and each seed's "
         "calibration method were chosen on this year. The intervals resample collisions only. "
@@ -520,8 +558,12 @@ def results_table(payload: Mapping[str, Any]) -> str:
         "",
         *_rows(payload, probability),
         "",
-        "ECE is a mean of absolute gaps, so sampling noise only adds to it: the estimate and its "
-        "interval are biased upward.",
+        "Platt scaling fits an intercept and a slope on logit(p), so a Platt-calibrated seed's "
+        "cross-fitted calibration intercept and slope are close to 0 and 1 by construction"
+        f"{spread_too}: there they do not measure how well the model is calibrated. The table "
+        "before calibration shows how far the training years' fit was off. ECE is a mean of "
+        "absolute gaps, so sampling noise only adds to it: the estimate and its interval are "
+        "biased upward.",
         "",
         "## Calibration method per seed (pooled cross-fitted log loss)",
         "",
@@ -536,7 +578,7 @@ def results_table(payload: Mapping[str, Any]) -> str:
         "",
         "## Before calibration (diagnostic, the training years' fit applied unchanged)",
         "",
-        "| Metric | First seed | Five seeds, mean ± sd |",
+        f"| Metric | First seed | {len(seeds)} seeds, mean ± sd |",
         "|---|---|---|",
         *(
             f"| {label} | {_number(first['before_calibration'][key])} | {_spread(before[key])} |"
@@ -560,17 +602,22 @@ def results_table(payload: Mapping[str, Any]) -> str:
         "## Thresholds frozen for later years (refit calibrator's risk)",
         "",
         "Each cut-off flags its budget's share of the year by construction, so no metric is "
-        "reported at it here (ADR-0014). A collision at a cut-off is flagged with the tied "
-        f"fraction. Priority levels (ADR-0021): P1 above the {levels['P1']}% cut-off, P2 above "
-        f"the {levels['P2']}% cut-off and not P1, P3 the rest.",
+        "reported at it here (ADR-0014). The collisions at a cut-off are flagged with the tied "
+        "fraction, the share of them the budget still needs. With one collision there, the "
+        "fraction is only the non-whole part of the budget's share of the year's collisions. "
+        f"Priority levels (ADR-0021): P1 above the {levels['P1']}% cut-off, P2 above the "
+        f"{levels['P2']}% cut-off and not P1, P3 the rest.",
         "",
-        "| Seed | " + " | ".join(f"{b}% cut-off (tied fraction)" for b in budgets) + " |",
+        "| Seed | "
+        + " | ".join(f"{b}% cut-off (collisions at it; tied fraction)" for b in budgets)
+        + " |",
         "|---|" + "---|" * len(budgets),
         *(
             f"| {entry['seed']} | "
             + " | ".join(
                 f"{_number(entry['thresholds'][b]['score'])} "
-                f"({_number(entry['thresholds'][b]['tied_fraction'])})"
+                f"({entry['thresholds'][b]['collisions_at_cutoff']:,}; "
+                f"{_number(entry['thresholds'][b]['tied_fraction'])})"
                 for b in budgets
             )
             + " |"
