@@ -647,8 +647,8 @@ stages:
       size: 8103
     - path: ml/src/goldenhour/models/refit.py
       hash: md5
-      md5: e5bb1894684def5a76d947289cc66e7b
-      size: 8616
+      md5: 1cd82273bc233d7197083504a9228c1a
+      size: 9480
     - path: ml/src/goldenhour/params.py
       hash: md5
       md5: 8f8f7678f4ad8d274263bcd24db44042

@@ -289,3 +289,54 @@ stages:
     metrics:
       - reports/metrics/lightgbm.json:
           cache: false
+  validate_lightgbm:
+    desc: >-
+      LightGBM's five seeds on the validation year (protocol sections 5 to 7, ADR-0021). Each seed
+      refits the search's best trial on the training years through the gate, with the refit's
+      rounds and weighting; the first seed must reproduce the refit's PR-AUC exactly. Each seed is
+      calibrated on the validation year by the protocol's rule, and its thresholds at each alert
+      budget come from its refit calibrator, without outcomes. The first seed, the primary model,
+      gets every metric with its bootstrap interval and paired comparisons with the heuristic and
+      the logistic regression; every seed gets point estimates. Reads the training and validation
+      years only. Writes the metrics, the table generated from them, the curves, every seed's
+      predictions, and the five models frozen with their calibrators and thresholds.
+    cmd: python -m goldenhour.evaluation.lightgbm_validation
+    deps:
+      - data/features/collisions.parquet
+      - data/predictions/baselines_validation.parquet
+      - reports/metrics/baselines.json
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/frozen.py
+      - ml/src/goldenhour/models/baselines.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+    outs:
+      - data/predictions/lightgbm_validation.parquet
+      - models/lightgbm_frozen.pkl
+      - reports/metrics/lightgbm_curves.json:
+          cache: false
+      - reports/tables/lightgbm_validation.md:
+          cache: false
+    metrics:
+      - reports/metrics/lightgbm_validation.json:
+          cache: false
