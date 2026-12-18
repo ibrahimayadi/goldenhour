@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-18 (#15: the search (#121) and the refit (#125) merged; #15's last pull
-request, #126, adds the model registry and local MLflow logging (ADR-0020, accepted by the owner
-on 2026-12-18, with #126's merge); release preparation paused by the owner)_
+_Last updated: 2026-12-18 (#15 complete: the search (#121), the refit (#125), and the model
+registry with local MLflow logging (#126, ADR-0020), all merged; #16's plan is with the owner,
+not started; release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -183,6 +183,20 @@ owner's post-review decisions.
   - Left untouched, by the owner's decision: Dependabot #117, #118 and #119, and release PR #50.
 - Issue #61 updated for protocol 1.4, with the owner's agreement: S4a's requirements, and the
   rename of `evidence_switch_months` to `flag_switch_months` in S4a's pull request.
+- #15 (LightGBM) is complete and closed (2026-12-18), in three pull requests, each authorised by
+  the owner:
+
+  | PR | What | Squash commit | ADR |
+  |---|---|---|---|
+  | #121 | the search on the inner split | `b1a5484` | ADR-0018 |
+  | #125 | the refit and the class-weighting choice on 2023 | `3441c07` | ADR-0019 |
+  | #126 | the model registry and local MLflow logging | `f8fbb8a` | ADR-0020 |
+
+  - #126 merged at its reviewed head `e4106aa`; the squash commit's tree is the same.
+  - On `main` at `f8fbb8a`, every workflow passed: CI (run 50347757878), Security with
+    `pip-audit` (run 50347757904), Release, Scorecard, and the ML pipeline (run 50347757853).
+    The pipeline reran every stage but the search, which DVC skipped as option C provides, and
+    reproduced every committed output.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -316,7 +330,7 @@ M3, in the order of the readiness assessment:
        seed, LightGBM 4.7.0 and four threads.
      - The choice is final (ADR-0019): a test pins it, so a later rerun that changes it fails
        and stops work for the owner;
-   - last, the registry and MLflow (ADR-0020), in #126:
+   - last, the registry and MLflow (ADR-0020), in #126 (merged as `f8fbb8a`; "Done" above):
      - ADR-0020 was committed before any code (5987dc0), as the owner asked. A model version's
        source is the squash commit on `main` whose `dvc.lock` first records its hash, with its
        pull request: the merged, tested tree that produced it. So a version is registered after
@@ -346,8 +360,10 @@ M3, in the order of the readiness assessment:
      - The owner accepted ADR-0020 and authorised #126's merge on 2026-12-18, once CI is
        green. ADR-0020 records two departures from the spec's wording: a local SQLite store in
        place of the file store, and "every run" read as every registered model version.
-   - Still open from #121's review (a change to `boosting.py` reruns the search, so the first
-     waits for #16):
+   - Still open from #121's review. `boosting.py` is one of the search's inputs, so a change
+     to it makes CI rerun the search, which cannot finish within the pipeline job's 60-minute
+     limit (ADR-0018). The first item therefore needs the owner's decision; it is in #16's
+     plan:
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object
        would run every round without early stopping. Refuse a second fit, or document it;
      - option C's residual risk: a `dvc commit` in place of a rerun would leave the search's
@@ -357,7 +373,8 @@ M3, in the order of the readiness assessment:
        refit alone: the refit checks the search's config and seed, not the feature table or
        allowlist it ran with.
 2. #16: calibration, thresholds and five seeds: the other four seeds are fitted with the
-   chosen weighting (ADR-0019). The primary model is then frozen.
+   chosen weighting (ADR-0019). The primary model is then frozen. Its plan went to the owner on
+   2026-12-18; nothing is started before the owner approves it.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
