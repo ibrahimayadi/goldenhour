@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-17 (#15: the search (#121) and the refit (#125) merged; #15's last pull
-request adds the model registry and local MLflow logging (ADR-0020, proposed); release
-preparation paused by the owner)_
+_Last updated: 2026-12-18 (#15: the search (#121) and the refit (#125) merged; #15's last pull
+request, #126, adds the model registry and local MLflow logging (ADR-0020, accepted by the owner
+on 2026-12-18, with #126's merge); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -316,7 +316,7 @@ M3, in the order of the readiness assessment:
        seed, LightGBM 4.7.0 and four threads.
      - The choice is final (ADR-0019): a test pins it, so a later rerun that changes it fails
        and stops work for the owner;
-   - last, the registry and MLflow (ADR-0020, proposed), in #15's last pull request:
+   - last, the registry and MLflow (ADR-0020), in #126:
      - ADR-0020 was committed before any code (5987dc0), as the owner asked. A model version's
        source is the squash commit on `main` whose `dvc.lock` first records its hash, with its
        pull request: the merged, tested tree that produced it. So a version is registered after
@@ -343,6 +343,9 @@ M3, in the order of the readiness assessment:
        - `evaluated` waits for the test evaluation.
      - For #16: the pull request that changes LightGBM cannot also freeze it. The freeze goes in
        the following pull request, which registers the new version (ADR-0020).
+     - The owner accepted ADR-0020 and authorised #126's merge on 2026-12-18, once CI is
+       green. ADR-0020 records two departures from the spec's wording: a local SQLite store in
+       place of the file store, and "every run" read as every registered model version.
    - Still open from #121's review (a change to `boosting.py` reruns the search, so the first
      waits for #16):
      - `Boosting.fit` releases the early-stopping frame, so a second fit of the same object

@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-16
-decision-makers: project owner (MLflow minimal and local at the M3 GO, 2026-12-12; no hosted service, and a git reference to the final merged model and its source, 2026-12-16); Claude Code (proposed in #15)
+decision-makers: project owner (MLflow minimal and local at the M3 GO, 2026-12-12; no hosted service, and a git reference to the final merged model and its source, 2026-12-16; accepted on 2026-12-18 after the review, #126); Claude Code (proposed in #15)
 ---
 
 # The model registry and MLflow: the merged source commit, and a local SQLite store
