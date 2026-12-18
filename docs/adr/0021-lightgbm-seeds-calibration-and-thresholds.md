@@ -107,8 +107,8 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
 **Calibration (D1).**
 
 * Each seed is calibrated by ADR-0013's code, unchanged. The method is chosen by pooled log loss
-  over the 5 stratified folds, shuffled with the first seed. A tie within `TIE_TOLERANCE`, a relative
-  tolerance, keeps Platt.
+  over the 5 stratified folds, shuffled with the first seed. A tie within `TIE_TOLERANCE`, a
+  relative tolerance, keeps Platt.
 * The chosen method is refit on all of 2023. A Platt calibrator that reverses the ranking is
   refused, as for the baselines.
 * The folds depend only on the outcomes and the seed, so they are the baselines' folds. The stage
