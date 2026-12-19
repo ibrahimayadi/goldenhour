@@ -311,10 +311,27 @@ def test_a_model_the_lock_does_not_vouch_for_is_not_loaded(
         handle.write(b"\0")
     loads: list[object] = []
     monkeypatch.setattr(pickle, "loads", lambda *args: loads.append(args))
+    monkeypatch.setattr(pickle, "load", lambda *args: loads.append(args))
     with pytest.raises(StageError, match="not the file the pipeline wrote"):
         _run(copies, tmp_path / "thresholds.json")
     assert loads == []
     assert not (tmp_path / "thresholds.json").exists()
+
+
+def test_a_model_linked_to_a_cache_is_found_where_the_lock_records_it(
+    inputs: dict[str, Path], stage: tuple[dict[str, Any], Path], tmp_path: Path
+) -> None:
+    # DVC can link an output to its cache: the lock records the link's path, not the target's.
+    copies = _copy(inputs, tmp_path / "pipeline")
+    cached = tmp_path / "pipeline" / "cache" / "baselines.pkl"
+    cached.parent.mkdir()
+    copies["models"].replace(cached)
+    try:
+        copies["models"].symlink_to(cached)
+    except OSError:  # Windows without the symlink privilege; CI runs on Linux
+        pytest.skip("cannot create a symbolic link here")
+    _vouch(copies)
+    assert _run(copies, tmp_path / "thresholds.json") == stage[0]
 
 
 @pytest.mark.parametrize(
@@ -462,3 +479,21 @@ def test_the_committed_thresholds_are_the_committed_baselines() -> None:
         payload["models"]["heuristic"]["min_speed_limit_mph"]
         == BASE.baselines.heuristic_min_speed_limit_mph
     )
+    prior = payload["models"]["prior_rate"]["thresholds"]
+    heuristic = payload["models"]["heuristic"]["thresholds"]
+    scores = {
+        row["score"]: row["collisions"]
+        for row in record["models"]["heuristic"]["score_distribution"]
+    }
+    for budget in BASE.evaluation.alert_budgets:
+        name = suite.budget_name(budget)
+        # The prior rate's single value is the 2023 rate, shared by every collision.
+        assert prior[name]["score"] == pytest.approx(record["ksi_rate"], abs=1e-9)
+        assert prior[name]["collisions_at_cutoff"] == record["collisions"]
+        # The heuristic's tie is its whole score group; those above it and the tied share
+        # flagged are the budget.
+        cut = heuristic[name]
+        assert cut["collisions_at_cutoff"] == scores[cut["score"]]
+        above = sum(count for score, count in scores.items() if score > cut["score"])
+        flagged = above + cut["tied_fraction"] * cut["collisions_at_cutoff"]
+        assert flagged == pytest.approx(budget * record["collisions"])

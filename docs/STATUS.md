@@ -421,9 +421,11 @@ M3, in the order of the readiness assessment:
      `validate_baselines`, applies the frozen baselines to the 2023 features through the gate,
      with no outcome, and writes each budget's cut-off to `baselines_thresholds.json`.
      - The reviewer's pass came before the run (`393ba8d`); its findings were fixed in
-       `c5cebc9`, before the run.
-     - Its single run, 2026-12-19 (6 s locally): the MD5 matched, every recomputed score
-       equalled the saved one, and the pickle and the saved predictions were unchanged.
+       `c5cebc9`, before the run. A second pass reviewed the whole pull request at `b15a88b`
+       and found nothing blocking; its findings were fixed in the docs and tests only, so the
+       stage did not run again.
+     - Its single run, 2026-12-19, with `c5cebc9`'s code: the MD5 matched, every recomputed
+       score equalled the saved one, and the pickle and the saved predictions were unchanged.
      - The cut-offs at 10, 20 and 30%. The prior rate's is 2023's KSI rate, with every
        collision tied. The heuristic's all fall on a score of 1, which 36,393 collisions share;
        only 6,396 score 2 or 3. The logistic regression's are 0.450, 0.377 and 0.328.
@@ -446,9 +448,11 @@ With the owner, none of them blocking M3:
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
 - Dependabot #117, #122, #123 and #124: left untouched until the owner decides. Dependabot
   itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124. #122 (scikit-learn
-  1.10.0) would rerun the search, and would stop `freeze_baseline_thresholds` once #132 merges:
-  the frozen baselines were fitted with 1.9.1, and refitting them on 2023 is the owner's
-  decision (ADR-0021's history).
+  1.10.0) would rerun the search. Once #132 merges, it would also stop
+  `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1; on
+  CI, the reproduction check would flag the version in `baselines_thresholds.json`. Rerunning
+  `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on 2023) is the
+  owner's decision (ADR-0021's history).
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
   observations (ADR-0004).
 - H: the DagsHub account and token, and where the token is kept (#67).
