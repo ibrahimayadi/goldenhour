@@ -297,8 +297,9 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
     but not of `validate_baselines`. So, locally, a change of scikit-learn reruns this stage
     but not `validate_baselines`, and the stage stops. On CI, where the pipeline reruns
     `validate_baselines`, the reproduction check flags the new version in
-    `baselines_thresholds.json` instead. Either way, rerunning `validate_baselines` (the
-    baselines refit on 2019 to 2022, their calibrators on 2023) needs the owner's decision.
+    `baselines_thresholds.json` instead. Either way, committing a rerun of `validate_baselines`
+    (the baselines refit on 2019 to 2022, their calibrators on 2023) needs the owner's
+    decision.
   * It stops unless each recomputed score equals, exactly, the one `validate_baselines` saved
     for the same collision. From that file it reads only the collisions' keys and those scores,
     never a label.
