@@ -98,6 +98,98 @@
         },
         "test": null
       }
+    },
+    {
+      "name": "lightgbm_frozen",
+      "status": "frozen",
+      "stage": "validate_lightgbm",
+      "model": {
+        "path": "models/lightgbm_frozen.pkl",
+        "md5": "a1137f3855897fd723dbf45e70cc2b79"
+      },
+      "data": {
+        "path": "data/features/collisions.parquet",
+        "md5": "32d5b0acdbde1c80e1667d0118221a97"
+      },
+      "source": {
+        "commit": "42cbc1486f610de136b96704e2216cdca2e2a4cf",
+        "pull_request": 129
+      },
+      "params": {
+        "fixed": {
+          "objective": "binary",
+          "deterministic": true,
+          "force_row_wise": true,
+          "num_threads": 4,
+          "verbosity": -1,
+          "bagging_freq": 1
+        },
+        "hyperparameters": {
+          "learning_rate": 0.022171665959894695,
+          "num_leaves": 30,
+          "min_data_in_leaf": 380,
+          "feature_fraction": 0.5188361757790275,
+          "bagging_fraction": 0.8976384413321924,
+          "lambda_l1": 2.4906241339916115,
+          "lambda_l2": 0.4650661811363157,
+          "cat_smooth": 89.88168050369441
+        },
+        "rounds": 646,
+        "class_weighting": "unweighted",
+        "seeds": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "primary_seed": 0,
+        "calibrators": {
+          "0": "platt",
+          "1": "platt",
+          "2": "platt",
+          "3": "platt",
+          "4": "platt"
+        },
+        "thresholds": {
+          "10": {
+            "score": 0.46808696071276296,
+            "tied_fraction": 0.8,
+            "collisions_at_cutoff": 1
+          },
+          "20": {
+            "score": 0.38395207650094104,
+            "tied_fraction": 0.6,
+            "collisions_at_cutoff": 1
+          },
+          "30": {
+            "score": 0.3334387488657566,
+            "tied_fraction": 0.4,
+            "collisions_at_cutoff": 1
+          }
+        },
+        "priority_levels": {
+          "P1": "10",
+          "P2": "20"
+        }
+      },
+      "metrics": {
+        "record": "reports/metrics/lightgbm_validation.json",
+        "validation": {
+          "pr_auc": {
+            "estimate": 0.47134681264361583,
+            "lower": 0.46483247622069657,
+            "upper": 0.4780158696901841
+          },
+          "pr_auc_across_seeds": {
+            "mean": 0.4706474275975818,
+            "sd": 0.00041405953531663546
+          },
+          "calibrated": true,
+          "chosen_on_this_year": true
+        },
+        "test": null
+      }
     }
   ]
 }

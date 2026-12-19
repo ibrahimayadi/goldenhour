@@ -1,7 +1,7 @@
 # Project status
 
-_Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16 in progress: part 1
-merged (#129, ADR-0021 accepted), part 2 in PR #132, open and not merged; release preparation
+_Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16 in progress: parts 1
+and 2 merged (#129, #132; ADR-0021 accepted), part 3 open, not merged; release preparation
 paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
@@ -416,7 +416,7 @@ M3, in the order of the readiness assessment:
        `pip-audit` (run 50408656493), Release, Scorecard, and the ML pipeline (run
        50408656568; the job took 12 min 5 s). The pipeline reran every stage but `download`
        and the search (option C), and reproduced every committed output by ADR-0015's rules.
-   - Part 2, PR #132 (open, not merged): the `freeze_baseline_thresholds` stage (D3). It loads
+   - Part 2, PR #132 (merged as `5627071`): the `freeze_baseline_thresholds` stage (D3). It loads
      `models/baselines.pkl` only after its MD5 matches the one `dvc.lock` records for
      `validate_baselines`, applies the frozen baselines to the 2023 features through the gate,
      with no outcome, and writes each budget's cut-off to `baselines_thresholds.json`.
@@ -437,10 +437,25 @@ M3, in the order of the readiness assessment:
        2 s, and the search was skipped (option C). The metrics diff has 38 rows, all new keys
        of `baselines_thresholds.json`.
      - The stage adds two checks to D3's rules, recorded in ADR-0021's history: the
-       scikit-learn version, and the saved scores. Neither changes a threshold; the owner
-       decides on them at #132's merge.
-   - Part 3: registers the frozen model as `lightgbm_frozen`, and closes #16 (ADR-0020: a pull
-     request that changes a model cannot promote it too).
+       scikit-learn version, and the saved scores. Neither changes a threshold.
+     - At the final head `52a4a58`, every workflow passed: CI (run 50470244935), Security
+       (run 50470244899) and the ML pipeline (run 50470244901, 9 min 58 s), which reproduced
+       every committed output again. CI's tests ran the new symlink test on Linux.
+     - The owner authorised the merge on 2026-12-19, having been told the two added checks
+       were theirs to accept or reject there. It merged as `5627071` (10:59 CET); the squash
+       commit's tree is the reviewed head's. On `main`, every workflow passed: CI (run
+       50473636582), Security with `pip-audit` (run 50473636585), Release, Scorecard, and the
+       ML pipeline (run 50473636574; the job took 12 min 11 s), which ran the new stage in
+       about 2 s and reproduced every committed output.
+   - Part 3 (open, not merged): registers the frozen model as `lightgbm_frozen`, status
+     `frozen`, in `models/registry.json` (ADR-0020: a pull request that changes a model cannot
+     promote it too). It completes #16.
+     - Its entry: the model's hash `a1137f38…`, from #129 (`42cbc14`). Its params are the fixed
+       settings, the refit's hyperparameters, rounds and weighting, the five seeds, each
+       seed's calibrator (Platt for all five), the first seed's thresholds and the priority
+       levels. Its validation metric is the first seed's PR-AUC with its interval, and its
+       mean and sd across the seeds, all calibrated and chosen on 2023.
+     - The `lightgbm` entry stays `candidate`: the uncalibrated first-seed refit.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
@@ -479,8 +494,8 @@ After release-please creates a release:
   48583494665, commit `a6ef252`);
 - until #16 freezes the primary model, `lightgbm.pkl` is the uncalibrated first-seed refit
   (ADR-0019). If a release comes first, its notes say so. #129 added `lightgbm_frozen.pkl`
-  and its 2023 predictions to the assets; the frozen model is registered only in #16's third
-  pull request.
+  and its 2023 predictions to the assets; #16's third pull request (open, not merged)
+  registers the frozen model.
 
 ### Blockers and open items
 
