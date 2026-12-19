@@ -452,9 +452,11 @@ M3, in the order of the readiness assessment:
      promote it too). It completes #16.
      - Its entry: the model's hash `a1137f38…`, from #129 (`42cbc14`). Its params are the fixed
        settings, the refit's hyperparameters, rounds and weighting, the five seeds, each
-       seed's calibrator (Platt for all five), the first seed's thresholds and the priority
-       levels. Its validation metric is the first seed's PR-AUC with its interval, and its
-       mean and sd across the seeds, all calibrated and chosen on 2023.
+       seed's calibrator (Platt for all five) and thresholds, and the priority levels. Its
+       validation metric is the first seed's PR-AUC with its interval, and its mean and sd
+       across the seeds. Like the candidate's entry, it says `calibrated: false` and
+       `chosen_on_this_year: true`: on 2023 the suite ranks by the uncalibrated score, so the
+       first seed's PR-AUC is the candidate's, and the weighting was chosen on that year.
      - The `lightgbm` entry stays `candidate`: the uncalibrated first-seed refit.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.

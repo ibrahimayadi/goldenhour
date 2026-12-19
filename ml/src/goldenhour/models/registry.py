@@ -288,28 +288,30 @@ def _lightgbm_frozen(
         refit["rounds"],
         refit["weighting"],
     ):
-        raise RegistryError(f"{REFIT_RECORD} at the source is not the frozen model's trial")
+        raise RegistryError(
+            f"{REFIT_RECORD} at the source is not the frozen model's trial, rounds and weighting"
+        )
     by_seed = {item["seed"]: item for item in record["by_seed"]}
-    primary = record["primary"]["seed"]
+    seeds = record["seeds"]
     params = {
         "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
         "hyperparameters": fitted["params"],
         "rounds": refit["rounds"],
         "class_weighting": refit["weighting"],
-        "seeds": record["seeds"],
-        "primary_seed": primary,
-        "calibrators": {
-            str(seed): by_seed[seed]["calibration"]["method"] for seed in record["seeds"]
-        },
-        "thresholds": by_seed[primary]["thresholds"],
+        "seeds": seeds,
+        "primary_seed": record["primary"]["seed"],
+        "calibrators": {str(seed): by_seed[seed]["calibration"]["method"] for seed in seeds},
+        # The test run scores every seed at its own frozen thresholds (protocol §10).
+        "thresholds": {str(seed): by_seed[seed]["thresholds"] for seed in seeds},
         "priority_levels": record["priority_levels"],
     }
-    # Calibrated, but on the year where the weighting and each calibrator were chosen (ADR-0019,
-    # ADR-0021): a slightly optimistic estimate.
+    # On the validation year the suite ranks by the uncalibrated score (ADR-0014), so the first
+    # seed's PR-AUC is the candidate's, and the weighting was chosen on that same year
+    # (ADR-0019): an optimistic estimate, as the candidate's entry says.
     metrics = {
         "pr_auc": record["primary"]["metrics"]["pr_auc"],
         "pr_auc_across_seeds": record["across_seeds"]["metrics"]["pr_auc"],
-        "calibrated": True,
+        "calibrated": False,
         "chosen_on_this_year": True,
     }
     return params, metrics
