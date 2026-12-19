@@ -216,7 +216,8 @@ owner's post-review decisions.
   - On `main` at `d2c2cc8`, every workflow passed: CI (run 50484485196), Security with
     `pip-audit` (run 50484485305), Release (run 50484485262), Scorecard (run 50484485253), and
     the ML pipeline (run 50484485201; the job took 10 min 3 s), which reproduced every
-    committed output, by ADR-0015's rules. DVC skipped the search, as option C provides.
+    committed output, by ADR-0015's rules. It reran every stage but two: `download`, whose raw
+    files came from the Actions cache, and the search, which DVC skipped as option C provides.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -478,8 +479,8 @@ M3, in the order of the readiness assessment:
        was chosen on that year.
      - The `lightgbm` entry stays `candidate`: the uncalibrated first-seed refit.
      - At its head `81511c8`, every workflow passed: CI (run 50479824717), Security (run
-       50479824644) and the ML pipeline (run 50479824758; 9 min 38 s), which reproduced every
-       committed output. The metrics diff found no committed metric changed.
+       50479824644) and the ML pipeline (run 50479824758; the job took 9 min 38 s), which
+       reproduced every committed output. The metrics diff found no committed metric changed.
 3. #72 with #17: next. Its plan goes to the owner first, and nothing starts before their
    approval. Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
@@ -504,8 +505,9 @@ With the owner, none of them blocking M3:
 - Left from #16, each the owner's to decide:
   - `freeze_baseline_thresholds`: its scikit-learn error message says "refitting them on the
     validation year", where `validate_baselines` refits the baselines on 2019 to 2022 and
-    their calibrators on 2023; and `md5()` is now used only by the tests. Changing either
-    changes the stage's code, so the stage reruns on 2023 (ADR-0021's history);
+    their calibrators on 2023; and `md5()` is now used only by the tests. The stage's code is
+    one of its dependencies in `dvc.yaml`, so changing either reruns the stage on 2023, which
+    ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it;
   - the registry: a stronger check that the refit's record it reads at the source is the
     file `validate_lightgbm` read, by the MD5 `dvc.lock` records, in place of the trial,
     rounds and weighting compared now;
