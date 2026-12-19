@@ -13,8 +13,15 @@ models:
     path: models/baselines.pkl
     record: reports/metrics/baselines.json
     status: frozen
+  # The uncalibrated first-seed refit stays a candidate: lightgbm_frozen is the one frozen.
   lightgbm:
     stage: refit_lightgbm
     path: models/lightgbm.pkl
     record: reports/metrics/lightgbm.json
     status: candidate
+  # The five seeds, their calibrators and thresholds from 2023 (ADR-0021).
+  lightgbm_frozen:
+    stage: validate_lightgbm
+    path: models/lightgbm_frozen.pkl
+    record: reports/metrics/lightgbm_validation.json
+    status: frozen

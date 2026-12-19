@@ -46,6 +46,7 @@ LOCK = "dvc.lock"
 FEATURES = "data/features/collisions.parquet"
 PARAMS = "params.yaml"
 LIGHTGBM_CONFIG = "ml/configs/lightgbm.yaml"
+REFIT_RECORD = "reports/metrics/lightgbm.json"
 SUPERSEDED = "superseded"
 _PULL_REQUEST = re.compile(r"\(#(\d+)\)$")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -275,6 +276,45 @@ def _lightgbm(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], 
     return params, metrics
 
 
+def _lightgbm_frozen(
+    read: Reader, record: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    refit = record["refit"]
+    # The stage refits the refit's trial once per seed, after checking that trial is the
+    # search's best (ADR-0021): its hyperparameters are in the refit's record, at the source.
+    fitted = json.loads(read(REFIT_RECORD))
+    if (fitted["trial"], fitted["rounds"], fitted["chosen"]) != (
+        refit["trial"],
+        refit["rounds"],
+        refit["weighting"],
+    ):
+        raise RegistryError(f"{REFIT_RECORD} at the source is not the frozen model's trial")
+    by_seed = {item["seed"]: item for item in record["by_seed"]}
+    primary = record["primary"]["seed"]
+    params = {
+        "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
+        "hyperparameters": fitted["params"],
+        "rounds": refit["rounds"],
+        "class_weighting": refit["weighting"],
+        "seeds": record["seeds"],
+        "primary_seed": primary,
+        "calibrators": {
+            str(seed): by_seed[seed]["calibration"]["method"] for seed in record["seeds"]
+        },
+        "thresholds": by_seed[primary]["thresholds"],
+        "priority_levels": record["priority_levels"],
+    }
+    # Calibrated, but on the year where the weighting and each calibrator were chosen (ADR-0019,
+    # ADR-0021): a slightly optimistic estimate.
+    metrics = {
+        "pr_auc": record["primary"]["metrics"]["pr_auc"],
+        "pr_auc_across_seeds": record["across_seeds"]["metrics"]["pr_auc"],
+        "calibrated": True,
+        "chosen_on_this_year": True,
+    }
+    return params, metrics
+
+
 def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     params = yaml.safe_load(read(PARAMS))["baselines"]
     metrics = {
@@ -284,7 +324,7 @@ def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any],
 
 
 _DESCRIBE: dict[str, Callable[[Reader, Mapping[str, Any]], tuple[dict[str, Any], dict[str, Any]]]]
-_DESCRIBE = {"lightgbm": _lightgbm, "baselines": _baselines}
+_DESCRIBE = {"lightgbm": _lightgbm, "lightgbm_frozen": _lightgbm_frozen, "baselines": _baselines}
 """Each registered model's params and validation metrics, from its record."""
 
 
