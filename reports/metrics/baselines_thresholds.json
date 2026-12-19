@@ -1,0 +1,79 @@
+{
+  "description": "The baselines' cut-offs at the alert budgets, fixed on the validation year without outcomes and frozen for the test run (protocol sections 6 and 10, ADR-0021). They come from models/baselines.pkl, loaded only after its MD5 matched dvc.lock's.",
+  "year": 2023,
+  "collisions": 82468,
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "primary_alert_budget": 0.2,
+  "models": {
+    "prior_rate": {
+      "scale": "calibrated risk",
+      "thresholds": {
+        "10": {
+          "score": 0.2784595236940389,
+          "tied_fraction": 0.1,
+          "collisions_at_cutoff": 82468
+        },
+        "20": {
+          "score": 0.2784595236940389,
+          "tied_fraction": 0.2,
+          "collisions_at_cutoff": 82468
+        },
+        "30": {
+          "score": 0.2784595236940389,
+          "tied_fraction": 0.3,
+          "collisions_at_cutoff": 82468
+        }
+      },
+      "calibrator": "constant"
+    },
+    "heuristic": {
+      "scale": "score, the number of criteria met (0 to 3)",
+      "thresholds": {
+        "10": {
+          "score": 1.0,
+          "tied_fraction": 0.050855933833429505,
+          "collisions_at_cutoff": 36393
+        },
+        "20": {
+          "score": 1.0,
+          "tied_fraction": 0.2774599510894952,
+          "collisions_at_cutoff": 36393
+        },
+        "30": {
+          "score": 1.0,
+          "tied_fraction": 0.504063968345561,
+          "collisions_at_cutoff": 36393
+        }
+      },
+      "min_speed_limit_mph": 60
+    },
+    "logistic_regression": {
+      "scale": "calibrated risk",
+      "thresholds": {
+        "10": {
+          "score": 0.4502497160597938,
+          "tied_fraction": 0.8,
+          "collisions_at_cutoff": 1
+        },
+        "20": {
+          "score": 0.3767394713996757,
+          "tied_fraction": 0.6,
+          "collisions_at_cutoff": 1
+        },
+        "30": {
+          "score": 0.32806713519201525,
+          "tied_fraction": 0.4,
+          "collisions_at_cutoff": 1
+        }
+      },
+      "calibrator": "platt"
+    }
+  },
+  "versions": {
+    "scikit-learn": "1.9.1"
+  }
+}

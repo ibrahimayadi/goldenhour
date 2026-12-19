@@ -299,3 +299,11 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
   * It stops unless each recomputed score equals, exactly, the one `validate_baselines` saved
     for the same collision. From that file it reads only the collisions' keys and those scores,
     never a label.
+* 2026-12-19 (`c5cebc9`, after the reviewer's pass and before any run): the stage's single run on
+  the real data, in 6 s locally.
+  * The pickle's MD5 matched `dvc.lock`'s, and every recomputed score equalled the saved one.
+  * `models/baselines.pkl` and the saved predictions were unchanged, byte for byte.
+  * The prior rate's cut-off is 2023's KSI rate, tied for every collision.
+  * The heuristic's three cut-offs all fall on a score of 1 (36,393 collisions); the 6,396 that
+    score 2 or 3 are below every budget.
+  * The logistic regression has one collision at each cut-off.
