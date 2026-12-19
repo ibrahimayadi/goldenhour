@@ -235,7 +235,7 @@ stages:
       dvc.lock records for validate_baselines. Applies each frozen model and refit calibrator
       through the gate, and the heuristic with its frozen speed limit, to the validation year's
       features; checks every score against the saved one; and fixes each alert budget's cut-off
-      and tied fraction. Reads only the validation year, and no outcome.
+      and tied fraction. Reads only the validation year, and uses no outcome.
     cmd: python -m goldenhour.evaluation.baseline_thresholds
     deps:
       - data/features/collisions.parquet

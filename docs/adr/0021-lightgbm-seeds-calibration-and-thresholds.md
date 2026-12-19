@@ -292,7 +292,10 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
 * 2026-12-19: accepted by the owner, who authorised #129's merge.
 * 2026-12-19, #16's second part, before its run: `freeze_baseline_thresholds` adds two checks
   to D3's rules. Neither changes a threshold.
-  * It refuses frozen baselines fitted with another scikit-learn version than the locked one.
+  * It refuses frozen baselines fitted with another scikit-learn version than the installed
+    one, which `uv sync --locked` makes the locked one. `uv.lock` is one of its dependencies,
+    but not of `validate_baselines`. So a change of scikit-learn reruns this stage alone, and
+    it stops: refitting the baselines on 2023 needs the owner's decision.
   * It stops unless each recomputed score equals, exactly, the one `validate_baselines` saved
     for the same collision. From that file it reads only the collisions' keys and those scores,
     never a label.

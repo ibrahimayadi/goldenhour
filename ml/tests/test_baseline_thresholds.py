@@ -154,6 +154,16 @@ def _validation_features(path: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     return frame, select(frame, SMALL)
 
 
+def _assert_flags_the_budget(
+    values: np.ndarray[Any, Any], threshold: dict[str, Any], budget: float
+) -> None:
+    """Independently of ``budget_cutoff``: those above, plus the tied share, are the budget."""
+    above = np.count_nonzero(values > threshold["score"])
+    tied = threshold["tied_fraction"] * threshold["collisions_at_cutoff"]
+    assert 0.0 < threshold["tied_fraction"] <= 1.0
+    assert above + tied == pytest.approx(budget * values.size)
+
+
 def test_each_cutoff_is_a_quantile_of_the_refit_calibrators_risk(
     inputs: dict[str, Path], stage: tuple[dict[str, Any], Path]
 ) -> None:
@@ -168,11 +178,13 @@ def test_each_cutoff_is_a_quantile_of_the_refit_calibrators_risk(
         calibrated = gate.calibrate(calibrator, gate.predict_risk(model, features, SMALL)).values
         for budget in PARAMS.evaluation.alert_budgets:
             cut = metrics.budget_cutoff(calibrated, budget)
-            assert payload["models"][name]["thresholds"][suite.budget_name(budget)] == {
+            threshold = payload["models"][name]["thresholds"][suite.budget_name(budget)]
+            assert threshold == {
                 "score": cut.score,
                 "tied_fraction": cut.tied_fraction,
                 "collisions_at_cutoff": int(np.count_nonzero(calibrated == cut.score)),
             }
+            _assert_flags_the_budget(calibrated, threshold, budget)
     assert payload["models"]["logistic_regression"]["calibrator"] == "platt"
     # The prior rate gives every collision the same risk: each budget flags its share of them all.
     assert payload["models"]["prior_rate"]["calibrator"] == "constant"
@@ -193,11 +205,13 @@ def test_the_heuristics_cutoffs_are_on_its_score_with_the_frozen_speed_limit(
     assert heuristic["min_speed_limit_mph"] == frozen.min_speed_limit
     for budget in PARAMS.evaluation.alert_budgets:
         cut = metrics.budget_cutoff(score, budget)
-        assert heuristic["thresholds"][suite.budget_name(budget)] == {
+        threshold = heuristic["thresholds"][suite.budget_name(budget)]
+        assert threshold == {
             "score": cut.score,
             "tied_fraction": cut.tied_fraction,
             "collisions_at_cutoff": int(np.count_nonzero(score == cut.score)),
         }
+        _assert_flags_the_budget(score, threshold, budget)
     # The frozen limit is used, not the parameter: baselines frozen with another limit keep it.
     limit = 30
     assert limit != PARAMS.baselines.heuristic_min_speed_limit_mph
@@ -218,7 +232,7 @@ def test_the_heuristics_cutoffs_are_on_its_score_with_the_frozen_speed_limit(
     assert frozen_other["models"]["heuristic"] != payload["models"]["heuristic"]
 
 
-def test_the_stage_reads_only_the_validation_year_and_no_label(
+def test_the_stage_reads_only_the_validation_year_and_no_saved_label(
     inputs: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[Path, dict[str, Any]]] = []
@@ -231,7 +245,8 @@ def test_the_stage_reads_only_the_validation_year_and_no_label(
     monkeypatch.setattr(pd, "read_parquet", spy)
     payload = _run(inputs, tmp_path / "thresholds.json")
     # The feature table is read once, through the year filter: the other years' rows are dropped
-    # as the file is decoded. From the baselines' predictions, only the keys and the scores.
+    # as the file is decoded; its label is read but unused (see the flipped-label test). From the
+    # baselines' predictions, only the keys and the scores: not their saved label.
     assert calls == [
         (inputs["features"], {"filters": [("collision_year", "in", [YEAR])]}),
         (
@@ -295,7 +310,7 @@ def test_a_model_the_lock_does_not_vouch_for_is_not_loaded(
     with copies["models"].open("ab") as handle:
         handle.write(b"\0")
     loads: list[object] = []
-    monkeypatch.setattr(pickle, "load", lambda *args: loads.append(args))
+    monkeypatch.setattr(pickle, "loads", lambda *args: loads.append(args))
     with pytest.raises(StageError, match="not the file the pipeline wrote"):
         _run(copies, tmp_path / "thresholds.json")
     assert loads == []
@@ -321,6 +336,8 @@ def test_a_model_the_lock_does_not_vouch_for_is_not_loaded(
             },
         },
         None,
+        {"schema": "2.0", "stages": {"validate_baselines": {"outs": None}}},
+        {"schema": "2.0", "stages": {"validate_baselines": {"outs": ["baselines.pkl"]}}},
     ],
 )
 def test_a_lock_without_one_md5_for_the_model_is_refused(
@@ -356,7 +373,7 @@ def test_baselines_fitted_with_another_scikit_learn_are_refused(
     older = dataclasses.replace(_load(inputs["models"]), sklearn_version="0.0")
     copies["models"].write_bytes(pickle.dumps(older))
     _vouch(copies)
-    with pytest.raises(StageError, match=r"scikit-learn 0\.0"):
+    with pytest.raises(StageError, match=r"scikit-learn 0\.0, .*needs the owner's decision"):
         _run(copies, tmp_path / "thresholds.json")
 
 
@@ -411,6 +428,12 @@ def test_the_file_lists_every_baseline_and_budget_and_runs_reproduce(
     again = tmp_path / "again.json"
     _run(inputs, again)
     assert again.read_bytes() == output.read_bytes()
+
+
+def test_the_frozen_baselines_file_is_not_changed(inputs: dict[str, Path], tmp_path: Path) -> None:
+    before = inputs["models"].read_bytes()
+    _run(inputs, tmp_path / "thresholds.json")
+    assert inputs["models"].read_bytes() == before
 
 
 def test_the_command_runs_the_stage_on_the_given_table(monkeypatch: pytest.MonkeyPatch) -> None:

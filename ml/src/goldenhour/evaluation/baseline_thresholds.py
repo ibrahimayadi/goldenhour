@@ -55,7 +55,7 @@ STAGE = "validate_baselines"
 """The stage that writes the frozen baselines, whose ``dvc.lock`` entry vouches for them."""
 SCALES = {
     "prior_rate": "calibrated risk",
-    "heuristic": "score, the number of criteria met (0 to 3)",
+    "heuristic": f"score, the number of criteria met (0 to {baselines.HEURISTIC_MAX_SCORE})",
     "logistic_regression": "calibrated risk",
 }
 """What each baseline's cut-offs are on, in the order of every table."""
@@ -67,11 +67,14 @@ class StageError(RuntimeError):
     """The frozen baselines cannot be trusted or do not reproduce their saved scores."""
 
 
+def _md5(data: bytes) -> str:
+    # DVC's content hash, compared as a checksum, not used for security.
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
+
+
 def md5(path: Path) -> str:
     """The file's MD5, as DVC records it for an output."""
-    with path.open("rb") as handle:
-        # DVC's content hash, compared as a checksum, not used for security.
-        return hashlib.file_digest(handle, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
+    return _md5(path.read_bytes())
 
 
 def recorded_md5(lock_path: Path, output: str) -> str:
@@ -89,6 +92,8 @@ def recorded_md5(lock_path: Path, output: str) -> str:
         outs = lock["stages"][STAGE]["outs"]
     except (KeyError, TypeError) as error:
         raise StageError(f"{lock_path} records no outputs for the stage {STAGE}") from error
+    if not isinstance(outs, list) or not all(isinstance(entry, dict) for entry in outs):
+        raise StageError(f"{lock_path} records no list of outputs for the stage {STAGE}")
     found = [entry.get("md5") for entry in outs if entry.get("path") == output]
     if len(found) != 1 or not isinstance(found[0], str):
         raise StageError(f"{lock_path} does not record one MD5 for {output} in {STAGE}")
@@ -98,29 +103,35 @@ def recorded_md5(lock_path: Path, output: str) -> str:
 def load_frozen(models_path: Path, lock_path: Path) -> baselines.FrozenBaselines:
     """The frozen baselines, loaded only if the file is the one ``dvc.lock`` records.
 
+    The file is read once: the bytes that are hashed are the bytes that are loaded.
+
     Raises:
         StageError: If the file is not under the lock's directory, its MD5 is not the recorded
             one (checked before the file is loaded), it holds anything but the frozen baselines,
-            or they were fitted with another scikit-learn version.
+            or they were fitted with another scikit-learn version than this environment's.
     """
+    # Only the directory is resolved: a link to DVC's cache would not be the lock's path.
+    located = models_path.parent.resolve() / models_path.name
     try:
-        output = models_path.resolve().relative_to(lock_path.resolve().parent).as_posix()
+        output = located.relative_to(lock_path.parent.resolve()).as_posix()
     except ValueError as error:
         raise StageError(f"{models_path} is not a pipeline output of {lock_path}") from error
-    expected, actual = recorded_md5(lock_path, output), md5(models_path)
+    expected = recorded_md5(lock_path, output)
+    data = models_path.read_bytes()
+    actual = _md5(data)
     if actual != expected:
         raise StageError(
             f"{models_path} has MD5 {actual}, not the {expected} that {lock_path} records: "
             "it is not the file the pipeline wrote, so it is not loaded"
         )
-    with models_path.open("rb") as handle:
-        frozen = pickle.load(handle)  # noqa: S301 - its MD5 is the one dvc.lock records
+    frozen = pickle.loads(data)  # noqa: S301 - these bytes have the MD5 dvc.lock records
     if not isinstance(frozen, baselines.FrozenBaselines):
         raise StageError(f"{models_path} does not hold the frozen baselines")
     if frozen.sklearn_version != sklearn.__version__:
         raise StageError(
-            f"the baselines were fitted with scikit-learn {frozen.sklearn_version}, "
-            f"not this environment's {sklearn.__version__}"
+            f"the baselines were fitted with scikit-learn {frozen.sklearn_version}, not this "
+            f"environment's {sklearn.__version__}. Refitting them on the validation year "
+            f"({STAGE}) needs the owner's decision (ADR-0021)"
         )
     return frozen
 
