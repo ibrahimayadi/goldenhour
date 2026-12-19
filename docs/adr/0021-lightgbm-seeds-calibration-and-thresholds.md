@@ -290,3 +290,30 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
 * 2026-12-18: CI's pipeline reran the stage on Linux at `4fb04f8` and `d945e09` and reproduced
   its outputs by ADR-0015's rules (largest gap 2.2e-16); the job took 14 min 37 s at `4fb04f8`.
 * 2026-12-19: accepted by the owner, who authorised #129's merge.
+* 2026-12-19, #16's second part, before its run: `freeze_baseline_thresholds` adds two checks
+  to D3's rules. Neither changes a threshold.
+  * It refuses frozen baselines fitted with another scikit-learn version than the installed
+    one, which `uv sync --locked` makes the locked one. `uv.lock` is one of its dependencies,
+    but not of `validate_baselines`. So, locally, a change of scikit-learn reruns this stage
+    but not `validate_baselines`, and the stage stops. On CI, where the pipeline reruns
+    `validate_baselines`, the reproduction check flags the new version in
+    `baselines_thresholds.json` instead. Either way, committing a rerun of `validate_baselines`
+    (the baselines refit on 2019 to 2022, their calibrators on 2023) needs the owner's
+    decision.
+  * It stops unless each recomputed score equals, exactly, the one `validate_baselines` saved
+    for the same collision. From that file it reads only the collisions' keys and those scores,
+    never a label.
+* 2026-12-19: the stage's single run on the real data, with `c5cebc9`'s code (the reviewer's
+  fixes, made before the run), committed in `5ea701f`.
+  * The pickle's MD5 matched `dvc.lock`'s, and every recomputed score equalled the saved one.
+  * `models/baselines.pkl` and the saved predictions were unchanged, byte for byte.
+  * The prior rate's cut-off is 2023's KSI rate, tied for every collision.
+  * The heuristic's three cut-offs all fall on a score of 1 (36,393 collisions). The 6,396 that
+    score 2 or 3 are fewer than any budget's alerts, so every budget flags them all.
+  * The logistic regression has one collision at each cut-off.
+  * The prior rate's and the regression's cut-offs are on the calibrated scale. So they depend
+    on the calibrators `validate_baselines` refit on 2023's outcomes, as protocol §4 and §5
+    prescribe; the stage itself uses no outcome.
+* 2026-12-19: CI's pipeline reran the stage on Linux at `5ea701f` (run 50418850251), in 2 s,
+  and reproduced its output by ADR-0015's rules: the largest gap is 7.6e-13, and every tie
+  count is equal.

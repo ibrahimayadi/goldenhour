@@ -830,3 +830,80 @@ stages:
       hash: md5
       md5: 0e47f24335bb89d4a9ee62b96646ab79
       size: 5300
+  freeze_baseline_thresholds:
+    cmd: python -m goldenhour.evaluation.baseline_thresholds
+    deps:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: data/predictions/baselines_validation.parquet
+      hash: md5
+      md5: 798c325c8f7727708f4cae6940440a3c
+      size: 2318887
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 178f6ba996e193aada269b56f08007b3
+      size: 17951
+    - path: ml/src/goldenhour/evaluation/baseline_thresholds.py
+      hash: md5
+      md5: ddbe694399efd90a0bf7f849a130a4f0
+      size: 12511
+    - path: ml/src/goldenhour/evaluation/calibration.py
+      hash: md5
+      md5: 72f7904786733b85013a8eefd1262109
+      size: 10281
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: de2e1f0a9f4d3df6710b5eac2be3e7bf
+      size: 7071
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/models/baselines.py
+      hash: md5
+      md5: 0a2191ffb3c57a7a6c97b799d4d3cfdc
+      size: 7809
+    - path: ml/src/goldenhour/models/gate.py
+      hash: md5
+      md5: e88c2fdceff41f0392dc894a39358568
+      size: 8103
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: models/baselines.pkl
+      hash: md5
+      md5: 561fb00f2cb620d8a947adddb7bf168d
+      size: 12683
+    - path: uv.lock
+      hash: md5
+      md5: 5f1820f71cc7a0d7522fe794d9c7ada4
+      size: 358251
+    params:
+      params.yaml:
+        evaluation.alert_budgets:
+        - 0.1
+        - 0.2
+        - 0.3
+        evaluation.primary_alert_budget: 0.2
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: reports/metrics/baselines_thresholds.json
+      hash: md5
+      md5: b24a549f27b760e73ffd598d3110d43f
+      size: 2080

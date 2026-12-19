@@ -1,7 +1,8 @@
 # Project status
 
 _Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16 in progress: part 1
-merged (#129, ADR-0021 accepted), part 2 started; release preparation paused by the owner)_
+merged (#129, ADR-0021 accepted), part 2 in PR #132, open and not merged; release preparation
+paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -415,8 +416,29 @@ M3, in the order of the readiness assessment:
        `pip-audit` (run 50408656493), Release, Scorecard, and the ML pipeline (run
        50408656568; the job took 12 min 5 s). The pipeline reran every stage but `download`
        and the search (option C), and reproduced every committed output by ADR-0015's rules.
-   - Part 2, started: `freeze_baseline_thresholds`, the baselines' cut-offs from their 2023
-     predictions (D3).
+   - Part 2, PR #132 (open, not merged): the `freeze_baseline_thresholds` stage (D3). It loads
+     `models/baselines.pkl` only after its MD5 matches the one `dvc.lock` records for
+     `validate_baselines`, applies the frozen baselines to the 2023 features through the gate,
+     with no outcome, and writes each budget's cut-off to `baselines_thresholds.json`.
+     - The reviewer's pass came before the run (`393ba8d`); its findings were fixed in
+       `c5cebc9`, before the run. A second pass reviewed the whole pull request at `b15a88b`
+       and found nothing blocking. Its findings were fixed in the docs and tests only, so the
+       stage did not run again, except two left to the owner because they would change the
+       module: the scikit-learn error message's wording, and `md5()`, now used only by tests.
+     - Its single run, 2026-12-19, with `c5cebc9`'s code: the MD5 matched, every recomputed
+       score equalled the saved one, and the pickle and the saved predictions were unchanged.
+     - The cut-offs at 10, 20 and 30%. The prior rate's is 2023's KSI rate, with every
+       collision tied. The heuristic's all fall on a score of 1, which 36,393 collisions share;
+       only 6,396 score 2 or 3. The logistic regression's are 0.450, 0.377 and 0.328.
+     - At `5ea701f`, every workflow passed: CI (run 50418850349), Security with `pip-audit`
+       (run 50418850266) and the ML pipeline (run 50418850251). The pipeline reproduced every
+       committed output by ADR-0015's rules: in `baselines_thresholds.json` the largest float
+       gap is 7.6e-13 and every tie count is equal. The job took 12 min 52 s, the new stage
+       2 s, and the search was skipped (option C). The metrics diff has 38 rows, all new keys
+       of `baselines_thresholds.json`.
+     - The stage adds two checks to D3's rules, recorded in ADR-0021's history: the
+       scikit-learn version, and the saved scores. Neither changes a threshold; the owner
+       decides on them at #132's merge.
    - Part 3: registers the frozen model as `lightgbm_frozen`, and closes #16 (ADR-0020: a pull
      request that changes a model cannot promote it too).
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
@@ -426,7 +448,12 @@ With the owner, none of them blocking M3:
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
 - Dependabot #117, #122, #123 and #124: left untouched until the owner decides. Dependabot
-  itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124.
+  itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124. #122 (scikit-learn
+  1.10.0) would rerun the search. Once #132 merges, it would also stop
+  `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1; on
+  CI, the reproduction check would flag the version in `baselines_thresholds.json`. Committing
+  a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
+  2023) is the owner's decision (ADR-0021's history).
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
   observations (ADR-0004).
 - H: the DagsHub account and token, and where the token is kept (#67).
