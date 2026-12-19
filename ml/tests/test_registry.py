@@ -34,6 +34,16 @@ CONFIG = RegistryConfig.model_validate(
     }
 )
 LIGHTGBM = CONFIG.models["lightgbm"]
+FROZEN = Registered(
+    stage="validate_lightgbm",
+    path="models/lightgbm_frozen.pkl",
+    record="reports/metrics/lightgbm_validation.json",
+    status="frozen",
+)
+THRESHOLDS = {
+    "10": {"score": 0.47, "tied_fraction": 0.8, "collisions_at_cutoff": 1},
+    "20": {"score": 0.38, "tied_fraction": 0.6, "collisions_at_cutoff": 1},
+}
 
 
 def _lock(**models: str) -> str:
@@ -54,11 +64,54 @@ def _lightgbm_record(pr_auc: float) -> str:
     record = {
         "params": {"learning_rate": 0.05, "num_leaves": 31},
         "seed": 0,
+        "trial": 7,
         "rounds": 100,
         "chosen": "unweighted",
         "pr_auc": {"unweighted": pr_auc, "weighted": pr_auc - 0.01},
     }
     return json.dumps(record)
+
+
+def _thresholds(seed: int) -> dict[str, Any]:
+    return THRESHOLDS if seed == 0 else {"10": {"score": seed / 10.0}}
+
+
+def _frozen_record(refit: dict[str, Any] | None = None) -> str:
+    """The validation stage's record of five seeds, the first one primary."""
+    methods = ["platt", "isotonic", "platt", "platt", "isotonic"]
+    # Out of order, so the first seed is found by its number, not its position.
+    by_seed = [
+        {"seed": seed, "calibration": {"method": methods[seed]}, "thresholds": _thresholds(seed)}
+        for seed in [1, 0, 2, 3, 4]
+    ]
+    record = {
+        "refit": refit or {"rounds": 100, "trial": 7, "weighting": "unweighted"},
+        "seeds": [0, 1, 2, 3, 4],
+        "primary": {"seed": 0, "metrics": {"pr_auc": {"estimate": 0.47, "lower": 0.46}}},
+        "by_seed": by_seed,
+        "across_seeds": {"metrics": {"pr_auc": {"mean": 0.47, "sd": 0.001}}},
+        "priority_levels": {"P1": "10", "P2": "20"},
+    }
+    return json.dumps(record)
+
+
+def _frozen_lock() -> str:
+    stage = {
+        "deps": [{"path": registry.FEATURES, "md5": "data-z1"}],
+        "outs": [{"path": FROZEN.path, "md5": "z1"}, {"path": FROZEN.record, "md5": "r"}],
+    }
+    return yaml.safe_dump({"stages": {FROZEN.stage: stage}})
+
+
+def _frozen(repo: Repo, record: str) -> str:
+    return repo.commit(
+        "feat: five seeds (#5)",
+        {
+            registry.LOCK: _frozen_lock(),
+            registry.REFIT_RECORD: _lightgbm_record(0.47),
+            FROZEN.record: record,
+        },
+    )
 
 
 def _baselines_record(pr_auc: float) -> str:
@@ -238,6 +291,60 @@ def test_the_baselines_entry_holds_their_params_and_each_pr_auc(repo: Repo) -> N
     assert item["metrics"]["validation"] == {
         "logistic_regression": {"pr_auc": {"estimate": 0.44, "lower": 0.43, "upper": 0.45}}
     }
+
+
+def test_the_frozen_entry_holds_its_seeds_calibrators_thresholds_and_pr_auc(repo: Repo) -> None:
+    commit = _frozen(repo, _frozen_record())
+    # Another trial is refit after the merge: the entry keeps the source's refit record.
+    later = {**json.loads(_lightgbm_record(0.5)), "params": {"learning_rate": 0.9}, "trial": 8}
+    repo.commit("feat: another refit (#6)", {registry.REFIT_RECORD: json.dumps(later)})
+    config = RegistryConfig(models={"lightgbm_frozen": FROZEN})
+
+    [item] = registry.build(config, repo=repo.path, lock_text=_frozen_lock(), ref="main")
+
+    assert item["source"] == {"commit": commit, "pull_request": 5}
+    assert item["status"] == "frozen"
+    assert item["model"] == {"path": FROZEN.path, "md5": "z1"}
+    assert item["data"] == {"path": registry.FEATURES, "md5": "data-z1"}
+    assert item["params"] == {
+        "fixed": FIXED,
+        "hyperparameters": {"learning_rate": 0.05, "num_leaves": 31},
+        "rounds": 100,
+        "class_weighting": "unweighted",
+        "seeds": [0, 1, 2, 3, 4],
+        "primary_seed": 0,
+        "calibrators": {"0": "platt", "1": "isotonic", "2": "platt", "3": "platt", "4": "isotonic"},
+        "thresholds": {str(seed): _thresholds(seed) for seed in range(5)},
+        "priority_levels": {"P1": "10", "P2": "20"},
+    }
+    assert item["metrics"] == {
+        "record": FROZEN.record,
+        "validation": {
+            "pr_auc": {"estimate": 0.47, "lower": 0.46},
+            "pr_auc_across_seeds": {"mean": 0.47, "sd": 0.001},
+            "calibrated": False,
+            "chosen_on_this_year": True,
+        },
+        "test": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "refit",
+    [
+        {"rounds": 100, "trial": 8, "weighting": "unweighted"},
+        {"rounds": 101, "trial": 7, "weighting": "unweighted"},
+        {"rounds": 100, "trial": 7, "weighting": "weighted"},
+    ],
+)
+def test_a_frozen_model_of_another_trial_than_the_refits_is_refused(
+    repo: Repo, refit: dict[str, Any]
+) -> None:
+    commit = _frozen(repo, _frozen_record(refit))
+    with pytest.raises(RegistryError, match="not the frozen model's trial, rounds and weighting"):
+        registry.entry(
+            "lightgbm_frozen", FROZEN, registry.reader_at(repo.path, commit), {"commit": commit}
+        )
 
 
 def test_a_model_without_a_description_is_refused(repo: Repo) -> None:

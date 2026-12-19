@@ -46,6 +46,7 @@ LOCK = "dvc.lock"
 FEATURES = "data/features/collisions.parquet"
 PARAMS = "params.yaml"
 LIGHTGBM_CONFIG = "ml/configs/lightgbm.yaml"
+REFIT_RECORD = "reports/metrics/lightgbm.json"
 SUPERSEDED = "superseded"
 _PULL_REQUEST = re.compile(r"\(#(\d+)\)$")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -275,6 +276,47 @@ def _lightgbm(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], 
     return params, metrics
 
 
+def _lightgbm_frozen(
+    read: Reader, record: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    refit = record["refit"]
+    # The stage refits the refit's trial once per seed, after checking that trial is the
+    # search's best (ADR-0021): its hyperparameters are in the refit's record, at the source.
+    fitted = json.loads(read(REFIT_RECORD))
+    if (fitted["trial"], fitted["rounds"], fitted["chosen"]) != (
+        refit["trial"],
+        refit["rounds"],
+        refit["weighting"],
+    ):
+        raise RegistryError(
+            f"{REFIT_RECORD} at the source is not the frozen model's trial, rounds and weighting"
+        )
+    by_seed = {item["seed"]: item for item in record["by_seed"]}
+    seeds = record["seeds"]
+    params = {
+        "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
+        "hyperparameters": fitted["params"],
+        "rounds": refit["rounds"],
+        "class_weighting": refit["weighting"],
+        "seeds": seeds,
+        "primary_seed": record["primary"]["seed"],
+        "calibrators": {str(seed): by_seed[seed]["calibration"]["method"] for seed in seeds},
+        # The test run scores every seed at its own frozen thresholds (protocol §10).
+        "thresholds": {str(seed): by_seed[seed]["thresholds"] for seed in seeds},
+        "priority_levels": record["priority_levels"],
+    }
+    # The first seed is the candidate's fit, and on the validation year the suite ranks by the
+    # uncalibrated score (ADR-0014), so its PR-AUC is the candidate's; the weighting was chosen
+    # on that same year (ADR-0019): an optimistic estimate, as the candidate's entry says.
+    metrics = {
+        "pr_auc": record["primary"]["metrics"]["pr_auc"],
+        "pr_auc_across_seeds": record["across_seeds"]["metrics"]["pr_auc"],
+        "calibrated": False,
+        "chosen_on_this_year": True,
+    }
+    return params, metrics
+
+
 def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     params = yaml.safe_load(read(PARAMS))["baselines"]
     metrics = {
@@ -284,7 +326,7 @@ def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any],
 
 
 _DESCRIBE: dict[str, Callable[[Reader, Mapping[str, Any]], tuple[dict[str, Any], dict[str, Any]]]]
-_DESCRIBE = {"lightgbm": _lightgbm, "baselines": _baselines}
+_DESCRIBE = {"lightgbm": _lightgbm, "lightgbm_frozen": _lightgbm_frozen, "baselines": _baselines}
 """Each registered model's params and validation metrics, from its record."""
 
 

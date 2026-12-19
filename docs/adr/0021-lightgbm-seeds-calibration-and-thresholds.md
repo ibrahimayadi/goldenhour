@@ -317,3 +317,19 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
 * 2026-12-19: CI's pipeline reran the stage on Linux at `5ea701f` (run 50418850251), in 2 s,
   and reproduced its output by ADR-0015's rules: the largest gap is 7.6e-13, and every tie
   count is equal.
+* 2026-12-19: the owner authorised #132's merge (`5627071`). On `main`, the pipeline reran the
+  stage and reproduced its output (run 50473636574; the job took 12 min 11 s, the stage about
+  2 s).
+* 2026-12-19, #16's third part: `lightgbm_frozen` registered as `frozen` in
+  `models/registry.json`, its source #129 (`42cbc14`); `lightgbm` stays `candidate`.
+  * Its params: the fixed settings, the refit's hyperparameters, rounds and weighting, the five
+    seeds, each seed's calibrator and thresholds (the test run scores every seed), and the
+    priority levels.
+  * Its validation metric, PR-AUC as ADR-0020 has it: the first seed's, with its interval, and
+    its mean and sd across the five seeds. Like the candidate's entry, it says the PR-AUC is
+    uncalibrated and chosen on this year. The first seed is the candidate's fit (the stage
+    requires its PR-AUC to equal the refit's), and on 2023 the suite ranks by the uncalibrated
+    score (ADR-0014), so its PR-AUC is the candidate's; the weighting was chosen on 2023
+    (ADR-0019).
+  * The registry reads the hyperparameters from the refit's record at the source, and refuses
+    one that is not the frozen model's trial, rounds and weighting.
