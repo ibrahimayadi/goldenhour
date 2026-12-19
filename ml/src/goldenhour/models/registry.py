@@ -305,9 +305,9 @@ def _lightgbm_frozen(
         "thresholds": {str(seed): by_seed[seed]["thresholds"] for seed in seeds},
         "priority_levels": record["priority_levels"],
     }
-    # On the validation year the suite ranks by the uncalibrated score (ADR-0014), so the first
-    # seed's PR-AUC is the candidate's, and the weighting was chosen on that same year
-    # (ADR-0019): an optimistic estimate, as the candidate's entry says.
+    # The first seed is the candidate's fit, and on the validation year the suite ranks by the
+    # uncalibrated score (ADR-0014), so its PR-AUC is the candidate's; the weighting was chosen
+    # on that same year (ADR-0019): an optimistic estimate, as the candidate's entry says.
     metrics = {
         "pr_auc": record["primary"]["metrics"]["pr_auc"],
         "pr_auc_across_seeds": record["across_seeds"]["metrics"]["pr_auc"],

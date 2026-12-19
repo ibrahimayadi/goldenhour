@@ -455,8 +455,9 @@ M3, in the order of the readiness assessment:
        seed's calibrator (Platt for all five) and thresholds, and the priority levels. Its
        validation metric is the first seed's PR-AUC with its interval, and its mean and sd
        across the seeds. Like the candidate's entry, it says `calibrated: false` and
-       `chosen_on_this_year: true`: on 2023 the suite ranks by the uncalibrated score, so the
-       first seed's PR-AUC is the candidate's, and the weighting was chosen on that year.
+       `chosen_on_this_year: true`. The first seed is the candidate's fit, and on 2023 the
+       suite ranks by the uncalibrated score, so its PR-AUC is the candidate's; the weighting
+       was chosen on that year.
      - The `lightgbm` entry stays `candidate`: the uncalibrated first-seed refit.
 3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.

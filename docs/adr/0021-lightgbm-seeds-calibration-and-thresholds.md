@@ -327,8 +327,9 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
     priority levels.
   * Its validation metric, PR-AUC as ADR-0020 has it: the first seed's, with its interval, and
     its mean and sd across the five seeds. Like the candidate's entry, it says the PR-AUC is
-    uncalibrated and chosen on this year: on 2023 the suite ranks by the uncalibrated score
-    (ADR-0014), so the first seed's PR-AUC is the candidate's, and the weighting was chosen on
-    2023 (ADR-0019).
+    uncalibrated and chosen on this year. The first seed is the candidate's fit (the stage
+    requires its PR-AUC to equal the refit's), and on 2023 the suite ranks by the uncalibrated
+    score (ADR-0014), so its PR-AUC is the candidate's; the weighting was chosen on 2023
+    (ADR-0019).
   * The registry reads the hyperparameters from the refit's record at the source, and refuses
     one that is not the frozen model's trial, rounds and weighting.
