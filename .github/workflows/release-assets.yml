@@ -58,6 +58,7 @@ jobs:
           cp models/lightgbm_frozen.pkl dist/lightgbm_frozen.pkl
           cp data/processed/collisions.parquet dist/collisions_processed.parquet
           cp data/features/collisions.parquet dist/collisions_features.parquet
+          cp data/features/borderline.parquet dist/borderline_features.parquet
           cp data/predictions/baselines_validation.parquet dist/baselines_validation_predictions.parquet
           cp data/predictions/lightgbm_validation.parquet dist/lightgbm_validation_predictions.parquet
           cp reports/metrics/*.json reports/tables/*.md dist/

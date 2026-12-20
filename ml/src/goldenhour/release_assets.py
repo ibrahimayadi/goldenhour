@@ -73,6 +73,7 @@ _FIXED_NAMES = {
     "models/lightgbm_frozen.pkl": "lightgbm_frozen.pkl",
     "data/processed/collisions.parquet": "collisions_processed.parquet",
     "data/features/collisions.parquet": "collisions_features.parquet",
+    "data/features/borderline.parquet": "borderline_features.parquet",
     "data/predictions/baselines_validation.parquet": "baselines_validation_predictions.parquet",
     "data/predictions/lightgbm_validation.parquet": "lightgbm_validation_predictions.parquet",
     "data/manifest.json": "data_manifest.json",
