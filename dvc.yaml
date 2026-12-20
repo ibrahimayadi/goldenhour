@@ -411,3 +411,65 @@ stages:
     metrics:
       - reports/metrics/lightgbm_validation.json:
           cache: false
+  ablate_lightgbm:
+    desc: >-
+      The ablation by feature group and the run without 2020 (issue #17, ADR-0023). Each variant is
+      the primary LightGBM refit on the training years with one change, one group of
+      ml/configs/ablation.yaml left out of its features or the dropped years left out of its rows,
+      in the primary's frozen configuration: the search's best trial and rounds, the refit's
+      weighting and the first seed, through the gate, with no tuning or early stopping. The
+      primary is refitted too and must reproduce its committed PR-AUC and intervals exactly. Each
+      model is scored uncalibrated on the validation year and compared with the primary by paired
+      bootstrap on the same resamples. Reads the training and validation years only.
+    cmd: python -m goldenhour.evaluation.ablation
+    deps:
+      - data/features/collisions.parquet
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - reports/metrics/lightgbm_validation.json
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/ablation.yaml
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+    metrics:
+      - reports/metrics/lightgbm_ablation.json:
+          cache: false
+  report_ablation:
+    desc: >-
+      The ablation's figure and table (issue #17, ADR-0023): each variant's paired difference from
+      the primary model with its interval, every model's estimates, and the verdict on the run
+      without 2020. Drawn from ablate_lightgbm's output alone; nothing is refitted.
+    cmd: python -m goldenhour.evaluation.ablation_report
+    deps:
+      - reports/metrics/lightgbm_ablation.json
+      - ml/src/goldenhour/evaluation/ablation_report.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_ablation.png:
+          cache: false
+      - reports/tables/lightgbm_ablation.md:
+          cache: false
