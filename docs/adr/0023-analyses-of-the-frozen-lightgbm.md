@@ -130,6 +130,31 @@ Claude Code set these details while implementing the plan:
   * `report_stability` draws `reports/figures/lightgbm_stability.png` and writes
     `reports/tables/lightgbm_stability.md` from `reports/metrics/lightgbm_stability.json` alone.
     The table gives each year's KSI rate beside its metrics.
+* **The model with the borderline tier** (part 3, E7) is the `borderline_lightgbm` stage
+  (`goldenhour.evaluation.borderline_lightgbm`). It refits and checks the primary model as the
+  ablation does. It reads the training and validation years of the feature table and of the
+  borderline table (ADR-0022), joined by `with_borderline`, which refuses other collisions or
+  another order.
+  * The model is the shared fit with the borderline tier (`include_borderline=True`): the
+    primary's features and the allowlist's five borderline ones, through the gate. Its ranking
+    metrics on 2023 are compared with the primary model's by the paired bootstrap, as the
+    ablation's variants are.
+  * Its calibrator is chosen by ADR-0013's rule with the primary model's code: Platt scaling
+    against isotonic regression by pooled cross-fitted log loss, then refit on all of 2023. The
+    folds are drawn with the first seed from the outcomes in the same order, so they are the
+    primary model's folds. A constant model, or a calibrator that reverses the ranking, stops the
+    stage. Its thresholds at the 10, 20 and 30% budgets are computed on the refit calibrator's
+    risk by `lightgbm_validation`'s functions, with ADR-0021's priority levels. Its calibrated
+    metrics are those of the cross-fitted predictions, as the primary's are.
+  * The frozen model is `models/lightgbm_borderline_frozen.pkl`, a `FrozenVariant`
+    (`goldenhour.models.frozen_variant`): the first seed's model, calibrator and thresholds (a
+    `FrozenSeed`), the run settings it was fitted with, so the test run selects the same
+    features, the priority levels and the library versions. It is a new class in its own module,
+    so `frozen.py`, a dependency of the frozen stage, does not change. The model is a DVC-cached
+    output, so each release publishes it (ADR-0016). Part 4 registers it.
+  * `report_borderline` writes `reports/tables/lightgbm_borderline.md` from
+    `reports/metrics/lightgbm_borderline.json` alone. It compares one model with one, so it has
+    no figure.
 
 ### Consequences
 
@@ -137,9 +162,10 @@ Claude Code set these details while implementing the plan:
   2023 enters any of them, apart from the primary model's weighting (ADR-0019), which they share.
 * Good, because no frozen stage reruns: the frozen models, their registry entries and their 2023
   results are untouched.
-* Bad, because the rounds are fixed. 646 rounds may underfit or overfit a smaller feature set or a
-  smaller training set, so a difference measures the change at the primary's configuration, not
-  what a model tuned without that group or those rows could reach.
+* Bad, because the rounds are fixed. 646 rounds may underfit or overfit a smaller or larger
+  feature set or a smaller training set, so a difference measures the change at the primary's
+  configuration, not what a model tuned without that group or those rows, or with the borderline
+  tier, could reach.
 * Bad, because the run without 2020 also trains on fewer collisions: 2020's 82,064 of the
   training years' 363,917 (`eda.json`, `lightgbm.json`). Its difference mixes the absence of 2020
   with a smaller training set; the learning curve (part 2) shows how much training size alone
@@ -165,13 +191,15 @@ Claude Code set these details while implementing the plan:
   which matters most at 10%.
 * Bad, because each analysis adds bootstrap time to CI's rerun. The first pull request measures
   it; if the job nears its 60-minute limit, work stops for the owner (the M3 GO's boundary 5).
+* Good, because the test run gets the sensitivity model in the primary model's form: a model, a
+  calibrator and thresholds, all frozen from 2023 (protocol §10).
 * The ablation variant without `location` is not the spatial layer's expected-risk model, which
   #20 sets in its own ADR (protocol §9).
 
 ### Confirmation
 
-`ml/tests/test_variants.py`, `ml/tests/test_ablation.py` and `ml/tests/test_stability.py`, on
-synthetic data:
+`ml/tests/test_variants.py`, `ml/tests/test_ablation.py`, `ml/tests/test_stability.py` and
+`ml/tests/test_borderline_lightgbm.py`, on synthetic data:
 
 * the configuration is read from the search and the refit's record, and a record that differs
   from the search is refused before any data is read;
@@ -199,7 +227,15 @@ synthetic data:
   inner split's params;
 * each report is generated from its metrics file alone; the stability table's numbers (each
   year's KSI rate and PR-AUC, a difference row, the base-rate sentence, the inner split's
-  paragraph) and the figure's points and intervals are the metrics file's.
+  paragraph) and the figure's points and intervals are the metrics file's;
+* the borderline stage reads only the training and validation years of both tables; its model is
+  the shared fit with the borderline tier, compared with the primary model by the paired
+  bootstrap on its resamples; its calibration choice, calibrated metrics and thresholds are the
+  primary model's rules applied to its scores; a constant model, a calibrator that reverses the
+  ranking, a borderline table of other collisions, and a primary that differs from the committed
+  one each stop it; the frozen model, unpickled, scores 2023 as the stage did, with its own run
+  settings, calibrator and thresholds; its table's rows and sentences are the metrics file's;
+  `dvc.yaml` wires the stages, and the release publishes the model.
 
 Tests on the committed files check that the stage's primary is the committed refit, with the
 configuration of E3, and that the committed outputs are of that primary model.

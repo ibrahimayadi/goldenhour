@@ -50,8 +50,8 @@ with the composite action that `ml-pipeline.yml` uses. It then stops unless
 
 **What is published.** Everything comes from that one build:
 
-* the models: `baselines.pkl`, `lightgbm.pkl` from #15 (ADR-0019), and `lightgbm_frozen.pkl`
-  from #16 (ADR-0021);
+* the models: `baselines.pkl`, `lightgbm.pkl` from #15 (ADR-0019), `lightgbm_frozen.pkl`
+  from #16 (ADR-0021), and `lightgbm_borderline_frozen.pkl` from #17 (ADR-0023);
 * the processed, feature and prediction Parquet files;
 * the metrics, the results table and the data-quality reports;
 * the data manifest;

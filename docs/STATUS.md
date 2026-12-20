@@ -545,7 +545,7 @@ M3, in the order of the readiness assessment:
          head's. On `main`, every workflow passed: CI (run 50640444838), Security (run
          50640444832), Release, Scorecard and the ML pipeline (run 50640444892; the job took
          25 min 13 s), which reproduced every committed output.
-     - Part 2 (open; not merged): the `stability_lightgbm` stage (the learning curve, E5, and
+     - Part 2, PR #138 (merged as `5042c6a`): the `stability_lightgbm` stage (the learning curve, E5, and
        per-year stability, E4) and `report_stability`, with `ml/configs/stability.yaml`.
        - The reviewer subagent's pass on `e028619` found one blocking problem: per-year
          stability's 2022 window (train 2019–2021, score 2022) is the search's inner split, so
@@ -558,7 +558,15 @@ M3, in the order of the readiness assessment:
          the refitted primary reproduced its record and its five intervals exactly, and no other
          stage reran. The 2022 model's PR-AUC equals the search's best trial's to the last digit
          (0.45812697886908293). The results are in `reports/tables/lightgbm_stability.md`.
-     - Then part 3 (the borderline model) and part 4 (its registration).
+       - On the pull request, the ML pipeline reproduced every committed output (run
+         50657085848; the job took 25 min 5 s, of which `stability_lightgbm` 7 min 4 s). The
+         metrics diff listed only the new `lightgbm_stability.json`.
+       - The owner authorised the merge once that job had passed ("Merge after pipeline"). It
+         merged as `5042c6a` (18:58 CET) at its head `a24c830`; the squash commit's tree is the
+         head's. On `main`, CI (run 50659960791), Security (run 50659960853), Release and
+         Scorecard passed.
+     - Part 3 (open; not merged): the frozen borderline model (E7), below.
+     - Then part 4 (its registration).
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 

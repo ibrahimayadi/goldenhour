@@ -544,3 +544,66 @@ stages:
           cache: false
       - reports/tables/lightgbm_stability.md:
           cache: false
+  borderline_lightgbm:
+    desc: >-
+      The model with the borderline tier (issue #17, ADR-0023, decision E7): the primary
+      LightGBM's frozen configuration fitted on 2019-2022 with the allowlist's borderline tier
+      added, compared with the refitted and checked primary model on 2023 by paired bootstrap,
+      then given its own 2023 calibrator and thresholds and frozen for the test run. Reads
+      2019-2023 only.
+    cmd: python -m goldenhour.evaluation.borderline_lightgbm
+    deps:
+      - data/features/collisions.parquet
+      - data/features/borderline.parquet
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - reports/metrics/lightgbm_validation.json
+      - ml/src/goldenhour/evaluation/borderline_lightgbm.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/models/frozen.py
+      - ml/src/goldenhour/models/frozen_variant.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/borderline.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+    outs:
+      - models/lightgbm_borderline_frozen.pkl
+    metrics:
+      - reports/metrics/lightgbm_borderline.json:
+          cache: false
+  report_borderline:
+    desc: >-
+      The table of the model with the borderline tier (issue #17, ADR-0023): its comparison with
+      the primary model on 2023, its calibrator and calibrated metrics, and its frozen
+      thresholds. Written from borderline_lightgbm's output alone; nothing is refitted.
+    cmd: python -m goldenhour.evaluation.borderline_report
+    deps:
+      - reports/metrics/lightgbm_borderline.json
+      - ml/src/goldenhour/evaluation/borderline_report.py
+      - ml/src/goldenhour/evaluation/borderline_lightgbm.py
+      - ml/src/goldenhour/evaluation/stability_report.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - uv.lock
+    outs:
+      - reports/tables/lightgbm_borderline.md:
+          cache: false
