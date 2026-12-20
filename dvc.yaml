@@ -118,6 +118,42 @@ stages:
     metrics:
       - reports/data_quality/features.json:
           cache: false
+  borderline_features:
+    desc: >-
+      The five borderline features, for the "with borderline" sensitivity run only (ADR-0007,
+      ADR-0022): one row per population collision, in the feature table's order, each feature read
+      only from its allowlisted sources. The three vehicle- and casualty-level features are one
+      categorical column each, the code groups of borderline.yaml present in the collision. Each raw
+      shard is checked against the manifest before it is read, and a year that is not unsealed
+      stops the stage. The report gives, per year, each feature's missing share and each
+      categorical feature's shift from the training years.
+    cmd: python -m goldenhour.features.borderline
+    deps:
+      - data/processed/collisions.parquet
+      - data/raw
+      - data/manifest.json
+      - ml/src/goldenhour/features/borderline.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/data/build.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/data/contracts.py
+      - ml/src/goldenhour/data/download.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/borderline.yaml
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/raw_columns.yaml
+      - ml/configs/codebook.yaml
+    params:
+      - splits.train_years
+      - splits.validation_years
+      - splits.test_years
+      - splits.drift_years
+    outs:
+      - data/features/borderline.parquet
+    metrics:
+      - reports/data_quality/borderline_features.json:
+          cache: false
   eda:
     desc: >-
       Exploratory analysis of the development years (2025 is not read, and no 2024 collision,
