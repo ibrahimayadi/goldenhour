@@ -127,7 +127,7 @@ def table_of(payload: Mapping[str, Any]) -> str:
         f"The calibrator was chosen on {year} by ADR-0013's rule, then refit on all of it: "
         f"{METHODS[chosen]}, whose pooled cross-fitted log loss was "
         f"{_number(calibration[f'{chosen}_log_loss'], LOG_LOSS_DECIMALS)}, against "
-        f"{_number(calibration[f'{other}_log_loss'], LOG_LOSS_DECIMALS)} for {METHODS[other]}. "
+        f"{_number(calibration[f'{other}_log_loss'], LOG_LOSS_DECIMALS)} for {METHODS[other]}.",
         "",
         "| Predictions | " + " | ".join(CALIBRATED.values()) + " |",
         "|---|" + "---|" * len(CALIBRATED),

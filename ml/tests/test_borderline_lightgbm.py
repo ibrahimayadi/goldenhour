@@ -363,6 +363,7 @@ def test_a_borderline_table_of_other_collisions_stops_the_stage(
     table.iloc[1:].to_parquet(shorter, index=False)
     with pytest.raises(FeatureBuildError, match="not the feature table's"):
         _run({**inputs, "borderline": shorter}, tmp_path)
+    assert not (tmp_path / "lightgbm_borderline_frozen.pkl").exists()
 
 
 def test_a_primary_refit_that_differs_from_the_record_stops_the_stage(
@@ -501,6 +502,9 @@ def test_the_table_names_the_chosen_calibrator_and_the_other(
         f": {borderline_report.METHODS[method]}, whose pooled cross-fitted log loss was "
         f"{chosen}, against {rival} for {borderline_report.METHODS[other]}."
     ) in text
+    lines = text.splitlines()
+    assert all(line == line.rstrip() for line in lines), "a line ends in whitespace"
+    assert lines[lines.index(next(x for x in lines if x.startswith("| Predictions |"))) - 1] == ""
     by_construction = "calibration intercept and slope are close to 0 and 1 by construction"
     assert (by_construction in text) == (method == "platt")
 

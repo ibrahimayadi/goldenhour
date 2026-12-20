@@ -577,7 +577,11 @@ M3, in the order of the readiness assessment:
          a docstring move in `stability_report.py` dropped, since it would have rerun the merged
          `report_stability` stage; the table now gives the probability metrics before
          calibration and the primary table's calibration caveats; the ADR's wording on what is
-         fitted on 2023 qualified; tests on the committed files added.
+         fitted on 2023 qualified; a test that the stage is set up for the committed primary
+         model added (the test of the committed outputs comes with the run).
+       - The same reviewer's second pass, on `d6b95b3`, found one problem to fix before the run:
+         a joined string literal left a trailing space in the table, which the pre-commit hook
+         would strip after `dvc.lock` recorded the file. Fixed, with a test for both methods.
      - Then part 4 (its registration).
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.

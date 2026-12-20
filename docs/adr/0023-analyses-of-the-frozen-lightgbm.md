@@ -28,8 +28,9 @@ The protocol fixes some of this and leaves the rest open:
 ## Decision Drivers
 
 * No influence on development, and the validation year protected: nothing is tuned on 2023
-  beyond the calibrator and the thresholds that §4 fits there for a frozen model, and no result
-  feeds back into a decision (protocol §3 and §4; the M3 GO's boundaries).
+  beyond the primary model's weighting (ADR-0019) and the calibrator and the thresholds that §4
+  fits there for a frozen model, and no result feeds back into a decision (protocol §3 and §4;
+  the M3 GO's boundaries).
 * Each variant differs from the primary model in one thing only, so its difference measures that
   thing.
 * 2024 stays sealed, and no model is scored on 2025 before the test run (§4, §10).
