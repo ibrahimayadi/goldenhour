@@ -27,8 +27,9 @@ The protocol fixes some of this and leaves the rest open:
 
 ## Decision Drivers
 
-* No influence on development, and the validation year protected: nothing is tuned on 2023, and
-  no result feeds back into a decision (protocol §3 and §4; the M3 GO's boundaries).
+* No influence on development, and the validation year protected: nothing is tuned on 2023
+  beyond the calibrator and the thresholds that §4 fits there for a frozen model, and no result
+  feeds back into a decision (protocol §3 and §4; the M3 GO's boundaries).
 * Each variant differs from the primary model in one thing only, so its difference measures that
   thing.
 * 2024 stays sealed, and no model is scored on 2025 before the test run (§4, §10).
@@ -150,8 +151,9 @@ Claude Code set these details while implementing the plan:
     (`goldenhour.models.frozen_variant`): the first seed's model, calibrator and thresholds (a
     `FrozenSeed`), the run settings it was fitted with, so the test run selects the same
     features, the priority levels and the library versions. It is a new class in its own module,
-    so `frozen.py`, a dependency of the frozen stage, does not change. The model is a DVC-cached
-    output, so each release publishes it (ADR-0016). Part 4 registers it.
+    so `frozen.py`, a dependency of the frozen stage, does not change. The release workflow copies
+    the model, since every DVC-cached output is published or excluded with a reason (ADR-0016).
+    Part 4 registers it.
   * `report_borderline` writes `reports/tables/lightgbm_borderline.md` from
     `reports/metrics/lightgbm_borderline.json` alone. It compares one model with one, so it has
     no figure.
@@ -159,7 +161,9 @@ Claude Code set these details while implementing the plan:
 ### Consequences
 
 * Good, because each variant differs from the primary model in one thing, and nothing tuned on
-  2023 enters any of them, apart from the primary model's weighting (ADR-0019), which they share.
+  2023 enters any of them, apart from the primary model's weighting (ADR-0019), which they share,
+  and the borderline model's own calibrator and thresholds, fitted on 2023 as the primary's are
+  (E7, protocol §4).
 * Good, because no frozen stage reruns: the frozen models, their registry entries and their 2023
   results are untouched.
 * Bad, because the rounds are fixed. 646 rounds may underfit or overfit a smaller or larger
@@ -230,12 +234,15 @@ Claude Code set these details while implementing the plan:
   paragraph) and the figure's points and intervals are the metrics file's;
 * the borderline stage reads only the training and validation years of both tables; its model is
   the shared fit with the borderline tier, compared with the primary model by the paired
-  bootstrap on its resamples; its calibration choice, calibrated metrics and thresholds are the
-  primary model's rules applied to its scores; a constant model, a calibrator that reverses the
-  ranking, a borderline table of other collisions, and a primary that differs from the committed
-  one each stop it; the frozen model, unpickled, scores 2023 as the stage did, with its own run
-  settings, calibrator and thresholds; its table's rows and sentences are the metrics file's;
-  `dvc.yaml` wires the stages, and the release publishes the model.
+  bootstrap on its resamples; its calibration choice, calibrated and before-calibration metrics
+  and thresholds are the primary model's rules applied to its scores, and each threshold records
+  the collisions at its own cut-off; a constant model, a calibrator that reverses the ranking, a
+  borderline table of other collisions, a primary that differs from the committed one, and a
+  payload that is not valid JSON each stop it with no frozen model written; the frozen model,
+  unpickled, scores 2023 as the stage did and a later synthetic year through the gate, with its
+  own run settings, calibrator and thresholds; its table's rows, its caveats and the Platt
+  sentence (for a Platt-calibrated model only) come from the metrics file; `dvc.yaml` wires the
+  stages, and the release publishes the model.
 
 Tests on the committed files check that the stage's primary is the committed refit, with the
 configuration of E3, and that the committed outputs are of that primary model.

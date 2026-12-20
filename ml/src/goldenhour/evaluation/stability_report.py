@@ -43,9 +43,9 @@ FIGURE_SIZE = (10.0, 4.5)
 DIFFERENCE_DECIMALS = 4
 """Decimals of a difference from the primary model: one more, because most are small."""
 THOUSAND = 1000
-"""The learning curve's x-axis counts training collisions in thousands."""
 UNWEIGHTED = "unweighted"
 """The primary's weighting when no class weight is set: the search's own setting (ADR-0019)."""
+"""The learning curve's x-axis counts training collisions in thousands."""
 
 
 def _years(years: Sequence[int]) -> str:

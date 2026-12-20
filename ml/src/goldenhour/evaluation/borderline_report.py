@@ -47,6 +47,26 @@ CALIBRATED = {
 METHODS = {"platt": "Platt scaling", "isotonic": "isotonic regression"}
 
 
+def _value(value: float | None) -> str:
+    """A point estimate, or ``undefined`` for a metric of constant probabilities (ADR-0013)."""
+    return "undefined" if value is None else _number(value)
+
+
+def _calibration_notes(method: str) -> list[str]:
+    """What the calibration rows can and cannot show, for the chosen method."""
+    platt = (
+        "Platt scaling fits an intercept and a slope on logit(p), so the model's cross-fitted "
+        "calibration intercept and slope are close to 0 and 1 by construction: they do not "
+        "measure how well it is calibrated. "
+        if method == "platt"
+        else ""
+    )
+    return [
+        f"{platt}The row before calibration shows how far the training years' fit was off. ECE "
+        "is a mean of absolute gaps, so sampling noise only adds to it: it is biased upward."
+    ]
+
+
 def table_of(payload: Mapping[str, Any]) -> str:
     """The table in Markdown, generated from the metrics file alone.
 
@@ -108,11 +128,17 @@ def table_of(payload: Mapping[str, Any]) -> str:
         f"{METHODS[chosen]}, whose pooled cross-fitted log loss was "
         f"{_number(calibration[f'{chosen}_log_loss'], LOG_LOSS_DECIMALS)}, against "
         f"{_number(calibration[f'{other}_log_loss'], LOG_LOSS_DECIMALS)} for {METHODS[other]}. "
-        "The calibrated metrics are those of the cross-fitted predictions.",
         "",
-        "| " + " | ".join(CALIBRATED.values()) + " |",
-        "|" + "---|" * len(CALIBRATED),
-        "| " + " | ".join(_number(model["calibrated"][key]) for key in CALIBRATED) + " |",
+        "| Predictions | " + " | ".join(CALIBRATED.values()) + " |",
+        "|---|" + "---|" * len(CALIBRATED),
+        "| Calibrated (cross-fitted) | "
+        + " | ".join(_value(model["point_estimates"][key]) for key in CALIBRATED)
+        + " |",
+        "| Before calibration (diagnostic) | "
+        + " | ".join(_value(model["before_calibration"][key]) for key in CALIBRATED)
+        + " |",
+        "",
+        *_calibration_notes(chosen),
         "",
         "Each cut-off is on the refit calibrator's risk and flags its budget's share of the year "
         "by construction (ADR-0021). The collisions at a cut-off are flagged with the tied "
@@ -134,8 +160,9 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "the protocol's pre-specified sensitivity run, and the primary model is unchanged.",
         "* The configuration is the primary's, not tuned for the larger feature set (decision "
         "E3), so the difference is the change at the primary's configuration.",
-        f"* The calibrator and the thresholds were chosen on {year}, as the primary model's "
-        f"were, and the primary's weighting was chosen on {year} too (ADR-0019).",
+        f"* The calibration method, the calibrator and the thresholds were chosen on {year}, as "
+        f"the primary model's were, and the primary's weighting was chosen on {year} too "
+        f"(ADR-0019), so the calibrated results on {year} are slightly optimistic.",
         "* The comparison is descriptive, without a significance claim (protocol §7). The "
         "intervals resample collisions only, hold the fitted models fixed, and ignore clustering "
         "by police force and over time, so they are likely too narrow.",

@@ -18,9 +18,10 @@ import pandas as pd
 import pytest
 import yaml
 
-from goldenhour.evaluation import borderline_lightgbm, borderline_report, suite
+from goldenhour.evaluation import ablation, borderline_lightgbm, borderline_report, suite
 from goldenhour.evaluation.bootstrap import bootstrap, paired_bootstrap
 from goldenhour.evaluation.calibration import Platt, choose_calibrator
+from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS
 from goldenhour.evaluation.lightgbm_validation import (
     StageError,
     collisions_at,
@@ -30,11 +31,13 @@ from goldenhour.evaluation.lightgbm_validation import (
 )
 from goldenhour.evaluation.validation import outcomes, read_years
 from goldenhour.evaluation.variants import fit_variant, load_primary, variant_risk
-from goldenhour.features.allowlist import Allowlist
+from goldenhour.features.allowlist import Allowlist, load_allowlist
 from goldenhour.features.borderline import with_borderline
 from goldenhour.features.table import FeatureBuildError
-from goldenhour.models import gate
+from goldenhour.models import gate, refit
+from goldenhour.models.boosting import load_config as load_boosting_config
 from goldenhour.models.frozen_variant import FrozenVariant
+from goldenhour.params import load_params
 from variant_fixtures import ALLOWLIST, CONFIG, FEATURES, INPUTS, PARAMS, READ, SPLITS, prepare
 
 BORDERLINE = ("number_of_casualties", "vehicle_manoeuvres")
@@ -45,6 +48,8 @@ WITH: Allowlist = ALLOWLIST.model_copy(
 """The synthetic stage's allowlist: the analyses' small allowed set and two borderline features."""
 SETTINGS = suite.Settings.from_params(PARAMS)
 METRICS = ["pr_auc", "roc_auc", "recall_at_10", "recall_at_20", "recall_at_30"]
+COMMITTED_PRIMARY = {"trial": 59, "rounds": 646, "weighting": "unweighted", "seed": 0}
+"""The primary model's frozen configuration (ADR-0023, E3), as parts 1 and 2 check it."""
 MANOEUVRES = np.array(["none", "turning", "going_ahead", "turning+going_ahead", "-1"])
 
 
@@ -247,7 +252,8 @@ def test_the_calibrator_and_the_thresholds_are_the_primary_model_s_rules(
         "isotonic_log_loss": choice.isotonic_log_loss,
     }
     predictions = suite.Predictions(score=risk.values, calibrated=choice.cross_fitted)
-    assert entry["calibrated"] == point_estimates(y, predictions, SETTINGS)
+    assert entry["point_estimates"] == point_estimates(y, predictions, SETTINGS)
+    assert entry["before_calibration"] == suite.point_estimates(y, risk.values, SETTINGS)
     cutoffs = thresholds(choice.calibrator, risk, PARAMS.evaluation.alert_budgets)
     at = collisions_at(choice.calibrator, risk, cutoffs)
     assert entry["thresholds"] == {
@@ -312,6 +318,7 @@ def test_the_frozen_model_scores_later_years_as_it_was_fitted(
         name: {"score": cut["score"], "tied_fraction": cut["tied_fraction"]}
         for name, cut in saved.items()
     }
+    assert set(BORDERLINE) <= set(frozen.frozen.model.columns_)
     assert frozen.priority_levels == payload["priority_levels"]
     assert (frozen.lightgbm_version, frozen.sklearn_version) == (
         payload["versions"]["lightgbm"],
@@ -369,6 +376,7 @@ def test_a_primary_refit_that_differs_from_the_record_stops_the_stage(
     _edit_json(copies["record"], shift)
     with pytest.raises(StageError, match="is not the refit's"):
         _run({**inputs, **copies}, tmp_path)
+    assert not (tmp_path / "lightgbm_borderline_frozen.pkl").exists()
 
 
 def test_primary_intervals_that_differ_from_the_committed_ones_stop_the_stage(
@@ -382,6 +390,7 @@ def test_primary_intervals_that_differ_from_the_committed_ones_stop_the_stage(
     _edit_json(copies["primary_metrics"], shift)
     with pytest.raises(StageError, match="roc_auc interval"):
         _run({**inputs, **copies}, tmp_path)
+    assert not (tmp_path / "lightgbm_borderline_frozen.pkl").exists()
 
 
 def test_primary_metrics_of_another_model_are_refused_before_any_read(
@@ -458,10 +467,22 @@ def test_the_table_comes_from_the_metrics_file_alone(
     assert f"fitted on 2019 to 2022's {payload['train_collisions']:,} collisions" in text
     assert "`vehicle_manoeuvres`" in text
     assert "P1 above the 10% cut-off, P2 above the 20% cut-off" in text
-    calibrated = " | ".join(
-        borderline_report._number(model["calibrated"][key]) for key in borderline_report.CALIBRATED
-    )
-    assert f"| {calibrated} |" in text
+    for label, key in (
+        ("Calibrated (cross-fitted)", "point_estimates"),
+        ("Before calibration (diagnostic)", "before_calibration"),
+    ):
+        cells = " | ".join(
+            borderline_report._number(model[key][name]) for name in borderline_report.CALIBRATED
+        )
+        assert f"| {label} | {cells} |" in text
+    for caveat in (
+        "the protocol's pre-specified sensitivity run, and the primary model is unchanged",
+        "The comparison is descriptive, without a significance claim (protocol §7)",
+        "so they are likely too narrow",
+        "so the calibrated results on 2023 are slightly optimistic",
+        "ECE is a mean of absolute gaps, so sampling noise only adds to it: it is biased upward",
+    ):
+        assert caveat in text
 
 
 @pytest.mark.parametrize("method", ["platt", "isotonic"])
@@ -480,6 +501,22 @@ def test_the_table_names_the_chosen_calibrator_and_the_other(
         f": {borderline_report.METHODS[method]}, whose pooled cross-fitted log loss was "
         f"{chosen}, against {rival} for {borderline_report.METHODS[other]}."
     ) in text
+    by_construction = "calibration intercept and slope are close to 0 and 1 by construction"
+    assert (by_construction in text) == (method == "platt")
+
+
+def test_an_undefined_metric_is_reported_as_undefined(
+    stage: tuple[dict[str, Any], Path, Path],
+) -> None:
+    payload, _, _ = stage
+    edited = json.loads(json.dumps(payload))
+    edited["borderline"]["before_calibration"]["calibration_slope"] = None
+    row = next(
+        line
+        for line in borderline_report.table_of(edited).splitlines()
+        if line.startswith("| Before calibration (diagnostic) |")
+    )
+    assert row.split(" | ")[4] == "undefined"
 
 
 def test_the_report_command_writes_from_the_default_file(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -503,7 +540,73 @@ def test_the_stages_are_wired_to_their_inputs_and_outputs() -> None:
         assert dependency in stage["deps"]
     relative = borderline_lightgbm.DEFAULT_MODEL_PATH.relative_to(root).as_posix()
     assert stage["outs"] == [relative]
+    metrics = borderline_lightgbm.DEFAULT_METRICS_PATH.relative_to(root).as_posix()
+    assert stage["metrics"] == [{metrics: {"cache": False}}]
+    assert stage["params"] == [
+        "seeds",
+        "splits.train_years",
+        "splits.validation_years",
+        "evaluation",
+    ]
     report = stages["report_borderline"]
     assert "ml/src/goldenhour/evaluation/stability_report.py" in report["deps"]
     table = borderline_report.DEFAULT_TABLE_PATH.relative_to(root).as_posix()
     assert report["outs"] == [{table: {"cache": False}}]
+
+
+def test_the_frozen_model_scores_a_later_synthetic_year_through_the_gate(
+    inputs: dict[str, Path], stage: tuple[dict[str, Any], Path, Path]
+) -> None:
+    """As the test run will: both tables' rows of a later year, the run settings, the gate."""
+    _, _, model_path = stage
+    with model_path.open("rb") as handle:
+        frozen = pickle.load(handle)  # noqa: S301 - the test's own synthetic file
+    later = [SPLITS.test_years[0]]
+    frame = with_borderline(
+        read_years(inputs["features"], later), read_years(inputs["borderline"], later)
+    )
+    risk = variant_risk(
+        frozen.frozen.model,
+        frame,
+        WITH,
+        include_borderline=frozen.include_borderline,
+        drop_groups=frozen.drop_groups,
+    )
+    calibrated = gate.calibrate(frozen.frozen.calibrator, risk).values
+    assert calibrated.shape == (len(frame),)
+    assert np.all((calibrated >= 0.0) & (calibrated <= 1.0))
+    flagged = calibrated > frozen.frozen.thresholds["10"].score
+    assert 0 < flagged.sum() < len(frame)
+
+
+def test_the_stage_is_set_up_for_the_committed_primary_model() -> None:
+    """ADR-0023, E3: the configuration is the refit's, on its year, budgets and resamples."""
+    params = load_params()
+    primary = load_primary(
+        params,
+        load_boosting_config(),
+        record_path=refit.DEFAULT_RECORD_PATH,
+        tuning_path=refit.DEFAULT_TUNING_PATH,
+    )
+    assert primary.describe() == COMMITTED_PRIMARY
+    committed = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    (year,) = params.splits.validation_years
+    ablation.check_committed(committed, primary, suite.Settings.from_params(params), year)
+    assert set(load_allowlist().permitted(include_borderline=True)) - set(
+        load_allowlist().permitted()
+    )
+
+
+def test_a_payload_that_is_not_valid_json_leaves_no_frozen_model(
+    inputs: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = borderline_lightgbm.point_estimates
+
+    def undefined(*args: Any, **kwargs: Any) -> dict[str, float]:
+        return original(*args, **kwargs) | {"brier": float("nan")}
+
+    monkeypatch.setattr(borderline_lightgbm, "point_estimates", undefined)
+    with pytest.raises(ValueError, match="not JSON compliant"):
+        _run(inputs, tmp_path)
+    assert not (tmp_path / "lightgbm_borderline_frozen.pkl").exists()
+    assert not (tmp_path / "lightgbm_borderline.json").exists()

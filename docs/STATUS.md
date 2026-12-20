@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#17 part 1 merged (#137, ADR-0023); #17 part 2 (the learning curve
-and per-year stability) built, reviewed and run once, in its pull request, awaiting the owner's
-merge decision; release preparation paused by the owner)_
+_Last updated: 2026-12-20 (#17 parts 1 and 2 merged (#137, #138; ADR-0023); #17 part 3 (the
+frozen borderline model) built and reviewed in its pull request; release preparation paused by
+the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -563,9 +563,21 @@ M3, in the order of the readiness assessment:
          metrics diff listed only the new `lightgbm_stability.json`.
        - The owner authorised the merge once that job had passed ("Merge after pipeline"). It
          merged as `5042c6a` (18:58 CET) at its head `a24c830`; the squash commit's tree is the
-         head's. On `main`, CI (run 50659960791), Security (run 50659960853), Release and
-         Scorecard passed.
-     - Part 3 (open; not merged): the frozen borderline model (E7), below.
+         head's. On `main`, every workflow passed: CI (run 50659960791), Security (run
+         50659960853), Release, Scorecard and the ML pipeline (run 50659960841), which
+         reproduced every committed output. Its job took 34 min 44 s, against 25 min 13 s after
+         part 1: every stage reran, `ablate_lightgbm` in 10 min 31 s and `stability_lightgbm`
+         in 9 min 25 s (7 min 4 s on the pull request's runner). It is within the job's 60-minute
+         limit; each later analysis stage adds to it.
+     - Part 3 (open; not merged): the `borderline_lightgbm` stage (E7) and `report_borderline`.
+       The model with the borderline tier is compared with the primary model on 2023, given its
+       own 2023 calibrator and thresholds, and frozen as `models/lightgbm_borderline_frozen.pkl`,
+       which the release workflow now publishes (ADR-0016).
+       - The reviewer subagent's pass on `6a1d3ab` found nothing blocking. Its requested fixes:
+         a docstring move in `stability_report.py` dropped, since it would have rerun the merged
+         `report_stability` stage; the table now gives the probability metrics before
+         calibration and the primary table's calibration caveats; the ADR's wording on what is
+         fitted on 2023 qualified; tests on the committed files added.
      - Then part 4 (its registration).
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.

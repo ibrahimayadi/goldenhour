@@ -96,7 +96,7 @@ NAME = "borderline"
 DIFFERENCE = "minus_primary"
 
 
-def calibrate(
+def choose_and_check_calibrator(
     y: npt.NDArray[np.float64],
     risk: gate.Risk,
     params: Params,
@@ -143,7 +143,8 @@ def payload_of(
     train_years: Sequence[int],
     train_collisions: int,
     results: Mapping[tuple[str, str], Interval],
-    calibrated: Mapping[str, float],
+    point: Mapping[str, float],
+    before: Mapping[str, float | None],
     choice: CalibrationChoice,
     cutoffs: Mapping[str, metrics.Cutoff],
     at_cutoff: Mapping[str, int],
@@ -163,8 +164,10 @@ def payload_of(
         train_collisions: The model's training collisions.
         results: The model's intervals, and its paired differences from the primary model, by
             (part, metric).
-        calibrated: Every metric's point estimate, the probability metrics from the
-            cross-fitted predictions.
+        point: Every metric's point estimate: the ranking metrics from the uncalibrated
+            scores, the probability metrics from the cross-fitted predictions (ADR-0014).
+        before: The probability metrics of the uncalibrated scores, a diagnostic of how far the
+            training years' fit is off on the validation year.
         choice: The calibration choice.
         cutoffs: Each budget's cut-off on the calibrated risk, with its tied fraction.
         at_cutoff: How many collisions sit exactly at each cut-off.
@@ -201,7 +204,8 @@ def payload_of(
         NAME: {
             "metrics": {name: asdict(results[NAME, name]) for name in reported},
             DIFFERENCE: {name: asdict(results[DIFFERENCE, name]) for name in reported},
-            "calibrated": dict(calibrated),
+            "point_estimates": dict(point),
+            "before_calibration": dict(before),
             "calibration": {
                 "method": choice.method,
                 "platt_log_loss": choice.platt_log_loss,
@@ -287,7 +291,7 @@ def run(
     logger.info("primary: refitted, and its intervals are the committed ones")
     model = fit_variant(train, allowlist, primary, include_borderline=True)
     risk = variant_risk(model, validation, allowlist, include_borderline=True)
-    choice = calibrate(y, risk, params)
+    choice = choose_and_check_calibrator(y, risk, params)
     cutoffs = thresholds(choice.calibrator, risk, params.evaluation.alert_budgets)
     tasks = {(NAME, name): Task(metric, risk.values) for name, metric in reported.items()} | {
         (DIFFERENCE, name): Task(metric, risk.values, fitted.score)
@@ -303,9 +307,10 @@ def run(
         train_years=fitted.train_years,
         train_collisions=fitted.train_collisions,
         results=intervals(y, tasks, settings, workers=workers),
-        calibrated=point_estimates(
+        point=point_estimates(
             y, suite.Predictions(score=risk.values, calibrated=choice.cross_fitted), settings
         ),
+        before=suite.point_estimates(y, risk.values, settings),
         choice=choice,
         cutoffs=cutoffs,
         at_cutoff=collisions_at(choice.calibrator, risk, cutoffs),
@@ -329,12 +334,14 @@ def run(
         payload[NAME]["metrics"]["pr_auc"]["estimate"],
         choice.method,
     )
+    # Serialised before either file is written, so a payload that is not valid JSON leaves no
+    # frozen model without its metrics.
+    text = json.dumps(payload, indent=2, allow_nan=False) + "\n"
     model_path.parent.mkdir(parents=True, exist_ok=True)
     with model_path.open("wb") as handle:
         pickle.dump(frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
     logger.info("Wrote %s", model_path)
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(payload, indent=2, allow_nan=False) + "\n"
     metrics_path.write_text(text, encoding="utf-8", newline="\n")
     logger.info("Wrote %s", metrics_path)
     return payload
