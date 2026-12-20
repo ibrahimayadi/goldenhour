@@ -312,7 +312,7 @@ The five choices of the readiness assessment, and six boundaries:
 
 The owner approved the plan for #72 and #17 as recommended:
 - E1: the borderline features get their own stage, module, table and report, so no frozen stage
-  reruns; two of #72's acceptance criteria are reworded to match (ADR-0022);
+  reruns (ADR-0022). Two of #72's acceptance criteria were reworded to match, in the issue;
 - E2: one column per feature. Each set-valued feature holds the groups present in the
   collision's rows, joined by `+`; `carriageway_hazards` is the 2024-format code, checked
   against the historic fields (ADR-0022);
@@ -511,10 +511,10 @@ M3, in the order of the readiness assessment:
        reproduced every committed output. The metrics diff found no committed metric changed.
 3. #72 with #17: the plan was approved on 2026-12-20 ("Decided for #72 and #17" above).
    - #72, in #136 (open; not merged): ADR-0022, the `borderline_features` stage and its report.
-     - The reviewer subagent's pass on `5bc724b` requested four fixes before the run: a
+     - The reviewer subagent's pass on `5bc724b` requested five fixes before the run: a
        population collision without rows silently coded `-1`, the set-valued columns' text
-       type, `-1` or self-reported codes allowed in a group, and no test of rows in another
-       order. They were fixed in `7afb6a5`, with ADR corrections and the nits. The same
+       type, `-1` or self-reported codes allowed in a group, no test of rows in another order,
+       and corrections to ADR-0022. They were fixed in `7afb6a5`, with the nits. The same
        reviewer checked them and found one more bug (per-year keys such as "2019.0" in the
        report), fixed in `3fb2a94`.
      - The stage's single run on the real data, on 2026-12-20 (01:46 CET, 133 s locally), is
