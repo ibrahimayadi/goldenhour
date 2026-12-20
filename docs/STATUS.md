@@ -1,7 +1,7 @@
 # Project status
 
-_Last updated: 2026-12-19 (#15 complete and recorded (#128, merged); #16 in progress: parts 1
-and 2 merged (#129, #132; ADR-0021 accepted), part 3 open, not merged; release preparation
+_Last updated: 2026-12-20 (#16 complete and closed (#129, #132, #133; ADR-0021 accepted) and
+recorded here; #72 with #17 next, its plan pending the owner's approval; release preparation
 paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
@@ -200,6 +200,24 @@ owner's post-review decisions.
     The pipeline reran every stage but two: `download`, whose raw files came from the Actions
     cache and matched `data/manifest.json`, and the search, which DVC skipped as option C
     provides (ADR-0015). It reproduced every committed output, by ADR-0015's rules.
+- #16 (calibration, thresholds and five seeds) is complete and closed (2026-12-19), in three
+  pull requests, each authorised by the owner (ADR-0021, accepted):
+
+  | PR | What | Squash commit |
+  |---|---|---|
+  | #129 | LightGBM's five seeds, calibrated and thresholded on 2023 | `42cbc14` |
+  | #132 | the baselines' thresholds, frozen from 2023 | `5627071` |
+  | #133 | the frozen model, registered as `lightgbm_frozen` with status `frozen` | `d2c2cc8` |
+
+  - #133 merged at its head `81511c8`, where every workflow passed, on 2026-12-19 (12:57
+    CET); the squash commit's tree is the same. The reviewer's pass was on `72c7185`. Its
+    fixes, in `744758d`, were checked by the same reviewer, whose one wording nit was fixed in
+    `81511c8`.
+  - On `main` at `d2c2cc8`, every workflow passed: CI (run 50484485196), Security with
+    `pip-audit` (run 50484485305), Release (run 50484485262), Scorecard (run 50484485253), and
+    the ML pipeline (run 50484485201; the job took 10 min 3 s), which reproduced every
+    committed output, by ADR-0015's rules. It reran every stage but two: `download`, whose raw
+    files came from the Actions cache, and the search, which DVC skipped as option C provides.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -383,8 +401,9 @@ M3, in the order of the readiness assessment:
        without the owner. The same holds for `dvc repro -s refit_lightgbm`, which reruns the
        refit alone: the refit checks the search's config and seed, not the feature table or
        allowlist it ran with.
-2. #16: calibration, thresholds and five seeds. The owner approved its plan on 2026-12-18,
-   with decisions D1 to D4 as recommended, recorded in ADR-0021 (accepted). Three pull requests:
+2. #16, calibration, thresholds and five seeds: complete ("Done" above). The owner approved its
+   plan on 2026-12-18, with decisions D1 to D4 as recommended, recorded in ADR-0021 (accepted).
+   Its record follows:
    - Part 1, PR #129 (merged as `42cbc14`): the `validate_lightgbm` stage. Each of the five seeds
      refits the search's best trial (trial 59, 646 rounds, unweighted) on 2019–2022, is
      calibrated on 2023 by ADR-0013's rule, and gets its 10, 20 and 30% cut-offs. P1 is above
@@ -447,9 +466,9 @@ M3, in the order of the readiness assessment:
        50473636582), Security with `pip-audit` (run 50473636585), Release, Scorecard, and the
        ML pipeline (run 50473636574; the job took 12 min 11 s), which ran the new stage in
        about 2 s and reproduced every committed output.
-   - Part 3 (open, not merged): registers the frozen model as `lightgbm_frozen`, status
-     `frozen`, in `models/registry.json` (ADR-0020: a pull request that changes a model cannot
-     promote it too). It completes #16.
+   - Part 3, PR #133 (merged as `d2c2cc8`): registers the frozen model as `lightgbm_frozen`,
+     status `frozen`, in `models/registry.json` (ADR-0020: a pull request that changes a model
+     cannot promote it too). It closed #16.
      - Its entry: the model's hash `a1137f38…`, from #129 (`42cbc14`). Its params are the fixed
        settings, the refit's hyperparameters, rounds and weighting, the five seeds, each
        seed's calibrator (Platt for all five) and thresholds, and the priority levels. Its
@@ -459,7 +478,11 @@ M3, in the order of the readiness assessment:
        suite ranks by the uncalibrated score, so its PR-AUC is the candidate's; the weighting
        was chosen on that year.
      - The `lightgbm` entry stays `candidate`: the uncalibrated first-seed refit.
-3. #72 with #17, then #18, #61, #19 and #20; #94 alongside.
+     - At its head `81511c8`, every workflow passed: CI (run 50479824717), Security (run
+       50479824644) and the ML pipeline (run 50479824758; the job took 9 min 38 s), which
+       reproduced every committed output. The metrics diff found no committed metric changed.
+3. #72 with #17: next. Its plan goes to the owner first, and nothing starts before their
+   approval. Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
 With the owner, none of them blocking M3:
@@ -467,7 +490,7 @@ With the owner, none of them blocking M3:
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
 - Dependabot #117, #122, #123 and #124: left untouched until the owner decides. Dependabot
   itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124. #122 (scikit-learn
-  1.10.0) would rerun the search. Once #132 merges, it would also stop
+  1.10.0) would rerun the search. Since #132's merge, it would also stop
   `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1; on
   CI, the reproduction check would flag the version in `baselines_thresholds.json`. Committing
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
@@ -479,6 +502,17 @@ With the owner, none of them blocking M3:
   - should the build's dependency hashes be judged against the commit, not just listed?
   - should the verifier require a checkout *at* the tag?
 - The scratch worktrees: nothing is deleted until the owner approves it.
+- Left from #16, each the owner's to decide:
+  - `freeze_baseline_thresholds`: its scikit-learn error message says "refitting them on the
+    validation year", where `validate_baselines` refits the baselines on 2019 to 2022 and
+    their calibrators on 2023; and `md5()` is now used only by the tests. The stage's code is
+    one of its dependencies in `dvc.yaml`, so changing either reruns the stage on 2023, which
+    ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it;
+  - the registry: a stronger check that the refit's record it reads at the source is the
+    file `validate_lightgbm` read, by the MD5 `dvc.lock` records, in place of the trial,
+    rounds and weighting compared now;
+  - `make track`: `EXTRA_RECORDS` could add `lightgbm.json` to the frozen model's MLflow
+    run, since its hyperparameters come from that file.
 - A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
   workflow, could satisfy a required check is unverified. A policy test could forbid such a
   name outside its own job. The gap predates #110.
@@ -495,10 +529,10 @@ After release-please creates a release:
   reports by ADR-0015's rules at the commit's tolerance, and that no row is from a sealed year
   or lacks a year. It never unpickles anything. It passed on the dry run's download (run
   48583494665, commit `a6ef252`);
-- until #16 freezes the primary model, `lightgbm.pkl` is the uncalibrated first-seed refit
-  (ADR-0019). If a release comes first, its notes say so. #129 added `lightgbm_frozen.pkl`
-  and its 2023 predictions to the assets; #16's third pull request (open, not merged)
-  registers the frozen model.
+- #16 froze the models for the test run: `lightgbm_frozen.pkl` holds the five seeds with
+  their calibrators and thresholds, registered as `frozen` (#133); #129 added it and its 2023
+  predictions to the assets. `lightgbm.pkl` stays the uncalibrated first-seed refit
+  (ADR-0019), a candidate.
 
 ### Blockers and open items
 
