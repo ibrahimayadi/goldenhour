@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#16 complete and closed (#129, #132, #133; ADR-0021 accepted), and
-recorded by #135; the plan for #72 with #17 approved (E1–E7); #72's stage built and run once,
-in #136, awaiting the owner's merge decision; release preparation paused by the owner)_
+_Last updated: 2026-12-20 (#72 complete (#136, ADR-0022); #17 part 1 (ADR-0023, the ablation
+and the run without 2020) built and run once, in its pull request, awaiting the owner's merge
+decision; release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -220,6 +220,21 @@ owner's post-review decisions.
     files came from the Actions cache, and the search, which DVC skipped as option C provides.
 - #135 (issue #134) recorded #16's completion here: merged on 2026-12-20 as `0764e2e`, with the
   owner's authorisation, at its reviewed head `d6cdf47`, where every workflow passed.
+- #72 (the borderline features) is complete and closed (2026-12-20). #136 merged as `c480e84`
+  on 2026-12-20 (02:13 CET), by auto-merge on the owner's "Merge when green", at its head
+  `af2288a`, where both required checks passed; the squash commit's tree is the same. ADR-0022
+  is accepted.
+  - The reviewer subagent's pass on `5bc724b` requested five fixes before the run, made in
+    `7afb6a5`; the same reviewer's check of them found one more bug, fixed in `3fb2a94`. The
+    stage's single run on the real data (2026-12-20, 01:46 CET, 133 s locally) is `da75b75`.
+  - Auto-merge waits only for the required checks, and "Reproduce the pipeline" is not one, so
+    #136 merged before its last rerun ended. That rerun (run 50563398835) then passed: it
+    reproduced every committed output. The code was also that of `0b74418`, whose rerun had
+    passed; the commits after it changed only this file.
+  - On `main` at `c480e84`, every workflow passed: CI (run 50563662772), Security with
+    `pip-audit` (run 50563662768), Release (run 50563662730), Scorecard (run 50563662708), and
+    the ML pipeline (run 50563662679; the job took 12 min 34 s), which reproduced every
+    committed output. It reran every stage but `download` and the search.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -510,21 +525,21 @@ M3, in the order of the readiness assessment:
        50479824644) and the ML pipeline (run 50479824758; the job took 9 min 38 s), which
        reproduced every committed output. The metrics diff found no committed metric changed.
 3. #72 with #17: the plan was approved on 2026-12-20 ("Decided for #72 and #17" above).
-   - #72, in #136 (open; not merged): ADR-0022, the `borderline_features` stage and its report.
-     - The reviewer subagent's pass on `5bc724b` requested five fixes before the run: a
-       population collision without rows silently coded `-1`, the set-valued columns' text
-       type, `-1` or self-reported codes allowed in a group, no test of rows in another order,
-       and corrections to ADR-0022. They were fixed in `7afb6a5`, with the nits. The same
-       reviewer checked them and found one more bug (per-year keys such as "2019.0" in the
-       report), fixed in `3fb2a94`.
-     - The stage's single run on the real data, on 2026-12-20 (01:46 CET, 133 s locally), is
-       commit `da75b75`: 524,528 population collisions of 2019–2023 and 2025, every check
-       passed, and no other stage reran.
-     - At `0b74418`, every workflow passed: CI (run 50562047828), Security (run 50562047790)
-       and the ML pipeline (run 50562047843; the job took 10 min 20 s), which reproduced every
-       committed output, the new report included. The metrics diff shows only the new report's
-       values; no committed metric changed.
-   - Then #17, in four pull requests. Then #18, #61, #19 and #20; #94 alongside.
+   - #72: complete ("Done" above).
+   - #17, in four pull requests (ADR-0023, accepted with E3 to E7):
+     - Part 1 (open; not merged): ADR-0023, the shared module `goldenhour.evaluation.variants`,
+       the `ablate_lightgbm` stage (the six feature groups and the run without 2020) and
+       `report_ablation`.
+       - The reviewer subagent's pass on `56077ef` found nothing blocking and requested fixes,
+         made in `b9488a8`, among them a figure that would have stopped on an estimate outside
+         its percentile interval. The same reviewer checked them and found nothing left.
+       - The single run on the real data, on 2026-12-20 (15:10 CET, 945 s locally, of which
+         about 9 min of paired bootstrap on 12 processes): the refitted primary reproduced its
+         record and its five intervals exactly, and no other stage reran. By E6, the run
+         without 2020 does not differ materially (`reports/tables/lightgbm_ablation.md`).
+     - Then part 2 (the learning curve and per-year stability), part 3 (the borderline model)
+       and part 4 (its registration).
+   - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
 With the owner, none of them blocking M3:
@@ -575,7 +590,7 @@ After release-please creates a release:
   their calibrators and thresholds, registered as `frozen` (#133); #129 added it and its 2023
   predictions to the assets. `lightgbm.pkl` stays the uncalibrated first-seed refit
   (ADR-0019), a candidate;
-- #136 (#72) adds the borderline table to the assets, as `borderline_features.parquet`.
+- #72 (#136) added the borderline table to the assets, as `borderline_features.parquet`.
 
 ### Blockers and open items
 

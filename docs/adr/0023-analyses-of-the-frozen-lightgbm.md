@@ -188,3 +188,8 @@ configuration of E3, and that the committed outputs are of that primary model.
 ## History
 
 * 2026-12-20: accepted with the owner's approval of E3 to E7 (#17).
+* 2026-12-20: part 1's single run on the real data (`ablate_lightgbm` and `report_ablation`,
+  945 s locally). The refitted primary reproduced the record's PR-AUC and
+  `lightgbm_validation.json`'s five intervals exactly. By E6, the run without 2020 does not
+  differ materially from the primary model: the interval of its PR-AUC difference includes 0
+  (`reports/tables/lightgbm_ablation.md`).

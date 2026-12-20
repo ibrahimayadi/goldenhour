@@ -1,4 +1,7 @@
-"""Tests for the ablation and the run without 2020 (issue #17, ADR-0023), on synthetic data only."""
+"""Tests for the ablation and the run without 2020 (issue #17, ADR-0023).
+
+The stage runs on synthetic data only; two tests read the committed records and outputs.
+"""
 
 from __future__ import annotations
 
@@ -40,6 +43,8 @@ ABLATION = AblationConfig(
     dropped_years=(2020,),
 )
 SETTINGS = suite.Settings.from_params(PARAMS)
+COMMITTED_PRIMARY = {"trial": 59, "rounds": 646, "weighting": "unweighted", "seed": 0}
+"""The frozen primary model's configuration, as ADR-0023 (E3) names it."""
 
 
 @pytest.fixture(scope="module")
@@ -478,13 +483,31 @@ def test_the_stage_is_set_up_for_the_committed_primary_model() -> None:
         tuning_path=refit.DEFAULT_TUNING_PATH,
     )
     record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
-    assert primary.describe() == {
+    configuration = {
         "trial": record["trial"],
         "rounds": record["rounds"],
         "weighting": record["chosen"],
         "seed": params.seeds[0],
     }
+    assert primary.describe() == configuration == COMMITTED_PRIMARY
     committed = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
     (year,) = params.splits.validation_years
     ablation.check_committed(committed, primary, suite.Settings.from_params(params), year)
     ablation.check_config(ablation.load_config(), params, load_allowlist())
+
+
+def test_the_committed_ablation_is_of_the_committed_primary_model() -> None:
+    """The committed run refitted the committed primary model (E3) and compared every variant
+    on its resamples; the committed table is generated from the committed file."""
+    payload = json.loads(ablation.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    saved = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
+    assert payload["configuration"] == COMMITTED_PRIMARY
+    assert (payload["year"], payload["bootstrap"]) == (saved["year"], saved["bootstrap"])
+    reported = payload["primary"]["metrics"]
+    assert reported == {name: saved["primary"]["metrics"][name] for name in reported}
+    assert reported["pr_auc"]["estimate"] == record["pr_auc"][record["chosen"]]
+    names = [variant.name for variant in ablation.variants_of(ablation.load_config())]
+    assert list(payload["variants"]) == names
+    table = ablation_report.DEFAULT_TABLE_PATH.read_text(encoding="utf-8")
+    assert table == ablation_report.table_of(payload)
