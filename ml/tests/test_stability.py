@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
@@ -27,6 +28,7 @@ from goldenhour.evaluation.stability import StabilityConfig, Window
 from goldenhour.evaluation.validation import LABEL, outcomes, read_years
 from goldenhour.evaluation.variants import fit_variant, load_primary, variant_risk
 from variant_fixtures import (
+    BEST,
     CONFIG,
     INPUTS,
     PARAMS,
@@ -117,7 +119,8 @@ def test_the_configuration_is_the_five_fractions_of_decision_e5() -> None:
         ((0.25, 0.5), "last fraction must be 1.0"),
         ((0.0, 1.0), "greater than 0"),
         ((0.5, 1.5), "less than or equal to 1"),
-        ((0.101, 0.102, 1.0), "same percentage"),
+        ((0.125, 1.0), "whole percentage"),
+        ((0.1, 0.1 + 1e-12, 1.0), "same percentage"),
         ((1.0,), "at least 2"),
     ],
 )
@@ -169,6 +172,14 @@ def test_each_subsample_keeps_each_stratum_s_share_contains_the_smaller_ones_and
     pd.testing.assert_frame_equal(stability.subsample(train, 1.0, seed), train)
 
 
+@pytest.mark.parametrize(
+    ("size", "fraction", "kept"), [(5, 0.1, 1), (6, 0.75, 5), (3, 0.5, 2), (1, 0.25, 0)]
+)
+def test_a_half_row_is_rounded_up(size: int, fraction: float, kept: int) -> None:
+    train = _frame([(2019, True, size)])
+    assert len(stability.subsample(train, fraction, 0)) == kept
+
+
 def test_a_subsample_is_drawn_with_its_seed() -> None:
     train = _frame([(2019, False, 50), (2019, True, 50), (2020, False, 50)])
     first = stability.subsample(train, 0.5, 0)
@@ -182,11 +193,24 @@ def test_each_window_trains_on_every_earlier_training_year() -> None:
     assert stability.windows_of(PARAMS) == [
         Window(2020, (2019,)),
         Window(2021, (2019, 2020)),
-        Window(2022, (2019, 2020, 2021)),
+        Window(2022, (2019, 2020, 2021), inner_split=True),
     ]
     reordered = SPLITS.model_copy(update={"train_years": (2021, 2019, 2022, 2020)})
     params = PARAMS.model_copy(update={"splits": reordered})
     assert stability.windows_of(params) == stability.windows_of(PARAMS)
+
+
+def test_the_window_that_is_the_search_s_inner_split_is_flagged() -> None:
+    inner = SPLITS.model_copy(
+        update={"inner_train_years": (2019, 2020), "inner_validation_years": (2021,)}
+    )
+    windows = stability.windows_of(PARAMS.model_copy(update={"splits": inner}))
+    assert [window.year for window in windows if window.inner_split] == [2021]
+    later = SPLITS.model_copy(
+        update={"inner_train_years": (2020, 2021), "inner_validation_years": (2022,)}
+    )
+    windows = stability.windows_of(PARAMS.model_copy(update={"splits": later}))
+    assert not any(window.inner_split for window in windows)
 
 
 def test_a_training_year_after_the_validation_year_is_refused_before_any_read(
@@ -234,6 +258,7 @@ def test_the_primary_is_the_frozen_primary_on_the_same_resamples(
     assert whole["train_collisions"] == len(SPLITS.train_years) * ROWS_PER_YEAR
     latest = payload["per_year"][str(SPLITS.validation_years[0])]
     assert latest["metrics"] == saved
+    assert latest["inner_tuning_split"] is False
     assert latest["train_years"] == list(SPLITS.train_years)
     primary = load_primary(
         PARAMS, CONFIG, record_path=inputs["record"], tuning_path=inputs["tuning"]
@@ -276,7 +301,7 @@ def test_a_learning_curve_point_is_the_shared_fit_on_its_subsample(
         assert entry["minus_primary"][name] == asdict(expected)
 
 
-@pytest.mark.parametrize("window", [Window(2020, (2019,)), Window(2022, (2019, 2020, 2021))])
+@pytest.mark.parametrize("window", stability.windows_of(PARAMS))
 def test_a_year_is_scored_by_the_shared_fit_on_the_years_before_it(
     inputs: dict[str, Path],
     stage: tuple[dict[str, Any], Path],
@@ -294,6 +319,8 @@ def test_a_year_is_scored_by_the_shared_fit_on_the_years_before_it(
     y = outcomes(year)
     entry = payload["per_year"][str(window.year)]
     assert entry["train_years"] == list(window.train_years)
+    assert entry["inner_tuning_split"] is window.inner_split
+    assert entry.get("search_pr_auc") == (BEST["pr_auc"] if window.inner_split else None)
     assert entry["train_collisions"] == len(window.train_years) * ROWS_PER_YEAR
     assert (entry["collisions"], entry["ksi"]) == (ROWS_PER_YEAR, int(y.sum()))
     metrics = suite.ranking_metrics(SETTINGS.budgets)
@@ -400,9 +427,89 @@ def test_the_figure_and_the_table_come_from_the_metrics_file_alone(
     assert "| 100% (the primary model) | 1,600 |" in text
     assert "| 10% | 160 |" in text
     assert "| 2020 | 2019 | 400 | 400 |" in text
-    assert "| 2022 | 2019 to 2021 | 1,200 | 400 |" in text
+    assert "| 2022 (the search's validation year) | 2019 to 2021 | 1,200 | 400 |" in text
     assert "| 2023 | 2019 to 2022 | 1,600 | 400 |" in text
     assert "per-year stability, 2020 to 2023" in text.lower()
+    assert "2019 has no point" in text
+
+
+def _ksi_rate(entry: dict[str, Any]) -> float:
+    return float(entry["ksi"] / entry["collisions"])
+
+
+def test_the_table_s_numbers_are_the_metrics_file_s(stage: tuple[dict[str, Any], Path]) -> None:
+    payload, _ = stage
+    text = stability_report.table_of(payload)
+    stability_years = payload["per_year"]
+    for year, entry in stability_years.items():
+        row = next(line for line in text.splitlines() if line.startswith(f"| {year}"))
+        cells = row.split(" | ")
+        assert cells[4] == f"{_ksi_rate(entry):.1%}"
+        pr_auc = entry["metrics"]["pr_auc"]
+        assert cells[5] == stability_report._interval(pr_auc)
+    difference = payload["learning_curve"]["points"]["25"]["minus_primary"]
+    expected = " | ".join(
+        stability_report._interval(difference[name], stability_report.DIFFERENCE_DECIMALS)
+        for name in METRICS
+    )
+    assert f"| 25% | {expected} |" in text
+    first, last = stability_years["2020"], stability_years["2023"]
+    assert f"went from {_ksi_rate(first):.1%} in 2020 to {_ksi_rate(last):.1%} in 2023" in text
+    inner = stability_years["2022"]
+    assert "2022's point is optimistic and not comparable with the other years" in text
+    assert stability_report._number(inner["search_pr_auc"]) in text
+    assert "trained on 2019 to 2021 and were chosen on 2022" in text
+
+
+def test_without_an_inner_split_window_the_table_says_nothing_of_one(
+    stage: tuple[dict[str, Any], Path],
+) -> None:
+    payload, _ = stage
+    edited = json.loads(json.dumps(payload))
+    edited["per_year"]["2022"]["inner_tuning_split"] = False
+    text = stability_report.table_of(edited)
+    assert "search's validation year" not in text
+    assert "optimistic and not comparable" not in text
+    assert "* The configuration was chosen with these years. The weighting" in text
+    _, right = stability_report.figure_of(edited).axes
+    assert [line.get_label() for line in right.lines] == [
+        "PR-AUC",
+        "KSI rate (about a random ranking's PR-AUC)",
+    ]
+
+
+def test_the_figure_draws_the_metrics_file_s_values(stage: tuple[dict[str, Any], Path]) -> None:
+    payload, _ = stage
+    figure = stability_report.figure_of(payload)
+    left, right = figure.axes
+    points = [p for p in payload["learning_curve"]["points"].values() if "minus_primary" in p]
+    differences = [point["minus_primary"]["pr_auc"] for point in points]
+    assert list(left.lines[-1].get_ydata()) == [d["estimate"] for d in differences] + [0.0]
+    segments = left.collections[0].get_segments()
+    assert [(s[0][1], s[1][1]) for s in segments] == [(d["lower"], d["upper"]) for d in differences]
+    years = payload["per_year"]
+    estimate, inner, rates = right.lines
+    assert list(estimate.get_ydata()) == [
+        e["metrics"]["pr_auc"]["estimate"] for e in years.values()
+    ]
+    assert list(inner.get_xdata()) == [2022]
+    assert list(inner.get_ydata()) == [years["2022"]["metrics"]["pr_auc"]["estimate"]]
+    assert list(rates.get_ydata()) == [_ksi_rate(entry) for entry in years.values()]
+    segments = right.collections[0].get_segments()
+    pr_auc = [entry["metrics"]["pr_auc"] for entry in years.values()]
+    assert [(s[0][1], s[1][1]) for s in segments] == [(m["lower"], m["upper"]) for m in pr_auc]
+
+
+def test_the_stage_is_wired_to_its_configuration_and_the_inner_split() -> None:
+    root = Path(__file__).resolve().parents[2]
+    stages = yaml.safe_load((root / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
+    stage = stages["stability_lightgbm"]
+    assert "ml/configs/stability.yaml" in stage["deps"]
+    assert "ml/src/goldenhour/evaluation/ablation.py" in stage["deps"]
+    assert {"splits.inner_train_years", "splits.inner_validation_years"} <= set(stage["params"])
+    assert stability.DEFAULT_CONFIG_PATH.relative_to(root).as_posix() == (
+        "ml/configs/stability.yaml"
+    )
 
 
 def test_the_figure_draws_an_estimate_outside_its_percentile_interval(

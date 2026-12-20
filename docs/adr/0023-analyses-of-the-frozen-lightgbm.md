@@ -113,14 +113,19 @@ Claude Code set these details while implementing the plan:
     training rows are put in one random order, drawn with the first seed, and the first share of
     them is kept, rounded to the nearest row (halves up). The order does not depend on the
     fraction, so each subsample contains the smaller ones. The kept rows stay in the training
-    rows' order, so the subsample at 100% is the primary model's training set, row for row, and
-    the primary model is not refitted for it.
+    rows' order, so the subsample at 100% is the primary model's training set, row for row: the
+    100% point is the stage's checked refit of the primary model, with no extra fit. The
+    fractions must be whole percentages, since each is named by its percentage in the output.
   * Each subsample model is compared with the primary model on 2023 by a paired bootstrap, as
     the ablation's variants are.
   * The windows of E4 follow from the split in `params.yaml`. Each year's metrics get percentile
     intervals from the bootstrap on that year's collisions, with the first seed; years are not
     paired with each other, since they hold different collisions. The 2023 point is the primary
     model, with its committed intervals.
+  * The window that is the search's inner split (`splits.inner_*` in `params.yaml`: 2019–2021 →
+    2022) is flagged in the output, with the search's best PR-AUC on that year from
+    `lightgbm_tuning.json` beside it. The table and the figure mark that year's point as
+    optimistic (see Consequences). Nothing else changes for it: E4 keeps the point.
   * `report_stability` draws `reports/figures/lightgbm_stability.png` and writes
     `reports/tables/lightgbm_stability.md` from `reports/metrics/lightgbm_stability.json` alone.
     The table gives each year's KSI rate beside its metrics.
@@ -128,7 +133,7 @@ Claude Code set these details while implementing the plan:
 ### Consequences
 
 * Good, because each variant differs from the primary model in one thing, and nothing tuned on
-  2023 enters any of them.
+  2023 enters any of them, apart from the primary model's weighting (ADR-0019), which they share.
 * Good, because no frozen stage reruns: the frozen models, their registry entries and their 2023
   results are untouched.
 * Bad, because the rounds are fixed. 646 rounds may underfit or overfit a smaller feature set or a
@@ -140,10 +145,22 @@ Claude Code set these details while implementing the plan:
   changes.
 * Bad, because in per-year stability the scored year is confounded with the training size: each
   later year is scored by a model trained on more years.
-* Bad, because the scored year is confounded with the base rate too. PR-AUC and recall at a
-  budget depend on the year's KSI rate, which rose over these years (protocol §4), so the table
-  gives each year's KSI rate, a random ranking's PR-AUC, beside its metrics. ROC-AUC does not
-  depend on the base rate.
+* Bad, because the scored year is confounded with the base rate too. The KSI rate rose over
+  these years (protocol §4). A random ranking's PR-AUC is about the KSI rate, and the best
+  possible recall at a budget is the budget divided by the KSI rate (at most 1), so the table
+  gives each year's KSI rate beside its metrics and says so. ROC-AUC is not mechanically affected
+  by the base rate.
+* Bad, because per-year stability's 2022 point is optimistic. Its window, 2019–2021 → 2022, is
+  the search's inner split (protocol §4): the search fitted its trials on 2019–2021, stopped them
+  early on 2022 and chose the primary's configuration and rounds for their PR-AUC on 2022. The
+  2022 model has that configuration, those training rows and those rounds, so its score measures
+  the search's choice on the year it was made on, not a fresh estimate, and it is not comparable
+  with the other years. The output flags it and reports the search's own score beside it; the
+  table and the figure mark it. The 2020 and 2021 points are scored on years the search trained
+  on: the configuration was not chosen on them, but they were among the data it was chosen with.
+* Bad, because each learning-curve share is one subsample and one fit: its paired interval
+  resamples 2023's collisions only and leaves out the variation from drawing another subsample,
+  which matters most at 10%.
 * Bad, because each analysis adds bootstrap time to CI's rerun. The first pull request measures
   it; if the job nears its 60-minute limit, work stops for the owner (the M3 GO's boundary 5).
 * The ablation variant without `location` is not the spatial layer's expected-risk model, which

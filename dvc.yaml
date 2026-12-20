@@ -515,6 +515,9 @@ stages:
       - seeds
       - splits.train_years
       - splits.validation_years
+      # The window that is the search's inner split is flagged in the output.
+      - splits.inner_train_years
+      - splits.inner_validation_years
       - evaluation
     metrics:
       - reports/metrics/lightgbm_stability.json:

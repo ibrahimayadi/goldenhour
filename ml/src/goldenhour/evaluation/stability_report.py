@@ -110,8 +110,20 @@ def figure_of(payload: Mapping[str, Any]) -> Figure:
     pr_auc = [entry["metrics"]["pr_auc"] for entry in stability.values()]
     right.vlines(years, [item["lower"] for item in pr_auc], [item["upper"] for item in pr_auc])
     right.plot(years, [item["estimate"] for item in pr_auc], "o-", label="PR-AUC")
+    inner = [year for year, entry in stability.items() if entry["inner_tuning_split"]]
+    if inner:
+        right.plot(
+            [int(year) for year in inner],
+            [stability[year]["metrics"]["pr_auc"]["estimate"] for year in inner],
+            "o",
+            color="C0",
+            markerfacecolor="white",
+            label="The search's own validation year (optimistic)",
+        )
     rates = [entry["ksi"] / entry["collisions"] for entry in stability.values()]
-    right.plot(years, rates, "s--", color="grey", label="KSI rate (a random ranking's PR-AUC)")
+    right.plot(
+        years, rates, "s--", color="grey", label="KSI rate (about a random ranking's PR-AUC)"
+    )
     right.set_xticks(years, [str(year) for year in years])
     right.set_ylim(bottom=0.0)
     right.set(
@@ -119,7 +131,7 @@ def figure_of(payload: Mapping[str, Any]) -> Figure:
         xlabel="Scored year (by a model trained on the years before it)",
         ylabel="PR-AUC",
     )
-    right.legend(loc="center right")
+    right.legend(loc="lower right")
     figure.suptitle(
         "LightGBM in the primary model's configuration, uncalibrated "
         f"({level}% bootstrap intervals)"
@@ -159,9 +171,11 @@ def table_of(payload: Mapping[str, Any]) -> str:
         f"{full['train_collisions']:,} collisions that keeps each year's and each label's share, "
         f"drawn with seed {curve['seed']}; each subsample contains the smaller ones, and 100% is "
         f"the primary model. Each is scored on {year}'s {curve['collisions']:,} collisions, of "
-        f"which {curve['ksi']:,} KSI ({curve['ksi'] / curve['collisions']:.1%}).",
+        f"which {curve['ksi']:,} KSI ({curve['ksi'] / curve['collisions']:.1%}). The primary "
+        "model's row gives its intervals; the other rows give point estimates, and their "
+        "uncertainty is in the paired differences below.",
         "",
-        f"| Training share | Training collisions | KSI in training | {header} |",
+        f"| Training share | Training collisions | KSI rate in training | {header} |",
         "|---|---|---|" + "---|" * len(columns),
     ]
     for name, entry in points.items():
@@ -184,41 +198,77 @@ def table_of(payload: Mapping[str, Any]) -> str:
             continue
         cells = (_interval(entry["minus_primary"][key], DIFFERENCE_DECIMALS) for key in columns)
         lines.append(f"| {name}% | " + " | ".join(cells) + " |")
-    first, last = (stability[key] for key in (next(iter(stability)), str(year)))
+    first_year = next(iter(stability))
+    first, last = stability[first_year], stability[str(year)]
     lines += [
         "",
         f"## Per-year stability, {_years(list(map(int, stability)))} (decision E4)",
         "",
         "Each year is scored by a model trained on all the training years before it; "
-        f"{year}'s model, trained on all of them, is the primary model.",
+        f"{year}'s model, trained on all of them, is the primary model. "
+        f"{_years(curve['train_years'][:1])} has no point: no training year comes before it.",
         "",
         "| Scored year | Training years | Training collisions | Collisions | KSI rate | "
         f"{header} |",
         "|---|---|---|---|---|" + "---|" * len(columns),
     ]
     for name, entry in stability.items():
+        scored = f"{name} (the search's validation year)" if entry["inner_tuning_split"] else name
         lines.append(
-            f"| {name} | {_years(entry['train_years'])} | {entry['train_collisions']:,} | "
+            f"| {scored} | {_years(entry['train_years'])} | {entry['train_collisions']:,} | "
             f"{entry['collisions']:,} | {entry['ksi'] / entry['collisions']:.1%} | "
             + " | ".join(_interval(entry["metrics"][key]) for key in columns)
             + " |"
         )
+    for name, entry in stability.items():
+        if not entry["inner_tuning_split"]:
+            continue
+        trained = _years(entry["train_years"])
+        lines += [
+            "",
+            f"{name}'s point is optimistic and not comparable with the other years. Its window, "
+            f"training on {trained} and scoring {name}, is the search's inner split "
+            f"(protocol §4): the search fitted each of its trials on {trained}, stopped it early "
+            f"on {name}, and chose trial "
+            f"{configuration['trial']} and its {configuration['rounds']} rounds for their PR-AUC "
+            f"on {name}, {_number(entry['search_pr_auc'])} (`lightgbm_tuning.json`). This "
+            "point's model has that trial's settings, training rows and rounds, and its PR-AUC "
+            f"here is {_number(entry['metrics']['pr_auc']['estimate'])}: it measures the "
+            "search's choice on the year it was chosen on, not a fresh estimate.",
+        ]
+    searched = [
+        f"The search's trials trained on {_years(entry['train_years'])} and were chosen on "
+        f"{name}, and the"
+        for name, entry in stability.items()
+        if entry["inner_tuning_split"]
+    ]
+    chosen = (
+        f"* The configuration was chosen with these years. {searched[0] if searched else 'The'} "
+        f"weighting ({configuration['weighting']}) was chosen on {year} (ADR-0019), so {year}'s "
+        "point carries that choice too."
+    )
     lines += [
         "",
         "How to read these results:",
         "",
         "* They are secondary and descriptive, without significance claims (protocol §7), and "
         "none of them changes the primary model.",
-        "* The rounds are the primary's, so a smaller training set is fitted with as many rounds "
-        "as the whole: the curve shows the change at the primary's configuration, not what a "
-        "model tuned for that size could reach.",
+        "* The rounds are the primary's, so a smaller training set, a subsample or an earlier "
+        "window, is fitted with as many rounds as the whole: each point shows the change at the "
+        "primary's configuration, not what a model tuned for that size could reach.",
+        "* Each share of the learning curve is one subsample, drawn once, and one fit with the "
+        f"first seed. Its paired interval resamples {year}'s collisions only, so it leaves out "
+        "the variation from drawing another subsample, which matters most at the smallest share.",
+        chosen,
         "* In per-year stability, the scored year is confounded with the training size, since "
         "each later year's model trains on more years.",
-        "* It is confounded with the base rate too. PR-AUC and recall at a budget depend on the "
-        "year's KSI rate, which went from "
-        f"{first['ksi'] / first['collisions']:.1%} to {last['ksi'] / last['collisions']:.1%}, so "
-        "a year's PR-AUC is best read against its KSI rate, the PR-AUC of a random ranking. "
-        "ROC-AUC does not depend on it.",
+        "* It is confounded with the base rate too: the KSI rate went from "
+        f"{first['ksi'] / first['collisions']:.1%} in {first_year} to "
+        f"{last['ksi'] / last['collisions']:.1%} in {year}. A random ranking's PR-AUC is about "
+        "the KSI rate, so a year's PR-AUC is best read against it. A random ranking's recall "
+        "at a budget is the budget, whatever the rate, but the best possible recall is the "
+        "budget divided by the KSI rate (at most 1), which falls as the rate rises. ROC-AUC is "
+        "not mechanically affected by the rate.",
         "* 2024 and 2025 are scored only in the single test run (protocol §4).",
         "* The intervals resample collisions only, hold the fitted models fixed, and ignore "
         "clustering by police force and over time, so they are likely too narrow (protocol §7).",

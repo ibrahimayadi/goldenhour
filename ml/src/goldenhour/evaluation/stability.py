@@ -103,6 +103,8 @@ class StabilityConfig(BaseModel):
             raise ValueError("the learning curve's fractions must increase")
         if fractions[-1] != 1.0:
             raise ValueError("the last fraction must be 1.0, the primary model (decision E5)")
+        if any(not math.isclose(f * 100, round(f * 100)) for f in fractions):
+            raise ValueError("each fraction must be a whole percentage, as its name in the output")
         names = [percent(fraction) for fraction in fractions]
         if len(set(names)) != len(names):
             raise ValueError("two fractions round to the same percentage")
@@ -123,7 +125,14 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> StabilityConfig:
 
 
 def percent(fraction: float) -> str:
-    """A fraction's name in the output: ``0.1`` gives ``"10"``."""
+    """A fraction's name in the output.
+
+    Args:
+        fraction: A share of the training rows, a whole percentage (the configuration's check).
+
+    Returns:
+        The percentage: ``0.1`` gives ``"10"``.
+    """
     return suite.budget_name(fraction)
 
 
@@ -162,6 +171,9 @@ class Window:
 
     year: int
     train_years: tuple[int, ...]
+    inner_split: bool = False
+    """Whether the window is the search's inner split (protocol §4): its model is then the
+    search's best trial, chosen for its PR-AUC on this very year, so its point is optimistic."""
 
 
 def windows_of(params: Params) -> list[Window]:
@@ -171,16 +183,22 @@ def windows_of(params: Params) -> list[Window]:
         params: The pipeline's parameters: the training and validation years.
 
     Returns:
-        One window per training year after the first, in order. The validation year's point is
-        the primary model and has no window.
+        One window per training year after the first, in order, the search's inner split
+        flagged. The validation year's point is the primary model and has no window.
 
     Raises:
         ValueError: If a training year is not before the validation year.
     """
-    years = sorted(params.splits.train_years)
-    if years[-1] >= min(params.splits.validation_years):
+    splits = params.splits
+    years = sorted(splits.train_years)
+    if years[-1] >= min(splits.validation_years):
         raise ValueError("every training year must come before the validation year")
-    return [Window(year, tuple(years[:index])) for index, year in enumerate(years) if index]
+    inner = (tuple(sorted(splits.inner_train_years)), tuple(sorted(splits.inner_validation_years)))
+    return [
+        Window(year, tuple(years[:index]), inner_split=(tuple(years[:index]), (year,)) == inner)
+        for index, year in enumerate(years)
+        if index
+    ]
 
 
 @dataclass(frozen=True, eq=False)
@@ -195,6 +213,16 @@ class Point:
 
 
 def _point(name: str, rows: pd.DataFrame, score: npt.NDArray[np.float64]) -> Point:
+    """A model's point.
+
+    Args:
+        name: The point's name in the output.
+        rows: The model's training rows.
+        score: The model's scores on the scored year.
+
+    Returns:
+        The point, with what the model was trained on.
+    """
     return Point(
         name=name,
         score=score,
@@ -238,7 +266,7 @@ def learning_curve(
 
 def per_year(
     train: pd.DataFrame, allowlist: Allowlist, primary: Primary, windows: Sequence[Window]
-) -> list[tuple[Point, pd.DataFrame]]:
+) -> list[tuple[Window, Point, pd.DataFrame]]:
     """Fit one model per window and score its year, through the gate.
 
     Args:
@@ -248,7 +276,7 @@ def per_year(
         windows: Per-year stability's windows.
 
     Returns:
-        Each window's point and the scored year's rows, in order.
+        Each window, its point and the scored year's rows, in order.
     """
     scored = []
     for window in windows:
@@ -256,7 +284,7 @@ def per_year(
         year = train[train["collision_year"] == window.year].reset_index(drop=True)
         model = fit_variant(rows, allowlist, primary)
         point = _point(str(window.year), rows, variant_risk(model, year, allowlist).values)
-        scored.append((point, year))
+        scored.append((window, point, year))
         logger.info("per-year %d: fitted on %d collisions", window.year, len(rows))
     return scored
 
@@ -264,6 +292,16 @@ def per_year(
 def _estimates(
     reported: Mapping[str, Metric], y: npt.NDArray[np.float64], score: npt.NDArray[np.float64]
 ) -> dict[str, float]:
+    """Each reported metric's point estimate.
+
+    Args:
+        reported: The reported metrics, by name.
+        y: The scored year's outcomes.
+        score: A model's scores for the same collisions.
+
+    Returns:
+        Each metric's value, by name.
+    """
     return {name: float(metric(y, score)) for name, metric in reported.items()}
 
 
@@ -274,15 +312,36 @@ def payload_of(
     own: Mapping[str, Interval],
     curve: Sequence[Point],
     differences: Mapping[tuple[str, str], Interval],
-    years: Sequence[tuple[Point, npt.NDArray[np.float64]]],
+    years: Sequence[tuple[Window, Point, npt.NDArray[np.float64]]],
     year_intervals: Mapping[tuple[str, str], Interval],
+    search_pr_auc: float,
     year: int,
     primary: Primary,
     settings: suite.Settings,
     params: Params,
     fractions: Sequence[float],
 ) -> dict[str, Any]:
-    """The stage's output: the learning curve on the validation year, then per-year stability."""
+    """The stage's output: the learning curve on the validation year, then per-year stability.
+
+    Args:
+        first: The primary model's point on the validation year.
+        y: The validation year's outcomes.
+        own: The primary model's intervals, checked against the committed ones.
+        curve: The learning curve's points below 100%.
+        differences: Each point's paired difference from the primary model, by point and metric.
+        years: Each window, its point and its scored year's outcomes.
+        year_intervals: Each window's intervals, by point and metric.
+        search_pr_auc: The search's best PR-AUC on its inner validation year
+            (``lightgbm_tuning.json``), reported beside the window that is the inner split.
+        year: The validation year.
+        primary: The configuration every model reuses.
+        settings: The protocol's settings.
+        params: The pipeline's parameters.
+        fractions: The learning curve's fractions.
+
+    Returns:
+        The output, ready to write as JSON.
+    """
     reported = reported_metrics(settings.budgets)
     whole = {name: asdict(interval) for name, interval in own.items()}
     points: dict[str, Any] = {}
@@ -299,19 +358,24 @@ def payload_of(
         "metrics": whole,
     }
     stability: dict[str, Any] = {}
-    for item, outcome in years:
-        stability[item.name] = {
+    for window, item, outcome in years:
+        entry: dict[str, Any] = {
             "train_years": item.train_years,
             "train_collisions": item.train_collisions,
             "collisions": int(outcome.size),
             "ksi": int(outcome.sum()),
+            "inner_tuning_split": window.inner_split,
             "metrics": {name: asdict(year_intervals[item.name, name]) for name in reported},
         }
+        if window.inner_split:
+            entry["search_pr_auc"] = search_pr_auc
+        stability[item.name] = entry
     stability[str(year)] = {
         "train_years": first.train_years,
         "train_collisions": first.train_collisions,
         "collisions": int(y.size),
         "ksi": int(y.sum()),
+        "inner_tuning_split": False,
         "metrics": whole,
     }
     train_years = first.train_years
@@ -393,6 +457,7 @@ def run(
     primary = load_primary(params, config, record_path=record_path, tuning_path=tuning_path)
     committed = json.loads(primary_metrics_path.read_text(encoding="utf-8"))
     check_committed(committed, primary, settings, year)
+    search = json.loads(tuning_path.read_text(encoding="utf-8"))
     frame = read_years(features_path, [*splits.train_years, year])
     in_validation = (frame["collision_year"] == year).to_numpy()
     train = frame.loc[~in_validation].reset_index(drop=True)
@@ -421,11 +486,11 @@ def run(
     differences = intervals(y, paired, settings, workers=workers)
     years = []
     year_intervals: dict[tuple[str, str], Interval] = {}
-    for point, rows in per_year(train, allowlist, primary, windows):
-        outcome = outcomes(rows)
+    for window, point, scored in per_year(train, allowlist, primary, windows):
+        outcome = outcomes(scored)
         tasks = {(point.name, name): Task(metric, point.score) for name, metric in reported.items()}
         year_intervals |= intervals(outcome, tasks, settings, workers=workers)
-        years.append((point, outcome))
+        years.append((window, point, outcome))
     payload = payload_of(
         first=first,
         y=y,
@@ -434,6 +499,7 @@ def run(
         differences=differences,
         years=years,
         year_intervals=year_intervals,
+        search_pr_auc=float(search["best"]["pr_auc"]),
         year=year,
         primary=primary,
         settings=settings,
