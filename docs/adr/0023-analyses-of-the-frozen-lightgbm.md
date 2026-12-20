@@ -106,6 +106,24 @@ Claude Code set these details while implementing the plan:
   `report_ablation`, draws `reports/figures/lightgbm_ablation.png` and writes
   `reports/tables/lightgbm_ablation.md` from that file alone, so a change to the figure refits
   nothing. The variants' models and predictions are not kept: nothing scores them again.
+* **The learning curve and per-year stability** (part 2) are the `stability_lightgbm` stage
+  (`goldenhour.evaluation.stability`). It refits and checks the primary model as the ablation
+  does, with the ablation's functions, so `ablation.py` is one of its dependencies.
+  * The fractions are in `ml/configs/stability.yaml`. Within each stratum (year and label), the
+    training rows are put in one random order, drawn with the first seed, and the first share of
+    them is kept, rounded to the nearest row (halves up). The order does not depend on the
+    fraction, so each subsample contains the smaller ones. The kept rows stay in the training
+    rows' order, so the subsample at 100% is the primary model's training set, row for row, and
+    the primary model is not refitted for it.
+  * Each subsample model is compared with the primary model on 2023 by a paired bootstrap, as
+    the ablation's variants are.
+  * The windows of E4 follow from the split in `params.yaml`. Each year's metrics get percentile
+    intervals from the bootstrap on that year's collisions, with the first seed; years are not
+    paired with each other, since they hold different collisions. The 2023 point is the primary
+    model, with its committed intervals.
+  * `report_stability` draws `reports/figures/lightgbm_stability.png` and writes
+    `reports/tables/lightgbm_stability.md` from `reports/metrics/lightgbm_stability.json` alone.
+    The table gives each year's KSI rate beside its metrics.
 
 ### Consequences
 
@@ -122,6 +140,10 @@ Claude Code set these details while implementing the plan:
   changes.
 * Bad, because in per-year stability the scored year is confounded with the training size: each
   later year is scored by a model trained on more years.
+* Bad, because the scored year is confounded with the base rate too. PR-AUC and recall at a
+  budget depend on the year's KSI rate, which rose over these years (protocol §4), so the table
+  gives each year's KSI rate, a random ranking's PR-AUC, beside its metrics. ROC-AUC does not
+  depend on the base rate.
 * Bad, because each analysis adds bootstrap time to CI's rerun. The first pull request measures
   it; if the job nears its 60-minute limit, work stops for the owner (the M3 GO's boundary 5).
 * The ablation variant without `location` is not the spatial layer's expected-risk model, which
@@ -129,7 +151,8 @@ Claude Code set these details while implementing the plan:
 
 ### Confirmation
 
-`ml/tests/test_variants.py` and `ml/tests/test_ablation.py`, on synthetic data:
+`ml/tests/test_variants.py`, `ml/tests/test_ablation.py` and `ml/tests/test_stability.py`, on
+synthetic data:
 
 * the configuration is read from the search and the refit's record, and a record that differs
   from the search is refused before any data is read;
@@ -142,7 +165,16 @@ Claude Code set these details while implementing the plan:
   "material" follows E6; two runs write the same bytes;
 * the configuration file: an unknown group, `reporting`, a year outside the training years, or all
   of them, are refused;
-* the report is generated from the metrics file alone.
+* each subsample keeps each stratum's share, rounded to the nearest row, contains the smaller
+  ones, keeps the rows' order and is drawn with its seed, and the subsample at 100% is every
+  training row (a property-based test over random strata);
+* each learning-curve point is the shared fit on its subsample, compared with the primary model
+  by the paired bootstrap; each year is scored by the shared fit on all the years before it, with
+  the bootstrap on its own collisions; the 2023 point and the 100% point carry the primary
+  model's committed intervals;
+* the configuration file: fractions that do not increase to 1.0, or that round to the same
+  percentage, are refused, and so is a training year after the validation year;
+* each report is generated from its metrics file alone.
 
 Tests on the committed files check that the stage's primary is the committed refit, with the
 configuration of E3, and that the committed outputs are of that primary model.
