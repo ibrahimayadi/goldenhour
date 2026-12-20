@@ -474,3 +474,73 @@ stages:
           cache: false
       - reports/tables/lightgbm_ablation.md:
           cache: false
+  stability_lightgbm:
+    desc: >-
+      The learning curve and per-year stability (issue #17, ADR-0023, decisions E4 and E5). Every
+      model is the primary LightGBM's frozen configuration (the search's best trial and rounds,
+      the refit's weighting and the first seed, through the gate, with no tuning or early
+      stopping) refit on other training rows. The learning curve fits on nested subsamples of the
+      training years, stratified by year and label and drawn with the first seed, at each
+      fraction of ml/configs/stability.yaml, each scored uncalibrated on the validation year and
+      compared with the primary by paired bootstrap. Per-year stability scores each training year
+      after the first with a model trained on the years before it, with bootstrap intervals; the
+      validation year's point is the primary. The primary is refitted too and must reproduce its
+      committed PR-AUC and intervals exactly. Reads the training and validation years only.
+    cmd: python -m goldenhour.evaluation.stability
+    deps:
+      - data/features/collisions.parquet
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - reports/metrics/lightgbm_validation.json
+      - ml/src/goldenhour/evaluation/stability.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/stability.yaml
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      # The window that is the search's inner split is flagged in the output.
+      - splits.inner_train_years
+      - splits.inner_validation_years
+      - evaluation
+    metrics:
+      - reports/metrics/lightgbm_stability.json:
+          cache: false
+  report_stability:
+    desc: >-
+      The learning curve's and per-year stability's figure and table (issue #17, ADR-0023): the
+      subsample models' paired PR-AUC differences from the primary, each year's PR-AUC beside its
+      KSI rate, and every model's estimates. Drawn from stability_lightgbm's output alone;
+      nothing is refitted.
+    cmd: python -m goldenhour.evaluation.stability_report
+    deps:
+      - reports/metrics/lightgbm_stability.json
+      - ml/src/goldenhour/evaluation/stability_report.py
+      - ml/src/goldenhour/evaluation/stability.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_stability.png:
+          cache: false
+      - reports/tables/lightgbm_stability.md:
+          cache: false

@@ -106,11 +106,35 @@ Claude Code set these details while implementing the plan:
   `report_ablation`, draws `reports/figures/lightgbm_ablation.png` and writes
   `reports/tables/lightgbm_ablation.md` from that file alone, so a change to the figure refits
   nothing. The variants' models and predictions are not kept: nothing scores them again.
+* **The learning curve and per-year stability** (part 2) are the `stability_lightgbm` stage
+  (`goldenhour.evaluation.stability`). It refits and checks the primary model as the ablation
+  does, with the ablation's functions, so `ablation.py` is one of its dependencies.
+  * The fractions are in `ml/configs/stability.yaml`. Within each stratum (year and label), the
+    training rows are put in one random order, drawn with the first seed, and the first share of
+    them is kept, rounded to the nearest row (halves up). The order does not depend on the
+    fraction, so each subsample contains the smaller ones. The kept rows stay in the training
+    rows' order, so the subsample at 100% is the primary model's training set, row for row: the
+    100% point is the stage's checked refit of the primary model, with no extra fit. The
+    fractions must be whole percentages, since each is named by its percentage in the output.
+  * Each subsample model is compared with the primary model on 2023 by a paired bootstrap, as
+    the ablation's variants are.
+  * The windows of E4 follow from the split in `params.yaml`. Each year's metrics get percentile
+    intervals from the bootstrap on that year's collisions, with the first seed; years are not
+    paired with each other, since they hold different collisions. The 2023 point is the primary
+    model, with its committed intervals.
+  * The window that is the search's inner split (`splits.inner_*` in `params.yaml`: 2019–2021 →
+    2022) is flagged in the output, with the search's best PR-AUC on that year from
+    `lightgbm_tuning.json` beside it. The stage stops, before reading any data, if that record
+    is of other years than the inner split. The table and the figure mark that year's point as
+    optimistic (see Consequences). Nothing else changes for it: E4 keeps the point.
+  * `report_stability` draws `reports/figures/lightgbm_stability.png` and writes
+    `reports/tables/lightgbm_stability.md` from `reports/metrics/lightgbm_stability.json` alone.
+    The table gives each year's KSI rate beside its metrics.
 
 ### Consequences
 
 * Good, because each variant differs from the primary model in one thing, and nothing tuned on
-  2023 enters any of them.
+  2023 enters any of them, apart from the primary model's weighting (ADR-0019), which they share.
 * Good, because no frozen stage reruns: the frozen models, their registry entries and their 2023
   results are untouched.
 * Bad, because the rounds are fixed. 646 rounds may underfit or overfit a smaller feature set or a
@@ -122,6 +146,23 @@ Claude Code set these details while implementing the plan:
   changes.
 * Bad, because in per-year stability the scored year is confounded with the training size: each
   later year is scored by a model trained on more years.
+* Bad, because the scored year is confounded with the base rate too. The KSI rate rose over
+  these years (protocol §4). A random ranking's PR-AUC is about the KSI rate, and the best
+  possible recall at a budget is the budget divided by the KSI rate (at most 1), so the table
+  gives each year's KSI rate beside its metrics and says so. ROC-AUC is not mechanically affected
+  by the base rate.
+* Bad, because per-year stability's 2022 point is optimistic. Its window, 2019–2021 → 2022, is
+  the search's inner split (protocol §4): the search fitted its trials on 2019–2021, stopped each
+  early on 2022 (by LightGBM's average precision, `lightgbm.yaml`), and chose the primary's trial
+  for its PR-AUC on 2022 at the rounds early stopping had picked. The 2022 model has that
+  configuration, those training rows and those rounds, so its score measures
+  the search's choice on the year it was made on, not a fresh estimate, and it is not comparable
+  with the other years. The output flags it and reports the search's own score beside it; the
+  table and the figure mark it. The 2020 and 2021 points are scored on years the search trained
+  on: the configuration was not chosen on them, but they were among the data it was chosen with.
+* Bad, because each learning-curve share is one subsample and one fit: its paired interval
+  resamples 2023's collisions only and leaves out the variation from drawing another subsample,
+  which matters most at 10%.
 * Bad, because each analysis adds bootstrap time to CI's rerun. The first pull request measures
   it; if the job nears its 60-minute limit, work stops for the owner (the M3 GO's boundary 5).
 * The ablation variant without `location` is not the spatial layer's expected-risk model, which
@@ -129,7 +170,8 @@ Claude Code set these details while implementing the plan:
 
 ### Confirmation
 
-`ml/tests/test_variants.py` and `ml/tests/test_ablation.py`, on synthetic data:
+`ml/tests/test_variants.py`, `ml/tests/test_ablation.py` and `ml/tests/test_stability.py`, on
+synthetic data:
 
 * the configuration is read from the search and the refit's record, and a record that differs
   from the search is refused before any data is read;
@@ -142,7 +184,22 @@ Claude Code set these details while implementing the plan:
   "material" follows E6; two runs write the same bytes;
 * the configuration file: an unknown group, `reporting`, a year outside the training years, or all
   of them, are refused;
-* the report is generated from the metrics file alone.
+* each subsample keeps each stratum's share, rounded to the nearest row, contains the smaller
+  ones, keeps the rows' order and is drawn with its seed, and the subsample at 100% is every
+  training row (a property-based test over random strata);
+* each learning-curve point is the shared fit on its subsample, compared with the primary model
+  by the paired bootstrap; each year is scored by the shared fit on all the years before it, with
+  the bootstrap on its own collisions; the 2023 point and the 100% point carry the primary
+  model's committed intervals;
+* the window that is the inner split, and only that one, is flagged, with the search's score
+  beside it; a search record of other years is refused before any read;
+* the configuration file: fractions that do not increase to 1.0, that are not whole
+  percentages, or that round to the same percentage, are refused, and so is a training year after
+  the validation year; `dvc.yaml` gives the stage its configuration file, `ablation.py` and the
+  inner split's params;
+* each report is generated from its metrics file alone; the stability table's numbers (each
+  year's KSI rate and PR-AUC, a difference row, the base-rate sentence, the inner split's
+  paragraph) and the figure's points and intervals are the metrics file's.
 
 Tests on the committed files check that the stage's primary is the committed refit, with the
 configuration of E3, and that the committed outputs are of that primary model.
@@ -193,3 +250,11 @@ configuration of E3, and that the committed outputs are of that primary model.
   `lightgbm_validation.json`'s five intervals exactly. By E6, the run without 2020 does not
   differ materially from the primary model: the interval of its PR-AUC difference includes 0
   (`reports/tables/lightgbm_ablation.md`).
+* 2026-12-20: the reviewer of part 2 found that per-year stability's 2022 window is the
+  search's inner split; the stage flags it, records the search's score beside it and checks
+  that the search's record is of that split, and the report marks the point (part 2's fixes).
+* 2026-12-20: part 2's single run on the real data (`stability_lightgbm` and
+  `report_stability`, 976 s locally). The refitted primary reproduced the record's PR-AUC and
+  `lightgbm_validation.json`'s five intervals exactly. The 2022 model's PR-AUC equals the
+  search's best trial's to the last digit, 0.45812697886908293: it is the search's own score,
+  as the flag says. The results are in `reports/tables/lightgbm_stability.md`.

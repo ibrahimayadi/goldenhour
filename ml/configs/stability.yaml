@@ -1,0 +1,11 @@
+# The learning curve of issue #17 (ADR-0023, decision E5), read by the stability_lightgbm stage.
+#
+# Each model is the primary LightGBM's frozen configuration, refit on a share of the training
+# years' collisions (2019-2022) and scored on the validation year. The shares increase, and the
+# last is 1.0: all of the training years, which is the primary model itself. The subsamples keep
+# each year's and each label's share, are drawn with the first seed, and each contains the
+# smaller ones. Per-year stability (decision E4) needs no setting here: its windows follow from
+# the split in params.yaml.
+#
+# Fixed with the owner's approval of E5 on 2026-12-20, before the stage first ran.
+learning_curve_fractions: [0.10, 0.25, 0.50, 0.75, 1.0]

@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#72 complete (#136, ADR-0022); #17 part 1 (ADR-0023, the ablation
-and the run without 2020) built and run once, in its pull request, awaiting the owner's merge
-decision; release preparation paused by the owner)_
+_Last updated: 2026-12-20 (#17 part 1 merged (#137, ADR-0023); #17 part 2 (the learning curve
+and per-year stability) built, reviewed and run once, in its pull request, awaiting the owner's
+merge decision; release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -527,9 +527,9 @@ M3, in the order of the readiness assessment:
 3. #72 with #17: the plan was approved on 2026-12-20 ("Decided for #72 and #17" above).
    - #72: complete ("Done" above).
    - #17, in four pull requests (ADR-0023, accepted with E3 to E7):
-     - Part 1 (open; not merged): ADR-0023, the shared module `goldenhour.evaluation.variants`,
-       the `ablate_lightgbm` stage (the six feature groups and the run without 2020) and
-       `report_ablation`.
+     - Part 1, PR #137 (merged as `1e9f39c`): ADR-0023, the shared module
+       `goldenhour.evaluation.variants`, the `ablate_lightgbm` stage (the six feature groups and
+       the run without 2020) and `report_ablation`.
        - The reviewer subagent's pass on `56077ef` found nothing blocking and requested fixes,
          made in `b9488a8`, among them a figure that would have stopped on an estimate outside
          its percentile interval. The same reviewer checked them and found nothing left.
@@ -537,8 +537,28 @@ M3, in the order of the readiness assessment:
          about 9 min of paired bootstrap on 12 processes): the refitted primary reproduced its
          record and its five intervals exactly, and no other stage reran. By E6, the run
          without 2020 does not differ materially (`reports/tables/lightgbm_ablation.md`).
-     - Then part 2 (the learning curve and per-year stability), part 3 (the borderline model)
-       and part 4 (its registration).
+       - On the pull request, the ML pipeline reproduced every committed output (run
+         50637724686; the job took 24 min 0 s, of which `ablate_lightgbm` 10 min 28 s). The
+         metrics diff listed only the new `lightgbm_ablation.json`.
+       - The owner authorised the merge once that job had passed ("Merge after pipeline"). It
+         merged as `1e9f39c` (15:56 CET) at its head `067c1e9`; the squash commit's tree is the
+         head's. On `main`, every workflow passed: CI (run 50640444838), Security (run
+         50640444832), Release, Scorecard and the ML pipeline (run 50640444892; the job took
+         25 min 13 s), which reproduced every committed output.
+     - Part 2 (open; not merged): the `stability_lightgbm` stage (the learning curve, E5, and
+       per-year stability, E4) and `report_stability`, with `ml/configs/stability.yaml`.
+       - The reviewer subagent's pass on `e028619` found one blocking problem: per-year
+         stability's 2022 window (train 2019–2021, score 2022) is the search's inner split, so
+         its point is the search's own choice, scored on the year it was chosen on. Fixed in
+         `75f9c8b`: the window is flagged, with the search's score beside it, and the table and
+         the figure mark the point as optimistic; E4 keeps the point. The same reviewer's
+         second pass found nothing blocking; its remaining points were fixed in `9f66fe9`,
+         among them a check that the search's record is of the inner split.
+       - The single run on the real data, on 2026-12-20 (18:01 to 18:17 CET, 976 s locally):
+         the refitted primary reproduced its record and its five intervals exactly, and no other
+         stage reran. The 2022 model's PR-AUC equals the search's best trial's to the last digit
+         (0.45812697886908293). The results are in `reports/tables/lightgbm_stability.md`.
+     - Then part 3 (the borderline model) and part 4 (its registration).
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 

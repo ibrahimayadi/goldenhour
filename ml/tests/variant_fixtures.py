@@ -120,7 +120,15 @@ def prepare(directory: Path) -> dict[str, Path]:
     """The synthetic table and every record the analyses read, made by the pipeline's code."""
     paths = {key: directory / name for key, name in NAMES.items()}
     write_table(paths["features"])
-    search = {"config": CONFIG.model_dump(mode="json"), "seed": PARAMS.seeds[0], "best": BEST}
+    search = {
+        "config": CONFIG.model_dump(mode="json"),
+        "seed": PARAMS.seeds[0],
+        "years": {
+            "train": list(SPLITS.inner_train_years),
+            "validation": list(SPLITS.inner_validation_years),
+        },
+        "best": BEST,
+    }
     paths["tuning"].write_text(json.dumps(search), encoding="utf-8")
     refit.run(
         paths["features"],
