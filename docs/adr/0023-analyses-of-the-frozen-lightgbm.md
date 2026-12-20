@@ -90,8 +90,10 @@ Claude Code set these details while implementing the plan:
 * **One shared module, one stage per pull request.** `goldenhour.evaluation.variants` reads and
   checks the primary's configuration (the refit's record against the search's), fits a variant
   through the gate with the variant's run settings, and runs the bootstrap tasks. Each pull
-  request adds its own stage, so a later analysis does not rerun an earlier one's fits. None of
-  the frozen stages' files changes, so no frozen stage reruns (as for ADR-0022).
+  request adds its own stage, so a later analysis does not rerun an earlier one's fits, as long
+  as it puts its own code in its own module: `variants.py` is a dependency of every such stage,
+  and a change to it reruns them all. None of the frozen stages' files changes, so no frozen
+  stage reruns (as for ADR-0022).
 * **The ablation's groups** are the allowlist's six groups but `reporting`: `temporal`,
   `location`, `area`, `road`, `environment` and `involvement` (spec §4's "spatial" is split into
   `location` and `area` by ADR-0007). Dropping `reporting` is S3, reported under #61. Each variant
@@ -142,8 +144,8 @@ Claude Code set these details while implementing the plan:
   of them, are refused;
 * the report is generated from the metrics file alone.
 
-A test on the committed files checks that the stage's primary is the committed refit, with the
-configuration of E3.
+Tests on the committed files check that the stage's primary is the committed refit, with the
+configuration of E3, and that the committed outputs are of that primary model.
 
 ## Pros and Cons of the Options
 

@@ -16,9 +16,14 @@ from pydantic import ValidationError
 from goldenhour.evaluation import ablation, ablation_report, figures, metrics, suite
 from goldenhour.evaluation.ablation import AblationConfig, Variant
 from goldenhour.evaluation.bootstrap import Interval, paired_bootstrap
+from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS
 from goldenhour.evaluation.lightgbm_validation import StageError
 from goldenhour.evaluation.validation import outcomes, read_years
 from goldenhour.evaluation.variants import fit_variant, load_primary, variant_risk
+from goldenhour.features.allowlist import load_allowlist
+from goldenhour.models import refit
+from goldenhour.models.boosting import load_config as load_boosting_config
+from goldenhour.params import load_params
 from variant_fixtures import (
     CONFIG,
     INPUTS,
@@ -139,6 +144,44 @@ def test_a_configuration_that_does_not_fit_the_split_or_the_allowlist_is_refused
     ablation.check_config(ABLATION, PARAMS, SMALL)
 
 
+@pytest.mark.parametrize(
+    ("config", "only_road", "message"),
+    [
+        (AblationConfig(feature_groups=("road",), dropped_years=(2023,)), False, "training years"),
+        (AblationConfig(feature_groups=("temporal",), dropped_years=(2020,)), True, "no permitted"),
+    ],
+)
+def test_the_stage_refuses_a_configuration_that_does_not_fit_before_any_read(
+    inputs: dict[str, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    config: AblationConfig,
+    only_road: bool,
+    message: str,
+) -> None:
+    allowlist = SMALL
+    if only_road:
+        road = tuple(feature for feature in SMALL.features if feature.group == "road")
+        allowlist = SMALL.model_copy(update={"features": road})
+
+    def refuse(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("the feature table was read")
+
+    monkeypatch.setattr(pd, "read_parquet", refuse)
+    with pytest.raises(ValueError, match=message):
+        ablation.run(
+            inputs["features"],
+            params=PARAMS,
+            allowlist=allowlist,
+            config=CONFIG,
+            ablation=config,
+            record_path=inputs["record"],
+            tuning_path=inputs["tuning"],
+            primary_metrics_path=inputs["primary_metrics"],
+            metrics_path=tmp_path / "out.json",
+        )
+
+
 def test_the_stage_reads_only_the_training_and_validation_years(
     inputs: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -244,6 +287,28 @@ def test_material_means_the_interval_of_the_pr_auc_difference_excludes_zero(
     assert entry["material"] == ablation.material(Interval(**entry["minus_primary"]["pr_auc"]))
 
 
+@pytest.mark.parametrize("pr_auc_excludes_zero", [True, False])
+def test_the_verdict_reads_the_pr_auc_difference_alone(
+    inputs: dict[str, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pr_auc_excludes_zero: bool,
+) -> None:
+    """Decision E6 reads the PR-AUC difference, whatever the other metrics' differences."""
+    excludes, includes = Interval(0.02, 0.01, 0.03), Interval(0.0, -0.01, 0.01)
+    original = ablation.intervals
+
+    def crafted(y: Any, tasks: Any, settings: Any, **kwargs: Any) -> Any:
+        if not all(isinstance(key, tuple) for key in tasks):
+            return original(y, tasks, settings, **kwargs)
+        pr_auc, other = (excludes, includes) if pr_auc_excludes_zero else (includes, excludes)
+        return {key: pr_auc if key[1] == "pr_auc" else other for key in tasks}
+
+    monkeypatch.setattr(ablation, "intervals", crafted)
+    payload, _ = _run(inputs, tmp_path)
+    assert payload["variants"]["without_2020"]["material"] is pr_auc_excludes_zero
+
+
 def test_a_primary_refit_that_differs_from_the_record_stops_the_stage(
     inputs: dict[str, Path], tmp_path: Path
 ) -> None:
@@ -277,9 +342,10 @@ def test_primary_intervals_that_differ_from_the_committed_ones_stop_the_stage(
         lambda saved: saved["primary"].update(seed=1),
         lambda saved: saved.update(year=2022),
         lambda saved: saved["bootstrap"].update(resamples=31),
+        lambda saved: saved.update(budgets=saved["budgets"][:-1]),
     ],
 )
-def test_primary_metrics_of_another_model_year_or_bootstrap_are_refused_before_any_read(
+def test_primary_metrics_of_another_model_year_budgets_or_bootstrap_are_refused_before_any_read(
     inputs: dict[str, Path],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -386,3 +452,39 @@ def test_the_report_command_draws_from_the_default_file(monkeypatch: pytest.Monk
     monkeypatch.setattr(ablation_report, "run", fake)
     assert ablation_report.main([]) == 0
     assert seen == {"config": figures.load_config()}
+
+
+def test_the_figure_draws_an_estimate_outside_its_percentile_interval(
+    stage: tuple[dict[str, Any], Path], tmp_path: Path
+) -> None:
+    """A percentile interval need not contain its estimate; the figure must still be drawn."""
+    payload, _ = stage
+    edited = json.loads(json.dumps(payload))
+    difference = edited["variants"]["without_area"]["minus_primary"]["pr_auc"]
+    difference.update(estimate=-0.002, lower=-0.001, upper=0.003)
+    path = tmp_path / "lightgbm_ablation.json"
+    path.write_text(json.dumps(edited), encoding="utf-8")
+    figure, _ = _report(path, tmp_path)
+    assert figure.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_the_stage_is_set_up_for_the_committed_primary_model() -> None:
+    """ADR-0023, E3: the configuration is the refit's, on its year, budgets and resamples."""
+    params = load_params()
+    primary = load_primary(
+        params,
+        load_boosting_config(),
+        record_path=refit.DEFAULT_RECORD_PATH,
+        tuning_path=refit.DEFAULT_TUNING_PATH,
+    )
+    record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
+    assert primary.describe() == {
+        "trial": record["trial"],
+        "rounds": record["rounds"],
+        "weighting": record["chosen"],
+        "seed": params.seeds[0],
+    }
+    committed = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    (year,) = params.splits.validation_years
+    ablation.check_committed(committed, primary, suite.Settings.from_params(params), year)
+    ablation.check_config(ablation.load_config(), params, load_allowlist())

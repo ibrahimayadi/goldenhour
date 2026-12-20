@@ -44,6 +44,7 @@ from typing import Any, Self
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import sklearn
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
@@ -154,7 +155,15 @@ class Variant:
 
 
 def variants_of(config: AblationConfig) -> list[Variant]:
-    """One variant per ablated group, then the run without the dropped years."""
+    """The variants the configuration asks for.
+
+    Args:
+        config: The ablation's configuration.
+
+    Returns:
+        One variant per ablated group, in the file's order, then the run without the dropped
+        years.
+    """
     groups = [Variant(f"without_{group}", drop_groups=(group,)) for group in config.feature_groups]
     years = "_".join(str(year) for year in config.dropped_years)
     return [*groups, Variant(f"without_{years}", dropped_years=config.dropped_years)]
@@ -205,10 +214,16 @@ def fit_and_score(
 def check_committed(
     committed: Mapping[str, Any], primary: Primary, settings: suite.Settings, year: int
 ) -> None:
-    """``lightgbm_validation.json`` must be of the same model, year and resamples.
+    """``lightgbm_validation.json`` must be of the same model, year, budgets and resamples.
+
+    Args:
+        committed: The primary model's metrics, as ``validate_lightgbm`` wrote them.
+        primary: The configuration read from the refit's record.
+        settings: The protocol's settings for this run.
+        year: The validation year.
 
     Raises:
-        StageError: If it records another configuration, year or bootstrap.
+        StageError: If it records another configuration, year, budgets or bootstrap.
     """
     described = primary.describe()
     refitted = {key: described[key] for key in ("trial", "rounds", "weighting")}
@@ -219,34 +234,50 @@ def check_committed(
         "confidence": settings.confidence,
         "seed": settings.seed,
     }
-    if committed["year"] != year or committed["bootstrap"] != bootstrap:
-        raise StageError("lightgbm_validation.json is of another year or bootstrap: rerun it")
+    same = (committed["year"], committed["budgets"], committed["bootstrap"])
+    if same != (year, list(settings.budgets), bootstrap):
+        raise StageError(
+            "lightgbm_validation.json is of another year, budgets or bootstrap: rerun it"
+        )
 
 
-def check_primary(
-    fitted: Fitted,
-    y: npt.NDArray[np.float64],
-    primary: Primary,
-    results: Mapping[tuple[str, str], Interval],
-    committed: Mapping[str, Any],
-) -> None:
-    """The refitted primary must be the frozen primary model, on the same resamples.
+def check_primary_fit(fitted: Fitted, y: npt.NDArray[np.float64], primary: Primary) -> None:
+    """The refitted primary must be the frozen primary model, checked before any variant.
+
+    Args:
+        fitted: The primary model's refit by the shared code.
+        y: The validation year's outcomes.
+        primary: The configuration, with the refit's PR-AUC.
 
     Raises:
-        StageError: If its PR-AUC is not the refit record's exactly, or an interval is not
-            ``lightgbm_validation.json``'s exactly.
+        StageError: If its PR-AUC is not the refit record's, to the last bit.
     """
     pr_auc = metrics.pr_auc(y, fitted.score)
     if pr_auc != primary.chosen.pr_auc:
         raise StageError(f"the primary's PR-AUC {pr_auc!r} is not the refit's")
+
+
+def check_primary_intervals(results: Mapping[str, Interval], committed: Mapping[str, Any]) -> None:
+    """The primary's intervals must be ``lightgbm_validation.json``'s exactly.
+
+    Equal intervals show that the variants are compared on the collisions and the resamples of
+    the primary model's reported intervals.
+
+    Args:
+        results: The primary model's interval for each reported metric.
+        committed: The primary model's metrics, as ``validate_lightgbm`` wrote them.
+
+    Raises:
+        StageError: If an interval differs.
+    """
     saved = committed["primary"]["metrics"]
-    for (name, metric), interval in results.items():
-        if name == PRIMARY and asdict(interval) != saved[metric]:
+    for metric, interval in results.items():
+        if asdict(interval) != saved[metric]:
             raise StageError(f"the primary's {metric} interval is not lightgbm_validation.json's")
 
 
 def material(difference: Interval) -> bool:
-    """Decision E6: the 95% interval of the difference excludes 0."""
+    """Decision E6: the difference's interval, at the protocol's confidence level, excludes 0."""
     return difference.lower > 0.0 or difference.upper < 0.0
 
 
@@ -263,6 +294,7 @@ def payload_of(
     """The stage's output: the primary model with its intervals, and every variant."""
     reported = reported_metrics(settings.budgets)
     first, *others = fitted
+    dropped = sorted({year for item in others for year in item.variant.dropped_years})
     variants: dict[str, Any] = {}
     for item in others:
         variant = item.variant
@@ -281,9 +313,11 @@ def payload_of(
     return {
         "description": (
             "The primary LightGBM and its variants on the validation year (issue #17, ADR-0023):"
-            " one feature group dropped, or the training years without 2020, each refit in the"
-            " primary's frozen configuration and scored uncalibrated. Each variant's difference"
-            " from the primary model is a paired bootstrap on the primary's resamples."
+            " one feature group dropped, or the training years without "
+            + " and ".join(str(year) for year in dropped)
+            + ", each refit in the primary's frozen configuration and scored uncalibrated. Each"
+            " variant's difference from the primary model is a paired bootstrap on the"
+            " primary's resamples."
         ),
         "year": year,
         "collisions": int(y.size),
@@ -303,7 +337,7 @@ def payload_of(
             "metrics": {name: asdict(results[PRIMARY, name]) for name in reported},
         },
         "variants": variants,
-        "versions": {"lightgbm": version("lightgbm")},
+        "versions": {"lightgbm": version("lightgbm"), "scikit-learn": sklearn.__version__},
     }
 
 
@@ -357,20 +391,24 @@ def run(
     train = frame.loc[~in_validation].reset_index(drop=True)
     validation = frame.loc[in_validation].reset_index(drop=True)
     y = outcomes(validation)
-    fitted = []
-    for variant in [Variant(PRIMARY), *variants_of(ablation)]:
+    reported = reported_metrics(settings.budgets)
+    first = fit_and_score(train, validation, allowlist, primary, Variant(PRIMARY))
+    check_primary_fit(first, y, primary)
+    tasks = {name: Task(metric, first.score) for name, metric in reported.items()}
+    own = intervals(y, tasks, settings, workers=workers)
+    check_primary_intervals(own, committed)
+    logger.info("primary: refitted, and its intervals are the committed ones")
+    fitted = [first]
+    for variant in variants_of(ablation):
         fitted.append(fit_and_score(train, validation, allowlist, primary, variant))
         logger.info("%s: fitted on %d collisions", variant.name, fitted[-1].train_collisions)
-    reference = fitted[0].score
-    tasks = {
-        (item.variant.name, name): Task(
-            metric, item.score, None if item.variant.name == PRIMARY else reference
-        )
-        for item in fitted
-        for name, metric in reported_metrics(settings.budgets).items()
+    paired = {
+        (item.variant.name, name): Task(metric, item.score, first.score)
+        for item in fitted[1:]
+        for name, metric in reported.items()
     }
-    results = intervals(y, tasks, settings, workers=workers)
-    check_primary(fitted[0], y, primary, results, committed)
+    results = {(PRIMARY, name): interval for name, interval in own.items()}
+    results |= intervals(y, paired, settings, workers=workers)
     payload = payload_of(
         fitted, y, results, year=year, primary=primary, settings=settings, params=params
     )

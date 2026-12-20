@@ -465,6 +465,7 @@ stages:
       - ml/src/goldenhour/evaluation/ablation.py
       - ml/src/goldenhour/evaluation/figures.py
       - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
       - ml/configs/figures.yaml
       # A figure can change with a library version alone (#97).
       - uv.lock
