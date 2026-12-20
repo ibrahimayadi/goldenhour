@@ -1,0 +1,385 @@
+{
+  "description": "The primary LightGBM's frozen configuration refit on other training rows (issue #17, ADR-0023), scored uncalibrated: the learning curve on the validation year, on nested subsamples of the training years stratified by year and label (decision E5), each compared with the model on all of them by a paired bootstrap; and per-year stability, each training year after the first scored by a model trained on the years before it, the validation year by the primary model (decision E4).",
+  "year": 2023,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "primary_alert_budget": 0.2,
+  "configuration": {
+    "trial": 59,
+    "rounds": 646,
+    "weighting": "unweighted",
+    "seed": 0
+  },
+  "learning_curve": {
+    "train_years": [
+      2019,
+      2020,
+      2021,
+      2022
+    ],
+    "fractions": [
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "stratified_by": [
+      "collision_year",
+      "ksi"
+    ],
+    "seed": 0,
+    "collisions": 82468,
+    "ksi": 22964,
+    "points": {
+      "10": {
+        "train_collisions": 36393,
+        "train_ksi": 8820,
+        "metrics": {
+          "pr_auc": 0.4512458479616525,
+          "roc_auc": 0.6766543429603904,
+          "recall_at_10": 0.1993555129768333,
+          "recall_at_20": 0.3433461069500087,
+          "recall_at_30": 0.46773210242118096
+        },
+        "minus_primary": {
+          "pr_auc": {
+            "estimate": -0.020100964681963318,
+            "lower": -0.022862008793921786,
+            "upper": -0.017259062297357002
+          },
+          "roc_auc": {
+            "estimate": -0.013045239034369494,
+            "lower": -0.01488451724796996,
+            "upper": -0.011138537350658013
+          },
+          "recall_at_10": {
+            "estimate": -0.009406026824595043,
+            "lower": -0.01202632609809936,
+            "upper": -0.0064622454771826755
+          },
+          "recall_at_20": {
+            "estimate": -0.012105904894617658,
+            "lower": -0.015713581753152545,
+            "upper": -0.008527092486367061
+          },
+          "recall_at_30": {
+            "estimate": -0.014239679498345259,
+            "lower": -0.01858264923314398,
+            "upper": -0.010445548114827077
+          }
+        }
+      },
+      "25": {
+        "train_collisions": 90981,
+        "train_ksi": 22051,
+        "metrics": {
+          "pr_auc": 0.4617417536292387,
+          "roc_auc": 0.6838092429057273,
+          "recall_at_10": 0.20365789932067585,
+          "recall_at_20": 0.3498083957498694,
+          "recall_at_30": 0.4761365615746386
+        },
+        "minus_primary": {
+          "pr_auc": {
+            "estimate": -0.009605059014377137,
+            "lower": -0.011391982761483866,
+            "upper": -0.0077685691157366584
+          },
+          "roc_auc": {
+            "estimate": -0.005890339089032581,
+            "lower": -0.007036638055924821,
+            "upper": -0.004691346799430395
+          },
+          "recall_at_10": {
+            "estimate": -0.005103640480752486,
+            "lower": -0.007083343014661848,
+            "upper": -0.002703704961314458
+          },
+          "recall_at_20": {
+            "estimate": -0.005643616094756998,
+            "lower": -0.008614821453056762,
+            "upper": -0.002709273489436225
+          },
+          "recall_at_30": {
+            "estimate": -0.005835220344887648,
+            "lower": -0.009359951831456518,
+            "upper": -0.0031200938607901865
+          }
+        }
+      },
+      "50": {
+        "train_collisions": 181960,
+        "train_ksi": 44101,
+        "metrics": {
+          "pr_auc": 0.4665912196428627,
+          "roc_auc": 0.6863206329029025,
+          "recall_at_10": 0.20484236195784705,
+          "recall_at_20": 0.35397143354816235,
+          "recall_at_30": 0.4789844974743076
+        },
+        "minus_primary": {
+          "pr_auc": {
+            "estimate": -0.004755593000753122,
+            "lower": -0.005960904408029778,
+            "upper": -0.0035175619117057333
+          },
+          "roc_auc": {
+            "estimate": -0.0033789490918574305,
+            "lower": -0.004142657885556514,
+            "upper": -0.002590774162212166
+          },
+          "recall_at_10": {
+            "estimate": -0.003919177843581284,
+            "lower": -0.0055771984257457705,
+            "upper": -0.0017553886532375284
+          },
+          "recall_at_20": {
+            "estimate": -0.0014805782964640302,
+            "lower": -0.004025395356213542,
+            "upper": 0.0008948391766452233
+          },
+          "recall_at_30": {
+            "estimate": -0.0029872844452186187,
+            "lower": -0.005769327757608239,
+            "upper": -0.0006103888827089969
+          }
+        }
+      },
+      "75": {
+        "train_collisions": 272939,
+        "train_ksi": 66151,
+        "metrics": {
+          "pr_auc": 0.46939310115054583,
+          "roc_auc": 0.6885454170665154,
+          "recall_at_10": 0.20654067235673226,
+          "recall_at_20": 0.35411949137780874,
+          "recall_at_30": 0.4811443999303257
+        },
+        "minus_primary": {
+          "pr_auc": {
+            "estimate": -0.0019537114930699984,
+            "lower": -0.0027771047558200284,
+            "upper": -0.0011182177190201968
+          },
+          "roc_auc": {
+            "estimate": -0.0011541649282444943,
+            "lower": -0.001689750379906685,
+            "upper": -0.0006174168310699422
+          },
+          "recall_at_10": {
+            "estimate": -0.002220867444696073,
+            "lower": -0.0036702314115921223,
+            "upper": -0.0005770658318171648
+          },
+          "recall_at_20": {
+            "estimate": -0.0013325204668176438,
+            "lower": -0.0032931055974823914,
+            "upper": 0.0007430013478119667
+          },
+          "recall_at_30": {
+            "estimate": -0.0008273819892005152,
+            "lower": -0.0031601710700987283,
+            "upper": 0.0012095310359232893
+          }
+        }
+      },
+      "100": {
+        "train_collisions": 363917,
+        "train_ksi": 88200,
+        "metrics": {
+          "pr_auc": {
+            "estimate": 0.47134681264361583,
+            "lower": 0.46483247622069657,
+            "upper": 0.4780158696901841
+          },
+          "roc_auc": {
+            "estimate": 0.6896995819947599,
+            "lower": 0.6857660432183708,
+            "upper": 0.6936936043936354
+          },
+          "recall_at_10": {
+            "estimate": 0.20876153980142834,
+            "lower": 0.2050541475379139,
+            "upper": 0.21211820354451105
+          },
+          "recall_at_20": {
+            "estimate": 0.3554520118446264,
+            "lower": 0.35081646515779297,
+            "upper": 0.3602738924466624
+          },
+          "recall_at_30": {
+            "estimate": 0.4819717819195262,
+            "lower": 0.4767993300651405,
+            "upper": 0.4873188900053695
+          }
+        }
+      }
+    }
+  },
+  "per_year": {
+    "2020": {
+      "train_years": [
+        2019
+      ],
+      "train_collisions": 107125,
+      "collisions": 82064,
+      "ksi": 19189,
+      "inner_tuning_split": false,
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.42053474139204966,
+          "lower": 0.41350273233236223,
+          "upper": 0.4282678027382776
+        },
+        "roc_auc": {
+          "estimate": 0.7009464422491058,
+          "lower": 0.6968098386848257,
+          "upper": 0.7050281373548447
+        },
+        "recall_at_10": {
+          "estimate": 0.21936526134764708,
+          "lower": 0.2150219947523761,
+          "upper": 0.2238132966512841
+        },
+        "recall_at_20": {
+          "estimate": 0.3740580540934911,
+          "lower": 0.36841530994763283,
+          "upper": 0.37963597391931064
+        },
+        "recall_at_30": {
+          "estimate": 0.5026942519151598,
+          "lower": 0.49667851966274656,
+          "upper": 0.5090817647551535
+        }
+      }
+    },
+    "2021": {
+      "train_years": [
+        2019,
+        2020
+      ],
+      "train_collisions": 189189,
+      "collisions": 86698,
+      "ksi": 21642,
+      "inner_tuning_split": false,
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.4363885378412738,
+          "lower": 0.42892904033108786,
+          "upper": 0.4431683216639693
+        },
+        "roc_auc": {
+          "estimate": 0.6936880399171457,
+          "lower": 0.6896373991684628,
+          "upper": 0.6977425342185911
+        },
+        "recall_at_10": {
+          "estimate": 0.21116347842158764,
+          "lower": 0.20711871010648378,
+          "upper": 0.21548659450354743
+        },
+        "recall_at_20": {
+          "estimate": 0.36436558543572684,
+          "lower": 0.3595277705969457,
+          "upper": 0.3693536332037259
+        },
+        "recall_at_30": {
+          "estimate": 0.4897883744570742,
+          "lower": 0.4843917179484684,
+          "upper": 0.4956616398329913
+        }
+      }
+    },
+    "2022": {
+      "train_years": [
+        2019,
+        2020,
+        2021
+      ],
+      "train_collisions": 275887,
+      "collisions": 88030,
+      "ksi": 23422,
+      "inner_tuning_split": true,
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.45812697886908293,
+          "lower": 0.4514201976904281,
+          "upper": 0.4647443188286562
+        },
+        "roc_auc": {
+          "estimate": 0.6940266507807373,
+          "lower": 0.6902604223892066,
+          "upper": 0.6978956909970648
+        },
+        "recall_at_10": {
+          "estimate": 0.20911963111604476,
+          "lower": 0.20520323825347983,
+          "upper": 0.21279452545574928
+        },
+        "recall_at_20": {
+          "estimate": 0.3578259755785159,
+          "lower": 0.3528121314396299,
+          "upper": 0.3623161270425401
+        },
+        "recall_at_30": {
+          "estimate": 0.4857825975578516,
+          "lower": 0.48061940734136366,
+          "upper": 0.4909491565086813
+        }
+      },
+      "search_pr_auc": 0.45812697886908293
+    },
+    "2023": {
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "collisions": 82468,
+      "ksi": 22964,
+      "inner_tuning_split": false,
+      "metrics": {
+        "pr_auc": {
+          "estimate": 0.47134681264361583,
+          "lower": 0.46483247622069657,
+          "upper": 0.4780158696901841
+        },
+        "roc_auc": {
+          "estimate": 0.6896995819947599,
+          "lower": 0.6857660432183708,
+          "upper": 0.6936936043936354
+        },
+        "recall_at_10": {
+          "estimate": 0.20876153980142834,
+          "lower": 0.2050541475379139,
+          "upper": 0.21211820354451105
+        },
+        "recall_at_20": {
+          "estimate": 0.3554520118446264,
+          "lower": 0.35081646515779297,
+          "upper": 0.3602738924466624
+        },
+        "recall_at_30": {
+          "estimate": 0.4819717819195262,
+          "lower": 0.4767993300651405,
+          "upper": 0.4873188900053695
+        }
+      }
+    }
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "scikit-learn": "1.9.1"
+  }
+}

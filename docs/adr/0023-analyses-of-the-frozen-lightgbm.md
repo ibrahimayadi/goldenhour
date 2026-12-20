@@ -250,3 +250,11 @@ configuration of E3, and that the committed outputs are of that primary model.
   `lightgbm_validation.json`'s five intervals exactly. By E6, the run without 2020 does not
   differ materially from the primary model: the interval of its PR-AUC difference includes 0
   (`reports/tables/lightgbm_ablation.md`).
+* 2026-12-20: the reviewer of part 2 found that per-year stability's 2022 window is the
+  search's inner split; the stage flags it, records the search's score beside it and checks
+  that the search's record is of that split, and the report marks the point (part 2's fixes).
+* 2026-12-20: part 2's single run on the real data (`stability_lightgbm` and
+  `report_stability`, 976 s locally). The refitted primary reproduced the record's PR-AUC and
+  `lightgbm_validation.json`'s five intervals exactly. The 2022 model's PR-AUC equals the
+  search's best trial's to the last digit, 0.45812697886908293: it is the search's own score,
+  as the flag says. The results are in `reports/tables/lightgbm_stability.md`.

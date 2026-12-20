@@ -22,11 +22,16 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from goldenhour.evaluation import figures, stability, stability_report, suite
+from goldenhour.evaluation.ablation import check_committed
 from goldenhour.evaluation.bootstrap import bootstrap, paired_bootstrap
+from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS
 from goldenhour.evaluation.lightgbm_validation import StageError
 from goldenhour.evaluation.stability import StabilityConfig, Window
 from goldenhour.evaluation.validation import LABEL, outcomes, read_years
 from goldenhour.evaluation.variants import fit_variant, load_primary, variant_risk
+from goldenhour.models import refit
+from goldenhour.models.boosting import load_config as load_boosting_config
+from goldenhour.params import load_params
 from variant_fixtures import (
     BEST,
     CONFIG,
@@ -43,6 +48,8 @@ FRACTIONS = (0.1, 0.25, 0.5, 0.75, 1.0)
 STABILITY = StabilityConfig(learning_curve_fractions=FRACTIONS)
 SETTINGS = suite.Settings.from_params(PARAMS)
 METRICS = ["pr_auc", "roc_auc", "recall_at_10", "recall_at_20", "recall_at_30"]
+COMMITTED_PRIMARY = {"trial": 59, "rounds": 646, "weighting": "unweighted", "seed": 0}
+"""The frozen primary model's configuration, as ADR-0023 (E3) names it."""
 
 
 @pytest.fixture(scope="module")
@@ -578,3 +585,56 @@ def test_years_are_named_for_people() -> None:
     assert stability_report._years([2019, 2020, 2021]) == "2019 to 2021"
     assert stability_report._years([2019, 2021]) == "2019 and 2021"
     assert np.isclose(float(stability_report._number(-0.00001)), 0.0)
+
+
+def test_the_stage_is_set_up_for_the_committed_primary_model_and_search() -> None:
+    """ADR-0023, E3: the committed records are of the frozen primary and the inner split."""
+    params = load_params()
+    primary = load_primary(
+        params,
+        load_boosting_config(),
+        record_path=refit.DEFAULT_RECORD_PATH,
+        tuning_path=refit.DEFAULT_TUNING_PATH,
+    )
+    assert primary.describe() == COMMITTED_PRIMARY
+    committed = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    (year,) = params.splits.validation_years
+    check_committed(committed, primary, suite.Settings.from_params(params), year)
+    search = json.loads(refit.DEFAULT_TUNING_PATH.read_text(encoding="utf-8"))
+    stability.check_search(search, params)
+
+
+def test_the_committed_stability_is_of_the_committed_primary_model() -> None:
+    """The committed run refitted the committed primary model (E3): its 100% and 2023 points
+    carry the committed intervals; the committed table is generated from the committed file."""
+    payload = json.loads(stability.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    saved = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    params = load_params()
+    (year,) = params.splits.validation_years
+    assert payload["configuration"] == COMMITTED_PRIMARY
+    assert (payload["year"], payload["bootstrap"]) == (saved["year"], saved["bootstrap"])
+    primary = {name: saved["primary"]["metrics"][name] for name in METRICS}
+    assert payload["learning_curve"]["points"]["100"]["metrics"] == primary
+    assert payload["per_year"][str(year)]["metrics"] == primary
+    fractions = list(stability.load_config().learning_curve_fractions)
+    assert payload["learning_curve"]["fractions"] == fractions
+    names = [stability.percent(fraction) for fraction in fractions]
+    assert list(payload["learning_curve"]["points"]) == names
+    windows = stability.windows_of(params)
+    assert list(payload["per_year"]) == [*(str(window.year) for window in windows), str(year)]
+    flags = [payload["per_year"][str(window.year)]["inner_tuning_split"] for window in windows]
+    assert flags == [window.inner_split for window in windows]
+    table = stability_report.DEFAULT_TABLE_PATH.read_text(encoding="utf-8")
+    assert table == stability_report.table_of(payload)
+
+
+def test_the_committed_inner_split_point_is_the_search_s_best_trial() -> None:
+    """The window that is the search's inner split refits the search's best trial on its rows,
+    at its rounds: its PR-AUC is the search's own, which is why the table calls it optimistic."""
+    payload = json.loads(stability.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    search = json.loads(refit.DEFAULT_TUNING_PATH.read_text(encoding="utf-8"))
+    (inner,) = load_params().splits.inner_validation_years
+    entry = payload["per_year"][str(inner)]
+    assert entry["inner_tuning_split"] is True
+    assert entry["search_pr_auc"] == search["best"]["pr_auc"]
+    assert entry["metrics"]["pr_auc"]["estimate"] == entry["search_pr_auc"]
