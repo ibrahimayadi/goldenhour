@@ -1,0 +1,39 @@
+# Code groups of the three set-valued borderline features (issue #72, ADR-0022). Each feature is
+# one categorical column: the groups present in any row of the collision, joined by "+" in this
+# order; "none" when no group is present but a row has a known code; "-1" when every code is
+# missing. The groups come from the labels of DfT's data guide (2025 edition) alone: a test checks
+# each code's label in the downloaded guide.
+vehicle_manoeuvres:
+  table: vehicle
+  # Every code of the 2024-format field but -1 and the self-reported 99 is in exactly one group;
+  # the stage checks this against the guide on every run.
+  complete: true
+  # DfT's 2024-format column, checked against the historic one on every row (ADR-0011).
+  historic:
+    vehicle_manoeuvre: [vehicle_manoeuvre_historic]
+  groups:
+    reversing: {vehicle_manoeuvre: [1]}
+    parked_or_parking: {vehicle_manoeuvre: [2, 20]}
+    waiting_or_slowing: {vehicle_manoeuvre: [3, 4, 8, 10]}
+    moving_off: {vehicle_manoeuvre: [5]}
+    turning: {vehicle_manoeuvre: [6, 7, 9]}
+    changing_lane: {vehicle_manoeuvre: [11, 12]}
+    overtaking: {vehicle_manoeuvre: [13, 14, 15]}
+    going_ahead: {vehicle_manoeuvre: [19]}
+vehicle_impact_circumstances:
+  table: vehicle
+  complete: false
+  historic: {}
+  groups:
+    # The first three use the codes of involvement.yaml's EDA flags (a test checks they agree).
+    overturned: {skidding_and_overturning: [2, 4, 5]}
+    left_carriageway: {vehicle_leaving_carriageway: [1, 2, 3, 4, 5, 6, 7, 8]}
+    hit_object_off_carriageway: {hit_object_off_carriageway: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}
+    hit_object_in_carriageway: {hit_object_in_carriageway: [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+child_or_older_casualty:
+  table: casualty
+  complete: false
+  historic: {}
+  groups:
+    child: {age_band_of_casualty: [1, 2, 3]}     # aged 0-15, as involvement.yaml
+    older: {age_band_of_casualty: [10, 11]}      # aged 66 and over, as involvement.yaml

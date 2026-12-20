@@ -413,7 +413,7 @@ def test_the_names_match_the_release_workflow() -> None:
         if step.get("name") == "Collect the assets with their checksums"
     ]
     copies = re.findall(r"^cp (\S+) dist/(\S+)$", collect, flags=re.MULTILINE)
-    assert len(copies) == 9
+    assert len(copies) == 10
     for path, name in copies:
         assert asset_name(path) == name, path
     # The two copies by pattern, and the paths that are not published.

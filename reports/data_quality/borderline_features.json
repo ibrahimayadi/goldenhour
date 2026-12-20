@@ -1,0 +1,137 @@
+{
+  "features": [
+    "carriageway_hazards",
+    "number_of_casualties",
+    "vehicle_manoeuvres",
+    "vehicle_impact_circumstances",
+    "child_or_older_casualty"
+  ],
+  "shift_reference_years": [
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "population_rows": {
+    "vehicle": {
+      "2019": 197578,
+      "2020": 150474,
+      "2021": 159665,
+      "2022": 160406,
+      "2023": 149902,
+      "2025": 142101
+    },
+    "casualty": {
+      "2019": 141364,
+      "2020": 105429,
+      "2021": 112082,
+      "2022": 115232,
+      "2023": 108542,
+      "2025": 101835
+    }
+  },
+  "years": {
+    "2019": {
+      "rows": 107125,
+      "missing_share": {
+        "carriageway_hazards": 0.001839,
+        "number_of_casualties": 0.0,
+        "vehicle_manoeuvres": 0.002324,
+        "vehicle_impact_circumstances": 9e-06,
+        "child_or_older_casualty": 0.010418
+      },
+      "category_shift": {
+        "carriageway_hazards": 0.004792,
+        "vehicle_manoeuvres": 0.018588,
+        "vehicle_impact_circumstances": 0.020464,
+        "child_or_older_casualty": 0.007736
+      },
+      "flag_rows": {}
+    },
+    "2020": {
+      "rows": 82064,
+      "missing_share": {
+        "carriageway_hazards": 0.002388,
+        "number_of_casualties": 0.0,
+        "vehicle_manoeuvres": 0.003656,
+        "vehicle_impact_circumstances": 0.0,
+        "child_or_older_casualty": 0.010943
+      },
+      "category_shift": {
+        "carriageway_hazards": 0.002738,
+        "vehicle_manoeuvres": 0.013304,
+        "vehicle_impact_circumstances": 0.006955,
+        "child_or_older_casualty": 0.017588
+      },
+      "flag_rows": {}
+    },
+    "2021": {
+      "rows": 86698,
+      "missing_share": {
+        "carriageway_hazards": 0.002318,
+        "number_of_casualties": 0.0,
+        "vehicle_manoeuvres": 0.005225,
+        "vehicle_impact_circumstances": 0.001546,
+        "child_or_older_casualty": 0.009666
+      },
+      "category_shift": {
+        "carriageway_hazards": 0.00412,
+        "vehicle_manoeuvres": 0.010318,
+        "vehicle_impact_circumstances": 0.007081,
+        "child_or_older_casualty": 0.006148
+      },
+      "flag_rows": {}
+    },
+    "2022": {
+      "rows": 88030,
+      "missing_share": {
+        "carriageway_hazards": 0.002249,
+        "number_of_casualties": 0.0,
+        "vehicle_manoeuvres": 0.006407,
+        "vehicle_impact_circumstances": 0.002726,
+        "child_or_older_casualty": 0.011723
+      },
+      "category_shift": {
+        "carriageway_hazards": 0.001387,
+        "vehicle_manoeuvres": 0.017413,
+        "vehicle_impact_circumstances": 0.014743,
+        "child_or_older_casualty": 0.013033
+      },
+      "flag_rows": {}
+    },
+    "2023": {
+      "rows": 82468,
+      "missing_share": {
+        "carriageway_hazards": 0.025622,
+        "number_of_casualties": 0.0,
+        "vehicle_manoeuvres": 0.006027,
+        "vehicle_impact_circumstances": 0.002328,
+        "child_or_older_casualty": 0.009361
+      },
+      "category_shift": {
+        "carriageway_hazards": 0.025258,
+        "vehicle_manoeuvres": 0.024574,
+        "vehicle_impact_circumstances": 0.023349,
+        "child_or_older_casualty": 0.021145
+      },
+      "flag_rows": {}
+    },
+    "2025": {
+      "rows": 78143,
+      "missing_share": {
+        "carriageway_hazards": 0.00096,
+        "number_of_casualties": 0.0,
+        "vehicle_manoeuvres": 0.015945,
+        "vehicle_impact_circumstances": 0.002982,
+        "child_or_older_casualty": 0.006475
+      },
+      "category_shift": {
+        "carriageway_hazards": 0.007036,
+        "vehicle_manoeuvres": 0.04168,
+        "vehicle_impact_circumstances": 0.042455,
+        "child_or_older_casualty": 0.032671
+      },
+      "flag_rows": {}
+    }
+  }
+}

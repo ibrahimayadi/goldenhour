@@ -907,3 +907,98 @@ stages:
       hash: md5
       md5: b24a549f27b760e73ffd598d3110d43f
       size: 2080
+  borderline_features:
+    cmd: python -m goldenhour.features.borderline
+    deps:
+    - path: data/manifest.json
+      hash: md5
+      md5: 0e16d12dffb1557b44d005f4693b3508
+      size: 5310
+    - path: data/processed/collisions.parquet
+      hash: md5
+      md5: 5a34452dd10573887e8e69f77477fe82
+      size: 42192823
+    - path: data/raw/casualty
+      hash: md5
+      md5: fa54041687c00220133a7e72f5eae3f6.dir
+      size: 65802409
+      nfiles: 6
+    - path: data/raw/data-guide.xlsx
+      hash: md5
+      md5: 966ba6bb3a016e6fefcb4e45b1730201
+      size: 85112
+    - path: data/raw/vehicle
+      hash: md5
+      md5: 186d49ebcede820fd65727092403c934.dir
+      size: 125489094
+      nfiles: 6
+    - path: ml/configs/borderline.yaml
+      hash: md5
+      md5: 70f48dc1ce604343ecae854d5bafd874
+      size: 1949
+    - path: ml/configs/codebook.yaml
+      hash: md5
+      md5: b252a19a1008d2d589fda56b39238945
+      size: 2092
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 178f6ba996e193aada269b56f08007b3
+      size: 17951
+    - path: ml/configs/raw_columns.yaml
+      hash: md5
+      md5: c3082cb18207605a342dd43afe29b49c
+      size: 2546
+    - path: ml/src/goldenhour/data/build.py
+      hash: md5
+      md5: e148ae2a3bcdda4aabbd8fee01e7e5a3
+      size: 24158
+    - path: ml/src/goldenhour/data/codebook.py
+      hash: md5
+      md5: 4a9475fb81ea9fcae21a396990d089f1
+      size: 19483
+    - path: ml/src/goldenhour/data/contracts.py
+      hash: md5
+      md5: 0d55017fc08bc69de11acd7680c87310
+      size: 17924
+    - path: ml/src/goldenhour/data/download.py
+      hash: md5
+      md5: 8d0d802ca270b903f5a2ae3e67caa16c
+      size: 27016
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: de2e1f0a9f4d3df6710b5eac2be3e7bf
+      size: 7071
+    - path: ml/src/goldenhour/features/borderline.py
+      hash: md5
+      md5: e8b6d628898d72a1851a67da84786d6f
+      size: 21417
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    params:
+      params.yaml:
+        splits.drift_years:
+        - 2025
+        splits.test_years:
+        - 2024
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: data/features/borderline.parquet
+      hash: md5
+      md5: 35aee6d2d8d7176ad92fc0b322e243c6
+      size: 5316069
+    - path: reports/data_quality/borderline_features.json
+      hash: md5
+      md5: de0df9886b345b302a80a9209d2420d1
+      size: 3709
