@@ -13,13 +13,14 @@ model stage depends on ``table.py``, the allowlist and the feature table, and ``
   one categorical column each (:class:`RowSpec`): the code groups of
   ``ml/configs/borderline.yaml`` present in any vehicle or casualty row of the collision, joined
   by ``+`` in the configuration's order; ``none`` when no group is present but a row has a known
-  code; ``-1`` when every code is missing or the collision has no row.
+  code; ``-1`` when every code is missing. A population collision with no row stops the stage.
 
 The stage reads the processed table and the raw vehicle and casualty shards of its years, each
 checked against the manifest's SHA-256 before it is parsed. A year that is not unsealed stops it.
 It writes the table, one row per population collision in the feature table's order, and a report
-in ``features.json``'s format. :func:`with_borderline` adds the table to the feature table, for
-:func:`goldenhour.features.table.select` with ``include_borderline=True``.
+in ``features.json``'s format, with the raw rows read per table and year. :func:`with_borderline`
+adds the table to the feature table, for :func:`goldenhour.features.table.select` with
+``include_borderline=True``.
 
 Run with ``python -m goldenhour.features.borderline``.
 """
@@ -100,6 +101,8 @@ class SetFeature(BaseModel):
             ((column, codes),) = mapping.items()
             if not codes:
                 raise ValueError(f"group {group} lists no code")
+            if MISSING_CODE in {str(code) for code in codes}:
+                raise ValueError(f"group {group} lists the missing-data code {MISSING_CODE}")
             for code in codes:
                 if (column, code) in owner:
                     raise ValueError(
@@ -125,7 +128,14 @@ class SetFeature(BaseModel):
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> dict[str, SetFeature]:
-    """Load the set-valued features' code groups, by feature name."""
+    """Load the set-valued features' code groups.
+
+    Args:
+        path: ``borderline.yaml``.
+
+    Returns:
+        Each set-valued feature's groups, by feature name, in the file's order.
+    """
     with path.open(encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
     return {name: SetFeature.model_validate(body) for name, body in data.items()}
@@ -147,8 +157,8 @@ def check_groups(config: Mapping[str, SetFeature], codebook: Codebook) -> None:
     """Check the groups against the data guide: real codes, and full coverage where promised.
 
     Raises:
-        features.FeatureBuildError: If a code is not in the guide, or a complete feature leaves a
-            code out of every group.
+        features.FeatureBuildError: If a code is not in the guide, is labelled as self-reported,
+            or a complete feature leaves a code out of every group.
     """
     for name, feature in config.items():
         for mapping in feature.groups.values():
@@ -158,6 +168,14 @@ def check_groups(config: Mapping[str, SetFeature], codebook: Codebook) -> None:
                 if unknown:
                     raise features.FeatureBuildError(
                         f"{name}: {feature.table}.{column} codes not in the data guide: {unknown}"
+                    )
+                self_reported = sorted(
+                    str(code) for code in codes if SELF_REPORT_LABEL.search(labels[str(code)])
+                )
+                if self_reported:
+                    raise features.FeatureBuildError(
+                        f"{name}: {feature.table}.{column} self-reported codes in a group: "
+                        f"{self_reported}"
                     )
         if feature.complete:
             (column,) = feature.columns()
@@ -212,16 +230,19 @@ def borderline_specs(
     """Every borderline feature, in the allowlist's order.
 
     Raises:
-        features.FeatureBuildError: If the features made are not exactly the allowlist's
-            borderline tier.
+        features.FeatureBuildError: If the configuration redefines a collision feature, or the
+            features made are not exactly the allowlist's borderline tier.
     """
-    made: dict[str, features.Spec] = {
+    collision: dict[str, features.Spec] = {
         "carriageway_hazards": features._harmonised(
             "carriageway_hazards", "carriageway_hazards_historic", "special_conditions_at_site"
         ),
         "number_of_casualties": features._number("number_of_casualties"),
-        **{name: _set_spec(name, feature) for name, feature in config.items()},
     }
+    redefined = sorted(set(collision) & set(config))
+    if redefined:
+        raise features.FeatureBuildError(f"the configuration redefines {redefined}")
+    made = {**collision, **{name: _set_spec(name, feature) for name, feature in config.items()}}
     tier = [feature.name for feature in allowlist.features if feature.status == "borderline"]
     if set(made) != set(tier):
         raise features.FeatureBuildError(
@@ -249,7 +270,8 @@ def build_borderline(
 
     Raises:
         features.FeatureBuildError: If a column holds a self-reported code in a population row,
-            or a feature cannot be derived as specified.
+            a population collision has no row in a table a feature reads, or a feature cannot be
+            derived as specified.
     """
     collision_specs = {n: s for n, s in specs.items() if not isinstance(s, RowSpec)}
     table = features.build_table(processed, self_reported, collision_specs)
@@ -259,6 +281,13 @@ def build_borderline(
             continue
         frame = rows[spec.table]
         frame = frame.loc[frame["collision_index"].isin(keys), ["collision_index", *spec.reads]]
+        # The build requires a vehicle and a casualty row for every collision, so a collision
+        # without one means the rows given are not the table's: stop rather than code it -1.
+        absent = ~keys.isin(frame["collision_index"])
+        if absent.any():
+            raise features.FeatureBuildError(
+                f"{name}: {int(absent.sum())} population collisions have no {spec.table} row"
+            )
         for column in spec.reads:
             codes = self_reported.get(f"{spec.table}.{column}", ())
             hits = frame[column].isin(list(codes))
@@ -267,8 +296,12 @@ def build_borderline(
                     f"{spec.table}.{column}: {int(hits.sum())} population rows hold a "
                     "self-reported code"
                 )
-        values = spec.derive(frame.reset_index(drop=True))
-        table[name] = values.reindex(keys).fillna(MISSING_CODE).astype("string").to_numpy()
+        values = spec.derive(frame.reset_index(drop=True)).reindex(keys)
+        if values.isna().any():
+            raise features.FeatureBuildError(
+                f"{name}: no value for {int(values.isna().sum())} collisions"
+            )
+        table[name] = values.astype("string").set_axis(table.index)
     return table.loc[:, [*features.KEYS, *specs]]
 
 
@@ -307,12 +340,24 @@ def read_rows(
 ) -> pd.DataFrame:
     """Read the columns of one raw table's shards, each checked against the manifest first.
 
+    Args:
+        raw_dir: Downloaded raw shards.
+        manifest: The download manifest.
+        table: The raw table to read.
+        years: The years whose shards are read.
+        columns: The columns read, besides ``collision_index``.
+
+    Returns:
+        The rows of every year, as text, in shard order.
+
     Raises:
-        features.FeatureBuildError: If a year has no shard in the manifest, or a shard's bytes
-            are not the ones the manifest records.
+        features.FeatureBuildError: If the manifest has no shard of the table for a year, or a
+            shard's bytes are not the ones the manifest records.
     """
-    record = {t.name: t for t in manifest.tables}[table]
-    shards = {shard.year: shard for shard in record.shards}
+    records = {record.name: record for record in manifest.tables}
+    if table not in records:
+        raise features.FeatureBuildError(f"the manifest has no {table} table")
+    shards = {shard.year: shard for shard in records[table].shards}
     frames = []
     for year in sorted(years):
         if year not in shards:
@@ -321,15 +366,15 @@ def read_rows(
         data = (raw_dir / shard.path).read_bytes()
         if hashlib.sha256(data).hexdigest() != shard.sha256:
             raise features.FeatureBuildError(f"{shard.path} is not the file the manifest records")
-        frames.append(
-            pd.read_csv(
-                io.BytesIO(data),
-                dtype=str,
-                keep_default_na=False,
-                na_filter=False,
-                usecols=["collision_index", *columns],
-            )
+        frame = pd.read_csv(
+            io.BytesIO(data),
+            dtype=str,
+            keep_default_na=False,
+            na_filter=False,
+            usecols=["collision_index", *columns],
         )
+        logger.info("Read %d %s rows of %d from %s", len(frame), table, year, shard.path)
+        frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
 
@@ -359,6 +404,20 @@ def run(
 ) -> pd.DataFrame:
     """Build the borderline table and its report.
 
+    Args:
+        processed_path: The processed table.
+        raw_dir: Downloaded raw shards and data guide.
+        manifest_path: The download manifest.
+        config_path: ``borderline.yaml``.
+        output: Where the borderline table goes.
+        report: Where its report goes.
+        splits: The split definition: its unsealed years, and the training years as the shift
+            reference.
+        allowlist: The loaded allowlist.
+
+    Returns:
+        The borderline table.
+
     Raises:
         features.FeatureBuildError: If the processed table holds a year that is not unsealed, or
             any check of :func:`check_groups`, :func:`read_rows` or :func:`build_borderline`
@@ -386,9 +445,23 @@ def run(
         for name, columns in reads.items()
     }
     table = build_borderline(processed, rows, self_reported, specs)
+    years_of = table.set_index("collision_index")["collision_year"]
+    population_rows = {
+        name: {
+            str(year): int(count)
+            for year, count in frame["collision_index"]
+            .map(years_of)
+            .value_counts()
+            .sort_index()
+            .items()
+        }
+        for name, frame in rows.items()
+    }
     payload = {
         "features": list(specs),
         "shift_reference_years": sorted(splits.train_years),
+        # Raw rows of the population collisions, per table and year: what the features read.
+        "population_rows": population_rows,
         "years": features.year_report(table, splits.train_years, specs),
     }
     _write_parquet(table, output)

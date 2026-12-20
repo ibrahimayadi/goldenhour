@@ -130,7 +130,9 @@ stages:
     cmd: python -m goldenhour.features.borderline
     deps:
       - data/processed/collisions.parquet
-      - data/raw
+      - data/raw/vehicle
+      - data/raw/casualty
+      - data/raw/data-guide.xlsx
       - data/manifest.json
       - ml/src/goldenhour/features/borderline.py
       - ml/src/goldenhour/features/table.py

@@ -61,8 +61,9 @@ Chosen: E1 (a) and E2 (a), approved by the owner on 2026-12-20.
 ### The stage `borderline_features`
 
 * `python -m goldenhour.features.borderline`; the code groups are in `ml/configs/borderline.yaml`.
-* It reads the processed table (keys, population flag and the collision columns it needs) and the
-  raw vehicle and casualty shards of the processed table's years. Each shard is checked against
+* It reads the processed table (keys, labels, population flag and the collision columns it needs;
+  the labels are dropped and never written) and the raw vehicle and casualty shards of the
+  processed table's years. Each shard is checked against
   the SHA-256 that `data/manifest.json` records before it is read, and a year that is not
   unsealed (`unsealed_years`) stops the stage.
 * It writes:
@@ -70,7 +71,8 @@ Chosen: E1 (a) and E2 (a), approved by the owner on 2026-12-20.
     the five features, in the feature table's order;
   * `reports/data_quality/borderline_features.json`, in `features.json`'s format: per year, the
     rows, each feature's missing share, and each categorical feature's shift from the training
-    years.
+    years. It also records the raw vehicle and casualty rows of the population collisions, per
+    year (`population_rows`).
 * `with_borderline(table, borderline)` adds the five columns to the feature table and refuses any
   difference in the collisions or their order. `select(..., include_borderline=True)` then
   returns the allowed and borderline features through the unchanged gate.
@@ -90,9 +92,11 @@ Chosen: E1 (a) and E2 (a), approved by the owner on 2026-12-20.
 | `child_or_older_casualty` | categorical | `child` (`age_band_of_casualty` 1–3, aged 0–15) and `older` (10–11, aged 66 and over) among the casualties |
 
 A set-valued feature's value is its groups present in any row of the collision, joined by `+` in
-the configuration's order (for example `going_ahead+turning`). It is `none` when no group is
+the configuration's order (for example `turning+going_ahead`). It is `none` when no group is
 present but some row has a known code in the feature's columns, and `-1` ("data missing") when
-every code is missing or the collision has no row in that table.
+every code is missing. A population collision with no row in the table stops the stage: the build
+requires a vehicle and a casualty row for every collision, so a missing one means the rows given
+are not the table's. A group may not list `-1` or a code the guide labels as self-reported.
 
 The manoeuvre groups, from the guide's labels of the 2024-format codes:
 
@@ -115,9 +119,13 @@ and a test checks that they agree.
 A code that the guide labels as self-reported never reaches the table: the population excludes
 such collisions (ADR-0008), and the stage refuses one left in any column it reads.
 
-Checked on the data for this ADR, on 2019–2023 codes alone (no outcome read, and nothing from
-2025): in the 446,385 population collisions and their 818,025 vehicles, no row has a historic
-code without the 2024-format code, for either recoded field.
+Checked on the data for this ADR, before the stage existed, by a script that read 2019–2023 codes
+alone (no outcome, and nothing from 2025): in the 446,385 population collisions and their 818,025
+vehicles, no row has a historic code without the 2024-format code, for either recoded field. The
+stage's report now records the vehicle rows per year.
+
+If a check fails on 2025's rows, or in #21 on the test year's, the stage stops and the owner
+decides. No fix is designed from those years' data (protocol §4).
 
 ### Consequences
 
@@ -133,8 +141,10 @@ code without the 2024-format code, for either recoded field.
   versions of one rule.
 * The report shows each year's distributions, 2025's included, as `features.json` does. No
   grouping used them.
-* The test run (#21) builds the same features for 2024 and 2025 with the same functions. Their
-  native 2024 coding passes no conversion check, as for the allowed recoded features (ADR-0011).
+* The stage builds 2025's rows now, with every check. The test run (#21) builds 2024's with the
+  same functions. Both years are recorded in the 2024 specification itself, so for them the
+  conversion check does not test DfT's conversion, as for the allowed recoded features
+  (ADR-0011).
 
 ### Confirmation
 
@@ -144,11 +154,14 @@ code without the 2024-format code, for either recoded field.
   is one of its allowlisted sources;
 * a feature sees only the columns it declares;
 * the conversion checks, the self-reported refusal, the set coding (with hypothesis tests against
-  a direct computation), `none` and `-1`;
-* the groups: each code's label in the real guide, the manoeuvre groups' coverage, and agreement
-  with `involvement.yaml`;
-* the stage: a shard whose hash differs from the manifest, and a sealed year, stop it; the table
-  and report it writes; `with_borderline` and `select` together.
+  a direct computation), `none` and `-1`, and the refusal of a collision without rows;
+* each collision gets its own rows whatever their order and the population (a hypothesis test);
+  the categorical columns have the feature table's text type;
+* the groups: each code's label in the real guide, the manoeuvre groups' coverage, agreement with
+  `involvement.yaml`, and the refusal of `-1` and of self-reported codes;
+* the stage: a shard whose hash differs from the manifest, a table or year the manifest lacks,
+  and a sealed year, stop it; the table and report it writes; `with_borderline` and `select`
+  together.
 
 ## Pros and Cons of the Options
 

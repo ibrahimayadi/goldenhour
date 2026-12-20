@@ -12,7 +12,7 @@ from typing import Any
 import pandas as pd
 import pytest
 import yaml
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from goldenhour.data.build import load_involvement
@@ -139,6 +139,7 @@ def _feature(**changes: Any) -> dict[str, Any]:
         ({"groups": {}}, "at least one group"),
         ({"groups": {"a": {"x": [1], "y": [2]}}}, "exactly one column"),
         ({"groups": {"a": {"x": []}}}, "no code"),
+        ({"groups": {"a": {"x": [1, -1]}}}, "missing-data code -1"),
         ({"groups": {"a": {"x": [1]}, "b": {"x": [1]}}}, "is in a and b"),
         ({"groups": {"none": {"x": [1]}}}, "not 'none'"),
         ({"groups": {"A+b": {"x": [1]}}}, "lower-case"),
@@ -171,6 +172,21 @@ def test_a_code_the_guide_does_not_list_is_refused() -> None:
         borderline.check_groups(config, _guide({("vehicle", "x"): {"1": "One"}}))
 
 
+def test_a_self_reported_code_in_a_group_is_refused() -> None:
+    config = {"f": borderline.SetFeature.model_validate(_feature())}
+    labels = {"1": "One", "2": "unknown (self reported)"}
+    with pytest.raises(
+        features.FeatureBuildError, match=r"self-reported codes in a group: \['2'\]"
+    ):
+        borderline.check_groups(config, _guide({("vehicle", "x"): labels}))
+
+
+def test_a_config_that_redefines_a_collision_feature_is_refused() -> None:
+    config = dict(CONFIG, number_of_casualties=borderline.SetFeature.model_validate(_feature()))
+    with pytest.raises(features.FeatureBuildError, match="redefines"):
+        borderline.borderline_specs(config, ALLOWLIST)
+
+
 def test_a_complete_feature_must_group_every_code_but_missing_and_self_reported() -> None:
     config = {"f": borderline.SetFeature.model_validate(_feature(complete=True))}
     labels = {"1": "One", "2": "Two", "-1": "Data missing", "99": "unknown (self reported)"}
@@ -192,8 +208,8 @@ GROUP_LABELS = {
     "going_ahead": r"^Going ahead$",
     "overturned": r"[Oo]verturned",
     "left_carriageway": r"^(Nearside|Offside|Straight ahead)",
-    "hit_object_off_carriageway": r"^(?!None$).",
-    "hit_object_in_carriageway": r"^(?!None$).",
+    "hit_object_off_carriageway": r"^(?!None$|Data missing|unknown)[A-Z]",
+    "hit_object_in_carriageway": r"^(?!None$|Data missing|unknown)[A-Z]",
     "child": r"^(0 - 5|6 - 10|11 - 15)$",
     "older": r"^(66 - 75|Over 75)$",
 }
@@ -245,13 +261,33 @@ def test_manoeuvres_list_each_vehicle_s_group_once_in_the_config_s_order() -> No
         (1, {"vehicle_manoeuvre": "20", "vehicle_manoeuvre_historic": "-1"}),
         (2, {"vehicle_manoeuvre": "-1", "vehicle_manoeuvre_historic": "-1"}),
     )
-    table = _build(_processed({}, {}, {}, {}), vehicles)
+    table = _build(_processed({}, {}, {}), vehicles)
     assert table["vehicle_manoeuvres"].tolist() == [
         "turning+going_ahead",
         "parked_or_parking",
         "-1",
-        "-1",  # no vehicle row
     ]
+
+
+@pytest.mark.parametrize("table", ["vehicle", "casualty"])
+def test_a_population_collision_without_a_row_stops_the_build(table: str) -> None:
+    """The build requires both rows, so a missing one means the rows given are not the table's."""
+    vehicles = _rows(VEHICLE, (0, {}), *([] if table == "vehicle" else [(1, {})]))
+    casualties = _rows(
+        {"age_band_of_casualty": "6"}, (0, {}), *([] if table == "casualty" else [(1, {})])
+    )
+    with pytest.raises(
+        features.FeatureBuildError, match=f"1 population collisions have no {table} row"
+    ):
+        _build(_processed({}, {}), vehicles, casualties)
+
+
+def test_every_categorical_borderline_column_is_text_like_the_feature_table_s() -> None:
+    table = _build(_processed({}, {}), _rows(VEHICLE, (0, {}), (1, {})))
+    for name in ("carriageway_hazards", *CONFIG):
+        assert table[name].dtype == "string", name
+        assert table[name].dtype == table["carriageway_hazards"].dtype, name
+    assert table["number_of_casualties"].dtype == "float64"
 
 
 def test_a_vehicle_with_a_historic_code_but_no_2024_code_stops_the_build() -> None:
@@ -331,6 +367,32 @@ def test_one_collision_s_manoeuvres_are_the_set_of_its_vehicles_groups(codes: li
         g for g, m in groups.items() if {str(c) for c in m["vehicle_manoeuvre"]} & set(codes)
     ]
     assert value == ("+".join(present) if present else "-1")
+
+
+@given(data=st.data())
+def test_each_collision_gets_its_own_rows_whatever_their_order(data: st.DataObject) -> None:
+    """Rows are matched by key: shuffled rows and a random population change nothing."""
+    population = data.draw(st.lists(st.booleans(), min_size=1, max_size=6))
+    assume(any(population))
+    codes = st.sampled_from(["1", "5", "7", "13", "19", "20", "-1"])
+    vehicles = [
+        (number, {"vehicle_manoeuvre": code, "vehicle_manoeuvre_historic": "-1"})
+        for number in range(len(population))
+        for code in data.draw(st.lists(codes, min_size=1, max_size=3))
+    ]
+    shuffled = data.draw(st.permutations(vehicles))
+    processed = _processed(*[{"in_population": member} for member in population])
+    table = _build(processed, _rows(VEHICLE, *shuffled))
+    groups = CONFIG["vehicle_manoeuvres"].groups
+    expected = []
+    for number, member in enumerate(population):
+        mine = {values["vehicle_manoeuvre"] for owner, values in vehicles if owner == number}
+        present = [g for g, m in groups.items() if {str(c) for c in m["vehicle_manoeuvre"]} & mine]
+        if member:
+            expected.append("+".join(present) if present else "-1")
+    kept = [f"2023{number:09d}" for number, member in enumerate(population) if member]
+    assert table["collision_index"].tolist() == kept
+    assert table["vehicle_manoeuvres"].tolist() == expected
 
 
 # --- the collision features and the table ------------------------------------------------------
@@ -541,6 +603,21 @@ def test_the_stage_writes_the_table_and_its_report(tmp_path: Path) -> None:
     assert report["years"]["2023"]["rows"] == 2
     assert set(report["years"]["2023"]["missing_share"]) == set(TIER)
     assert "number_of_casualties" not in report["years"]["2023"]["category_shift"]
+    assert report["population_rows"] == {
+        "vehicle": {"2019": 2, "2023": 2},
+        "casualty": {"2019": 2, "2023": 2},
+    }
+
+
+def test_a_manifest_without_the_table_stops_the_stage(tmp_path: Path) -> None:
+    paths = _stage(tmp_path, _years(2019, 2023))
+    manifest = Manifest.model_validate_json(paths["manifest_path"].read_text(encoding="utf-8"))
+    kept = tuple(record for record in manifest.tables if record.name != "casualty")
+    paths["manifest_path"].write_text(
+        manifest.model_copy(update={"tables": kept}).model_dump_json(), encoding="utf-8"
+    )
+    with pytest.raises(features.FeatureBuildError, match="no casualty table"):
+        borderline.run(**paths)
 
 
 def test_a_shard_that_is_not_the_manifest_s_stops_the_stage(tmp_path: Path) -> None:
@@ -603,3 +680,16 @@ def test_the_command_line_runs_the_stage(tmp_path: Path) -> None:
     ]  # fmt: skip
     assert borderline.main(argv) == 0
     assert pd.read_parquet(paths["output"])["collision_year"].tolist() == [2019, 2019, 2023, 2023]
+
+
+def test_a_row_feature_that_leaves_a_collision_without_a_value_is_refused() -> None:
+    silent = {
+        "vehicle_manoeuvres": borderline.RowSpec(
+            "categorical",
+            ("vehicle_manoeuvre",),
+            lambda rows: pd.Series(dtype="string", index=pd.Index([], name="collision_index")),
+            table="vehicle",
+        )
+    }
+    with pytest.raises(features.FeatureBuildError, match="no value for 1 collisions"):
+        borderline.build_borderline(_processed(), {"vehicle": _rows(VEHICLE, (0, {}))}, {}, silent)
