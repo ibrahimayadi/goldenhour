@@ -60,6 +60,7 @@ from goldenhour.evaluation.ablation import (
 )
 from goldenhour.evaluation.bootstrap import Interval, Metric
 from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS_PATH
+from goldenhour.evaluation.lightgbm_validation import StageError
 from goldenhour.evaluation.validation import LABEL, outcomes, read_years
 from goldenhour.evaluation.variants import (
     Primary,
@@ -174,6 +175,30 @@ class Window:
     inner_split: bool = False
     """Whether the window is the search's inner split (protocol §4): its model is then the
     search's best trial, chosen for its PR-AUC on this very year, so its point is optimistic."""
+
+
+def check_search(search: Mapping[str, Any], params: Params) -> None:
+    """Check that the search's record is of the inner split that flags a window.
+
+    The flagged window comes from ``params.yaml`` and the search's score from its record, so the
+    two must be of the same split.
+
+    Args:
+        search: ``lightgbm_tuning.json``.
+        params: The pipeline's parameters: the inner split.
+
+    Raises:
+        StageError: If the record is of other years than the inner split.
+    """
+    splits = params.splits
+    expected = {
+        "train": sorted(splits.inner_train_years),
+        "validation": sorted(splits.inner_validation_years),
+    }
+    years = search.get("years", {})
+    recorded = {part: sorted(years.get(part, [])) for part in expected}
+    if recorded != expected:
+        raise StageError("lightgbm_tuning.json is not of the inner split in params.yaml: rerun it")
 
 
 def windows_of(params: Params) -> list[Window]:
@@ -458,6 +483,7 @@ def run(
     committed = json.loads(primary_metrics_path.read_text(encoding="utf-8"))
     check_committed(committed, primary, settings, year)
     search = json.loads(tuning_path.read_text(encoding="utf-8"))
+    check_search(search, params)
     frame = read_years(features_path, [*splits.train_years, year])
     in_validation = (frame["collision_year"] == year).to_numpy()
     train = frame.loc[~in_validation].reset_index(drop=True)

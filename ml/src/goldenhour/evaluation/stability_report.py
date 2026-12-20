@@ -43,6 +43,8 @@ FIGURE_SIZE = (10.0, 4.5)
 DIFFERENCE_DECIMALS = 4
 """Decimals of a difference from the primary model: one more, because most are small."""
 THOUSAND = 1000
+UNWEIGHTED = "unweighted"
+"""The primary's weighting when no class weight is set: the search's own setting (ADR-0019)."""
 """The learning curve's x-axis counts training collisions in thousands."""
 
 
@@ -224,28 +226,34 @@ def table_of(payload: Mapping[str, Any]) -> str:
         if not entry["inner_tuning_split"]:
             continue
         trained = _years(entry["train_years"])
+        weighting = configuration["weighting"]
+        settings = (
+            "that trial's settings"
+            if weighting == UNWEIGHTED
+            else f"that trial's settings with the primary's weighting ({weighting})"
+        )
         lines += [
             "",
             f"{name}'s point is optimistic and not comparable with the other years. Its window, "
             f"training on {trained} and scoring {name}, is the search's inner split "
             f"(protocol §4): the search fitted each of its trials on {trained}, stopped it early "
-            f"on {name}, and chose trial "
-            f"{configuration['trial']} and its {configuration['rounds']} rounds for their PR-AUC "
-            f"on {name}, {_number(entry['search_pr_auc'])} (`lightgbm_tuning.json`). This "
-            "point's model has that trial's settings, training rows and rounds, and its PR-AUC "
-            f"here is {_number(entry['metrics']['pr_auc']['estimate'])}: it measures the "
-            "search's choice on the year it was chosen on, not a fresh estimate.",
+            f"on {name}, and chose trial {configuration['trial']} for its PR-AUC on {name}, "
+            f"{_number(entry['search_pr_auc'])}, at the {configuration['rounds']} rounds that "
+            f"early stopping on {name} picked (`lightgbm_tuning.json`). This point's model has "
+            f"{settings}, training rows and rounds, and its PR-AUC here is "
+            f"{_number(entry['metrics']['pr_auc']['estimate'])}: it measures the search's "
+            "choice on the year it was made on, not a fresh estimate.",
         ]
     searched = [
-        f"The search's trials trained on {_years(entry['train_years'])} and were chosen on "
-        f"{name}, and the"
+        f"The search's trials trained on {_years(entry['train_years'])}, and the best was "
+        f"chosen on {name}; the"
         for name, entry in stability.items()
         if entry["inner_tuning_split"]
     ]
     chosen = (
         f"* The configuration was chosen with these years. {searched[0] if searched else 'The'} "
-        f"weighting ({configuration['weighting']}) was chosen on {year} (ADR-0019), so {year}'s "
-        "point carries that choice too."
+        f"weighting ({configuration['weighting']}) was chosen on {year} (ADR-0019), so the "
+        f"{year} results carry that choice too."
     )
     lines += [
         "",

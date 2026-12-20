@@ -384,6 +384,27 @@ def test_primary_metrics_of_another_model_year_budgets_or_bootstrap_are_refused_
         _run({**inputs, **copies}, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda search: search["years"].update(validation=[2021]),
+        lambda search: search["years"].update(train=[2019, 2020]),
+        lambda search: search.pop("years"),
+    ],
+)
+def test_a_search_record_of_another_split_is_refused_before_any_read(
+    inputs: dict[str, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[dict[str, Any]], None],
+) -> None:
+    copies = _copy_inputs(inputs, tmp_path)
+    _edit_json(copies["tuning"], change)
+    _refuse_reads(monkeypatch)
+    with pytest.raises(StageError, match="not of the inner split"):
+        _run({**inputs, **copies}, tmp_path)
+
+
 def test_two_runs_with_any_number_of_workers_write_the_same_bytes(
     inputs: dict[str, Path], stage: tuple[dict[str, Any], Path], tmp_path: Path
 ) -> None:
@@ -458,7 +479,8 @@ def test_the_table_s_numbers_are_the_metrics_file_s(stage: tuple[dict[str, Any],
     inner = stability_years["2022"]
     assert "2022's point is optimistic and not comparable with the other years" in text
     assert stability_report._number(inner["search_pr_auc"]) in text
-    assert "trained on 2019 to 2021 and were chosen on 2022" in text
+    assert "trained on 2019 to 2021, and the best was chosen on 2022" in text
+    assert "This point's model has that trial's settings, training rows and rounds" in text
 
 
 def test_without_an_inner_split_window_the_table_says_nothing_of_one(
@@ -471,11 +493,22 @@ def test_without_an_inner_split_window_the_table_says_nothing_of_one(
     assert "search's validation year" not in text
     assert "optimistic and not comparable" not in text
     assert "* The configuration was chosen with these years. The weighting" in text
+    assert "so the 2023 results carry that choice too" in text
     _, right = stability_report.figure_of(edited).axes
     assert [line.get_label() for line in right.lines] == [
         "PR-AUC",
         "KSI rate (about a random ranking's PR-AUC)",
     ]
+
+
+def test_a_weighted_primary_s_settings_are_named_with_its_weighting(
+    stage: tuple[dict[str, Any], Path],
+) -> None:
+    payload, _ = stage
+    edited = json.loads(json.dumps(payload))
+    edited["configuration"]["weighting"] = "balanced"
+    text = stability_report.table_of(edited)
+    assert "has that trial's settings with the primary's weighting (balanced), training" in text
 
 
 def test_the_figure_draws_the_metrics_file_s_values(stage: tuple[dict[str, Any], Path]) -> None:

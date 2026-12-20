@@ -124,7 +124,8 @@ Claude Code set these details while implementing the plan:
     model, with its committed intervals.
   * The window that is the search's inner split (`splits.inner_*` in `params.yaml`: 2019–2021 →
     2022) is flagged in the output, with the search's best PR-AUC on that year from
-    `lightgbm_tuning.json` beside it. The table and the figure mark that year's point as
+    `lightgbm_tuning.json` beside it. The stage stops, before reading any data, if that record
+    is of other years than the inner split. The table and the figure mark that year's point as
     optimistic (see Consequences). Nothing else changes for it: E4 keeps the point.
   * `report_stability` draws `reports/figures/lightgbm_stability.png` and writes
     `reports/tables/lightgbm_stability.md` from `reports/metrics/lightgbm_stability.json` alone.
@@ -151,9 +152,10 @@ Claude Code set these details while implementing the plan:
   gives each year's KSI rate beside its metrics and says so. ROC-AUC is not mechanically affected
   by the base rate.
 * Bad, because per-year stability's 2022 point is optimistic. Its window, 2019–2021 → 2022, is
-  the search's inner split (protocol §4): the search fitted its trials on 2019–2021, stopped them
-  early on 2022 and chose the primary's configuration and rounds for their PR-AUC on 2022. The
-  2022 model has that configuration, those training rows and those rounds, so its score measures
+  the search's inner split (protocol §4): the search fitted its trials on 2019–2021, stopped each
+  early on 2022 (by LightGBM's average precision, `lightgbm.yaml`), and chose the primary's trial
+  for its PR-AUC on 2022 at the rounds early stopping had picked. The 2022 model has that
+  configuration, those training rows and those rounds, so its score measures
   the search's choice on the year it was made on, not a fresh estimate, and it is not comparable
   with the other years. The output flags it and reports the search's own score beside it; the
   table and the figure mark it. The 2020 and 2021 points are scored on years the search trained
@@ -189,9 +191,15 @@ synthetic data:
   by the paired bootstrap; each year is scored by the shared fit on all the years before it, with
   the bootstrap on its own collisions; the 2023 point and the 100% point carry the primary
   model's committed intervals;
-* the configuration file: fractions that do not increase to 1.0, or that round to the same
-  percentage, are refused, and so is a training year after the validation year;
-* each report is generated from its metrics file alone.
+* the window that is the inner split, and only that one, is flagged, with the search's score
+  beside it; a search record of other years is refused before any read;
+* the configuration file: fractions that do not increase to 1.0, that are not whole
+  percentages, or that round to the same percentage, are refused, and so is a training year after
+  the validation year; `dvc.yaml` gives the stage its configuration file, `ablation.py` and the
+  inner split's params;
+* each report is generated from its metrics file alone; the stability table's numbers (each
+  year's KSI rate and PR-AUC, a difference row, the base-rate sentence, the inner split's
+  paragraph) and the figure's points and intervals are the metrics file's.
 
 Tests on the committed files check that the stage's primary is the committed refit, with the
 configuration of E3, and that the committed outputs are of that primary model.
