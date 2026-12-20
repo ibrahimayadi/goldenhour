@@ -590,7 +590,8 @@ def _years(*years: int) -> pd.DataFrame:
 
 
 def test_the_stage_writes_the_table_and_its_report(tmp_path: Path) -> None:
-    paths = _stage(tmp_path, _years(2019, 2023))
+    outside = dict(COLLISION, collision_index="2023000000009", in_population=False)
+    paths = _stage(tmp_path, pd.concat([_years(2019, 2023), pd.DataFrame([outside])]))
     table = borderline.run(**paths)
     written = pd.read_parquet(paths["output"])
     pd.testing.assert_frame_equal(written, table)

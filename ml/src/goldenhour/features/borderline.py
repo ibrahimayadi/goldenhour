@@ -446,17 +446,12 @@ def run(
     }
     table = build_borderline(processed, rows, self_reported, specs)
     years_of = table.set_index("collision_index")["collision_year"]
-    population_rows = {
-        name: {
-            str(year): int(count)
-            for year, count in frame["collision_index"]
-            .map(years_of)
-            .value_counts()
-            .sort_index()
-            .items()
-        }
-        for name, frame in rows.items()
-    }
+    population_rows = {}
+    for name, frame in rows.items():
+        # The shards hold every collision's rows; count only the population's, by its years.
+        keys = frame.loc[frame["collision_index"].isin(years_of.index), "collision_index"]
+        counts = keys.map(years_of).value_counts().sort_index()
+        population_rows[name] = {str(year): int(count) for year, count in counts.items()}
     payload = {
         "features": list(specs),
         "shift_reference_years": sorted(splits.train_years),
