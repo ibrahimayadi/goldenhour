@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#16 complete and closed (#129, #132, #133; ADR-0021 accepted) and
-recorded here; #72 with #17 next, its plan pending the owner's approval; release preparation
-paused by the owner)_
+_Last updated: 2026-12-20 (#16 complete and closed (#129, #132, #133; ADR-0021 accepted), and
+recorded by #135; the plan for #72 with #17 approved (E1–E7); #72's stage built and run once,
+in #136, awaiting the owner's merge decision; release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -218,6 +218,8 @@ owner's post-review decisions.
     the ML pipeline (run 50484485201; the job took 10 min 3 s), which reproduced every
     committed output, by ADR-0015's rules. It reran every stage but two: `download`, whose raw
     files came from the Actions cache, and the search, which DVC skipped as option C provides.
+- #135 (issue #134) recorded #16's completion here: merged on 2026-12-20 as `0764e2e`, with the
+  owner's authorisation, at its reviewed head `d6cdf47`, where every workflow passed.
 
 ### Decided at the M1 STOP (2026-12-07)
 
@@ -305,6 +307,32 @@ The five choices of the readiness assessment, and six boundaries:
 - release preparation is paused: #50 is not merged and no release is created. The Dependabot
   pull requests are left as they are, and no unrelated infrastructure work is done without
   authorisation.
+
+### Decided for #72 and #17 (2026-12-20)
+
+The owner approved the plan for #72 and #17 as recommended:
+- E1: the borderline features get their own stage, module, table and report, so no frozen stage
+  reruns; two of #72's acceptance criteria are reworded to match (ADR-0022);
+- E2: one column per feature. Each set-valued feature holds the groups present in the
+  collision's rows, joined by `+`; `carriageway_hazards` is the 2024-format code, checked
+  against the historic fields (ADR-0022);
+- E3: every #17 model uses the primary's frozen configuration (trial 59, 646 rounds,
+  unweighted, the first seed), with no tuning and no early stopping;
+- E4: per-year stability by expanding window (2019→2020, 2019–20→2021, 2019–21→2022); the 2023
+  point is the primary;
+- E5: the learning curve at 10, 25, 50, 75 and 100% of 2019–2022, nested subsamples stratified
+  by year and label, the first seed, one fit per fraction;
+- E6: the run without 2020 always reports both models, with the paired-bootstrap PR-AUC
+  difference; "material" means its 95% interval excludes 0;
+- E7: the borderline model gets its own 2023 calibrator (ADR-0013's rule) and 10/20/30%
+  thresholds, is frozen, then registered `frozen` in a separate pull request.
+
+Each variant reports PR-AUC, ROC-AUC and recall at 10, 20 and 30% on uncalibrated scores, with a
+paired bootstrap against the primary on the same 2000 resamples. #17 comes in four pull
+requests (ADR-0023 in the first): the shared fitting stage with the ablation of six groups and
+the run without 2020; the learning curve and per-year stability; the frozen borderline model;
+its registration. Each runs on the real data once, in its last commit, after its tests pass on
+synthetic data. Limitations to state: fixed rounds; the year confounded with the training size.
 
 ### Next
 
@@ -481,8 +509,22 @@ M3, in the order of the readiness assessment:
      - At its head `81511c8`, every workflow passed: CI (run 50479824717), Security (run
        50479824644) and the ML pipeline (run 50479824758; the job took 9 min 38 s), which
        reproduced every committed output. The metrics diff found no committed metric changed.
-3. #72 with #17: next. Its plan goes to the owner first, and nothing starts before their
-   approval. Then #18, #61, #19 and #20; #94 alongside.
+3. #72 with #17: the plan was approved on 2026-12-20 ("Decided for #72 and #17" above).
+   - #72, in #136 (open; not merged): ADR-0022, the `borderline_features` stage and its report.
+     - The reviewer subagent's pass on `5bc724b` requested four fixes before the run: a
+       population collision without rows silently coded `-1`, the set-valued columns' text
+       type, `-1` or self-reported codes allowed in a group, and no test of rows in another
+       order. They were fixed in `7afb6a5`, with ADR corrections and the nits. The same
+       reviewer checked them and found one more bug (per-year keys such as "2019.0" in the
+       report), fixed in `3fb2a94`.
+     - The stage's single run on the real data, on 2026-12-20 (01:46 CET, 133 s locally), is
+       commit `da75b75`: 524,528 population collisions of 2019–2023 and 2025, every check
+       passed, and no other stage reran.
+     - At `0b74418`, every workflow passed: CI (run 50562047828), Security (run 50562047790)
+       and the ML pipeline (run 50562047843; the job took 10 min 20 s), which reproduced every
+       committed output, the new report included. The metrics diff shows only the new report's
+       values; no committed metric changed.
+   - Then #17, in four pull requests. Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
 With the owner, none of them blocking M3:
@@ -532,7 +574,8 @@ After release-please creates a release:
 - #16 froze the models for the test run: `lightgbm_frozen.pkl` holds the five seeds with
   their calibrators and thresholds, registered as `frozen` (#133); #129 added it and its 2023
   predictions to the assets. `lightgbm.pkl` stays the uncalibrated first-seed refit
-  (ADR-0019), a candidate.
+  (ADR-0019), a candidate;
+- #136 (#72) adds the borderline table to the assets, as `borderline_features.parquet`.
 
 ### Blockers and open items
 
