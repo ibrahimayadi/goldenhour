@@ -1,0 +1,593 @@
+{
+  "description": "The primary LightGBM and its variants on the validation year (issue #17, ADR-0023): one feature group dropped, or the training years without 2020, each refit in the primary's frozen configuration and scored uncalibrated. Each variant's difference from the primary model is a paired bootstrap on the primary's resamples.",
+  "year": 2023,
+  "collisions": 82468,
+  "ksi": 22964,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "primary_alert_budget": 0.2,
+  "configuration": {
+    "trial": 59,
+    "rounds": 646,
+    "weighting": "unweighted",
+    "seed": 0
+  },
+  "primary": {
+    "train_years": [
+      2019,
+      2020,
+      2021,
+      2022
+    ],
+    "train_collisions": 363917,
+    "features": [
+      "hour_of_day",
+      "day_of_week",
+      "month",
+      "latitude",
+      "longitude",
+      "police_force",
+      "local_authority",
+      "urban_or_rural_area",
+      "first_road_class",
+      "road_type",
+      "speed_limit",
+      "junction_detail",
+      "junction_control",
+      "second_road_class",
+      "pedestrian_crossing",
+      "trunk_road_flag",
+      "light_conditions",
+      "weather_conditions",
+      "road_surface_conditions",
+      "number_of_vehicles",
+      "pedestrian_casualty",
+      "cyclist_involved",
+      "motorcycle_involved",
+      "hgv_involved",
+      "bus_or_coach_involved",
+      "reporting_regime"
+    ],
+    "metrics": {
+      "pr_auc": {
+        "estimate": 0.47134681264361583,
+        "lower": 0.46483247622069657,
+        "upper": 0.4780158696901841
+      },
+      "roc_auc": {
+        "estimate": 0.6896995819947599,
+        "lower": 0.6857660432183708,
+        "upper": 0.6936936043936354
+      },
+      "recall_at_10": {
+        "estimate": 0.20876153980142834,
+        "lower": 0.2050541475379139,
+        "upper": 0.21211820354451105
+      },
+      "recall_at_20": {
+        "estimate": 0.3554520118446264,
+        "lower": 0.35081646515779297,
+        "upper": 0.3602738924466624
+      },
+      "recall_at_30": {
+        "estimate": 0.4819717819195262,
+        "lower": 0.4767993300651405,
+        "upper": 0.4873188900053695
+      }
+    }
+  },
+  "variants": {
+    "without_temporal": {
+      "dropped_groups": [
+        "temporal"
+      ],
+      "dropped_years": [],
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "features": [
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "urban_or_rural_area",
+        "first_road_class",
+        "road_type",
+        "speed_limit",
+        "junction_detail",
+        "junction_control",
+        "second_road_class",
+        "pedestrian_crossing",
+        "trunk_road_flag",
+        "light_conditions",
+        "weather_conditions",
+        "road_surface_conditions",
+        "number_of_vehicles",
+        "pedestrian_casualty",
+        "cyclist_involved",
+        "motorcycle_involved",
+        "hgv_involved",
+        "bus_or_coach_involved",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.4673736365288953,
+        "roc_auc": 0.6865659686527129,
+        "recall_at_10": 0.20748998432328863,
+        "recall_at_20": 0.35423271207106777,
+        "recall_at_30": 0.4787667653718864
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.0039731761147205336,
+          "lower": -0.005225981238117639,
+          "upper": -0.002624726909838772
+        },
+        "roc_auc": {
+          "estimate": -0.0031336133420469814,
+          "lower": -0.004093887529618556,
+          "upper": -0.002164211136661423
+        },
+        "recall_at_10": {
+          "estimate": -0.001271555478139702,
+          "lower": -0.0032115638896794787,
+          "upper": 0.0006817912401135293
+        },
+        "recall_at_20": {
+          "estimate": -0.001219299773558613,
+          "lower": -0.004070400424922833,
+          "upper": 0.0012145476661457478
+        },
+        "recall_at_30": {
+          "estimate": -0.0032050165476398274,
+          "lower": -0.006376251204822605,
+          "upper": -0.0006489896753288223
+        }
+      }
+    },
+    "without_location": {
+      "dropped_groups": [
+        "location"
+      ],
+      "dropped_years": [],
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "features": [
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "urban_or_rural_area",
+        "first_road_class",
+        "road_type",
+        "speed_limit",
+        "junction_detail",
+        "junction_control",
+        "second_road_class",
+        "pedestrian_crossing",
+        "trunk_road_flag",
+        "light_conditions",
+        "weather_conditions",
+        "road_surface_conditions",
+        "number_of_vehicles",
+        "pedestrian_casualty",
+        "cyclist_involved",
+        "motorcycle_involved",
+        "hgv_involved",
+        "bus_or_coach_involved",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.4613185709641324,
+        "roc_auc": 0.6815563226931908,
+        "recall_at_10": 0.20213377460372758,
+        "recall_at_20": 0.34906810660163734,
+        "recall_at_30": 0.4718864309353771
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.010028241679483407,
+          "lower": -0.012624233705549827,
+          "upper": -0.007428221842734928
+        },
+        "roc_auc": {
+          "estimate": -0.008143259301569117,
+          "lower": -0.010017246058662489,
+          "upper": -0.006205981858271862
+        },
+        "recall_at_10": {
+          "estimate": -0.006627765197700752,
+          "lower": -0.009267626250022712,
+          "upper": -0.0040156129760116075
+        },
+        "recall_at_20": {
+          "estimate": -0.006383905242989041,
+          "lower": -0.010131499994656623,
+          "upper": -0.0028139808029105334
+        },
+        "recall_at_30": {
+          "estimate": -0.010085350984149144,
+          "lower": -0.014316351780206871,
+          "upper": -0.005952489968472732
+        }
+      }
+    },
+    "without_area": {
+      "dropped_groups": [
+        "area"
+      ],
+      "dropped_years": [],
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "features": [
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "first_road_class",
+        "road_type",
+        "speed_limit",
+        "junction_detail",
+        "junction_control",
+        "second_road_class",
+        "pedestrian_crossing",
+        "trunk_road_flag",
+        "light_conditions",
+        "weather_conditions",
+        "road_surface_conditions",
+        "number_of_vehicles",
+        "pedestrian_casualty",
+        "cyclist_involved",
+        "motorcycle_involved",
+        "hgv_involved",
+        "bus_or_coach_involved",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.46993257943892697,
+        "roc_auc": 0.6886448744299916,
+        "recall_at_10": 0.20753353074377287,
+        "recall_at_20": 0.3551646054694304,
+        "recall_at_30": 0.4811443999303257
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.001414233204688864,
+          "lower": -0.00207730440891995,
+          "upper": -0.0007126331942607746
+        },
+        "roc_auc": {
+          "estimate": -0.0010547075647683313,
+          "lower": -0.0015072246017312746,
+          "upper": -0.0006173508346896646
+        },
+        "recall_at_10": {
+          "estimate": -0.0012280090576554659,
+          "lower": -0.00256727911919983,
+          "upper": 0.0003395585738539826
+        },
+        "recall_at_20": {
+          "estimate": -0.00028740637519597545,
+          "lower": -0.00239080363545172,
+          "upper": 0.0016925410856732034
+        },
+        "recall_at_30": {
+          "estimate": -0.0008273819892005152,
+          "lower": -0.0029901270924417214,
+          "upper": 0.0010196364829598414
+        }
+      }
+    },
+    "without_road": {
+      "dropped_groups": [
+        "road"
+      ],
+      "dropped_years": [],
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "features": [
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "urban_or_rural_area",
+        "light_conditions",
+        "weather_conditions",
+        "road_surface_conditions",
+        "number_of_vehicles",
+        "pedestrian_casualty",
+        "cyclist_involved",
+        "motorcycle_involved",
+        "hgv_involved",
+        "bus_or_coach_involved",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.45939950112323497,
+        "roc_auc": 0.6810436061109293,
+        "recall_at_10": 0.20410207280961504,
+        "recall_at_20": 0.34902456018115313,
+        "recall_at_30": 0.474743076119143
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.011947311520380866,
+          "lower": -0.013863296399349995,
+          "upper": -0.009981382208019376
+        },
+        "roc_auc": {
+          "estimate": -0.008655975883830602,
+          "lower": -0.009818332158490614,
+          "upper": -0.007462548217469231
+        },
+        "recall_at_10": {
+          "estimate": -0.004659466991813299,
+          "lower": -0.006860956664246987,
+          "upper": -0.0022231480565903937
+        },
+        "recall_at_20": {
+          "estimate": -0.006427451663473249,
+          "lower": -0.009400424741217973,
+          "upper": -0.0038884387867483784
+        },
+        "recall_at_30": {
+          "estimate": -0.007228705800383206,
+          "lower": -0.010385146653505433,
+          "upper": -0.004393189238509203
+        }
+      }
+    },
+    "without_environment": {
+      "dropped_groups": [
+        "environment"
+      ],
+      "dropped_years": [],
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "features": [
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "urban_or_rural_area",
+        "first_road_class",
+        "road_type",
+        "speed_limit",
+        "junction_detail",
+        "junction_control",
+        "second_road_class",
+        "pedestrian_crossing",
+        "trunk_road_flag",
+        "number_of_vehicles",
+        "pedestrian_casualty",
+        "cyclist_involved",
+        "motorcycle_involved",
+        "hgv_involved",
+        "bus_or_coach_involved",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.46735481239163235,
+        "roc_auc": 0.687180583595451,
+        "recall_at_10": 0.20496429193520294,
+        "recall_at_20": 0.35377112001393485,
+        "recall_at_30": 0.48031701794112525
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.003992000251983485,
+          "lower": -0.005054633527565215,
+          "upper": -0.00288857803982685
+        },
+        "roc_auc": {
+          "estimate": -0.0025189983993089138,
+          "lower": -0.003168141224613327,
+          "upper": -0.0018474626473480756
+        },
+        "recall_at_10": {
+          "estimate": -0.0037972478662254006,
+          "lower": -0.005359613757504341,
+          "upper": -0.0019571119637021065
+        },
+        "recall_at_20": {
+          "estimate": -0.0016808918306915333,
+          "lower": -0.004030779951964823,
+          "upper": 0.00034886129654725095
+        },
+        "recall_at_30": {
+          "estimate": -0.0016547639784009749,
+          "lower": -0.004321874854907412,
+          "upper": 0.0006793308181441818
+        }
+      }
+    },
+    "without_involvement": {
+      "dropped_groups": [
+        "involvement"
+      ],
+      "dropped_years": [],
+      "train_years": [
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "train_collisions": 363917,
+      "features": [
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "urban_or_rural_area",
+        "first_road_class",
+        "road_type",
+        "speed_limit",
+        "junction_detail",
+        "junction_control",
+        "second_road_class",
+        "pedestrian_crossing",
+        "trunk_road_flag",
+        "light_conditions",
+        "weather_conditions",
+        "road_surface_conditions",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.3809537053977939,
+        "roc_auc": 0.6127037675943814,
+        "recall_at_10": 0.16221041630377983,
+        "recall_at_20": 0.2890437206061662,
+        "recall_at_30": 0.4084654241421355
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.09039310724582195,
+          "lower": -0.09528439105899435,
+          "upper": -0.08527294077658493
+        },
+        "roc_auc": {
+          "estimate": -0.0769958144003785,
+          "lower": -0.08079080603677515,
+          "upper": -0.07326680676923038
+        },
+        "recall_at_10": {
+          "estimate": -0.046551123497648506,
+          "lower": -0.050806589886821144,
+          "upper": -0.04217314502179573
+        },
+        "recall_at_20": {
+          "estimate": -0.0664082912384602,
+          "lower": -0.07145996056127751,
+          "upper": -0.061401142989746076
+        },
+        "recall_at_30": {
+          "estimate": -0.07350635777739073,
+          "lower": -0.07931247099684335,
+          "upper": -0.06816786284691694
+        }
+      }
+    },
+    "without_2020": {
+      "dropped_groups": [],
+      "dropped_years": [
+        2020
+      ],
+      "train_years": [
+        2019,
+        2021,
+        2022
+      ],
+      "train_collisions": 281853,
+      "features": [
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "urban_or_rural_area",
+        "first_road_class",
+        "road_type",
+        "speed_limit",
+        "junction_detail",
+        "junction_control",
+        "second_road_class",
+        "pedestrian_crossing",
+        "trunk_road_flag",
+        "light_conditions",
+        "weather_conditions",
+        "road_surface_conditions",
+        "number_of_vehicles",
+        "pedestrian_casualty",
+        "cyclist_involved",
+        "motorcycle_involved",
+        "hgv_involved",
+        "bus_or_coach_involved",
+        "reporting_regime"
+      ],
+      "metrics": {
+        "pr_auc": 0.47065897154373326,
+        "roc_auc": 0.6893037548097192,
+        "recall_at_10": 0.2067148580386692,
+        "recall_at_20": 0.3554258839923358,
+        "recall_at_30": 0.48288625674969515
+      },
+      "minus_primary": {
+        "pr_auc": {
+          "estimate": -0.000687841099882569,
+          "lower": -0.0014719156192125353,
+          "upper": 0.00010746002427371488
+        },
+        "roc_auc": {
+          "estimate": -0.00039582718504072023,
+          "lower": -0.0009003471547566502,
+          "upper": 0.00013484994739785194
+        },
+        "recall_at_10": {
+          "estimate": -0.0020466817627591283,
+          "lower": -0.003509999317608851,
+          "upper": -0.0003912098883114407
+        },
+        "recall_at_20": {
+          "estimate": -2.6127852290558362e-05,
+          "lower": -0.002452024724503479,
+          "upper": 0.0019615709699478344
+        },
+        "recall_at_30": {
+          "estimate": 0.000914474830168932,
+          "lower": -0.0014856372147365475,
+          "upper": 0.0027843371351566493
+        }
+      },
+      "material": false
+    }
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "scikit-learn": "1.9.1"
+  }
+}

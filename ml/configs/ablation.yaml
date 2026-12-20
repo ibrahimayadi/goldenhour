@@ -1,0 +1,12 @@
+# The ablation by feature group and the run without 2020 (goldenhour.evaluation.ablation, issue
+# #17, ADR-0023). Each variant is the primary LightGBM refit on the training years with one
+# change, in the primary's frozen configuration, and compared with it on the validation year.
+# Fixed before the stage first ran; nothing here may be changed after seeing its results.
+
+# One variant per group, without that group's features: the allowlist's groups (ADR-0007) but
+# `reporting`, whose removal is the sensitivity analysis S3 (#61).
+feature_groups: [temporal, location, area, road, environment, involvement]
+
+# Protocol section 4: the pre-specified sensitivity run trains without these years (COVID-19) and
+# is compared with the primary model on the validation year only.
+dropped_years: [2020]
