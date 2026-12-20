@@ -122,7 +122,7 @@ such collisions (ADR-0008), and the stage refuses one left in any column it read
 Checked on the data for this ADR, before the stage existed, by a script that read 2019–2023 codes
 alone (no outcome, and nothing from 2025): in the 446,385 population collisions and their 818,025
 vehicles, no row has a historic code without the 2024-format code, for either recoded field. The
-stage's report now records the vehicle rows per year.
+stage's report confirms the vehicle count: its `population_rows` for 2019–2023 sum to 818,025.
 
 If a check fails on 2025's rows, or in #21 on the test year's, the stage stops and the owner
 decides. No fix is designed from those years' data (protocol §4).
@@ -188,3 +188,13 @@ decides. No fix is designed from those years' data (protocol §4).
 * ADR-0007 (the allowlist and its tiers), ADR-0008 (the population), ADR-0011 (the feature table
   and the conversion check), ADR-0016 (release assets), ADR-0020 (the registry), ADR-0021 (the
   frozen models).
+
+## History
+
+* 2026-12-20: accepted with the owner's approval of E1 and E2 (#72).
+* 2026-12-20, 01:46 CET: the stage's single run on the real data (133 s locally), in #72's run
+  commit. It wrote 524,528 population collisions of 2019–2023 and 2025: the feature table's rows,
+  in its order. Every check passed: the shards' hashes, the unsealed years, both conversion
+  checks, the groups against the guide, and the self-reported codes. `dvc status` reported every
+  other stage unchanged. Before the run, the reviewer's two passes were fixed in `7afb6a5` and
+  `3fb2a94`.
