@@ -1,0 +1,177 @@
+{
+  "description": "LightGBM in the primary model's frozen configuration with the allowlist's borderline tier added, compared with the primary model on the validation year, then calibrated and thresholded on it and frozen for the test run (issue #17, ADR-0023, decision E7).",
+  "year": 2023,
+  "collisions": 82468,
+  "ksi": 22964,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "primary_alert_budget": 0.2,
+  "configuration": {
+    "trial": 59,
+    "rounds": 646,
+    "weighting": "unweighted",
+    "seed": 0
+  },
+  "train_years": [
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "train_collisions": 363917,
+  "features": {
+    "primary": 26,
+    "added": [
+      "carriageway_hazards",
+      "number_of_casualties",
+      "vehicle_manoeuvres",
+      "vehicle_impact_circumstances",
+      "child_or_older_casualty"
+    ]
+  },
+  "primary": {
+    "metrics": {
+      "pr_auc": {
+        "estimate": 0.47134681264361583,
+        "lower": 0.46483247622069657,
+        "upper": 0.4780158696901841
+      },
+      "roc_auc": {
+        "estimate": 0.6896995819947599,
+        "lower": 0.6857660432183708,
+        "upper": 0.6936936043936354
+      },
+      "recall_at_10": {
+        "estimate": 0.20876153980142834,
+        "lower": 0.2050541475379139,
+        "upper": 0.21211820354451105
+      },
+      "recall_at_20": {
+        "estimate": 0.3554520118446264,
+        "lower": 0.35081646515779297,
+        "upper": 0.3602738924466624
+      },
+      "recall_at_30": {
+        "estimate": 0.4819717819195262,
+        "lower": 0.4767993300651405,
+        "upper": 0.4873188900053695
+      }
+    }
+  },
+  "borderline": {
+    "metrics": {
+      "pr_auc": {
+        "estimate": 0.5145700503512394,
+        "lower": 0.5076730360074858,
+        "upper": 0.5215490699172247
+      },
+      "roc_auc": {
+        "estimate": 0.7243105915333347,
+        "lower": 0.720320606639866,
+        "upper": 0.7282263782672922
+      },
+      "recall_at_10": {
+        "estimate": 0.22565755094931197,
+        "lower": 0.22201362756366674,
+        "upper": 0.22927416179179863
+      },
+      "recall_at_20": {
+        "estimate": 0.3875457237415085,
+        "lower": 0.38259951567146167,
+        "upper": 0.39227866351330143
+      },
+      "recall_at_30": {
+        "estimate": 0.5173750217732103,
+        "lower": 0.5117837082986266,
+        "upper": 0.5224826345352043
+      }
+    },
+    "minus_primary": {
+      "pr_auc": {
+        "estimate": 0.04322323770762354,
+        "lower": 0.03963089113985073,
+        "upper": 0.04683476977323959
+      },
+      "roc_auc": {
+        "estimate": 0.034611009538574766,
+        "lower": 0.03227054149354357,
+        "upper": 0.03703067665417073
+      },
+      "recall_at_10": {
+        "estimate": 0.01689601114788364,
+        "lower": 0.01369696982449641,
+        "upper": 0.020240018596738678
+      },
+      "recall_at_20": {
+        "estimate": 0.03209371189688209,
+        "lower": 0.027707634125749246,
+        "upper": 0.03609127374379583
+      },
+      "recall_at_30": {
+        "estimate": 0.03540323985368404,
+        "lower": 0.030294633903550895,
+        "upper": 0.039126646924528434
+      }
+    },
+    "point_estimates": {
+      "pr_auc": 0.5145700503512394,
+      "roc_auc": 0.7243105915333347,
+      "recall_at_10": 0.22565755094931197,
+      "precision_at_10": 0.6283649415530873,
+      "recall_at_20": 0.3875457237415085,
+      "precision_at_20": 0.5395789882136102,
+      "recall_at_30": 0.5173750217732103,
+      "precision_at_30": 0.48022667378053707,
+      "brier": 0.17398585894466337,
+      "log_loss": 0.5237932441383196,
+      "calibration_intercept": 2.004827720464687e-05,
+      "calibration_slope": 0.9998855256750867,
+      "ece": 0.005428537948128304
+    },
+    "before_calibration": {
+      "brier": 0.17449631812320895,
+      "log_loss": 0.525317625876343,
+      "calibration_intercept": 0.13369050100306334,
+      "calibration_slope": 0.9833545910823841,
+      "ece": 0.022638611304197385
+    },
+    "calibration": {
+      "method": "platt",
+      "platt_log_loss": 0.5237932441383196,
+      "isotonic_log_loss": 0.5241421710423995
+    },
+    "thresholds": {
+      "10": {
+        "score": 0.5129213881870122,
+        "tied_fraction": 0.8,
+        "collisions_at_cutoff": 1
+      },
+      "20": {
+        "score": 0.41122637817034013,
+        "tied_fraction": 0.6,
+        "collisions_at_cutoff": 1
+      },
+      "30": {
+        "score": 0.3436823229877093,
+        "tied_fraction": 0.4,
+        "collisions_at_cutoff": 1
+      }
+    }
+  },
+  "priority_levels": {
+    "P1": "10",
+    "P2": "20"
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "scikit-learn": "1.9.1"
+  }
+}

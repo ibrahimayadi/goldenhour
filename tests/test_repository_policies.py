@@ -590,6 +590,7 @@ COLLECT_ASSETS = [
     "cp models/baselines.pkl dist/baselines.pkl",
     "cp models/lightgbm.pkl dist/lightgbm.pkl",
     "cp models/lightgbm_frozen.pkl dist/lightgbm_frozen.pkl",
+    "cp models/lightgbm_borderline_frozen.pkl dist/lightgbm_borderline_frozen.pkl",
     "cp data/processed/collisions.parquet dist/collisions_processed.parquet",
     "cp data/features/collisions.parquet dist/collisions_features.parquet",
     "cp data/features/borderline.parquet dist/borderline_features.parquet",

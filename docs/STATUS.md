@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#17 part 1 merged (#137, ADR-0023); #17 part 2 (the learning curve
-and per-year stability) built, reviewed and run once, in its pull request, awaiting the owner's
-merge decision; release preparation paused by the owner)_
+_Last updated: 2026-12-20 (#17 parts 1 and 2 merged (#137, #138; ADR-0023); #17 part 3 (the
+frozen borderline model) built and reviewed in its pull request; release preparation paused by
+the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -545,7 +545,7 @@ M3, in the order of the readiness assessment:
          head's. On `main`, every workflow passed: CI (run 50640444838), Security (run
          50640444832), Release, Scorecard and the ML pipeline (run 50640444892; the job took
          25 min 13 s), which reproduced every committed output.
-     - Part 2 (open; not merged): the `stability_lightgbm` stage (the learning curve, E5, and
+     - Part 2, PR #138 (merged as `5042c6a`): the `stability_lightgbm` stage (the learning curve, E5, and
        per-year stability, E4) and `report_stability`, with `ml/configs/stability.yaml`.
        - The reviewer subagent's pass on `e028619` found one blocking problem: per-year
          stability's 2022 window (train 2019–2021, score 2022) is the search's inner split, so
@@ -558,7 +558,40 @@ M3, in the order of the readiness assessment:
          the refitted primary reproduced its record and its five intervals exactly, and no other
          stage reran. The 2022 model's PR-AUC equals the search's best trial's to the last digit
          (0.45812697886908293). The results are in `reports/tables/lightgbm_stability.md`.
-     - Then part 3 (the borderline model) and part 4 (its registration).
+       - On the pull request, the ML pipeline reproduced every committed output (run
+         50657085848; the job took 25 min 5 s, of which `stability_lightgbm` 7 min 4 s). The
+         metrics diff listed only the new `lightgbm_stability.json`.
+       - The owner authorised the merge once that job had passed ("Merge after pipeline"). It
+         merged as `5042c6a` (18:58 CET) at its head `a24c830`; the squash commit's tree is the
+         head's. On `main`, every workflow passed: CI (run 50659960791), Security (run
+         50659960853), Release, Scorecard and the ML pipeline (run 50659960841), which
+         reproduced every committed output. Its job took 34 min 44 s, against 25 min 13 s after
+         part 1: every stage reran, `ablate_lightgbm` in 10 min 31 s and `stability_lightgbm`
+         in 9 min 25 s (7 min 4 s on the pull request's runner). It is within the job's 60-minute
+         limit; each later analysis stage adds to it.
+     - Part 3 (open; not merged): the `borderline_lightgbm` stage (E7) and `report_borderline`.
+       The model with the borderline tier is compared with the primary model on 2023, given its
+       own 2023 calibrator and thresholds, and frozen as `models/lightgbm_borderline_frozen.pkl`,
+       which the release workflow now publishes (ADR-0016).
+       - The reviewer subagent's pass on `6a1d3ab` found nothing blocking. Its requested fixes:
+         a docstring move in `stability_report.py` dropped, since it would have rerun the merged
+         `report_stability` stage; the table now gives the probability metrics before
+         calibration and the primary table's calibration caveats; the ADR's wording on what is
+         fitted on 2023 qualified; a test that the stage is set up for the committed primary
+         model added (the test of the committed outputs comes with the run).
+       - The same reviewer's second pass, on `d6b95b3`, found one problem to fix before the run:
+         a joined string literal left a trailing space in the table, which the pre-commit hook
+         would strip after `dvc.lock` recorded the file. Fixed, with a test for both methods.
+         Its third pass found nothing left.
+       - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally):
+         the refitted primary reproduced its record and its five intervals exactly, and no other
+         stage reran. From `reports/tables/lightgbm_borderline.md`: PR-AUC 0.515 against the
+         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), so by E6 the
+         difference is material; recall at 20% rises by 0.0321 (0.0277 to 0.0361). The model
+         was Platt-calibrated. The borderline features are not reliably known on the call
+         (ADR-0007), so this is the pre-specified sensitivity run; the primary model is
+         unchanged.
+     - Then part 4 (its registration).
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
