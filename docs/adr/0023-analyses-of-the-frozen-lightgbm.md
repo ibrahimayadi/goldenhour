@@ -302,3 +302,14 @@ configuration of E3, and that the committed outputs are of that primary model.
   `lightgbm_validation.json`'s five intervals exactly. The 2022 model's PR-AUC equals the
   search's best trial's to the last digit, 0.45812697886908293: it is the search's own score,
   as the flag says. The results are in `reports/tables/lightgbm_stability.md`.
+* 2026-12-20: the reviewer of part 3 found nothing blocking. Its fixes: a docstring move in
+  `stability_report.py` dropped, since it would have rerun the merged `report_stability`; the
+  borderline table given the primary table's calibration caveats and the metrics before
+  calibration; this ADR's wording on what is fitted on 2023 qualified; a trailing space in the
+  table, which the pre-commit hook would have stripped after `dvc.lock` recorded it, removed.
+* 2026-12-20: part 3's single run on the real data (`borderline_lightgbm` and
+  `report_borderline`, 475 s locally). The refitted primary reproduced the record's PR-AUC and
+  `lightgbm_validation.json`'s five intervals exactly. The model with the borderline tier was
+  Platt-calibrated, and its calibrator and thresholds are frozen in
+  `models/lightgbm_borderline_frozen.pkl`. By E6, it differs materially from the primary model:
+  the interval of its PR-AUC difference excludes 0 (`reports/tables/lightgbm_borderline.md`).

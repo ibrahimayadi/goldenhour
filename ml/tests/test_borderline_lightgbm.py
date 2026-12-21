@@ -614,3 +614,28 @@ def test_a_payload_that_is_not_valid_json_leaves_no_frozen_model(
         _run(inputs, tmp_path)
     assert not (tmp_path / "lightgbm_borderline_frozen.pkl").exists()
     assert not (tmp_path / "lightgbm_borderline.json").exists()
+
+
+def test_the_committed_borderline_is_of_the_committed_primary_model() -> None:
+    """The committed run refitted the committed primary model (E3) and compared the model on its
+    resamples; the committed table is generated from the committed file."""
+    payload = json.loads(borderline_lightgbm.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    saved = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
+    assert payload["configuration"] == COMMITTED_PRIMARY
+    assert (payload["year"], payload["bootstrap"]) == (saved["year"], saved["bootstrap"])
+    reported = payload["primary"]["metrics"]
+    assert reported == {name: saved["primary"]["metrics"][name] for name in reported}
+    assert reported["pr_auc"]["estimate"] == record["pr_auc"][record["chosen"]]
+    allowlist = load_allowlist()
+    added = [
+        name
+        for name in allowlist.permitted(include_borderline=True)
+        if name not in allowlist.permitted()
+    ]
+    assert payload["features"] == {"primary": len(allowlist.permitted()), "added": added}
+    assert len(added) == 5
+    assert payload["borderline"]["calibration"]["method"] in borderline_report.METHODS
+    assert list(payload["borderline"]["thresholds"]) == ["10", "20", "30"]
+    table = borderline_report.DEFAULT_TABLE_PATH.read_text(encoding="utf-8")
+    assert table == borderline_report.table_of(payload)

@@ -582,6 +582,15 @@ M3, in the order of the readiness assessment:
        - The same reviewer's second pass, on `d6b95b3`, found one problem to fix before the run:
          a joined string literal left a trailing space in the table, which the pre-commit hook
          would strip after `dvc.lock` recorded the file. Fixed, with a test for both methods.
+         Its third pass found nothing left.
+       - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally):
+         the refitted primary reproduced its record and its five intervals exactly, and no other
+         stage reran. From `reports/tables/lightgbm_borderline.md`: PR-AUC 0.515 against the
+         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), so by E6 the
+         difference is material; recall at 20% rises by 0.0321 (0.0277 to 0.0361). The model
+         was Platt-calibrated. The borderline features are not reliably known on the call
+         (ADR-0007), so this is the pre-specified sensitivity run; the primary model is
+         unchanged.
      - Then part 4 (its registration).
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
