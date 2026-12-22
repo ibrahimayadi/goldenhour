@@ -46,6 +46,36 @@ met.
 | Accepted | 2026-12-02 by the owner (issue #41), temporarily |
 | Revisit when | A patched `diskcache` exists. Signals: Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v, open since 2026-12-02 with no patched version) shows a first patched version; Dependabot opens a security-update PR; or the locked-version policy test fails because `uv.lock` moved. Also revisit if `dvc` stops depending on `diskcache`, if the project needs to run on a shared host, or if the API ever depends on it. |
 
+### CVE-2026-92786
+
+| Field | Value |
+|---|---|
+| Advisory | [CVE-2026-92786](https://osv.dev/vulnerability/CVE-2026-92786) (alias GHSA-fhjh-xqqj-cjf5) |
+| Package | `lightgbm` (PyPI) |
+| Affected versions | All releases up to and including 4.7.0 (OSV: last affected 4.7.0) |
+| Version in `uv.lock` | 4.7.0 (the latest release on PyPI on 2026-12-22; no fixed version exists) |
+| Dependency path | Direct dependency of `goldenhour` (`ml/pyproject.toml`): the project's main model. It is installed in development environments, CI and the Docker image. No API exists yet; the spec makes `lightgbm` one of its runtime dependencies (M4). |
+| Issue | LightGBM's text-model parser does not check the node references it reads. A crafted model can make a SHAP prediction (`pred_contrib`) write outside its buffer. The upstream report ([lightgbm-org/LightGBM#7357](https://github.com/lightgbm-org/LightGBM/issues/7357)) also describes an out-of-bounds read in ordinary prediction, so not using SHAP is not a protection. |
+| Exposure in this repo | The attack needs a model file written by someone else. The pipeline trains every LightGBM model it scores, in the same run, and no code in `ml/src` loads one from a file. Unpickling a LightGBM model does run this parser, but a pickle from an untrusted source can already run any code, so the flaw adds no new way in. |
+| Why it is accepted | No fixed release exists, and LightGBM cannot be removed: it is the model the project studies. The rule that keeps the flaw out of reach is to load only models this project trained, after checking their hash. **Never load a LightGBM model, as text or as a pickle, from anyone else.** |
+| Accepted | 2026-12-22 by the owner (issue #141), temporarily |
+| Revisit when | A release after 4.7.0 has the fix (proposed in [lightgbm-org/LightGBM#7366](https://github.com/lightgbm-org/LightGBM/pull/7366), not merged on 2026-12-22). Signals: Dependabot alert #2 shows a patched version, or the locked-version policy test fails because `uv.lock` moved. Also revisit in the pull request that first computes SHAP values (#18), in the one that first loads a frozen model from its file (#21), before the API loads a model (M4), and at every milestone STOP. |
+
+### CVE-2026-137940
+
+| Field | Value |
+|---|---|
+| Advisory | [CVE-2026-137940](https://nvd.nist.gov/vuln/detail/CVE-2026-137940) (alias [GHSA-rr9w-vmjp-9cg9](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9)) |
+| Package | `pillow` (PyPI) |
+| Affected versions | All releases up to and including 13.0.0 (OSV range: introduced 0, last affected 13.0.0) |
+| Version in `uv.lock` | 13.0.0 (the latest release on PyPI on 2026-12-22; no fixed version exists) |
+| Dependency path | Direct dependency of `goldenhour` (`ml/pyproject.toml`), whose reproduction check compares figures pixel by pixel, and of `matplotlib`. It is installed in development environments, CI and the Docker image. |
+| Issue | `ImageMath`'s integer division and modulo do not guard against the smallest 32-bit integer divided by -1. On a crafted image, that crashes the process. It gives no access to data and runs no code. |
+| Exposure in this repo | None found. On 2026-12-22, a search found no use of `ImageMath` in the repository, nor in any package of the development environment except Pillow itself. The reproduction check (`goldenhour.reproduction`) opens only PNG figures from the repository and from its own rerun. |
+| Why it is accepted | No fixed release exists, the vulnerable function is not used, and the worst outcome is a crash of a development or CI process. |
+| Accepted | 2026-12-22 by the owner (issue #141), temporarily |
+| Revisit when | A release after 13.0.0 has the fix (merged upstream on 2026-11-27 in [python-pillow/Pillow#10641](https://github.com/python-pillow/Pillow/pull/10641), not released on 2026-12-22). Signals: Dependabot shows a patched version, or the locked-version policy test fails because `uv.lock` moved. Also revisit if the project ever opens images from outside the repository, and at every milestone STOP. |
+
 ## Advisories inherited from orjson
 
 DVC needs `orjson` (through `dvc-data` and `sqltrie`), and `mypy` and `jupyter_client` use it

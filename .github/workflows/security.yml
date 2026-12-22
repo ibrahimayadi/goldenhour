@@ -84,7 +84,7 @@ jobs:
       - name: Audit the locked dependency set
         env:
           # Accepted advisories, each justified in SECURITY.md ("Accepted advisories").
-          ACCEPTED_ADVISORIES: PYSEC-2026-2447
+          ACCEPTED_ADVISORIES: PYSEC-2026-2447 CVE-2026-92786 CVE-2026-137940
         run: |
           ignore=()
           for id in $ACCEPTED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done
