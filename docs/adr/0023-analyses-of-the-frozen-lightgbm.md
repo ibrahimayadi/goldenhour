@@ -318,8 +318,8 @@ configuration of E3, and that the committed outputs are of that primary model.
   `models/lightgbm_borderline_frozen.pkl`. The interval of its PR-AUC difference from the primary
   model excludes 0 (`reports/tables/lightgbm_borderline.md`). This is descriptive (§7).
 * 2026-12-22: part 4 registers part 3's merged model, from #139's squash commit `30c7c1a`. Its
-  reviewer asked that the entry itself say it is the sensitivity model, before the merge makes
-  the entry immutable; it does.
+  reviewer suggested that the entry itself say it is the sensitivity model, before the merge
+  fixes everything in it but its status; it does.
 * 2026-12-22: a correction, from the same review. The entry above on part 3's run, STATUS and
   #139's description said that the borderline model differs materially "by E6". E6 covers only
   the run without 2020; every other comparison is descriptive, without significance claims (§7).

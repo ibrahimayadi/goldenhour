@@ -335,8 +335,8 @@ def _lightgbm_borderline_frozen(
     model = record["borderline"]
     deps = _stage(read(LOCK), BORDERLINE_STAGE).get("deps", [])
     params = {
-        # Frozen, with a higher PR-AUC than the primary model's entry, but not a candidate for its
-        # place: its extra features are not reliably known on the call (ADR-0007, ADR-0023).
+        # Frozen for the test run, but never the primary model, whatever it scores: its extra
+        # features are not reliably known on the call (ADR-0007, ADR-0023).
         "role": SENSITIVITY,
         "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
         "hyperparameters": _hyperparameters(read, configuration),

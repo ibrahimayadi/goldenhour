@@ -584,14 +584,14 @@ M3, in the order of the readiness assessment:
          a joined string literal left a trailing space in the table, which the pre-commit hook
          would strip after `dvc.lock` recorded the file. Fixed, with a test for both methods.
          Its third pass found nothing left.
-       - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally):
-         the refitted primary reproduced its record and its five intervals exactly, and no other
+       - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally): the
+         refitted primary reproduced its record and its five intervals exactly, and no other
          stage reran. From `reports/tables/lightgbm_borderline.md`: PR-AUC 0.515 against the
-         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), whose
-         interval excludes 0; recall at 20% rises by 0.0321 (0.0277 to 0.0361). Both are
-         descriptive (protocol §7). The model was Platt-calibrated. The borderline features are not reliably known on the call
-         (ADR-0007), so this is the pre-specified sensitivity run; the primary model is
-         unchanged.
+         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), whose interval
+         excludes 0; recall at 20% rises by 0.0321 (0.0277 to 0.0361). Both are descriptive
+         (protocol §7). The model was Platt-calibrated. The borderline features are not reliably
+         known on the call (ADR-0007), so this is the pre-specified sensitivity run; the primary
+         model is unchanged.
        - On the pull request, the ML pipeline reproduced every committed output (run
          50705422712; the job took 35 min 23 s, of which `borderline_lightgbm` 3 min 25 s). The
          metrics diff listed only the new `lightgbm_borderline.json`.
@@ -604,11 +604,11 @@ M3, in the order of the readiness assessment:
      - Part 4 (open; not merged): registers the frozen borderline model as
        `lightgbm_borderline_frozen`, status `frozen`, in `models/registry.json` (ADR-0020: a pull
        request that changes a model cannot promote it too). It is the last part of #17.
-       - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are its
-         role (`sensitivity`), the fixed settings, the refit's hyperparameters, seed, rounds and weighting, the borderline
-         features, the borderline table's hash, the calibrator (Platt), the thresholds and the
-         priority levels. Its validation metric is its own uncalibrated PR-AUC with its
-         interval. Like the primary's entries, it says `calibrated: false` and
+       - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are its role
+         (`sensitivity`), the fixed settings, the refit's hyperparameters, seed, rounds and
+         weighting, the borderline features, the borderline table's hash, the calibrator (Platt),
+         the thresholds and the priority levels. Its validation metric is its own uncalibrated
+         PR-AUC with its interval. Like the primary's entries, it says `calibrated: false` and
          `chosen_on_this_year: true`.
        - `lightgbm_frozen` stays the primary model. No model, metric or DVC stage changes, and
          the three earlier entries are unchanged.
