@@ -665,7 +665,7 @@ After release-please creates a release:
     corrupt memory. Load only models this project trained, after checking their hash. Reassess
     it in #18 (SHAP), wherever a frozen LightGBM model is first loaded from its file (#18 or
     #21), before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
-    every request, the vulnerable path) and at every milestone STOP.
+    every triage request, the vulnerable path) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02:
     upgrade then. Until then, reassess it at every milestone STOP.
