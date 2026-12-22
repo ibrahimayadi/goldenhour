@@ -410,6 +410,7 @@ def test_the_borderline_entry_holds_its_tier_calibrator_thresholds_and_pr_auc(re
     assert item["model"] == {"path": BORDERLINE.path, "md5": "b1"}
     assert item["data"] == {"path": registry.FEATURES, "md5": "data-b1"}
     assert item["params"] == {
+        "role": "sensitivity",
         "fixed": FIXED,
         "hyperparameters": {"learning_rate": 0.05, "num_leaves": 31},
         "seed": 3,

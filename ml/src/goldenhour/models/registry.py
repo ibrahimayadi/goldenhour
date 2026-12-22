@@ -46,6 +46,7 @@ LOCK = "dvc.lock"
 FEATURES = "data/features/collisions.parquet"
 BORDERLINE = "data/features/borderline.parquet"
 BORDERLINE_STAGE = "borderline_lightgbm"
+SENSITIVITY = "sensitivity"
 PARAMS = "params.yaml"
 LIGHTGBM_CONFIG = "ml/configs/lightgbm.yaml"
 REFIT_RECORD = "reports/metrics/lightgbm.json"
@@ -282,7 +283,7 @@ def _hyperparameters(read: Reader, refit: Mapping[str, Any]) -> dict[str, Any]:
     """The refit's hyperparameters, from its record at the source.
 
     A frozen model's stage fits the refit's trial, after checking that trial is the search's best
-    (ADR-0021, ADR-0023), and records only its number, rounds and weighting.
+    (ADR-0021, ADR-0023). Its own record names the trial but not the hyperparameters.
     """
     fitted = json.loads(read(REFIT_RECORD))
     if (fitted["trial"], fitted["rounds"], fitted["chosen"]) != (
@@ -334,6 +335,9 @@ def _lightgbm_borderline_frozen(
     model = record["borderline"]
     deps = _stage(read(LOCK), BORDERLINE_STAGE).get("deps", [])
     params = {
+        # Frozen, with a higher PR-AUC than the primary model's entry, but not a candidate for its
+        # place: its extra features are not reliably known on the call (ADR-0007, ADR-0023).
+        "role": SENSITIVITY,
         "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
         "hyperparameters": _hyperparameters(read, configuration),
         "seed": configuration["seed"],

@@ -157,7 +157,8 @@ Claude Code set these details while implementing the plan:
   * Part 4 registers it as `lightgbm_borderline_frozen`, with status `frozen` (ADR-0020). The
     entry's data hash is the feature table's, as for every model; the borderline table's md5 is
     in its params, with the borderline features, the calibrator and the thresholds. `frozen`
-    means fixed for the test run, not chosen: `lightgbm_frozen` stays the primary model.
+    means fixed for the test run, not chosen: `lightgbm_frozen` stays the primary model, and
+    this entry's params say `role: sensitivity`.
   * `report_borderline` writes `reports/tables/lightgbm_borderline.md` from
     `reports/metrics/lightgbm_borderline.json` alone. It compares one model with one, so it has
     no figure.
@@ -314,6 +315,13 @@ configuration of E3, and that the committed outputs are of that primary model.
   `report_borderline`, 475 s locally). The refitted primary reproduced the record's PR-AUC and
   `lightgbm_validation.json`'s five intervals exactly. The model with the borderline tier was
   Platt-calibrated, and its calibrator and thresholds are frozen in
-  `models/lightgbm_borderline_frozen.pkl`. By E6, it differs materially from the primary model:
-  the interval of its PR-AUC difference excludes 0 (`reports/tables/lightgbm_borderline.md`).
-* 2026-12-22: part 4 registers part 3's merged model, from #139's squash commit `30c7c1a`.
+  `models/lightgbm_borderline_frozen.pkl`. The interval of its PR-AUC difference from the primary
+  model excludes 0 (`reports/tables/lightgbm_borderline.md`). This is descriptive (§7).
+* 2026-12-22: part 4 registers part 3's merged model, from #139's squash commit `30c7c1a`. Its
+  reviewer asked that the entry itself say it is the sensitivity model, before the merge makes
+  the entry immutable; it does.
+* 2026-12-22: a correction, from the same review. The entry above on part 3's run, STATUS and
+  #139's description said that the borderline model differs materially "by E6". E6 covers only
+  the run without 2020; every other comparison is descriptive, without significance claims (§7).
+  The entry above and STATUS are corrected. No number changes, and the generated table never
+  made the claim.

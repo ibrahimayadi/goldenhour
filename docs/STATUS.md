@@ -587,9 +587,9 @@ M3, in the order of the readiness assessment:
        - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally):
          the refitted primary reproduced its record and its five intervals exactly, and no other
          stage reran. From `reports/tables/lightgbm_borderline.md`: PR-AUC 0.515 against the
-         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), so by E6 the
-         difference is material; recall at 20% rises by 0.0321 (0.0277 to 0.0361). The model
-         was Platt-calibrated. The borderline features are not reliably known on the call
+         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), whose
+         interval excludes 0; recall at 20% rises by 0.0321 (0.0277 to 0.0361). Both are
+         descriptive (protocol §7). The model was Platt-calibrated. The borderline features are not reliably known on the call
          (ADR-0007), so this is the pre-specified sensitivity run; the primary model is
          unchanged.
        - On the pull request, the ML pipeline reproduced every committed output (run
@@ -604,16 +604,22 @@ M3, in the order of the readiness assessment:
      - Part 4 (open; not merged): registers the frozen borderline model as
        `lightgbm_borderline_frozen`, status `frozen`, in `models/registry.json` (ADR-0020: a pull
        request that changes a model cannot promote it too). It is the last part of #17.
-       - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are the
-         fixed settings, the refit's hyperparameters, seed, rounds and weighting, the borderline
+       - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are its
+         role (`sensitivity`), the fixed settings, the refit's hyperparameters, seed, rounds and weighting, the borderline
          features, the borderline table's hash, the calibrator (Platt), the thresholds and the
          priority levels. Its validation metric is its own uncalibrated PR-AUC with its
          interval. Like the primary's entries, it says `calibrated: false` and
          `chosen_on_this_year: true`.
        - `lightgbm_frozen` stays the primary model. No model, metric or DVC stage changes, and
          the three earlier entries are unchanged.
+       - The reviewer subagent's pass on `ae23a8b` found nothing blocking and approved it with
+         two wording fixes, both made: a config comment that called `lightgbm_frozen` the only
+         frozen LightGBM, and the entry's `role`, which can't be added once merged. It also
+         found that part 3's records applied E6 to the borderline model; E6 covers only the run
+         without 2020, so the wording is corrected here and in ADR-0023. No number changes.
    - Then #18, #61, #19 and #20; #94 alongside.
-4. #21's command, tested on synthetic data only; then STOP 1.
+4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
+   (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
@@ -640,9 +646,9 @@ With the owner, none of them blocking M3:
     ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it;
   - the registry: a stronger check that the refit's record it reads at the source is the
     file `validate_lightgbm` read, by the MD5 `dvc.lock` records, in place of the trial,
-    rounds and weighting compared now;
+    rounds and weighting compared now. The same goes for `borderline_lightgbm` (#17);
   - `make track`: `EXTRA_RECORDS` could add `lightgbm.json` to the frozen model's MLflow
-    run, since its hyperparameters come from that file.
+    run, since its hyperparameters come from that file, and to the borderline model's.
 - A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
   workflow, could satisfy a required check is unverified. A policy test could forbid such a
   name outside its own job. The gap predates #110.

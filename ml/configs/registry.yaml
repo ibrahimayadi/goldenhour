@@ -13,7 +13,8 @@ models:
     path: models/baselines.pkl
     record: reports/metrics/baselines.json
     status: frozen
-  # The uncalibrated first-seed refit stays a candidate: lightgbm_frozen is the one frozen.
+  # The uncalibrated first-seed refit stays a candidate: the primary model is lightgbm_frozen, which
+  # holds this fit with its calibrator and thresholds.
   lightgbm:
     stage: refit_lightgbm
     path: models/lightgbm.pkl

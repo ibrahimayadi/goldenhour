@@ -278,6 +278,7 @@
         "pull_request": 139
       },
       "params": {
+        "role": "sensitivity",
         "fixed": {
           "objective": "binary",
           "deterministic": true,
