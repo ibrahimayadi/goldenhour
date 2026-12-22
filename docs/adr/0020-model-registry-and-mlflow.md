@@ -72,7 +72,8 @@ below treat it as the newest version.
 the run. One entry per model version:
 * the name, the DVC stage and the model's path;
 * **model hash**: the md5 that `dvc.lock` records for the model file;
-* **data hash**: the md5 that `dvc.lock` records for the feature table the stage read;
+* **data hash**: the md5 that `dvc.lock` records for the feature table the stage read. A model
+  that also reads the borderline table (ADR-0022) has that table's md5 in its params;
 * **source**: the squash commit (B) and its pull request number;
 * **params**: the settings that define the fit. For LightGBM: the fixed settings, the best
   trial's hyperparameters, the seed, the rounds and the class weighting. For the baselines:
@@ -197,6 +198,9 @@ The review of #126 added:
 * failed runs;
 * the dependency's trade-off;
 * the file store's opt-out.
+
+#17 added the borderline table's md5, in that model's params (ADR-0023). The data hash of every
+entry keeps its meaning, so no earlier entry changes.
 
 The rest is as first proposed.
 

@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#17 parts 1 and 2 merged (#137, #138; ADR-0023); #17 part 3 (the
-frozen borderline model) built and reviewed in its pull request; release preparation paused by
-the owner)_
+_Last updated: 2026-12-22 (#17 parts 1 to 3 merged (#137, #138, #139; ADR-0023); #17 part 4 (the
+frozen borderline model's registration) in its pull request; release preparation paused by the
+owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -569,7 +569,8 @@ M3, in the order of the readiness assessment:
          part 1: every stage reran, `ablate_lightgbm` in 10 min 31 s and `stability_lightgbm`
          in 9 min 25 s (7 min 4 s on the pull request's runner). It is within the job's 60-minute
          limit; each later analysis stage adds to it.
-     - Part 3 (open; not merged): the `borderline_lightgbm` stage (E7) and `report_borderline`.
+     - Part 3, PR #139 (merged as `30c7c1a`): the `borderline_lightgbm` stage (E7) and
+       `report_borderline`.
        The model with the borderline tier is compared with the primary model on 2023, given its
        own 2023 calibrator and thresholds, and frozen as `models/lightgbm_borderline_frozen.pkl`,
        which the release workflow now publishes (ADR-0016).
@@ -591,7 +592,26 @@ M3, in the order of the readiness assessment:
          was Platt-calibrated. The borderline features are not reliably known on the call
          (ADR-0007), so this is the pre-specified sensitivity run; the primary model is
          unchanged.
-     - Then part 4 (its registration).
+       - On the pull request, the ML pipeline reproduced every committed output (run
+         50705422712; the job took 35 min 23 s, of which `borderline_lightgbm` 3 min 25 s). The
+         metrics diff listed only the new `lightgbm_borderline.json`.
+       - The owner authorised the merge once that job had passed ("Merge after pipeline"). It
+         merged as `30c7c1a` (2026-12-21, 02:45 CET) at its head `30b0965`; the squash commit's
+         tree is the head's. On `main`, every workflow passed: CI (run 50709569479), Security
+         (run 50709569662), Release, Scorecard and the ML pipeline (run 50709569527), which
+         reproduced every committed output. Its job took 38 min 34 s, of which
+         `borderline_lightgbm` 3 min 42 s, within the 60-minute limit.
+     - Part 4 (open; not merged): registers the frozen borderline model as
+       `lightgbm_borderline_frozen`, status `frozen`, in `models/registry.json` (ADR-0020: a pull
+       request that changes a model cannot promote it too). It is the last part of #17.
+       - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are the
+         fixed settings, the refit's hyperparameters, seed, rounds and weighting, the borderline
+         features, the borderline table's hash, the calibrator (Platt), the thresholds and the
+         priority levels. Its validation metric is its own uncalibrated PR-AUC with its
+         interval. Like the primary's entries, it says `calibrated: false` and
+         `chosen_on_this_year: true`.
+       - `lightgbm_frozen` stays the primary model. No model, metric or DVC stage changes, and
+         the three earlier entries are unchanged.
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1.
 
@@ -643,6 +663,8 @@ After release-please creates a release:
   their calibrators and thresholds, registered as `frozen` (#133); #129 added it and its 2023
   predictions to the assets. `lightgbm.pkl` stays the uncalibrated first-seed refit
   (ADR-0019), a candidate;
+- #17 froze the sensitivity model with the borderline tier: #139 added
+  `lightgbm_borderline_frozen.pkl` to the assets, with its calibrator and thresholds;
 - #72 (#136) added the borderline table to the assets, as `borderline_features.parquet`.
 
 ### Blockers and open items

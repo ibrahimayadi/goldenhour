@@ -154,7 +154,10 @@ Claude Code set these details while implementing the plan:
     features, the priority levels and the library versions. It is a new class in its own module,
     so `frozen.py`, a dependency of the frozen stage, does not change. The release workflow copies
     the model, since every DVC-cached output is published or excluded with a reason (ADR-0016).
-    Part 4 registers it.
+  * Part 4 registers it as `lightgbm_borderline_frozen`, with status `frozen` (ADR-0020). The
+    entry's data hash is the feature table's, as for every model; the borderline table's md5 is
+    in its params, with the borderline features, the calibrator and the thresholds. `frozen`
+    means fixed for the test run, not chosen: `lightgbm_frozen` stays the primary model.
   * `report_borderline` writes `reports/tables/lightgbm_borderline.md` from
     `reports/metrics/lightgbm_borderline.json` alone. It compares one model with one, so it has
     no figure.
@@ -313,3 +316,4 @@ configuration of E3, and that the committed outputs are of that primary model.
   Platt-calibrated, and its calibrator and thresholds are frozen in
   `models/lightgbm_borderline_frozen.pkl`. By E6, it differs materially from the primary model:
   the interval of its PR-AUC difference excludes 0 (`reports/tables/lightgbm_borderline.md`).
+* 2026-12-22: part 4 registers part 3's merged model, from #139's squash commit `30c7c1a`.
