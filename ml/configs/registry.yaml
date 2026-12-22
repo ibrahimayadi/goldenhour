@@ -25,3 +25,11 @@ models:
     path: models/lightgbm_frozen.pkl
     record: reports/metrics/lightgbm_validation.json
     status: frozen
+  # The sensitivity model with the borderline tier, its calibrator and thresholds from 2023
+  # (ADR-0023, E7). It is frozen for the test run only: its extra features are not reliably known
+  # on the call (ADR-0007), so lightgbm_frozen stays the primary model whatever this one scores.
+  lightgbm_borderline_frozen:
+    stage: borderline_lightgbm
+    path: models/lightgbm_borderline_frozen.pkl
+    record: reports/metrics/lightgbm_borderline.json
+    status: frozen
