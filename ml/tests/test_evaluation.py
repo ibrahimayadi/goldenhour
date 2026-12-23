@@ -207,6 +207,19 @@ def test_the_bootstrap_is_reproducible_and_brackets_the_estimate() -> None:
     assert first.lower < first.estimate < first.upper
 
 
+def test_the_public_rows_and_interval_give_the_bootstrap_s_own_result() -> None:
+    """An analysis that needs more than (outcomes, scores) can resample the same collisions."""
+    rng = np.random.default_rng(5)
+    y = (rng.random(300) < 0.3).astype(float)
+    score = rng.random(300) + 0.2 * y
+    draws = [m.roc_auc(y[rows], score[rows]) for rows in bs.resampled_rows(300, 40, seed=3)]
+    assert len(draws) == 40
+    interval = bs.percentile_interval(m.roc_auc(y, score), np.array(draws), 0.9)
+    assert interval == bs.bootstrap(m.roc_auc, y, score, resamples=40, confidence=0.9, seed=3)
+    assert interval.lower == np.quantile(draws, 0.05)
+    assert interval.upper == np.quantile(draws, 0.95)
+
+
 def test_the_paired_bootstrap_scores_both_models_on_the_same_collisions() -> None:
     """A model that doubles the baseline's score ranks identically: every paired
     difference is exactly 0, whereas unpaired resamples would scatter."""
