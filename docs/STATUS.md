@@ -730,9 +730,9 @@ M3, in the order of the readiness assessment:
        - The reviewer subagent's pass on `ed29169`, before any real data, found no error in a
          number, no leakage and no way to unpickle a file before its hash is checked. It held the
          run for four fixes: three more values that would point to a place or a date are now hidden
-         in the examples (K7; the third was found in its second pass, on `2719324`); both models are checked before either is explained; the figures and
-         the table say that contributions are before calibration; and the table says that groups
-         of features share credit too.
+         in the examples (K7; the third was found in its second pass, on `2719324`); both models
+         are checked before either is explained; the figures and the table say that contributions
+         are before calibration; and the table says that groups of features may share credit too.
        - The analysis ran once, on 2026-12-23 at `096857d`, in 79 seconds with its report
          (`reports/tables/lightgbm_shap.md`; four figures, `lightgbm_shap_1` to `_4`). The numbers
          are mean contributions to the log-odds, before calibration. They describe the model, not
@@ -764,6 +764,23 @@ M3, in the order of the readiness assessment:
        - The reviewer subagent's pass on the results, at `87f855f`, confirmed the numbers, the
          hidden values and the figures. It asked for more careful wording here and in the table's
          notes. The table was rewritten from the saved results.
+       - **2025 totals printed by mistake.** On 2026-12-23 at 22:14:58 CET, during its second
+         pass, the reviewer subagent ran a loop over every year of
+         `reports/data_quality/features.json` instead of 2023 alone. For each of 2019 to 2023 and
+         2025, it printed the number of collisions and how many lack a value in seven features
+         (trunk road, pedestrian crossing, junction control, class of the other road, urban or
+         rural, road surface, latitude). They are totals: no record, no outcome and no score. The
+         report has been public in this repository since 2026-12-08. The printed line remains in
+         one place, the subagent's transcript on the owner's computer. It is not in the
+         repository, the pull request or CI's logs, because the subagent ran locally. No choice in
+         part 3 used it.
+       - **2024 stayed sealed in part 3.** The report above has no 2024 entry, and no data,
+         feature or prediction table on the development machine holds a 2024 row (the year column
+         of each was checked). `explain_lightgbm` reads 2023 only. In the transcripts of part 3,
+         every mention of 2024 is documentation, configuration or code.
+       - The owner asked for an assessment of whether the three examples can be linked to real
+         collisions. They can (ADR-0024, consequences). What to do about it is the owner's
+         decision, and the pull request stays open until then.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
