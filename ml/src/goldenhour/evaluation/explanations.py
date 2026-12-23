@@ -11,7 +11,7 @@ not what causes a severe collision. On the validation year (2023), with
 * **dependence**: the contributions at each value of the features the spec names. Age is known
   only to the model with the borderline tier, so that part is about that model (K4);
 * **three examples** (K7, primary model): the collision at the median risk of each priority level,
-  without its index or any value that says when or where it happened.
+  without its index, its time, its place or the values that would point to them.
 
 The first two describe a random sample drawn with the first seed (K6). The examples' medians are
 over the whole year.

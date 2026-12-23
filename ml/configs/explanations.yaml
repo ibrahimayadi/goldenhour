@@ -22,11 +22,12 @@ dependence:
   borderline:
     age: {title: Child or older person injured, features: [child_or_older_casualty]}
 
-# K7: the examples do not show the values of these groups and features, which say when or where a
-# collision happened. The trunk road code is missing outside England, and the reporting system
-# comes from the police force and the date.
+# K7: the examples do not show the values of these groups and features. The groups say when and where
+# a collision happened, and the three features would point to it: a missing trunk road code almost
+# certainly means "not in England", a missing pedestrian crossing code in 2023 mostly means November
+# or December (ADR-0011), and the reporting system comes from the police force and the date.
 hidden_groups: [temporal, location]
-hidden_features: [trunk_road_flag, reporting_regime]
+hidden_features: [trunk_road_flag, pedestrian_crossing, reporting_regime]
 
 # The allowlist's groups in plain words.
 groups:

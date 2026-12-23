@@ -290,10 +290,13 @@ def _contributions(
 
 def test_the_configuration_is_what_the_owner_approved() -> None:
     assert REAL.sample_size == 20_000  # K6
-    # K7: no value that says when or where. The trunk road code is missing outside England, and
-    # the reporting system comes from the police force and the date.
+    # K7: no date and no location, nor the values that would point to them (ADR-0024).
     assert set(REAL.hidden_groups) == {"temporal", "location"}
-    assert set(REAL.hidden_features) == {"trunk_road_flag", "reporting_regime"}
+    assert set(REAL.hidden_features) == {
+        "trunk_road_flag",
+        "pedestrian_crossing",
+        "reporting_regime",
+    }
     primary = [name for panel in REAL.dependence.primary.values() for name in panel.features]
     # Spec §4: speed limit, lighting, road type and vulnerable road users.
     assert primary == [
@@ -543,6 +546,7 @@ def test_the_examples_show_no_index_and_no_value_of_time_or_place(
         "police_force",
         "local_authority",
         "trunk_road_flag",
+        "pedestrian_crossing",
         "reporting_regime",
     }
     for example in payload["primary"]["examples"].values():
@@ -716,8 +720,8 @@ def test_the_table_quotes_the_metrics_file(stage: tuple[dict[str, Any], Path]) -
     few = next(line for line in lines if line.startswith("**Too few collisions"))
     assert f"Road type: Slip road ({rare['collisions']})" in few
     assert sum(line.endswith("| not shown |") for line in lines) == 0
-    # In each example: 3 values of time, 4 of place, the trunk road code and the reporting system.
-    assert sum("| not shown |" in line for line in lines) == 3 * 9
+    # In each example: 3 values of time, 4 of place and the 3 that would point to them.
+    assert sum("| not shown |" in line for line in lines) == 3 * 10
 
 
 def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Path]) -> None:
@@ -726,6 +730,7 @@ def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Pa
     assert "how a police force records" in text
     assert "before calibration" in text
     assert "Groups share credit too" in text
+    assert "The hour, day, month, coordinates, police force and local authority are not" in text
     assert "P1 is the top 10% by risk, P2 the rest of the top 20%, P3 all others." in text
     assert "## Age (the model with the borderline tier, not the primary model)" in text
 
@@ -871,9 +876,12 @@ def test_the_figures_labels_and_legends_hide_nothing(
     light["6"]["label"] = "Darkness - lighting unknown"
     light["-1"]["label"] = "Data missing or out of range"
     for example in payload["primary"]["examples"].values():
-        crossing = example["features"]["pedestrian_crossing"]
-        crossing["value"] = "Pedestrian light crossing (pelican or puffin or toucan or similar)"
-        crossing["contribution"] = 0.5
+        surface = example["features"]["road_surface_conditions"]
+        surface["value"] = "Data missing or out of range"
+        surface["contribution"] = 0.5
+        control = example["features"]["junction_control"]
+        control["value"] = "Not at junction or within 20 metres"
+        control["contribution"] = 0.5
         junction = example["features"]["junction_detail"]
         junction["value"] = "Junction with more than four arms (not roundabout)"
         junction["contribution"] = -0.5

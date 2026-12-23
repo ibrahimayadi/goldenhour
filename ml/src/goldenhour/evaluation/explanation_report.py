@@ -320,7 +320,11 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "## Three examples (primary model)",
         "",
         f"The collision at the median risk of each priority level, over all of {year}. "
-        f"{_levels(payload)} A value that says when or where the collision happened is not shown.",
+        f"{_levels(payload)}",
+        "",
+        "The hour, day, month, coordinates, police force and local authority are not shown, nor "
+        "are three values that would point to them. The lighting, the weather and the kind of area "
+        "are shown, and still say something about when and where.",
         "",
         *(
             line
@@ -335,7 +339,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "from the model's base value, about its average over its training collisions. A "
         "contribution of 0.693 doubles the odds of KSI that the model gives before calibration, "
         "and -0.693 halves them. 'Odds multiplied by' converts the mean. Calibration then changes "
-        "the risk again, so contributions add up to the risk before calibration.",
+        "the risk again: with the base value, contributions add up to the log-odds of the risk "
+        "before calibration.",
         "* The mean absolute contribution says how much a feature moves the risk, not in which "
         "direction.",
         "* Features that carry the same information share the credit, such as the police force, "

@@ -148,11 +148,17 @@ Claude Code set these details of the SHAP analysis on 2026-12-23, before it read
   will. A collision exactly at a cut-off gets the level below it. ADR-0021 leaves the rule for such
   a call to M4. In 2023 one collision is at each cut-off, so the choice moves two collisions at
   most between levels.
-* **Two more values are hidden in the examples:** the trunk road code and the reporting system. The
-  trunk road code is missing for exactly as many of 2023's collisions as Scotland and Wales have
-  together (7,297), so "missing" says "not in England". The reporting system comes from the police
-  force and the date. The reviewer subagent found both before the run. K7 was approved "without
-  dates or locations", and hiding only the `temporal` and `location` groups did not achieve that.
+* **Three more values are hidden in the examples,** because each would point to a place or a date.
+  The reviewer subagent found them before the run. K7 was approved "without dates or locations",
+  and hiding only the `temporal` and `location` groups did not achieve that.
+  * *The trunk road code* is missing for exactly as many of 2023's collisions as Scotland and Wales
+    have together (7,297), so "missing" almost certainly means "not in England".
+  * *The pedestrian crossing code* is missing in 2.5% of 2023's rows, and 81% of those are from
+    November and December (ADR-0011).
+  * *The reporting system* comes from the police force and the date.
+
+  The lighting, the weather and the kind of area stay visible: they are conditions, and far less
+  specific than a date or a location.
 * **Both models are checked** before either is explained: their PR-AUC on 2023 must be the
   published one within ADR-0015's 1e-9. The outcomes serve only that check.
 * **Drawing.** The figures are drawn from values rounded to 9 decimals, as the subgroups' figure is,
@@ -195,8 +201,9 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Bad, because the data, the code and K7's rule are public, so someone can still find which
   collision each example is. Rerunning the pipeline is not needed: a release is to include every
   collision's score with its index, and ranking the scores gives each level's median. The values
-  shown may also match few public records. The page itself gives no index, time or place. STATS19
-  is open data about collisions, without names.
+  shown may also match few public records. The page itself gives no index, hour, date or location,
+  though the lighting, the weather and the kind of area say something about them. STATS19 is open
+  data about collisions, without names.
 * Bad, because fairlearn is one more package to audit and update.
 * Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
   not cover. No release is being prepared, so it is left to the owner (STATUS).

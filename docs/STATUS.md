@@ -725,8 +725,8 @@ M3, in the order of the readiness assessment:
        outputs.
        - The reviewer subagent's pass on `ed29169`, before any real data, found no error in a
          number, no leakage and no way to unpickle a file before its hash is checked. It held the
-         run for four fixes: two more values that say where a collision happened are now hidden in
-         the examples (K7); both models are checked before either is explained; the figures and
+         run for four fixes: three more values that would point to a place or a date are now hidden
+         in the examples (K7; the third was found in its second pass, on `2719324`); both models are checked before either is explained; the figures and
          the table say that contributions are before calibration; and the table says that groups
          of features share credit too.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
