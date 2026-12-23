@@ -1,8 +1,8 @@
 # Project status
 
 _Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork, merged (#149), and its part 2, the subgroups, in its pull request; two
-advisories accepted temporarily (#142); release preparation paused by the owner)_
+its part 1, the groundwork (#149), and its part 2, the subgroups (#150), merged, and its part 3,
+SHAP, in its pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -676,7 +676,7 @@ M3, in the order of the readiness assessment:
          51391327694), Release (run 51391327525), Scorecard (run 51391327040) and the ML
          pipeline (run 51391327346; the job took 28 min 14 s), which reproduced every committed
          output.
-     - Part 2, the subgroups (this pull request): the stages `subgroups_lightgbm` and
+     - Part 2, the subgroups (#150): the stages `subgroups_lightgbm` and
        `report_subgroups`, which add no input to an existing stage, so nothing else reran.
        - The reviewer subagent's pass on `51e58de`, before any real data, found no error in a
          metric, a group or an interval. It asked for four fixes, made in `0856fca`: a clearer
@@ -712,8 +712,18 @@ M3, in the order of the readiness assessment:
        - CI's pipeline check failed at `808eb78` (run 51405736537): every number was reproduced,
          but the new figure had different pixels. Float noise between machines can move one
          panel's title by a fraction of a pixel. Work stopped (boundary 5), and the owner chose to
-         draw the figure from its values rounded to 9 decimals. The check is unchanged.
-     - Then SHAP; and missed KSI with the decision curve.
+         draw the figure from its values rounded to 9 decimals. The check is unchanged. Float
+         noise is the likely cause, not a proven one: CI's own image was never compared.
+       - At its final head `466cfc3`, every workflow passed: CI (run 51419798182), Security (run
+         51419798078) and the ML pipeline (run 51419798086; the job took 54 min 31 s), which
+         reproduced every committed output. No existing metric changed. The reviewer approved it at
+         `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
+         as `9789cf9` (21:29 CET); the squash commit's tree is the head's.
+     - Part 3, SHAP (this pull request): the stages `explain_lightgbm` and `report_explanations`,
+       which add no input to an existing stage. Two comments of part 2 now call float noise the
+       likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
+       outputs.
+     - Then missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
@@ -798,9 +808,9 @@ After release-please creates a release:
   in SECURITY.md. They failed `pip-audit` on #140 and would have on every pull request.
   - CVE-2026-92786, `lightgbm` 4.7.0 (Dependabot alert #2, high): a crafted model file can
     corrupt memory. Load only models this project trained, after checking their hash. Reassessed
-    in #18's part 1 (2026-12-23): the exposure is unchanged. Reassess it again in #18's SHAP
-    part, wherever a frozen LightGBM model is first loaded from its file (#18 or
-    #21), before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
+    in #18's parts 1 and 3 (2026-12-23): the exposure is unchanged. Part 3 is the first to load
+    frozen LightGBM models from their files, each only after its MD5 matches `dvc.lock`. Reassess
+    it again before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
     every triage request, the vulnerable path) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02:

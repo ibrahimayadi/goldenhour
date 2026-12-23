@@ -129,6 +129,32 @@ Claude Code set these details, before any stage of #18 existed:
   ADR-0023). The subgroups need the bootstrap's rows and its percentile interval, so
   `bootstrap.py` makes both public now, with no change to what they compute.
 
+### Set in part 3, before its run
+
+Claude Code set these details of the SHAP analysis on 2026-12-23, before it read any real data:
+
+* **The sample** is drawn without replacement, by NumPy's generator with the first seed, from
+  2023's collisions ordered by `collision_index`.
+* **Dependence is given value by value**, because every feature the spec names is a category, a
+  flag or a speed limit: the mean contribution at each value, with the middle 90% and the middle
+  half of the collisions. A value with fewer than 100 of the sample's collisions is listed with its
+  size only.
+* **Vulnerable road users** are three separate flags: a pedestrian injured, a cyclist involved and a
+  motorcycle involved. The protocol's own definition has only the first and the third (S2);
+  cyclists are added because K3's subgroups have them.
+* **Age** has the borderline table's values: a child (0 to 15) or an older person (66 or over)
+  among the injured, both, neither, or age not recorded.
+* **The examples' levels** use the frozen cut-offs on the refit calibrator's risk, as the test run
+  will. A collision exactly at a cut-off gets the level below it. ADR-0021 leaves the rule for such
+  a call to M4. In 2023 one collision is at each cut-off, so the choice moves two collisions at
+  most between levels.
+* **Both models are checked** before anything is explained: their PR-AUC on 2023 must be the
+  published one within ADR-0015's 1e-9. The outcomes serve only that check.
+* **Drawing.** The figures are drawn from values rounded to 9 decimals, as the subgroups' figure is,
+  so that float noise between machines cannot move a pixel.
+* **Names.** Codes have the data guide's own labels. The plain names of the features and groups, and
+  every setting above, are in `ml/configs/explanations.yaml`.
+
 ### Identical reruns
 
 This pull request changes `uv.lock`, `gate.py`, `boosting.py` and `bootstrap.py`, so 13 stages
@@ -181,6 +207,14 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   guide), `MetricFrame`'s estimates are the project's metrics on the group's own rows, a group of
   everyone has the published metrics and intervals exactly, and a group's intervals match an
   independent resampling of the whole year.
+* `ml/tests/test_frozen_files.py`: a model file is unpickled only if its MD5 is the one the lock
+  records for the stage that wrote it; another kind of model, or another library version, is
+  refused.
+* `ml/tests/test_explanations.py`: importance adds a group's features within each collision first;
+  each example is at its level's median over the whole year, and its contributions add up to its
+  risk; no output holds a collision's index or the values of an example's time and place; age comes
+  from the borderline model alone; only 2023 is read; flipping the outcomes changes nothing but
+  the check; the figures ignore float noise.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.

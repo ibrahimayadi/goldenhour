@@ -1,0 +1,80 @@
+# How the explain_lightgbm stage explains the frozen models (issue #18; ADR-0024, decisions K2, K4,
+# K6 and K7). Fixed before the stage first ran.
+
+# K6: a random sample of the validation year's collisions, drawn with the first seed.
+sample_size: 20000
+# A value of a feature is described only with at least this many of the sample's collisions.
+min_collisions: 100
+# A feature's contributions at each of its values are described by their mean and these quantiles:
+# the middle 90% of the collisions, then the middle half.
+quantiles: [0.05, 0.25, 0.75, 0.95]
+
+# The features drawn value by value, one panel each (spec §4). Age is known only to the model with
+# the borderline tier, so its panel comes from that model (K4).
+dependence:
+  primary:
+    speed_limit: {title: Speed limit, features: [speed_limit]}
+    light: {title: Lighting, features: [light_conditions]}
+    road_type: {title: Road type, features: [road_type]}
+    road_users:
+      title: Road users involved
+      features: [pedestrian_casualty, cyclist_involved, motorcycle_involved]
+  borderline:
+    age: {title: Child or older person injured, features: [child_or_older_casualty]}
+
+# K7: the examples do not show these groups' values, which could help to identify a collision.
+hidden_groups: [temporal, location]
+
+# The allowlist's groups in plain words.
+groups:
+  temporal: Time
+  location: Place
+  area: Urban or rural
+  road: Road and junction
+  environment: Light and weather
+  involvement: Vehicles and people involved
+  reporting: Severity reporting system
+
+# Every feature explained, in plain words.
+features:
+  hour_of_day: Hour of day
+  day_of_week: Day of week
+  month: Month
+  latitude: Latitude
+  longitude: Longitude
+  police_force: Police force
+  local_authority: Local authority
+  urban_or_rural_area: Urban or rural area
+  first_road_class: Road class
+  road_type: Road type
+  speed_limit: Speed limit
+  junction_detail: Junction type
+  junction_control: Junction control
+  second_road_class: Class of the other road
+  pedestrian_crossing: Pedestrian crossing
+  trunk_road_flag: Trunk road
+  light_conditions: Lighting
+  weather_conditions: Weather
+  road_surface_conditions: Road surface
+  number_of_vehicles: Number of vehicles
+  pedestrian_casualty: Pedestrian injured
+  cyclist_involved: Cyclist involved
+  motorcycle_involved: Motorcycle involved
+  hgv_involved: Heavy goods vehicle involved
+  bus_or_coach_involved: Bus or coach involved
+  reporting_regime: Injury-based reporting system
+  child_or_older_casualty: Child or older person injured
+
+# The words for values that DfT's data guide does not list. Every other code is named as in the
+# guide.
+flags: {"True": "Yes", "False": "No"}
+missing: Data missing or out of range
+units: {speed_limit: mph}
+values:
+  # ml/configs/borderline.yaml: a child is aged 0 to 15, an older person 66 or over.
+  child_or_older_casualty:
+    child: Child
+    older: Older person
+    child+older: Both
+    none: Neither
+    "-1": Age not recorded
