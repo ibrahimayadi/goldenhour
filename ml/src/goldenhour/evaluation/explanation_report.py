@@ -345,8 +345,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "direction.",
         "* Features that carry the same information share the credit, such as the police force, "
         "the local authority and the coordinates. So a single feature can look less important "
-        "than what it stands for; read the groups first. Groups share credit too, for example the "
-        "hour of day with the lighting, so a small value does not prove that a group does not "
+        "than what it stands for; read the groups first. Groups may share credit too, for example "
+        "the hour of day with the lighting, so a small value does not prove that a group does not "
         "matter. A group's features are added within each collision before the mean, so the "
         "groups' values are not sums of their features'.",
         "* Recorded KSI reflects both how severe collisions are and how a police force records "
@@ -359,6 +359,7 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "* A pedestrian counts if injured; a cyclist or motorcycle counts if involved, whether or "
         "not its rider was injured. A child is aged 0 to 15 and an older person 66 or over, among "
         "the injured only.",
+        "* In the examples, the contribution of a value that is not shown can still hint at it.",
         "* The examples are typical of their level's risk, not of its reasons: another collision "
         "with the same risk can have other reasons.",
         "* The sample adds a little noise. No interval is given, and no significance is claimed "

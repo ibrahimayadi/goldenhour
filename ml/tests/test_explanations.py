@@ -744,7 +744,8 @@ def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Pa
     assert "not what causes a severe collision" in text
     assert "how a police force records" in text
     assert "before calibration" in text
-    assert "Groups share credit too" in text
+    assert "Groups may share credit too" in text
+    assert "can still hint at it" in text
     assert "The hour, day, month, coordinates, police force and local authority are not" in text
     assert "P1 is the top 10% by risk, P2 the rest of the top 20%, P3 all others." in text
     assert "## Age (the model with the borderline tier, not the primary model)" in text

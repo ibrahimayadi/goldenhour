@@ -736,24 +736,34 @@ M3, in the order of the readiness assessment:
        - The analysis ran once, on 2026-12-23 at `096857d`, in 79 seconds with its report
          (`reports/tables/lightgbm_shap.md`; four figures, `lightgbm_shap_1` to `_4`). The numbers
          are mean contributions to the log-odds, before calibration. They describe the model, not
-         what causes severe collisions, without significance claims (protocol §7):
+         what causes severe collisions, without significance claims (protocol §7). Below, "the
+         risk" is the model's:
          - The vehicles and people involved move the risk most (mean absolute contribution 0.516),
            then the place (0.269), then the road and junction (0.177). Light and weather come last
-           (0.053), but the hour of day shares credit with the lighting.
-         - A motorcycle raises the log-odds most (+0.94 on average), then a cyclist (+0.67) and an
-           injured pedestrian (+0.52). These are averages over the collisions that have each one.
+           (0.053), but the hour of day may share credit with the lighting.
+         - Of the values described, a motorcycle raises the log-odds most (+0.94 on average), then
+           a cyclist (+0.67) and an injured pedestrian (+0.52). Each is an average over the
+           collisions that have it. The number of vehicles, the second feature by importance
+           (0.195), is not described by value.
          - Limits of 20 and 30 mph lower the risk about equally (-0.12 and -0.11). From 40 mph the
            limit raises it: +0.12, then +0.30 at 60 and +0.31 at 70 mph.
-         - A road without lighting in the dark raises it (+0.16), more than a lit road (+0.05). Single
-           carriageways are the only road type described that raises it (+0.05).
-         - The place matters mostly through the police force (0.140) and the local authority (0.127),
-           far more than the coordinates (0.025 and 0.008). Part of that can be how forces record
-           severity, not how severe their collisions are (protocol §3, ADR-0006). The model card
-           must say so (issue #36).
+         - A road without lighting in the dark raises it (+0.16), more than a lit road (+0.05).
+           Darkness with the lighting unknown lowers it (-0.14, 250 collisions), which may reflect
+           the record rather than the road. Single carriageways are the only road type described
+           that raises it (+0.05).
+         - Within the place, the model gives most credit to the police force (0.140) and the local
+           authority (0.127), and little to the coordinates (0.025 and 0.008). They carry
+           overlapping information, so this split says little about which one matters. Part of the
+           place's contribution can be how forces record severity, not how severe their collisions
+           are (protocol §3, ADR-0006). The model card must say so (issue #36).
          - In the model with the borderline tier, an older person among the injured raises the risk
            (+0.53) and a child lowers it slightly (-0.10). An age that is not recorded lowers it most
-           (-0.67, 217 collisions). A missing age is a fact about the record, not known at the first
-           call: one more reason to keep age out of the primary model.
+           (-0.67, 217 collisions). A missing age is a fact about the record, not something known at
+           the first call, so this should not be read as an effect of age. It changes no decision:
+           ADR-0007 already keeps age out of the primary model.
+       - The reviewer subagent's pass on the results, at `87f855f`, confirmed the numbers, the
+         hidden values and the figures. It asked for more careful wording here and in the table's
+         notes. The table was rewritten from the saved results.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.

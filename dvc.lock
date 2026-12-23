@@ -1806,8 +1806,8 @@ stages:
       size: 665
     - path: ml/src/goldenhour/evaluation/explanation_report.py
       hash: md5
-      md5: 9186410ceea30f9723adadcd0de8b4d9
-      size: 18489
+      md5: 1743c3f632130b7e691df35d0ddb3dec
+      size: 18591
     - path: ml/src/goldenhour/evaluation/explanations.py
       hash: md5
       md5: 9e1ca94956380a4e003ef587131c61fc
@@ -1851,5 +1851,5 @@ stages:
       size: 116590
     - path: reports/tables/lightgbm_shap.md
       hash: md5
-      md5: 2419bd2b11f02cda296b5dc74b44b39b
-      size: 10134
+      md5: 5ceacc0f30849c3bed6073f0e5e6da9a
+      size: 10225
