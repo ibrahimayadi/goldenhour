@@ -666,7 +666,7 @@ def test_the_figure_shows_every_reported_group(stage: tuple[dict[str, Any], Path
 def test_the_figure_ignores_the_float_noise_between_machines(
     stage: tuple[dict[str, Any], Path],
 ) -> None:
-    """CI's rerun once moved the ROC-AUC panel's title by a fraction of a pixel (#150)."""
+    """The likely cause of #150's first failed check: noise can move a title by part of a pixel."""
 
     def noisy(value: Any) -> Any:
         if isinstance(value, dict):

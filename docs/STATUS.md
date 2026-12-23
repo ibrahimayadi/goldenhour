@@ -1,8 +1,8 @@
 # Project status
 
 _Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork, merged (#149), and its part 2, the subgroups, in its pull request; two
-advisories accepted temporarily (#142); release preparation paused by the owner)_
+its part 1, the groundwork (#149), and its part 2, the subgroups (#150), merged, and its part 3,
+SHAP, in its pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -364,7 +364,8 @@ The owner approved the plan for #18 as recommended (ADR-0024):
 - K5: a missed KSI collision is one ranked P3, outside the top 20% of risk; fatal collisions are
   also shown apart;
 - K6: SHAP explains a random 20,000 of 2023's collisions, drawn with the first seed;
-- K7: three local examples chosen by a rule, without collision indexes, dates or locations;
+- K7: three local examples chosen by a rule, without collision indexes, dates or locations
+  (amended the same day: no real collision is shown; see part 3 under "Next");
 - K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
 
 K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
@@ -676,7 +677,7 @@ M3, in the order of the readiness assessment:
          51391327694), Release (run 51391327525), Scorecard (run 51391327040) and the ML
          pipeline (run 51391327346; the job took 28 min 14 s), which reproduced every committed
          output.
-     - Part 2, the subgroups (this pull request): the stages `subgroups_lightgbm` and
+     - Part 2, the subgroups (#150): the stages `subgroups_lightgbm` and
        `report_subgroups`, which add no input to an existing stage, so nothing else reran.
        - The reviewer subagent's pass on `51e58de`, before any real data, found no error in a
          metric, a group or an interval. It asked for four fixes, made in `0856fca`: a clearer
@@ -712,13 +713,107 @@ M3, in the order of the readiness assessment:
        - CI's pipeline check failed at `808eb78` (run 51405736537): every number was reproduced,
          but the new figure had different pixels. Float noise between machines can move one
          panel's title by a fraction of a pixel. Work stopped (boundary 5), and the owner chose to
-         draw the figure from its values rounded to 9 decimals. The check is unchanged.
-     - Then SHAP; and missed KSI with the decision curve.
+         draw the figure from its values rounded to 9 decimals. The check is unchanged. Float
+         noise is the likely cause, not a proven one: CI's own image was never compared.
+       - At its final head `466cfc3`, every workflow passed: CI (run 51419798182), Security (run
+         51419798078) and the ML pipeline (run 51419798086; the job took 54 min 31 s), which
+         reproduced every committed output. No existing metric changed. The reviewer approved it at
+         `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
+         as `9789cf9` (21:29 CET); the squash commit's tree is the head's.
+       - On `main` at `9789cf9`, every workflow passed: CI (run 51431170554), Security (run
+         51431170330), Release (run 51431170245), Scorecard (run 51431170269) and the ML
+         pipeline (run 51431170422; the job took 52 min 35 s), which reproduced every committed
+         output.
+     - Part 3, SHAP (this pull request): the stages `explain_lightgbm` and `report_explanations`,
+       which add no input to an existing stage. Two comments of part 2 now call float noise the
+       likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
+       outputs.
+       - The reviewer subagent's pass on `ed29169`, before any real data, found no error in a
+         number, no leakage and no way to unpickle a file before its hash is checked. It held the
+         run for four fixes: three more values that would point to a place or a date are now hidden
+         in the examples (K7; the third was found in its second pass, on `2719324`); both models
+         are checked before either is explained; the figures and the table say that contributions
+         are before calibration; and the table says that groups of features may share credit too.
+       - The analysis ran on 2026-12-23 at `096857d`, in 79 seconds with its report, and once more
+         at `203f09e` without the examples (below), with the same results
+         (`reports/tables/lightgbm_shap.md`; three figures, `lightgbm_shap_1` to `_3`). The numbers
+         are mean contributions to the log-odds, before calibration. They describe the model, not
+         what causes severe collisions, without significance claims (protocol §7). Below, "the
+         risk" is the model's:
+         - The vehicles and people involved move the risk most (mean absolute contribution 0.516),
+           then the place (0.269), then the road and junction (0.177). Light and weather come last
+           (0.053), but the hour of day may share credit with the lighting.
+         - Of the values described, a motorcycle raises the log-odds most (+0.94 on average), then
+           a cyclist (+0.67) and an injured pedestrian (+0.52). Each is an average over the
+           collisions that have it. The number of vehicles, the second feature by importance
+           (0.195), is not described by value.
+         - Limits of 20 and 30 mph lower the risk about equally (-0.12 and -0.11). From 40 mph the
+           limit raises it: +0.12, then +0.30 at 60 and +0.31 at 70 mph.
+         - A road without lighting in the dark raises it (+0.16), more than a lit road (+0.05).
+           Darkness with the lighting unknown lowers it (-0.14, 250 collisions), which may reflect
+           the record rather than the road. Single carriageways are the only road type described
+           that raises it (+0.05).
+         - Within the place, the model gives most credit to the police force (0.140) and the local
+           authority (0.127), and little to the coordinates (0.025 and 0.008). They carry
+           overlapping information, so this split says little about which one matters. Part of the
+           place's contribution can be how forces record severity, not how severe their collisions
+           are (protocol §3, ADR-0006). The model card must say so (issue #36).
+         - In the model with the borderline tier, an older person among the injured raises the risk
+           (+0.53) and a child lowers it slightly (-0.10). An age that is not recorded lowers it most
+           (-0.67, 217 collisions). A missing age is a fact about the record, not something known at
+           the first call, so this should not be read as an effect of age. It changes no decision:
+           ADR-0007 already keeps age out of the primary model.
+       - The reviewer subagent's pass on the results, at `87f855f`, confirmed the numbers, the
+         hidden values and the figures. It asked for more careful wording here and in the table's
+         notes. The table was rewritten from the saved results.
+       - **2025 totals printed by mistake.** On 2026-12-23 at 22:14:58 CET, during its second
+         pass, the reviewer subagent ran a loop over every year of
+         `reports/data_quality/features.json` instead of 2023 alone. For each of 2019 to 2023 and
+         2025, it printed the number of collisions and how many lack a value in seven features
+         (trunk road, pedestrian crossing, junction control, class of the other road, urban or
+         rural, road surface, latitude). They are totals: no record, no outcome and no score. The
+         report has been public in this repository since 2026-12-08. The only known copy of the
+         printed line on the owner's computer is the subagent's transcript; like all session
+         output, it also passed through Claude's service. It is not in the repository, the pull
+         request or CI's logs, because the subagent ran locally. No choice in part 3 used it.
+       - **2024 stayed sealed in part 3.** The report above has no 2024 entry, and no data,
+         feature or prediction table on the development machine holds a 2024 row (the year column
+         of each was checked). `explain_lightgbm` reads 2023 only. In the transcripts of part 3,
+         every mention of 2024 is documentation, configuration or code.
+       - The owner asked for an assessment of whether the three examples can be linked to real
+         collisions. They can (ADR-0024, "K7 amended"). For this, 2023's stored scores and the
+         values shown were compared with the examples, and only counts came out: each exact score
+         matches one collision, and the values shown alone match 10 (P1), 10 (P2) and 1,057 (P3).
+         Nothing was scored or explained again for it.
+       - **The owner chose on 2026-12-23 to remove the examples** from #151 and to add invented
+         calls in a later pull request (ADR-0024, "K7 amended"), and approved the second run of
+         `explain_lightgbm` on 2023 that this needs. The examples stay in #151's earlier commits.
+         - The second run, at `203f09e`, took 77 seconds. All 334 values that stay are exactly equal
+           to the first run's, and the three figures that stay are byte for byte the same.
+         - The reviewer subagent checked the change first, at `11b0e71`. It found that the new test
+           missed a single collision's value in some places. Every key of the output is now checked.
+         - It also found that CI's pipeline run on `cbed67c` (51442503212) would post the examples'
+           numbers in the pull request's metrics comment. That run was cancelled before it posted
+           anything. The next one checks the version without examples.
+         - Its last pass, at `3cbe353`, approved the change and confirmed the second run's results
+           from the committed files.
+       - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
+         the two would rerun `freeze_baseline_thresholds`, so it is left for later.
+     - Then missed KSI with the decision curve.
+     - Then three invented calls, explained by the frozen model, for #18's "local" criterion
+       (ADR-0024, "K7 amended"). Their inputs are committed before they are scored, and no
+       collision data is read. #18 closes with the last of these two.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
+- **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
+  outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
+  can rebuild them from the public code and data, but a release would hand them over ready-made.
+  The owner is to decide whether to publish them with the index, without it, or not at all. A
+  release would also publish the processed and feature tables, so leaving out the index alone may
+  not prevent matching; this is not tested.
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
 - Dependabot #117, #122 and #143 to #148: left untouched until the owner decides. Dependabot
@@ -798,9 +893,9 @@ After release-please creates a release:
   in SECURITY.md. They failed `pip-audit` on #140 and would have on every pull request.
   - CVE-2026-92786, `lightgbm` 4.7.0 (Dependabot alert #2, high): a crafted model file can
     corrupt memory. Load only models this project trained, after checking their hash. Reassessed
-    in #18's part 1 (2026-12-23): the exposure is unchanged. Reassess it again in #18's SHAP
-    part, wherever a frozen LightGBM model is first loaded from its file (#18 or
-    #21), before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
+    in #18's parts 1 and 3 (2026-12-23): the exposure is unchanged. Part 3 is the first to load
+    frozen LightGBM models from their files, each only after its MD5 matches `dvc.lock`. Reassess
+    it again before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
     every triage request, the vulnerable path) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02:

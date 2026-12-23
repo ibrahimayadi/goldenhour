@@ -1,0 +1,575 @@
+{
+  "description": "SHAP values of the frozen LightGBM models on the validation year, by LightGBM's own TreeSHAP: contributions to the log-odds of KSI, before calibration. They explain the models, not what causes a severe collision. They describe a random sample, never a single collision (ADR-0024).",
+  "year": 2023,
+  "collisions": 82468,
+  "sample": {
+    "collisions": 20000,
+    "seed": 0
+  },
+  "min_collisions": 100,
+  "primary": {
+    "pr_auc": 0.47134681264361583,
+    "base": -1.280878162827034,
+    "importance": {
+      "groups": {
+        "temporal": {
+          "label": "Time",
+          "features": 3,
+          "mean_absolute": 0.1176186914906536
+        },
+        "location": {
+          "label": "Place",
+          "features": 4,
+          "mean_absolute": 0.26934755396053417
+        },
+        "area": {
+          "label": "Urban or rural",
+          "features": 1,
+          "mean_absolute": 0.082662821779667
+        },
+        "road": {
+          "label": "Road and junction",
+          "features": 8,
+          "mean_absolute": 0.17681495884043474
+        },
+        "environment": {
+          "label": "Light and weather",
+          "features": 3,
+          "mean_absolute": 0.05330160986835208
+        },
+        "involvement": {
+          "label": "Vehicles and people involved",
+          "features": 6,
+          "mean_absolute": 0.5162877913153254
+        },
+        "reporting": {
+          "label": "Severity reporting system",
+          "features": 1,
+          "mean_absolute": 0.059548074552034584
+        }
+      },
+      "features": {
+        "hour_of_day": {
+          "label": "Hour of day",
+          "group": "temporal",
+          "mean_absolute": 0.10158202250647108
+        },
+        "day_of_week": {
+          "label": "Day of week",
+          "group": "temporal",
+          "mean_absolute": 0.036135494015213154
+        },
+        "month": {
+          "label": "Month",
+          "group": "temporal",
+          "mean_absolute": 0.023801707558643637
+        },
+        "latitude": {
+          "label": "Latitude",
+          "group": "location",
+          "mean_absolute": 0.02495682852599361
+        },
+        "longitude": {
+          "label": "Longitude",
+          "group": "location",
+          "mean_absolute": 0.007862513538096303
+        },
+        "police_force": {
+          "label": "Police force",
+          "group": "location",
+          "mean_absolute": 0.1400075962147081
+        },
+        "local_authority": {
+          "label": "Local authority",
+          "group": "location",
+          "mean_absolute": 0.12732129752540847
+        },
+        "urban_or_rural_area": {
+          "label": "Urban or rural area",
+          "group": "area",
+          "mean_absolute": 0.082662821779667
+        },
+        "first_road_class": {
+          "label": "Road class",
+          "group": "road",
+          "mean_absolute": 0.029140830458440407
+        },
+        "road_type": {
+          "label": "Road type",
+          "group": "road",
+          "mean_absolute": 0.06775157794025302
+        },
+        "speed_limit": {
+          "label": "Speed limit",
+          "group": "road",
+          "mean_absolute": 0.15667603324259327
+        },
+        "junction_detail": {
+          "label": "Junction type",
+          "group": "road",
+          "mean_absolute": 0.043741148538365186
+        },
+        "junction_control": {
+          "label": "Junction control",
+          "group": "road",
+          "mean_absolute": 0.022322318052969973
+        },
+        "second_road_class": {
+          "label": "Class of the other road",
+          "group": "road",
+          "mean_absolute": 0.039684735418013505
+        },
+        "pedestrian_crossing": {
+          "label": "Pedestrian crossing",
+          "group": "road",
+          "mean_absolute": 0.011722092925353502
+        },
+        "trunk_road_flag": {
+          "label": "Trunk road",
+          "group": "road",
+          "mean_absolute": 0.004618171360060531
+        },
+        "light_conditions": {
+          "label": "Lighting",
+          "group": "environment",
+          "mean_absolute": 0.04331354456670031
+        },
+        "weather_conditions": {
+          "label": "Weather",
+          "group": "environment",
+          "mean_absolute": 0.03650876723237209
+        },
+        "road_surface_conditions": {
+          "label": "Road surface",
+          "group": "environment",
+          "mean_absolute": 0.015603914360883289
+        },
+        "number_of_vehicles": {
+          "label": "Number of vehicles",
+          "group": "involvement",
+          "mean_absolute": 0.19474325571617696
+        },
+        "pedestrian_casualty": {
+          "label": "Pedestrian injured",
+          "group": "involvement",
+          "mean_absolute": 0.19330998294170007
+        },
+        "cyclist_involved": {
+          "label": "Cyclist involved",
+          "group": "involvement",
+          "mean_absolute": 0.18712322416066737
+        },
+        "motorcycle_involved": {
+          "label": "Motorcycle involved",
+          "group": "involvement",
+          "mean_absolute": 0.2807054668417408
+        },
+        "hgv_involved": {
+          "label": "Heavy goods vehicle involved",
+          "group": "involvement",
+          "mean_absolute": 0.02438884172067269
+        },
+        "bus_or_coach_involved": {
+          "label": "Bus or coach involved",
+          "group": "involvement",
+          "mean_absolute": 0.00775160294644198
+        },
+        "reporting_regime": {
+          "label": "Injury-based reporting system",
+          "group": "reporting",
+          "mean_absolute": 0.059548074552034584
+        }
+      }
+    },
+    "dependence": {
+      "speed_limit": {
+        "title": "Speed limit",
+        "features": {
+          "speed_limit": {
+            "label": "Speed limit",
+            "values": {
+              "20": {
+                "label": "20 mph",
+                "collisions": 2645,
+                "reported": true,
+                "mean": -0.11531141663552187,
+                "quantiles": {
+                  "p5": -0.17135059020045007,
+                  "p25": -0.13179189245995668,
+                  "p75": -0.09507312154258823,
+                  "p95": -0.08271621262852234
+                }
+              },
+              "30": {
+                "label": "30 mph",
+                "collisions": 10328,
+                "reported": true,
+                "mean": -0.10797666944019453,
+                "quantiles": {
+                  "p5": -0.1531740546216332,
+                  "p25": -0.12452380651895831,
+                  "p75": -0.08868106468930956,
+                  "p95": -0.07130108578813485
+                }
+              },
+              "40": {
+                "label": "40 mph",
+                "collisions": 1836,
+                "reported": true,
+                "mean": 0.1238046299299948,
+                "quantiles": {
+                  "p5": 0.07119869315403952,
+                  "p25": 0.09543215896179007,
+                  "p75": 0.13981520705902287,
+                  "p95": 0.22188755803520316
+                }
+              },
+              "50": {
+                "label": "50 mph",
+                "collisions": 995,
+                "reported": true,
+                "mean": 0.23450625393730742,
+                "quantiles": {
+                  "p5": 0.14956679410069396,
+                  "p25": 0.19108547239411494,
+                  "p75": 0.27269083725245236,
+                  "p95": 0.33056664351600595
+                }
+              },
+              "60": {
+                "label": "60 mph",
+                "collisions": 2919,
+                "reported": true,
+                "mean": 0.29563370899059294,
+                "quantiles": {
+                  "p5": 0.19301996772958877,
+                  "p25": 0.2459898775687652,
+                  "p75": 0.3422398685279311,
+                  "p95": 0.395507952839728
+                }
+              },
+              "70": {
+                "label": "70 mph",
+                "collisions": 1277,
+                "reported": true,
+                "mean": 0.3052036852857856,
+                "quantiles": {
+                  "p5": 0.22294529619931183,
+                  "p25": 0.2666609260862669,
+                  "p75": 0.3316181544664287,
+                  "p95": 0.4025105833591467
+                }
+              }
+            }
+          }
+        }
+      },
+      "light": {
+        "title": "Lighting",
+        "features": {
+          "light_conditions": {
+            "label": "Lighting",
+            "values": {
+              "1": {
+                "label": "Daylight",
+                "collisions": 14159,
+                "reported": true,
+                "mean": -0.028163268263552456,
+                "quantiles": {
+                  "p5": -0.04727687271527559,
+                  "p25": -0.031674041968509856,
+                  "p75": -0.021212066913101717,
+                  "p95": -0.016248063511175356
+                }
+              },
+              "4": {
+                "label": "Darkness - lights lit",
+                "collisions": 4121,
+                "reported": true,
+                "mean": 0.05060484041194119,
+                "quantiles": {
+                  "p5": 0.018730346395781618,
+                  "p25": 0.0303217178928264,
+                  "p75": 0.0649793796743197,
+                  "p95": 0.1059737507334978
+                }
+              },
+              "5": {
+                "label": "Darkness - lights unlit",
+                "collisions": 166,
+                "reported": true,
+                "mean": 0.0537883363911462,
+                "quantiles": {
+                  "p5": 0.01716575107549355,
+                  "p25": 0.029525475728566803,
+                  "p75": 0.0639735003051497,
+                  "p95": 0.12422966645559319
+                }
+              },
+              "6": {
+                "label": "Darkness - no lighting",
+                "collisions": 1304,
+                "reported": true,
+                "mean": 0.1641418803453255,
+                "quantiles": {
+                  "p5": 0.10111388262103353,
+                  "p25": 0.12262279684372283,
+                  "p75": 0.20430516636485074,
+                  "p95": 0.2498597089069051
+                }
+              },
+              "7": {
+                "label": "Darkness - lighting unknown",
+                "collisions": 250,
+                "reported": true,
+                "mean": -0.14394374630253176,
+                "quantiles": {
+                  "p5": -0.21314125713160345,
+                  "p25": -0.164050361896881,
+                  "p75": -0.11937955398941061,
+                  "p95": -0.08473144150881089
+                }
+              }
+            }
+          }
+        }
+      },
+      "road_type": {
+        "title": "Road type",
+        "features": {
+          "road_type": {
+            "label": "Road type",
+            "values": {
+              "1": {
+                "label": "Roundabout",
+                "collisions": 1030,
+                "reported": true,
+                "mean": -0.23375249822599417,
+                "quantiles": {
+                  "p5": -0.33961076212408553,
+                  "p25": -0.2812856610640061,
+                  "p75": -0.17528185481831413,
+                  "p95": -0.1383532305325514
+                }
+              },
+              "2": {
+                "label": "One way street",
+                "collisions": 336,
+                "reported": true,
+                "mean": -0.14454911709068718,
+                "quantiles": {
+                  "p5": -0.2223005552055653,
+                  "p25": -0.17503675141458028,
+                  "p75": -0.11278000337118999,
+                  "p95": -0.08739123282568682
+                }
+              },
+              "3": {
+                "label": "Dual carriageway",
+                "collisions": 3172,
+                "reported": true,
+                "mean": -0.08168188101058264,
+                "quantiles": {
+                  "p5": -0.16850435594848975,
+                  "p25": -0.12196337941795114,
+                  "p75": -0.04150882775744545,
+                  "p95": -0.004428521063275942
+                }
+              },
+              "6": {
+                "label": "Single carriageway",
+                "collisions": 15040,
+                "reported": true,
+                "mean": 0.04797139512973844,
+                "quantiles": {
+                  "p5": 0.02126115929977932,
+                  "p25": 0.030827242712969015,
+                  "p75": 0.05929929267198649,
+                  "p95": 0.09800108001393865
+                }
+              },
+              "7": {
+                "label": "Slip road",
+                "collisions": 329,
+                "reported": true,
+                "mean": -0.1990242531086427,
+                "quantiles": {
+                  "p5": -0.3013302261182866,
+                  "p25": -0.25282592559663025,
+                  "p75": -0.14743569764885964,
+                  "p95": -0.08771796496094633
+                }
+              },
+              "9": {
+                "label": "Unknown",
+                "collisions": 93,
+                "reported": false
+              }
+            }
+          }
+        }
+      },
+      "road_users": {
+        "title": "Road users involved",
+        "features": {
+          "pedestrian_casualty": {
+            "label": "Pedestrian injured",
+            "values": {
+              "True": {
+                "label": "Yes",
+                "collisions": 3613,
+                "reported": true,
+                "mean": 0.5220758556663053,
+                "quantiles": {
+                  "p5": 0.3263657298004254,
+                  "p25": 0.43048449028906066,
+                  "p75": 0.5936372969007693,
+                  "p95": 0.7903472965810705
+                }
+              },
+              "False": {
+                "label": "No",
+                "collisions": 16387,
+                "reported": true,
+                "mean": -0.12082206420091507,
+                "quantiles": {
+                  "p5": -0.19089012503986336,
+                  "p25": -0.1466141961454128,
+                  "p75": -0.0902583204363041,
+                  "p95": -0.06488290046161022
+                }
+              }
+            }
+          },
+          "cyclist_involved": {
+            "label": "Cyclist involved",
+            "values": {
+              "True": {
+                "label": "Yes",
+                "collisions": 2541,
+                "reported": true,
+                "mean": 0.6705800120310589,
+                "quantiles": {
+                  "p5": 0.5020681163608314,
+                  "p25": 0.6051342978724322,
+                  "p75": 0.7477528796730692,
+                  "p95": 0.8395703619867837
+                }
+              },
+              "False": {
+                "label": "No",
+                "collisions": 17459,
+                "reported": true,
+                "mean": -0.11676044863064475,
+                "quantiles": {
+                  "p5": -0.1646243321915313,
+                  "p25": -0.13980502768889408,
+                  "p75": -0.09090561283750852,
+                  "p95": -0.07112555202830048
+                }
+              }
+            }
+          },
+          "motorcycle_involved": {
+            "label": "Motorcycle involved",
+            "values": {
+              "True": {
+                "label": "Yes",
+                "collisions": 3143,
+                "reported": true,
+                "mean": 0.9435062638448375,
+                "quantiles": {
+                  "p5": 0.6633815346962871,
+                  "p25": 0.8437940401290778,
+                  "p75": 1.0632869742082884,
+                  "p95": 1.1799973265007981
+                }
+              },
+              "False": {
+                "label": "No",
+                "collisions": 16857,
+                "reported": true,
+                "mean": -0.15712577265056005,
+                "quantiles": {
+                  "p5": -0.2112299269940173,
+                  "p25": -0.18631696166401462,
+                  "p75": -0.12963778057564987,
+                  "p95": -0.09160926298358273
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "borderline": {
+    "pr_auc": 0.5145700503512394,
+    "base": -1.3422690492309433,
+    "dependence": {
+      "age": {
+        "title": "Child or older person injured",
+        "features": {
+          "child_or_older_casualty": {
+            "label": "Child or older person injured",
+            "values": {
+              "child": {
+                "label": "Child",
+                "collisions": 2092,
+                "reported": true,
+                "mean": -0.10429508399910976,
+                "quantiles": {
+                  "p5": -0.17718384274241689,
+                  "p25": -0.1310859764818876,
+                  "p75": -0.07948413357525061,
+                  "p95": -0.028649519333460254
+                }
+              },
+              "older": {
+                "label": "Older person",
+                "collisions": 2498,
+                "reported": true,
+                "mean": 0.5268505110755326,
+                "quantiles": {
+                  "p5": 0.37131026418755925,
+                  "p25": 0.461978464822573,
+                  "p75": 0.5911818313446557,
+                  "p95": 0.689632770229279
+                }
+              },
+              "child+older": {
+                "label": "Both",
+                "collisions": 80,
+                "reported": false
+              },
+              "none": {
+                "label": "Neither",
+                "collisions": 15113,
+                "reported": true,
+                "mean": -0.049138987323724174,
+                "quantiles": {
+                  "p5": -0.07837833454735262,
+                  "p25": -0.06215788527829275,
+                  "p75": -0.03581378765987116,
+                  "p95": -0.02454476395163577
+                }
+              },
+              "-1": {
+                "label": "Age not recorded",
+                "collisions": 217,
+                "reported": true,
+                "mean": -0.6724194047637122,
+                "quantiles": {
+                  "p5": -0.8471926214290394,
+                  "p25": -0.7497453696928413,
+                  "p75": -0.5975434308106674,
+                  "p95": -0.5247270737658082
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

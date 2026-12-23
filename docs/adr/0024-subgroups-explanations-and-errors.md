@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-23
-decision-makers: project owner (decisions K1 to K8 of the plan for #18, approved as recommended on 2026-12-23, and the rule on identical reruns, chosen the same day); Claude Code (proposed in #18; the details under "Set in #18" below)
+decision-makers: project owner (decisions K1 to K8 of the plan for #18, approved as recommended on 2026-12-23, the rule on identical reruns and K7's amendment, both chosen the same day); Claude Code (proposed in #18; the details under "Set in #18" below)
 ---
 
 # Subgroups, explanations, missed KSI and the decision curve of the frozen LightGBM
@@ -46,12 +46,13 @@ Two facts shape the choices:
 * **K5, a missed KSI collision:** (a) **a KSI collision outside the 20% of the year with the
   highest risk (priority P3)**; (b) one outside the top 30%.
 * **K6, the collisions SHAP explains:** (a) **a random 20,000 of 2023's**; (b) all 82,468.
-* **K7, local examples:** (a) **chosen by a rule, without identifying values**; (b) chosen by hand.
+* **K7, local examples:** (a) chosen by a rule, without identifying values; (b) chosen by hand;
+  (c) **no real collision, as amended below**.
 * **K8, CI's time limit:** (a) **90 minutes**; (b) 60, as before.
 
 ## Decision Outcome
 
-Chosen: (a) for each, approved by the owner on 2026-12-23.
+Chosen: (a) for each, approved by the owner on 2026-12-23. K7 was amended the same day, to (c).
 
 * **K1.** The spec and the issue name fairlearn. `MetricFrame` splits the year into groups and
   computes each group's estimates. The intervals come from the same percentile bootstrap as
@@ -75,7 +76,8 @@ Chosen: (a) for each, approved by the owner on 2026-12-23.
   apart.
 * **K6.** The sample is drawn with the first seed. The model with the borderline tier explains
   the same collisions.
-* **K7.** One collision for each of P1, P2 and P3: the one at the level's median risk.
+* **K7.** Approved as one collision for each of P1, P2 and P3, the one at the level's median risk,
+  without its index, date or location. Amended the same day: no real collision is shown (below).
 * **K8.** `ml-pipeline.yml`'s "Reproduce the pipeline" job gets 90 minutes. Its slowest run took
   38 min 48 s (2026-12-23), and #18's and #61's analyses add to it.
 
@@ -118,16 +120,61 @@ Claude Code set these details, before any stage of #18 existed:
   For a group, the contributions are added within each collision first, because related features
   share credit.
 * **Units.** Contributions are in log-odds, before calibration.
-* **Local examples.** Each level's median is over all of 2023's collisions at that level, not K6's
-  sample. It is the lower median, and equal risks are ordered by `collision_index`. The page shows
-  the priority level and the features' contributions, with the values of the `temporal` and
-  `location` features left out, and no collision index.
 * **Loading a frozen model.** A stage that explains a model loads this project's own frozen file,
   only if its MD5 is the one `dvc.lock` records (SECURITY.md, CVE-2026-92786).
 * **Where the code goes.** After this pull request, #18 adds new modules and new files under
   `ml/configs/`, and edits no input of an existing stage, so nothing reruns again (as in
   ADR-0023). The subgroups need the bootstrap's rows and its percentile interval, so
   `bootstrap.py` makes both public now, with no change to what they compute.
+
+### Set in part 3, before its run
+
+Claude Code set these details of the SHAP analysis on 2026-12-23, before it read any real data:
+
+* **The sample** is drawn without replacement, by NumPy's generator with the first seed, from
+  2023's collisions ordered by `collision_index`.
+* **Dependence is given value by value**, because every feature the spec names is a category, a
+  flag or a speed limit: the mean contribution at each value, with the middle 90% and the middle
+  half of the collisions. A value with fewer than 100 of the sample's collisions is listed with its
+  size only.
+* **Vulnerable road users** are three separate flags: a pedestrian injured, a cyclist involved and a
+  motorcycle involved. The protocol's own definition has only the first and the third (§5);
+  cyclists are added because K3's subgroups have them.
+* **Age** has the borderline table's values: a child (0 to 15) or an older person (66 or over)
+  among the injured, both, neither, or age not recorded.
+* **Both models are checked** before either is explained: their PR-AUC on 2023 must be the
+  published one within ADR-0015's 1e-9. The outcomes serve only that check.
+* **Drawing.** The figures are drawn from values rounded to 9 decimals, as the subgroups' figure is,
+  so that float noise between machines cannot move a pixel.
+* **Names.** Codes have the data guide's own labels. The plain names of the features and groups, and
+  every setting above, are in `ml/configs/explanations.yaml`.
+
+### K7 amended: no real collision as an example
+
+The three examples were computed on 2026-12-23 and removed the same day, before the merge of #151.
+The owner asked how someone could link them to real collisions. Measured on 2023, counts only:
+
+* An example's contributions and the base value add up to its exact score, and that score belongs to
+  one collision. The scores can be rebuilt from the public code and data, and a release is set up to
+  include them.
+* The rule alone, the collision at a level's median risk, finds the same collision without any value
+  from the page. So hiding or rounding more values cannot help.
+* The values shown match 10 collisions for P1, 10 for P2 and 1,057 for P3, without any score.
+
+A collision found this way leads, in DfT's open files, to its date, time, coordinates and recorded
+severity, and to each casualty's age, sex and home area. The files have no names, but news reports
+can give one. The added harm is low, because these facts are already open. What the page added was
+the model's judgement of a real event. K7 was approved "without dates or locations", which did not
+hold in effect, so the owner chose to remove the examples.
+
+* `explain_lightgbm` therefore runs on 2023 a second time, with the owner's approval. ADR-0021's
+  rule for identical reruns does not cover it, because its output changes. The rerun is accepted
+  only if every number that stays is exactly equal, and the other three figures are byte for byte
+  the same.
+* The examples remain in #151's earlier commits, which GitHub keeps. They are not in `main`.
+* Spec §4 asks for local explanations. Invented calls are to give them in a later pull request of
+  #18: their inputs are committed before they are scored, and no collision data is read. The
+  triage simulator needs three such calls too (spec §6).
 
 ### Identical reruns
 
@@ -150,8 +197,9 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 
 * Good, because every call to a model, SHAP included, still goes through one checked gate.
 * Good, because the report, the website and the API explain predictions with the same values.
-* Good, because the groups, the definition of a missed KSI collision and the examples were fixed
-  before their results were known.
+* Good, because the groups and the definition of a missed KSI collision were fixed before their
+  results were known.
+* Good, because no report, figure or metrics file describes a single real collision.
 * Bad, because a group's PR-AUC depends on its KSI rate, so PR-AUC cannot be compared directly
   between groups. The tables give each group's KSI rate and say so.
 * Bad, because ECE is biased upward by sampling noise, more so in a small group.
@@ -161,8 +209,7 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Bad, because a sample of 20,000 adds a little sampling noise to the SHAP summaries.
 * Bad, because the patterns in missed KSI are found by looking at 2023. The reasons given for
   them are hypotheses.
-* Bad, because the data, the code and K7's rule are public: someone who reruns the pipeline can
-  find which collision each example is. The page itself shows no identifying value.
+* Bad, because #18 has no local explanation until the invented calls are added.
 * Bad, because fairlearn is one more package to audit and update.
 * Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
   not cover. No release is being prepared, so it is left to the owner (STATUS).
@@ -181,6 +228,14 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   guide), `MetricFrame`'s estimates are the project's metrics on the group's own rows, a group of
   everyone has the published metrics and intervals exactly, and a group's intervals match an
   independent resampling of the whole year.
+* `ml/tests/test_frozen_files.py`: a model file is unpickled only if its MD5 is the one the lock
+  records for the stage that wrote it; another kind of model, or another library version, is
+  refused.
+* `ml/tests/test_explanations.py`: importance adds a group's features within each collision first;
+  the contributions and the base value add up to the risk; no output, the committed one included,
+  describes a single collision or holds an index; age comes from the borderline model alone; only
+  2023 is read; flipping the outcomes changes nothing but the check; the figures ignore float
+  noise.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.
@@ -207,9 +262,15 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Bad, because it takes about four times as long, on every CI run: 1.5 to 3 minutes per model
   locally, scaled up from two timings on synthetic data with models of the primary's size.
 
+### K7 (a), real collisions chosen by a rule
+
+* Good, because the rule leaves no room to pick an example that flatters the model.
+* Bad, because the rule, the score or the contributions lead to a real collision.
+
 ### K7 (b), examples chosen by hand
 
-* Bad, because a chosen example can be picked to flatter the model.
+* Bad, because a chosen example can be picked to flatter the model. Invented calls share this
+  risk, so their inputs are to be fixed before they are scored, and every result kept.
 
 ### K8 (b), 60 minutes
 
@@ -242,3 +303,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   identical pixels) is unchanged.
 * 2026-12-23: the same run took 56 min 14 s, 17 of them for the subgroups, so K8's estimate of 50 to
   55 minutes with all of #18 was too low. The limit stays at 90 minutes.
+* 2026-12-23: `explain_lightgbm` ran at `096857d`, in 79 seconds with its report, after two passes
+  of the reviewer subagent on its code. Both models had their published PR-AUC. The results are in
+  `reports/tables/lightgbm_shap.md`, and STATUS sums them up.
+* 2026-12-23: K7 was amended by the owner, and `explain_lightgbm` ran again, at `203f09e`, in 77
+  seconds with its report, after another pass of the reviewer subagent. All 334 values that stay in
+  its output are exactly equal to the first run's, and the three figures that stay are byte for byte
+  the same. The results change no other rule here.

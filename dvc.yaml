@@ -660,3 +660,72 @@ stages:
           cache: false
       - reports/tables/lightgbm_subgroups.md:
           cache: false
+  explain_lightgbm:
+    desc: >-
+      What moves the frozen models' risk on the validation year, by SHAP values (issue #18,
+      ADR-0024). Loads models/lightgbm_frozen.pkl and models/lightgbm_borderline_frozen.pkl only
+      after their MD5s match the ones dvc.lock records, and checks each model's published PR-AUC.
+      LightGBM's own TreeSHAP, through the gate, gives the primary model's importance and
+      dependence on a random sample. The model with the borderline tier gives only age. No single
+      collision is described. Reads the validation year only.
+    cmd: python -m goldenhour.evaluation.explanations
+    deps:
+      - data/features/collisions.parquet
+      - data/features/borderline.parquet
+      # Only the codes' labels are read.
+      - data/raw/data-guide.xlsx
+      - models/lightgbm_frozen.pkl
+      - models/lightgbm_borderline_frozen.pkl
+      - reports/metrics/lightgbm_validation.json
+      - reports/metrics/lightgbm_borderline.json
+      - ml/src/goldenhour/evaluation/explanations.py
+      - ml/src/goldenhour/evaluation/borderline_lightgbm.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/frozen_files.py
+      - ml/src/goldenhour/models/frozen.py
+      - ml/src/goldenhour/models/frozen_variant.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/borderline.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/explanations.yaml
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/codebook.yaml
+      # The frozen models are unpickled with the locked libraries, which the stage checks.
+      - uv.lock
+    params:
+      - seeds
+      - splits.validation_years
+    metrics:
+      - reports/metrics/lightgbm_shap.json:
+          cache: false
+  report_explanations:
+    desc: >-
+      The explanations' figures and table (issue #18, ADR-0024): importance, dependence and age.
+      Drawn from explain_lightgbm's output alone; nothing is explained again.
+    cmd: python -m goldenhour.evaluation.explanation_report
+    deps:
+      - reports/metrics/lightgbm_shap.json
+      - ml/src/goldenhour/evaluation/explanation_report.py
+      - ml/src/goldenhour/evaluation/explanations.py
+      - ml/src/goldenhour/evaluation/subgroup_report.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/configs/figures.yaml
+      # A figure can change with a matplotlib version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_shap_1_importance.png:
+          cache: false
+      - reports/figures/lightgbm_shap_2_dependence.png:
+          cache: false
+      - reports/figures/lightgbm_shap_3_age.png:
+          cache: false
+      - reports/tables/lightgbm_shap.md:
+          cache: false
