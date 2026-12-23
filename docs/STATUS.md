@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024) and
-its part 1, the groundwork, in its pull request; two advisories accepted temporarily (#142);
-release preparation paused by the owner)_
+_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024), its
+part 1, the groundwork, merged (#149), and its part 2, the subgroups, in its pull request; two
+advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -667,7 +667,41 @@ M3, in the order of the readiness assessment:
        - Before it, the reviewer subagent's pass on `80b9b4b` found no blocker and nothing to
          change in the gate or the model code. It asked for the rules ADR-0024 had left open and
          for the full list of stages. Its second pass, on `b10ef4e`, cleared the rerun.
-     - Then the subgroups; SHAP; and missed KSI with the decision curve.
+       - At its head `ae3edd3`, every workflow passed: CI (run 51353663814), Security (run
+         51353663841) and the ML pipeline (run 51353663980; the job took 36 min 19 s), which
+         reproduced every committed output. No committed metric changed. The owner authorised
+         the merge ("Merge #149"). It merged as `f3a6f07` (18:12 CET); the squash commit's tree is
+         the head's.
+       - On `main` at `f3a6f07`, every workflow passed: CI (run 51391326888), Security (run
+         51391327694), Release (run 51391327525), Scorecard (run 51391327040) and the ML
+         pipeline (run 51391327346; the job took 28 min 14 s), which reproduced every committed
+         output.
+     - Part 2, the subgroups (this pull request): the stages `subgroups_lightgbm` and
+       `report_subgroups`, which add no input to an existing stage, so nothing else reran.
+       - The reviewer subagent's pass on `51e58de`, before any real data, found no error in a
+         metric, a group or an interval. It asked for four fixes, made in `0856fca`: a clearer
+         name for the severity-based group, a rounding tolerance (1e-9) on the check against the
+         published metrics, the caveats on recording practice, and one overstated sentence.
+       - The analysis ran once, on 2026-12-23 at `0856fca`, in about six minutes
+         (`reports/tables/lightgbm_subgroups.md`; figure of the same name). The results are
+         descriptive, without significance claims (protocol §7):
+         - Average risk is close to the observed rate in every group: the calibration intercepts
+           lie between -0.055 (no injury-based system: risk predicted too high) and 0.080
+           (Scotland: too low).
+         - The model ranks less well among collisions with an injured pedestrian (ROC-AUC 0.618)
+           or a cyclist (0.639) than over the year (0.690).
+         - One national 20% budget is shared very unevenly. Scotland gets alerts for 61.1% of its
+           collisions, for a KSI rate of 44.2%; collisions with a motorcycle 53.7%, for 41.9%;
+           collisions with none of the three road users 7.1%, for 20.8%.
+         - Collisions with a cyclist get fewer alerts than the year's average (17.7%), although
+           their KSI rate is higher (30.6% against 27.8%).
+         - Forces without an injury-based system get fewer alerts (15.9% against 21.6%), for a
+           lower recorded KSI rate (24.3% against 29.2%). This is the equity risk that ADR-0006
+           foresaw, which the model card must state (issue #36). The data cannot say how much of the
+           gap is recording. Scotland's force has used an injury-based system since 2019, so the
+           two systems alone do not explain Scotland's rate.
+         - The 11 collisions whose area is neither urban nor rural are too few to report.
+     - Then SHAP; and missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.

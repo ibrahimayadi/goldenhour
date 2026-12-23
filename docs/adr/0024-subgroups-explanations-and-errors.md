@@ -230,3 +230,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * 2026-12-23: the 13 stages reran at `07c17f9`, in 1 h 57 min on the development machine. All 44
   outputs of the pipeline are byte for byte those on `main` at `283b42f`. In `dvc.lock`, only the
   hashes and sizes of the four changed inputs differ.
+* 2026-12-23: `subgroups_lightgbm` ran once, at `0856fca`, after the reviewer subagent's pass on
+  its code. The whole year's metrics agreed with the published ones. The results are in
+  `reports/tables/lightgbm_subgroups.md`, and STATUS sums them up. They change no rule here. The
+  figure was then redrawn from the saved results, because one panel's axis labels ran into each
+  other.
