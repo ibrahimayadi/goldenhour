@@ -795,6 +795,8 @@ M3, in the order of the readiness assessment:
          - It also found that CI's pipeline run on `cbed67c` (51442503212) would post the examples'
            numbers in the pull request's metrics comment. That run was cancelled before it posted
            anything. The next one checks the version without examples.
+         - Its last pass, at `3cbe353`, approved the change and confirmed the second run's results
+           from the committed files.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
