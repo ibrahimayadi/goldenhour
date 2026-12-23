@@ -659,6 +659,16 @@ After release-please creates a release:
     (#68, moved to M3; next at the M3 STOP).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
+- **Accepted risks (owner, 2026-12-22, #141):** two advisories with no fixed release, documented
+  in SECURITY.md. They failed `pip-audit` on #140 and would have on every pull request.
+  - CVE-2026-92786, `lightgbm` 4.7.0 (Dependabot alert #2, high): a crafted model file can
+    corrupt memory. Load only models this project trained, after checking their hash. Reassess
+    it in #18 (SHAP), wherever a frozen LightGBM model is first loaded from its file (#18 or
+    #21), before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
+    every triage request, the vulnerable path) and at every milestone STOP.
+  - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
+    `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02:
+    upgrade then. Until then, reassess it at every milestone STOP.
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
   "pip-audit as a required check"):
