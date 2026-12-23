@@ -1640,8 +1640,8 @@ stages:
       size: 13082
     - path: ml/src/goldenhour/evaluation/subgroup_report.py
       hash: md5
-      md5: bdf8326c750f6b1db78e28561c4d82af
-      size: 13647
+      md5: 9c68fe4367c791e1384e025742d49331
+      size: 14335
     - path: ml/src/goldenhour/evaluation/subgroups.py
       hash: md5
       md5: 2f3cb705bf3c7e075a4348b3d613712c
@@ -1665,8 +1665,8 @@ stages:
     outs:
     - path: reports/figures/lightgbm_subgroups.png
       hash: md5
-      md5: 3254d375d7a5cd71f1b42c126eb313f5
-      size: 95408
+      md5: 6aa6e4f6aa45205f9fb61cd421604ffe
+      size: 95379
     - path: reports/tables/lightgbm_subgroups.md
       hash: md5
       md5: df2574ae990fd4c2e56412c6c39139f4

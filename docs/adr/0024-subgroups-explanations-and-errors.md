@@ -235,3 +235,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   `reports/tables/lightgbm_subgroups.md`, and STATUS sums them up. They change no rule here. The
   figure was then redrawn from the saved results, because one panel's axis labels ran into each
   other. So was the table, for more careful reading notes after the reviewer's second pass.
+* 2026-12-23: CI's pipeline check failed on #150 (run 51405736537). It reproduced every number, but
+  the new figure had different pixels. Locally, float noise of the size CI reported (2.2e-16)
+  sometimes moves one panel's title by a fraction of a pixel. Work stopped, and the owner chose
+  to draw the figure from its values rounded to 9 decimals. The check itself (ADR-0015:
+  identical pixels) is unchanged.
+* 2026-12-23: the same run took 56 min 14 s, 17 of them for the subgroups, so K8's estimate of 50 to
+  55 minutes with all of #18 was too low. The limit stays at 90 minutes.

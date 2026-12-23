@@ -9,7 +9,9 @@ no result again:
   too small, and how to read them.
 
 The figure is drawn with matplotlib's default style, whatever the user's ``matplotlibrc``, and
-saved without a software version, so the same file gives the same bytes.
+saved without a software version, so the same file gives the same bytes. It is drawn from rounded
+values, so that a rerun on another machine, whose floats differ in their last bits, gives the
+same pixels (ADR-0015).
 
 Run with ``python -m goldenhour.evaluation.subgroup_report``.
 """
@@ -50,6 +52,9 @@ CALIBRATION = {
     "ece": "ECE",
 }
 PERCENT = 100
+DRAWN_DECIMALS = 9
+"""The decimals the figure is drawn from: far finer than a pixel, and coarser than the float noise
+between machines, which once moved a panel's title by a fraction of a pixel on CI."""
 
 
 def _number(value: float) -> str:
@@ -83,8 +88,16 @@ def _too_small(payload: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _rounded(value: Any) -> Any:
+    """``value`` with every float in its dictionaries rounded to :data:`DRAWN_DECIMALS`."""
+    if isinstance(value, Mapping):
+        return {key: _rounded(item) for key, item in value.items()}
+    return round(value, DRAWN_DECIMALS) if isinstance(value, float) else value
+
+
 def figure_of(payload: Mapping[str, Any]) -> Figure:
     """Each reported group's PR-AUC and KSI rate, ROC-AUC, calibration intercept and alert rate."""
+    payload = _rounded(payload)
     level = round(payload["bootstrap"]["confidence"] * PERCENT)
     budget = suite.budget_name(payload["primary_alert_budget"])
     whole = payload["metrics"]

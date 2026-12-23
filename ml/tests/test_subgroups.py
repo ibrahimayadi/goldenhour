@@ -651,13 +651,41 @@ def test_the_figure_shows_every_reported_group(stage: tuple[dict[str, Any], Path
     assert len(axes) == len(shown)
     for axis, name in zip(axes, shown, strict=True):
         dots = next(line for line in axis.get_lines() if line.get_marker() == "o")
-        assert list(dots.get_xdata()) == [g["metrics"][name]["estimate"] for g in reported]
+        estimates = [g["metrics"][name]["estimate"] for g in reported]
+        assert list(dots.get_xdata()) == pytest.approx(estimates, abs=1e-9)
         (intervals,) = axis.collections
         ends = [segment[:, 0].tolist() for segment in intervals.get_segments()]
-        assert ends == [[g["metrics"][name][k] for k in ("lower", "upper")] for g in reported]
+        bounds = [[g["metrics"][name][k] for k in ("lower", "upper")] for g in reported]
+        assert np.array(ends) == pytest.approx(np.array(bounds), abs=1e-9)
     rates = next(line for line in axes[0].get_lines() if line.get_marker() == "|")
-    assert list(rates.get_xdata()) == [group["ksi_rate"] for group in reported]
+    ksi_rates = [group["ksi_rate"] for group in reported]
+    assert list(rates.get_xdata()) == pytest.approx(ksi_rates, abs=1e-9)
     figure.clear()
+
+
+def test_the_figure_ignores_the_float_noise_between_machines(
+    stage: tuple[dict[str, Any], Path],
+) -> None:
+    """CI's rerun once moved the ROC-AUC panel's title by a fraction of a pixel (#150)."""
+
+    def noisy(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: noisy(item) for key, item in value.items()}
+        return value * (1 + 4e-16) if isinstance(value, float) else value
+
+    def drawn(payload: dict[str, Any]) -> tuple[list[list[float]], bytes]:
+        figure = subgroup_report.figure_of(payload)
+        figure.canvas.draw()
+        axes = figure.get_axes()
+        lines = [np.asarray(line.get_xdata()).tolist() for a in axes for line in a.get_lines()]
+        ends = [s[:, 0].tolist() for a in axes for s in a.collections[0].get_segments()]
+        pixels = bytes(figure.canvas.buffer_rgba())
+        figure.clear()
+        return lines + ends, pixels
+
+    payload, _ = stage
+    assert noisy(payload) != payload
+    assert drawn(noisy(payload)) == drawn(payload)
 
 
 def test_the_figures_axis_labels_stand_apart(stage: tuple[dict[str, Any], Path]) -> None:

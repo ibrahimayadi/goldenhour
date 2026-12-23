@@ -697,7 +697,8 @@ M3, in the order of the readiness assessment:
            collisions with none of the three road users 7.1%, for 20.8%.
          - Collisions with a cyclist get fewer alerts than the year's average (17.7%), although
            their KSI rate is higher (30.6% against 27.8%). Their average risk is close to the
-           observed rate (intercept 0.036), but few are among the year's highest risks.
+           observed rate (intercept 0.036), but fewer than average are among the year's
+           highest risks.
          - Forces without an injury-based system get fewer alerts (15.9% against 21.6%), for a
            lower recorded KSI rate (24.3% against 29.2%). This is the pattern that ADR-0006's
            equity risk would produce, and the model card must state that risk (issue #36). The
@@ -708,6 +709,10 @@ M3, in the order of the readiness assessment:
        - The reviewer subagent's pass on the results, at `eeff937`, confirmed the numbers and
          asked for more careful wording in the table, here and in the pull request. The table was
          rewritten from the saved results.
+       - CI's pipeline check failed at `808eb78` (run 51405736537): every number was reproduced,
+         but the new figure had different pixels. Float noise between machines can move one
+         panel's title by a fraction of a pixel. Work stopped (boundary 5), and the owner chose to
+         draw the figure from its values rounded to 9 decimals. The check is unchanged.
      - Then SHAP; and missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
@@ -725,8 +730,9 @@ With the owner, none of them blocking M3:
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
-  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 is 50 to 55 minutes, so the
-  release build's limit needs a decision before the first release.
+  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 was 50 to 55 minutes, but
+  #150's run already took 56 min 14 s, with parts 3 and 4 still to come. So the release build's
+  limit needs a decision before the first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
   Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
