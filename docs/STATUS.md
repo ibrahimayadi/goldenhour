@@ -719,6 +719,10 @@ M3, in the order of the readiness assessment:
          reproduced every committed output. No existing metric changed. The reviewer approved it at
          `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
          as `9789cf9` (21:29 CET); the squash commit's tree is the head's.
+       - On `main` at `9789cf9`, every workflow passed: CI (run 51431170554), Security (run
+         51431170330), Release (run 51431170245), Scorecard (run 51431170269) and the ML
+         pipeline (run 51431170422; the job took 52 min 35 s), which reproduced every committed
+         output.
      - Part 3, SHAP (this pull request): the stages `explain_lightgbm` and `report_explanations`,
        which add no input to an existing stage. Two comments of part 2 now call float noise the
        likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
@@ -729,6 +733,27 @@ M3, in the order of the readiness assessment:
          in the examples (K7; the third was found in its second pass, on `2719324`); both models are checked before either is explained; the figures and
          the table say that contributions are before calibration; and the table says that groups
          of features share credit too.
+       - The analysis ran once, on 2026-12-23 at `096857d`, in 79 seconds with its report
+         (`reports/tables/lightgbm_shap.md`; four figures, `lightgbm_shap_1` to `_4`). The numbers
+         are mean contributions to the log-odds, before calibration. They describe the model, not
+         what causes severe collisions, without significance claims (protocol §7):
+         - The vehicles and people involved move the risk most (mean absolute contribution 0.516),
+           then the place (0.269), then the road and junction (0.177). Light and weather come last
+           (0.053), but the hour of day shares credit with the lighting.
+         - A motorcycle raises the log-odds most (+0.94 on average), then a cyclist (+0.67) and an
+           injured pedestrian (+0.52). These are averages over the collisions that have each one.
+         - Limits of 20 and 30 mph lower the risk about equally (-0.12 and -0.11). From 40 mph the
+           limit raises it: +0.12, then +0.30 at 60 and +0.31 at 70 mph.
+         - A road without lighting in the dark raises it (+0.16), more than a lit road (+0.05). Single
+           carriageways are the only road type described that raises it (+0.05).
+         - The place matters mostly through the police force (0.140) and the local authority (0.127),
+           far more than the coordinates (0.025 and 0.008). Part of that can be how forces record
+           severity, not how severe their collisions are (protocol §3, ADR-0006). The model card
+           must say so (issue #36).
+         - In the model with the borderline tier, an older person among the injured raises the risk
+           (+0.53) and a child lowers it slightly (-0.10). An age that is not recorded lowers it most
+           (-0.67, 217 collisions). A missing age is a fact about the record, not known at the first
+           call: one more reason to keep age out of the primary model.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.

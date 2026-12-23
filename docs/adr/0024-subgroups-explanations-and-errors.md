@@ -202,8 +202,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   collision each example is. Rerunning the pipeline is not needed: a release is to include every
   collision's score with its index, and ranking the scores gives each level's median. The values
   shown may also match few public records. The page itself gives no index, hour, date or location,
-  though the lighting, the weather and the kind of area say something about them. STATS19 is open
-  data about collisions, without names.
+  though the lighting, the weather and the kind of area say something about them, and so can the
+  contributions of the hidden values. STATS19 is open data about collisions, without names.
 * Bad, because fairlearn is one more package to audit and update.
 * Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
   not cover. No release is being prepared, so it is left to the owner (STATUS).
@@ -291,3 +291,6 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   identical pixels) is unchanged.
 * 2026-12-23: the same run took 56 min 14 s, 17 of them for the subgroups, so K8's estimate of 50 to
   55 minutes with all of #18 was too low. The limit stays at 90 minutes.
+* 2026-12-23: `explain_lightgbm` ran once, at `096857d`, in 79 seconds with its report, after two
+  passes of the reviewer subagent on its code. Both models had their published PR-AUC. The results
+  are in `reports/tables/lightgbm_shap.md`, and STATUS sums them up. They change no rule here.

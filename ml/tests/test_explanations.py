@@ -558,6 +558,21 @@ def test_the_examples_show_no_index_and_no_value_of_time_or_place(
         assert not any(index in text for index in year["collision_index"])
 
 
+def test_the_committed_examples_hide_the_same_values() -> None:
+    """The published file itself, not only a synthetic one, keeps to K7."""
+    published = json.loads(explanations.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    hidden = {f.name for f in ALLOWLIST.features if f.group in REAL.hidden_groups}
+    hidden |= set(REAL.hidden_features)
+    examples = published["primary"]["examples"]
+    assert list(examples) == ["P1", "P2", "P3"]
+    for example in examples.values():
+        assert set(example) == {"collisions", "risk", "risk_before_calibration", "features"}
+        assert list(example["features"]) == PRIMARY_NAMES
+        found = {name for name, item in example["features"].items() if item["value"] is None}
+        assert found == hidden
+    assert published["sample"] == {"collisions": REAL.sample_size, "seed": PARAMS.seeds[0]}
+
+
 def test_a_level_without_a_collision_stops_the_stage(
     contents: dict[str, Any], year: pd.DataFrame
 ) -> None:

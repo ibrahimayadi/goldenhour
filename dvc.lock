@@ -1671,3 +1671,185 @@ stages:
       hash: md5
       md5: df2574ae990fd4c2e56412c6c39139f4
       size: 6605
+  explain_lightgbm:
+    cmd: python -m goldenhour.evaluation.explanations
+    deps:
+    - path: data/features/borderline.parquet
+      hash: md5
+      md5: 35aee6d2d8d7176ad92fc0b322e243c6
+      size: 5316069
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: data/raw/data-guide.xlsx
+      hash: md5
+      md5: 966ba6bb3a016e6fefcb4e45b1730201
+      size: 85112
+    - path: ml/configs/codebook.yaml
+      hash: md5
+      md5: b252a19a1008d2d589fda56b39238945
+      size: 2092
+    - path: ml/configs/explanations.yaml
+      hash: md5
+      md5: a0ede180068acd3d493362206a5481f4
+      size: 3348
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 178f6ba996e193aada269b56f08007b3
+      size: 17951
+    - path: ml/src/goldenhour/data/codebook.py
+      hash: md5
+      md5: 4a9475fb81ea9fcae21a396990d089f1
+      size: 19483
+    - path: ml/src/goldenhour/evaluation/borderline_lightgbm.py
+      hash: md5
+      md5: cb9608daabf477f8b61df8ce3f187251
+      size: 15353
+    - path: ml/src/goldenhour/evaluation/calibration.py
+      hash: md5
+      md5: 72f7904786733b85013a8eefd1262109
+      size: 10281
+    - path: ml/src/goldenhour/evaluation/explanations.py
+      hash: md5
+      md5: 9e1ca94956380a4e003ef587131c61fc
+      size: 21186
+    - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
+      hash: md5
+      md5: b0bc36883535738d309f1de538241925
+      size: 31918
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: de2e1f0a9f4d3df6710b5eac2be3e7bf
+      size: 7071
+    - path: ml/src/goldenhour/features/borderline.py
+      hash: md5
+      md5: e8b6d628898d72a1851a67da84786d6f
+      size: 21417
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/models/boosting.py
+      hash: md5
+      md5: 1d42fc59ed911a9e2ca0f2a5ce80483e
+      size: 12496
+    - path: ml/src/goldenhour/models/frozen.py
+      hash: md5
+      md5: c74a55e3f8d1afbcb346071cf0e23cc5
+      size: 1753
+    - path: ml/src/goldenhour/models/frozen_files.py
+      hash: md5
+      md5: c607d5440579361c55d9394cda2891a5
+      size: 4044
+    - path: ml/src/goldenhour/models/frozen_variant.py
+      hash: md5
+      md5: c700e43f3c41b03542e0d995d5fe41cf
+      size: 1700
+    - path: ml/src/goldenhour/models/gate.py
+      hash: md5
+      md5: 95c092f5c96747a7608168ac4fb88241
+      size: 10838
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: models/lightgbm_borderline_frozen.pkl
+      hash: md5
+      md5: 28ef017f0ed9b0cfad6061f5f00a2d93
+      size: 2373547
+    - path: models/lightgbm_frozen.pkl
+      hash: md5
+      md5: a1137f3855897fd723dbf45e70cc2b79
+      size: 11682551
+    - path: reports/metrics/lightgbm_borderline.json
+      hash: md5
+      md5: 7e566960fa00d3f11521bbcf583e0be9
+      size: 4706
+    - path: reports/metrics/lightgbm_validation.json
+      hash: md5
+      md5: 150ca5ae47e6927b5e7ed4d4a7126f46
+      size: 12766
+    - path: uv.lock
+      hash: md5
+      md5: c0944e0591231b0b5485519ddafe583d
+      size: 359180
+    params:
+      params.yaml:
+        seeds:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: reports/metrics/lightgbm_shap.json
+      hash: md5
+      md5: 052a298ed63ecb5d3faaeb4a7fd22aab
+      size: 32031
+  report_explanations:
+    cmd: python -m goldenhour.evaluation.explanation_report
+    deps:
+    - path: ml/configs/figures.yaml
+      hash: md5
+      md5: 855b26285d83cd406aa3afbf93a27e66
+      size: 665
+    - path: ml/src/goldenhour/evaluation/explanation_report.py
+      hash: md5
+      md5: 9186410ceea30f9723adadcd0de8b4d9
+      size: 18489
+    - path: ml/src/goldenhour/evaluation/explanations.py
+      hash: md5
+      md5: 9e1ca94956380a4e003ef587131c61fc
+      size: 21186
+    - path: ml/src/goldenhour/evaluation/figures.py
+      hash: md5
+      md5: 76585f5c9ac0be79d77cfff97dd0428b
+      size: 13082
+    - path: ml/src/goldenhour/evaluation/subgroup_report.py
+      hash: md5
+      md5: d42de8b29abc8ed88fdf186b43107e81
+      size: 14382
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: reports/metrics/lightgbm_shap.json
+      hash: md5
+      md5: 052a298ed63ecb5d3faaeb4a7fd22aab
+      size: 32031
+    - path: uv.lock
+      hash: md5
+      md5: c0944e0591231b0b5485519ddafe583d
+      size: 359180
+    outs:
+    - path: reports/figures/lightgbm_shap_1_importance.png
+      hash: md5
+      md5: 94fe6e31f398c66aa9c543ca84b5b201
+      size: 97474
+    - path: reports/figures/lightgbm_shap_2_dependence.png
+      hash: md5
+      md5: 540a3642dfa09512f9bd297248b91fee
+      size: 122165
+    - path: reports/figures/lightgbm_shap_3_age.png
+      hash: md5
+      md5: a23bece87b1bb4a78e9f0ba22564803e
+      size: 38459
+    - path: reports/figures/lightgbm_shap_4_examples.png
+      hash: md5
+      md5: d4f3938ce496955f85d573cac7ea5833
+      size: 116590
+    - path: reports/tables/lightgbm_shap.md
+      hash: md5
+      md5: 2419bd2b11f02cda296b5dc74b44b39b
+      size: 10134
