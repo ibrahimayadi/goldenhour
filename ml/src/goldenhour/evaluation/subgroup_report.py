@@ -41,6 +41,8 @@ FIGURE_SIZE = (13.0, 6.0)
 """Width and height in inches: four panels side by side, one row per group."""
 DIMENSION_GAP = 0.6
 """Extra space between two dimensions in the figure, in rows."""
+MAX_INTERVALS = 4
+"""The most intervals between ticks on a panel's axis, so that its labels stand apart."""
 RANKING = {"pr_auc": "PR-AUC", "roc_auc": "ROC-AUC"}
 CALIBRATION = {
     "calibration_intercept": "Calibration intercept",
@@ -121,6 +123,7 @@ def figure_of(payload: Mapping[str, Any]) -> Figure:
             rates = [group["ksi_rate"] for group in rows]
             axis.plot(rates, heights, "|", color="grey", markersize=12, label="KSI rate")
         axis.set_title(title, fontsize="medium")
+        axis.locator_params(axis="x", nbins=MAX_INTERVALS)
         axis.grid(axis="x", alpha=0.3)
         axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.06), fontsize="small")
     axes[0].set_yticks(heights, [f"{group['label']} ({group['collisions']:,})" for group in rows])

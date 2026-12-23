@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import asdict
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -655,6 +657,26 @@ def test_the_figure_shows_every_reported_group(stage: tuple[dict[str, Any], Path
         assert ends == [[g["metrics"][name][k] for k in ("lower", "upper")] for g in reported]
     rates = next(line for line in axes[0].get_lines() if line.get_marker() == "|")
     assert list(rates.get_xdata()) == [group["ksi_rate"] for group in reported]
+    figure.clear()
+
+
+def test_the_figures_axis_labels_stand_apart(stage: tuple[dict[str, Any], Path]) -> None:
+    """Labels with three decimals once ran into each other: 0.625, 0.650, ... on one panel."""
+    payload = deepcopy(stage[0])
+    payload["metrics"]["roc_auc"]["estimate"] = 0.69
+    for item in payload["dimensions"].values():
+        for group in item["groups"].values():
+            if group["reported"]:
+                group["metrics"]["roc_auc"] = {"estimate": 0.66, "lower": 0.609, "upper": 0.722}
+    figure = subgroup_report.figure_of(payload)
+    figure.canvas.draw()
+    for axis in figure.get_axes():
+        left, right = axis.get_xlim()
+        labels = [t for t in axis.get_xticklabels() if left <= t.get_position()[0] <= right]
+        boxes = [label.get_window_extent() for label in labels]
+        assert len(boxes) > 1
+        for one, following in pairwise(boxes):
+            assert following.x0 - one.x1 >= one.height
     figure.clear()
 
 
