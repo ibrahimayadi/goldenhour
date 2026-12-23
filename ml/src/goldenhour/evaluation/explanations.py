@@ -11,14 +11,15 @@ not what causes a severe collision. On the validation year (2023), with
 * **dependence**: the contributions at each value of the features the spec names. Age is known
   only to the model with the borderline tier, so that part is about that model (K4);
 * **three examples** (K7, primary model): the collision at the median risk of each priority level,
-  without its index or the values of its time and place.
+  without its index or any value that says when or where it happened.
 
 The first two describe a random sample drawn with the first seed (K6). The examples' medians are
 over the whole year.
 
 Both models are loaded from the pipeline's own files, after an MD5 check
 (:mod:`goldenhour.models.frozen_files`). Each must have its published PR-AUC on the year, or the
-stage stops. The outcomes serve that check only. Only the validation year is read.
+stage stops before it explains either. The outcomes serve that check only. Only the validation
+year is read.
 
 Output: ``reports/metrics/lightgbm_shap.json`` (DVC metrics). The ``report_explanations`` stage
 draws the figures and writes the table (:mod:`goldenhour.evaluation.explanation_report`).
@@ -108,6 +109,7 @@ class ExplanationConfig(BaseModel):
     """Increasing and symmetric: the outer two bound a wide middle share, the inner two a narrow."""
     dependence: Dependence
     hidden_groups: tuple[Group, ...]
+    hidden_features: tuple[str, ...]
     groups: dict[Group, str]
     features: dict[str, str]
     flags: dict[str, str]
@@ -126,7 +128,8 @@ class ExplanationConfig(BaseModel):
             raise ValueError("flags must name True and False")
         panels = [*self.dependence.primary.values(), *self.dependence.borderline.values()]
         described = {name for panel in panels for name in panel.features}
-        unnamed = sorted((described | set(self.units) | set(self.values)) - set(self.features))
+        used = described | set(self.hidden_features) | set(self.units) | set(self.values)
+        unnamed = sorted(used - set(self.features))
         if unnamed:
             raise ValueError(f"features without a plain name: {unnamed}")
         return self
@@ -278,7 +281,8 @@ def examples(
 ) -> dict[str, dict[str, Any]]:
     """For each priority level, the collision at its median risk, explained (K7).
 
-    Neither the collision's index nor the values of its time and place are in the result.
+    The result has no collision index and no value of the configuration's hidden groups and
+    features: only their contributions.
 
     Raises:
         StageError: If a level has no collision.
@@ -297,7 +301,7 @@ def examples(
         explanation = gate.explain_risk(model.model, own, allowlist)
         features = {}
         for name in values.columns:
-            hidden = group_of[name] in config.hidden_groups
+            hidden = group_of[name] in config.hidden_groups or name in config.hidden_features
             shown = None if hidden else next(iter(labels.of(name, own[name]).values()))
             features[name] = {
                 "label": config.features[name],
@@ -314,57 +318,48 @@ def examples(
 
 
 @dataclass(frozen=True, eq=False)
-class Explained:
-    """One model on the validation year: its inputs, its risk, and the sample's explanation."""
+class Scored:
+    """A frozen model with its inputs and its risk for every collision of the validation year."""
 
+    model: FrozenSeed
     values: pd.DataFrame
-    """The model's features, for every collision of the year."""
     risk: gate.Risk
-    """The uncalibrated risk of every collision of the year."""
-    sample: gate.Explanation
-    """The contributions for the sampled collisions."""
+    """Before calibration."""
+    include_borderline: bool
+    drop_groups: Collection[Group]
 
+    @classmethod
+    def of(
+        cls,
+        model: FrozenSeed,
+        frame: pd.DataFrame,
+        allowlist: Allowlist,
+        *,
+        include_borderline: bool = False,
+        drop_groups: Collection[Group] = (),
+    ) -> Self:
+        """Score ``frame``'s collisions through the gate, with the settings of the model's fit."""
+        values = select(
+            frame, allowlist, include_borderline=include_borderline, drop_groups=drop_groups
+        )
+        risk = gate.predict_risk(
+            model.model,
+            values,
+            allowlist,
+            include_borderline=include_borderline,
+            drop_groups=drop_groups,
+        )
+        return cls(model, values, risk, include_borderline, drop_groups)
 
-def explain_model(
-    name: str,
-    model: FrozenSeed,
-    frame: pd.DataFrame,
-    sample: npt.NDArray[np.int64],
-    allowlist: Allowlist,
-    *,
-    include_borderline: bool = False,
-    drop_groups: Collection[Group] = (),
-) -> Explained:
-    """Score every collision and explain the sampled ones, through the gate.
-
-    Args:
-        name: The model's name, for the log.
-        model: The frozen model.
-        frame: The validation year, with every feature the model may use.
-        sample: The rows to explain.
-        allowlist: The feature allowlist the gate checks.
-        include_borderline: The run setting the model was fitted with.
-        drop_groups: The run setting the model was fitted with.
-    """
-    values = select(
-        frame, allowlist, include_borderline=include_borderline, drop_groups=drop_groups
-    )
-    risk = gate.predict_risk(
-        model.model,
-        values,
-        allowlist,
-        include_borderline=include_borderline,
-        drop_groups=drop_groups,
-    )
-    explanation = gate.explain_risk(
-        model.model,
-        values.iloc[sample],
-        allowlist,
-        include_borderline=include_borderline,
-        drop_groups=drop_groups,
-    )
-    logger.info("%s: %d collisions explained", name, len(sample))
-    return Explained(values=values, risk=risk, sample=explanation)
+    def explain(self, rows: npt.NDArray[np.int64], allowlist: Allowlist) -> gate.Explanation:
+        """The contributions for the collisions in ``rows``, through the gate."""
+        return gate.explain_risk(
+            self.model.model,
+            self.values.iloc[rows],
+            allowlist,
+            include_borderline=self.include_borderline,
+            drop_groups=self.drop_groups,
+        )
 
 
 def check_published(name: str, y: Array, risk: gate.Risk, metrics_path: Path) -> float:
@@ -441,18 +436,19 @@ def run(
     sample = np.sort(generator.choice(len(frame), size=config.sample_size, replace=False))
     labels = Labels(config, codebook)
 
-    own = explain_model(PRIMARY, primary.primary, frame, sample, allowlist)
-    own_pr_auc = check_published(PRIMARY, y, own.risk, primary_metrics_path)
-    wider = explain_model(
-        BORDERLINE,
+    own = Scored.of(primary.primary, frame, allowlist)
+    wider = Scored.of(
         variant.frozen,
         frame,
-        sample,
         allowlist,
         include_borderline=variant.include_borderline,
         drop_groups=variant.drop_groups,
     )
+    own_pr_auc = check_published(PRIMARY, y, own.risk, primary_metrics_path)
     wider_pr_auc = check_published(BORDERLINE, y, wider.risk, variant_metrics_path)
+    own_sample = own.explain(sample, allowlist)
+    wider_sample = wider.explain(sample, allowlist)
+    logger.info("both models checked, then explained on %d collisions", len(sample))
 
     payload = {
         "description": (
@@ -468,12 +464,13 @@ def run(
         "min_collisions": config.min_collisions,
         PRIMARY: {
             "pr_auc": own_pr_auc,
-            "base": own.sample.base,
-            "importance": importance(own.sample.contributions, allowlist, config),
+            "base": own_sample.base,
+            "priority_levels": dict(primary.priority_levels),
+            "importance": importance(own_sample.contributions, allowlist, config),
             "dependence": dependence(
                 config.dependence.primary,
                 own.values.iloc[sample],
-                own.sample.contributions,
+                own_sample.contributions,
                 labels,
             ),
             "examples": examples(
@@ -488,11 +485,11 @@ def run(
         },
         BORDERLINE: {
             "pr_auc": wider_pr_auc,
-            "base": wider.sample.base,
+            "base": wider_sample.base,
             "dependence": dependence(
                 config.dependence.borderline,
                 wider.values.iloc[sample],
-                wider.sample.contributions,
+                wider_sample.contributions,
                 labels,
             ),
         },

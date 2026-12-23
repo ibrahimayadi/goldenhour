@@ -14,6 +14,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -289,7 +290,10 @@ def _contributions(
 
 def test_the_configuration_is_what_the_owner_approved() -> None:
     assert REAL.sample_size == 20_000  # K6
-    assert set(REAL.hidden_groups) == {"temporal", "location"}  # K7
+    # K7: no value that says when or where. The trunk road code is missing outside England, and
+    # the reporting system comes from the police force and the date.
+    assert set(REAL.hidden_groups) == {"temporal", "location"}
+    assert set(REAL.hidden_features) == {"trunk_road_flag", "reporting_regime"}
     primary = [name for panel in REAL.dependence.primary.values() for name in panel.features]
     # Spec §4: speed limit, lighting, road type and vulnerable road users.
     assert primary == [
@@ -346,6 +350,7 @@ def _changed(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         (lambda c: c["flags"].pop("False"), "flags must name"),
         (lambda c: c["features"].pop("speed_limit"), "without a plain name"),
         (lambda c: c.update(hidden_groups=["place"]), "hidden_groups"),
+        (lambda c: c.update(hidden_features=["trunk_road"]), "without a plain name"),
         (lambda c: c.update(extra=1), "extra"),
     ],
 )
@@ -525,15 +530,25 @@ def test_each_example_is_at_its_levels_median_over_the_whole_year(
         assert total == pytest.approx(math.log(before / (1.0 - before)), abs=1e-9)
 
 
-def test_no_example_can_be_looked_up(
+def test_the_examples_show_no_index_and_no_value_of_time_or_place(
     stage: tuple[dict[str, Any], Path], year: pd.DataFrame
 ) -> None:
     payload, path = stage
-    hidden = {f.name for f in ALLOWLIST.features if f.group in ("temporal", "location")}
-    assert {"hour_of_day", "month", "latitude", "police_force", "local_authority"} < hidden
+    hidden = {
+        "hour_of_day",
+        "day_of_week",
+        "month",
+        "latitude",
+        "longitude",
+        "police_force",
+        "local_authority",
+        "trunk_road_flag",
+        "reporting_regime",
+    }
     for example in payload["primary"]["examples"].values():
         for name, item in example["features"].items():
             assert (item["value"] is None) == (name in hidden), name
+            assert set(item) == {"label", "value", "contribution"}
     texts = [path.read_text(encoding="utf-8"), explanation_report.table_of(payload)]
     for text in texts:
         assert not any(index in text for index in year["collision_index"])
@@ -614,13 +629,14 @@ def test_the_outcomes_change_nothing_but_the_check(
 
 
 @pytest.mark.parametrize("name", ["primary", "borderline"])
-def test_a_model_that_is_not_the_published_one_stops_the_stage(
-    contents: dict[str, Any], tmp_path: Path, name: str
+def test_a_model_that_is_not_the_published_one_is_never_explained(
+    contents: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     key = {"primary": "primary_metrics", "borderline": "variant_metrics"}[name]
     published = deepcopy(contents[key])
     published[name]["metrics"]["pr_auc"]["estimate"] += 1e-7
     _write(tmp_path, **(contents | {key: published}))
+    monkeypatch.setattr(gate, "explain_risk", lambda *_, **__: pytest.fail("explained unchecked"))
     with pytest.raises(StageError, match=f"the {name} model has PR-AUC"):
         _run(tmp_path, tmp_path / "shap.json")
 
@@ -700,13 +716,17 @@ def test_the_table_quotes_the_metrics_file(stage: tuple[dict[str, Any], Path]) -
     few = next(line for line in lines if line.startswith("**Too few collisions"))
     assert f"Road type: Slip road ({rare['collisions']})" in few
     assert sum(line.endswith("| not shown |") for line in lines) == 0
-    assert sum("| not shown |" in line for line in lines) == 3 * 7  # 3 of time, 4 of place
+    # In each example: 3 values of time, 4 of place, the trunk road code and the reporting system.
+    assert sum("| not shown |" in line for line in lines) == 3 * 9
 
 
 def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Path]) -> None:
     text = explanation_report.table_of(stage[0])
     assert "not what causes a severe collision" in text
     assert "how a police force records" in text
+    assert "before calibration" in text
+    assert "Groups share credit too" in text
+    assert "P1 is the top 10% by risk, P2 the rest of the top 20%, P3 all others." in text
     assert "## Age (the model with the borderline tier, not the primary model)" in text
 
 
@@ -731,7 +751,7 @@ def test_the_importance_figure_shows_every_group_and_feature_in_order(
         assert shown == pytest.approx({i["label"]: i["mean_absolute"] for i in items}, abs=1e-9)
         assert list(shown.values()) == sorted(shown.values(), reverse=True)
         assert axis.yaxis_inverted()  # the largest is at the top
-    figure.clear()
+    plt.close(figure)
 
 
 def test_the_dependence_figures_show_every_described_value(
@@ -759,7 +779,28 @@ def test_the_dependence_figures_show_every_described_value(
                 found = [segment[:, 0].tolist() for segment in lines.get_segments()]
                 expected = [[level["quantiles"][end] for end in ends] for level in levels]
                 assert np.array(found) == pytest.approx(np.array(expected), abs=1e-9)
-        figure.clear()
+        plt.close(figure)
+
+
+@pytest.mark.parametrize("name", ["importance", "dependence", "age", "examples"])
+def test_every_figure_says_that_contributions_are_before_calibration(
+    stage: tuple[dict[str, Any], Path], name: str
+) -> None:
+    figure = _figure(name, stage[0])
+    labels = [axis.get_xlabel() for axis in figure.get_axes()]
+    assert all("before calibration" in label for label in labels if label)
+    assert any(labels)
+    plt.close(figure)
+
+
+def test_the_examples_figure_names_its_model_year_and_levels(
+    stage: tuple[dict[str, Any], Path],
+) -> None:
+    figure = _figure("examples", stage[0])
+    title = figure.get_suptitle().replace("\n", " ")
+    for part in ("primary LightGBM", str(YEAR), "P1 is the top 10% by risk", "top 20%"):
+        assert part in title
+    plt.close(figure)
 
 
 def test_the_age_figure_names_its_model(stage: tuple[dict[str, Any], Path]) -> None:
@@ -767,7 +808,7 @@ def test_the_age_figure_names_its_model(stage: tuple[dict[str, Any], Path]) -> N
     title = figure.get_suptitle()
     assert "borderline tier" in title
     assert "not the primary model" in title
-    figure.clear()
+    plt.close(figure)
 
 
 def test_the_example_figures_bars_add_up_to_the_prediction(
@@ -777,7 +818,8 @@ def test_the_example_figures_bars_add_up_to_the_prediction(
     figure = _figure("examples", payload)
     examples = payload["primary"]["examples"]
     for axis, (level, example) in zip(figure.get_axes(), examples.items(), strict=True):
-        assert axis.get_title() == f"{level}: risk {example['risk']:.1%}"
+        before = f"{example['risk_before_calibration']:.1%} before calibration"
+        assert axis.get_title() == f"{level}: risk {example['risk']:.1%} ({before})"
         raises, lowers = axis.containers
         assert all(bar.get_width() >= 0.0 for bar in raises)
         assert all(bar.get_width() <= 0.0 for bar in lowers)
@@ -792,7 +834,7 @@ def test_the_example_figures_bars_add_up_to_the_prediction(
             for text in texts:
                 if text.startswith(f"{item['label']}: "):
                     assert text == f"{item['label']}: {item['value'] or 'not shown'}"
-    figure.clear()
+    plt.close(figure)
 
 
 @pytest.mark.parametrize("name", ["importance", "dependence", "age", "examples"])
@@ -811,7 +853,7 @@ def test_the_figures_ignore_the_float_noise_between_machines(
         bars = [bar.get_width() for a in axes for bar in a.patches]
         ends = [s[:, 0].tolist() for a in axes for c in a.collections for s in c.get_segments()]
         pixels = bytes(figure.canvas.buffer_rgba())
-        figure.clear()
+        plt.close(figure)
         return [lines, bars, ends], pixels
 
     payload, _ = stage
@@ -846,7 +888,7 @@ def test_the_figures_labels_and_legends_hide_nothing(
         assert all(box.y1 <= other.y0 for other in (*plots, *labels) if other.height > 0)
     for axis, plot in zip(figure.get_axes(), plots, strict=True):
         assert plot.width > 0.3 * page.width / len({round(p.x0) for p in plots})
-        texts = [axis.title, *axis.get_yticklabels(), axis.xaxis.label]
+        texts = [axis.title, *axis.get_yticklabels(), axis.xaxis.label, figure.texts[0]]
         for box in (text.get_window_extent() for text in texts if text.get_text()):
             assert page.x0 <= box.x0 < box.x1 <= page.x1
             assert page.y0 <= box.y0 < box.y1 <= page.y1
@@ -856,7 +898,7 @@ def test_the_figures_labels_and_legends_hide_nothing(
         assert all(following.x0 > one.x1 for one, following in pairwise(shown))
         rows = sorted((t.get_window_extent() for t in axis.get_yticklabels()), key=lambda b: b.y0)
         assert all(above.y0 >= below.y1 for below, above in pairwise(rows))
-    figure.clear()
+    plt.close(figure)
 
 
 def test_the_report_is_written_from_the_file_with_the_same_bytes(

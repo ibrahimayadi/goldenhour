@@ -723,6 +723,14 @@ M3, in the order of the readiness assessment:
        which add no input to an existing stage. Two comments of part 2 now call float noise the
        likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
        outputs.
+       - The reviewer subagent's pass on `ed29169`, before any real data, found no error in a
+         number, no leakage and no way to unpickle a file before its hash is checked. It held the
+         run for four fixes: two more values that say where a collision happened are now hidden in
+         the examples (K7); both models are checked before either is explained; the figures and
+         the table say that contributions are before calibration; and the table says that groups
+         of features share credit too.
+       - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
+         the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash

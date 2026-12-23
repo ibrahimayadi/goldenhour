@@ -78,6 +78,7 @@ def load[FrozenT: Versioned](
         raise FrozenFileError(f"{path} is not a pipeline output of {lock_path}") from error
     expected = recorded_md5(lock_path, stage, output)
     data = path.read_bytes()
+    # MD5 because DVC records it. What the check trusts is the reviewed, committed dvc.lock.
     actual = hashlib.md5(data, usedforsecurity=False).hexdigest()
     if actual != expected:
         raise FrozenFileError(

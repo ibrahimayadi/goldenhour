@@ -22,8 +22,11 @@ dependence:
   borderline:
     age: {title: Child or older person injured, features: [child_or_older_casualty]}
 
-# K7: the examples do not show these groups' values, which could help to identify a collision.
+# K7: the examples do not show the values of these groups and features, which say when or where a
+# collision happened. The trunk road code is missing outside England, and the reporting system
+# comes from the police force and the date.
 hidden_groups: [temporal, location]
+hidden_features: [trunk_road_flag, reporting_regime]
 
 # The allowlist's groups in plain words.
 groups:

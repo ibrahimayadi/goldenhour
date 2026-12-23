@@ -49,7 +49,7 @@ DEFAULT_TABLE_PATH = REPO_ROOT / "reports" / "tables" / "lightgbm_shap.md"
 IMPORTANCE_SIZE = (12.0, 7.0)
 DEPENDENCE_SIZE = (13.0, 7.5)
 AGE_SIZE = (8.0, 3.6)
-EXAMPLES_SIZE = (10.0, 11.5)
+EXAMPLES_SIZE = (10.0, 12.5)
 """The figures' widths and heights in inches."""
 SHOWN = 8
 """The features named in each example's panel; the others are added into one bar."""
@@ -63,7 +63,7 @@ LABEL_WIDTH = 50
 """The most characters on one line of a label: DfT's longest needs two."""
 RAISES, LOWERS = "C1", "C0"
 """matplotlib's orange and blue, which colour-blind readers can tell apart."""
-LOG_ODDS = "Contribution to the log-odds of KSI"
+LOG_ODDS = "Contribution to the log-odds of KSI, before calibration"
 HIDDEN = "not shown"
 
 Levels = Mapping[str, Mapping[str, Any]]
@@ -77,6 +77,15 @@ def _number(value: float) -> str:
 def _middle(low: str, high: str) -> str:
     """The share of collisions between two of the file's quantiles, such as ``p5`` and ``p95``."""
     return f"Middle {float(high[1:]) - float(low[1:]):g}% of collisions"
+
+
+def _levels(payload: Mapping[str, Any]) -> str:
+    """What the priority levels mean, by the alert budgets that bound them (ADR-0021)."""
+    budgets = payload[PRIMARY]["priority_levels"]
+    return (
+        f"P1 is the top {budgets['P1']}% by risk, P2 the rest of the top {budgets['P2']}%, "
+        "P3 all others."
+    )
 
 
 def _place_legend(figure: Figure, axis: Axes) -> None:
@@ -101,7 +110,7 @@ def importance_figure(payload: Mapping[str, Any]) -> Figure:
         axis.barh([item["label"] for item in items], [item["mean_absolute"] for item in items])
         axis.invert_yaxis()
         axis.set_title(title, fontsize="medium")
-        axis.set_xlabel("Mean absolute contribution to the log-odds")
+        axis.set_xlabel("Mean absolute contribution to the\nlog-odds of KSI, before calibration")
         axis.grid(axis="x", alpha=0.3)
     figure.suptitle(
         f"What moves the primary LightGBM's risk most ({payload['sample']['collisions']:,} "
@@ -201,10 +210,17 @@ def examples_figure(payload: Mapping[str, Any]) -> Figure:
         axis.set_yticks(range(len(bars)), labels, fontsize="small")
         axis.invert_yaxis()
         axis.axvline(0.0, color="grey", linewidth=1)
-        axis.set_title(f"{level}: risk {example['risk']:.1%}", fontsize="medium")
+        axis.set_title(
+            f"{level}: risk {example['risk']:.1%} "
+            f"({example['risk_before_calibration']:.1%} before calibration)",
+            fontsize="medium",
+        )
         axis.grid(axis="x", alpha=0.3)
     axes[-1].set_xlabel(LOG_ODDS)
-    figure.suptitle("The collision at each priority level's median risk")
+    figure.suptitle(
+        "What moves the primary LightGBM's risk for one collision per priority level: "
+        f"the one\nat the level's median risk in {payload['year']}. {_levels(payload)}"
+    )
     _place_legend(figure, axes[0])
     return figure
 
@@ -303,8 +319,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "",
         "## Three examples (primary model)",
         "",
-        f"The collision at the median risk of each priority level, over all of {year}. The values "
-        "of its time and place are not shown.",
+        f"The collision at the median risk of each priority level, over all of {year}. "
+        f"{_levels(payload)} A value that says when or where the collision happened is not shown.",
         "",
         *(
             line
@@ -317,14 +333,17 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "associations in recorded data.",
         "* A contribution is how far a feature moved the prediction up (above 0) or down (below 0) "
         "from the model's base value, about its average over its training collisions. A "
-        "contribution of 0.693 doubles the odds of KSI, and -0.693 halves them. 'Odds multiplied "
-        "by' converts the mean.",
+        "contribution of 0.693 doubles the odds of KSI that the model gives before calibration, "
+        "and -0.693 halves them. 'Odds multiplied by' converts the mean. Calibration then changes "
+        "the risk again, so contributions add up to the risk before calibration.",
         "* The mean absolute contribution says how much a feature moves the risk, not in which "
         "direction.",
         "* Features that carry the same information share the credit, such as the police force, "
         "the local authority and the coordinates. So a single feature can look less important "
-        "than what it stands for; read the groups first. A group's features are added within "
-        "each collision before the mean, so the groups' values are not sums of their features'.",
+        "than what it stands for; read the groups first. Groups share credit too, for example the "
+        "hour of day with the lighting, so a small value does not prove that a group does not "
+        "matter. A group's features are added within each collision before the mean, so the "
+        "groups' values are not sums of their features'.",
         "* Recorded KSI reflects both how severe collisions are and how a police force records "
         "them (protocol §3). The place and the severity reporting system may carry part of that "
         "difference in recording.",
