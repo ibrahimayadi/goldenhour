@@ -52,7 +52,7 @@ Two facts shape the choices:
 
 ## Decision Outcome
 
-Chosen: (a) for each, approved by the owner on 2026-12-23.
+Chosen: (a) for each, approved by the owner on 2026-12-23. K7 was amended the same day, to (c).
 
 * **K1.** The spec and the issue name fairlearn. `MetricFrame` splits the year into groups and
   computes each group's estimates. The intervals come from the same percentile bootstrap as
@@ -303,6 +303,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   identical pixels) is unchanged.
 * 2026-12-23: the same run took 56 min 14 s, 17 of them for the subgroups, so K8's estimate of 50 to
   55 minutes with all of #18 was too low. The limit stays at 90 minutes.
-* 2026-12-23: `explain_lightgbm` ran once, at `096857d`, in 79 seconds with its report, after two
-  passes of the reviewer subagent on its code. Both models had their published PR-AUC. The results
-  are in `reports/tables/lightgbm_shap.md`, and STATUS sums them up. They change no rule here.
+* 2026-12-23: `explain_lightgbm` ran at `096857d`, in 79 seconds with its report, after two passes
+  of the reviewer subagent on its code. Both models had their published PR-AUC. The results are in
+  `reports/tables/lightgbm_shap.md`, and STATUS sums them up.
+* 2026-12-23: K7 was amended by the owner, and `explain_lightgbm` ran again, at `203f09e`, in 77
+  seconds with its report, after another pass of the reviewer subagent. All 334 values that stay in
+  its output are exactly equal to the first run's, and the three figures that stay are byte for byte
+  the same. The results change no other rule here.

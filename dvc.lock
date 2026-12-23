@@ -1692,8 +1692,8 @@ stages:
       size: 2092
     - path: ml/configs/explanations.yaml
       hash: md5
-      md5: a0ede180068acd3d493362206a5481f4
-      size: 3348
+      md5: 6e8aca76ceec9da5d844293634f3747d
+      size: 2838
     - path: ml/configs/features_allowlist.yaml
       hash: md5
       md5: 178f6ba996e193aada269b56f08007b3
@@ -1712,8 +1712,8 @@ stages:
       size: 10281
     - path: ml/src/goldenhour/evaluation/explanations.py
       hash: md5
-      md5: 9e1ca94956380a4e003ef587131c61fc
-      size: 21186
+      md5: 9be75d9da70e3204cc0c7c46ce257682
+      size: 17605
     - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
       hash: md5
       md5: b0bc36883535738d309f1de538241925
@@ -1795,8 +1795,8 @@ stages:
     outs:
     - path: reports/metrics/lightgbm_shap.json
       hash: md5
-      md5: 052a298ed63ecb5d3faaeb4a7fd22aab
-      size: 32031
+      md5: 2b576ae42761a3a53d31b1c33f6373ee
+      size: 18466
   report_explanations:
     cmd: python -m goldenhour.evaluation.explanation_report
     deps:
@@ -1806,12 +1806,12 @@ stages:
       size: 665
     - path: ml/src/goldenhour/evaluation/explanation_report.py
       hash: md5
-      md5: 1743c3f632130b7e691df35d0ddb3dec
-      size: 18591
+      md5: a32b66eec79c8f2bfe5570f94b10e260
+      size: 14324
     - path: ml/src/goldenhour/evaluation/explanations.py
       hash: md5
-      md5: 9e1ca94956380a4e003ef587131c61fc
-      size: 21186
+      md5: 9be75d9da70e3204cc0c7c46ce257682
+      size: 17605
     - path: ml/src/goldenhour/evaluation/figures.py
       hash: md5
       md5: 76585f5c9ac0be79d77cfff97dd0428b
@@ -1826,8 +1826,8 @@ stages:
       size: 22185
     - path: reports/metrics/lightgbm_shap.json
       hash: md5
-      md5: 052a298ed63ecb5d3faaeb4a7fd22aab
-      size: 32031
+      md5: 2b576ae42761a3a53d31b1c33f6373ee
+      size: 18466
     - path: uv.lock
       hash: md5
       md5: c0944e0591231b0b5485519ddafe583d
@@ -1845,11 +1845,7 @@ stages:
       hash: md5
       md5: a23bece87b1bb4a78e9f0ba22564803e
       size: 38459
-    - path: reports/figures/lightgbm_shap_4_examples.png
-      hash: md5
-      md5: d4f3938ce496955f85d573cac7ea5833
-      size: 116590
     - path: reports/tables/lightgbm_shap.md
       hash: md5
-      md5: 5ceacc0f30849c3bed6073f0e5e6da9a
-      size: 10225
+      md5: 35a51159d6a5f32208dac6364bb516e8
+      size: 6035

@@ -87,111 +87,6 @@ Age is not known reliably at the first call, so the primary model does not use i
 
 **Too few collisions to describe:** Child or older person injured: Both (80).
 
-## Three examples (primary model)
-
-The collision at the median risk of each priority level, over all of 2023. P1 is the top 10% by risk, P2 the rest of the top 20%, P3 all others.
-
-The hour, day, month, coordinates, police force and local authority are not shown, nor are three values that would point to them. The lighting, the weather and the kind of area are shown, and still say something about when and where.
-
-### P1
-
-Risk 54.7% after calibration, 52.2% before. The level has 8,246 collisions.
-
-| Feature | Value | Contribution |
-|---|---|---|
-| Motorcycle involved | Yes | +1.021 |
-| Speed limit | 60 mph | +0.365 |
-| Urban or rural area | Rural | +0.159 |
-| Number of vehicles | 2 | -0.135 |
-| Road type | Single carriageway | +0.096 |
-| Pedestrian injured | No | -0.091 |
-| Cyclist involved | No | -0.084 |
-| Hour of day | not shown | -0.065 |
-| Class of the other road | Not at junction or within 20 metres | +0.057 |
-| Police force | not shown | -0.040 |
-| Road class | A | +0.038 |
-| Month | not shown | +0.032 |
-| Junction type | Not at junction or within 20 metres | -0.028 |
-| Injury-based reporting system | not shown | +0.027 |
-| Weather | Fine no high winds | +0.026 |
-| Day of week | not shown | -0.026 |
-| Junction control | Data missing or out of range | +0.022 |
-| Road surface | Wet or damp | -0.022 |
-| Lighting | Daylight | -0.018 |
-| Local authority | not shown | +0.017 |
-| Longitude | not shown | +0.016 |
-| Latitude | not shown | +0.012 |
-| Heavy goods vehicle involved | No | -0.011 |
-| Pedestrian crossing | not shown | +0.006 |
-| Bus or coach involved | No | -0.004 |
-| Trunk road | not shown | +0.000 |
-
-### P2
-
-Risk 41.9% after calibration, 39.0% before. The level has 8,247 collisions.
-
-| Feature | Value | Contribution |
-|---|---|---|
-| Police force | not shown | +0.314 |
-| Speed limit | 60 mph | +0.266 |
-| Lighting | Darkness - no lighting | +0.171 |
-| Motorcycle involved | No | -0.167 |
-| Pedestrian injured | No | -0.165 |
-| Urban or rural area | Rural | +0.131 |
-| Hour of day | not shown | +0.112 |
-| Cyclist involved | No | -0.110 |
-| Road type | Single carriageway | +0.104 |
-| Number of vehicles | 2 | -0.096 |
-| Injury-based reporting system | not shown | +0.087 |
-| Latitude | not shown | +0.070 |
-| Class of the other road | Not at junction or within 20 metres | +0.063 |
-| Weather | Raining no high winds | -0.062 |
-| Local authority | not shown | +0.052 |
-| Road surface | Wet or damp | +0.035 |
-| Junction control | Data missing or out of range | +0.033 |
-| Day of week | not shown | -0.032 |
-| Road class | B | +0.030 |
-| Junction type | Not at junction or within 20 metres | -0.025 |
-| Trunk road | not shown | +0.024 |
-| Heavy goods vehicle involved | No | -0.015 |
-| Month | not shown | +0.009 |
-| Longitude | not shown | +0.007 |
-| Bus or coach involved | No | -0.003 |
-| Pedestrian crossing | not shown | +0.002 |
-
-### P3
-
-Risk 22.6% after calibration, 20.0% before. The level has 65,975 collisions.
-
-| Feature | Value | Contribution |
-|---|---|---|
-| Pedestrian injured | Yes | +0.502 |
-| Number of vehicles | 1 | +0.166 |
-| Motorcycle involved | No | -0.127 |
-| Speed limit | 30 mph | -0.103 |
-| Hour of day | not shown | -0.096 |
-| Cyclist involved | No | -0.088 |
-| Injury-based reporting system | not shown | -0.075 |
-| Road class | Unclassified | -0.068 |
-| Police force | not shown | -0.058 |
-| Urban or rural area | Urban | -0.044 |
-| Lighting | Daylight | -0.044 |
-| Junction type | Not at junction or within 20 metres | -0.038 |
-| Day of week | not shown | -0.037 |
-| Class of the other road | Not at junction or within 20 metres | +0.026 |
-| Local authority | not shown | -0.025 |
-| Road type | Single carriageway | +0.024 |
-| Month | not shown | +0.023 |
-| Weather | Fine no high winds | +0.022 |
-| Road surface | Dry | -0.020 |
-| Heavy goods vehicle involved | No | -0.018 |
-| Latitude | not shown | -0.017 |
-| Pedestrian crossing | not shown | -0.014 |
-| Junction control | Data missing or out of range | +0.011 |
-| Bus or coach involved | No | -0.005 |
-| Longitude | not shown | -0.005 |
-| Trunk road | not shown | +0.000 |
-
 How to read these results:
 
 * They explain what the model does, not what causes a severe collision. The model learned associations in recorded data.
@@ -202,6 +97,5 @@ How to read these results:
 * A value's contribution varies between collisions because their other features change how much it matters. 'Middle 90%' leaves out the lowest and the highest 5%.
 * The model with the borderline tier is another model, with more features. Its contributions are not comparable one by one with the primary model's.
 * A pedestrian counts if injured; a cyclist or motorcycle counts if involved, whether or not its rider was injured. A child is aged 0 to 15 and an older person 66 or over, among the injured only.
-* In the examples, the contribution of a value that is not shown can still hint at it.
-* The examples are typical of their level's risk, not of its reasons: another collision with the same risk can have other reasons.
+* No single collision is shown, because its score or its contributions could be used to find it in the public data (ADR-0024).
 * The sample adds a little noise. No interval is given, and no significance is claimed (protocol §7).

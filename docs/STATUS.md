@@ -734,8 +734,9 @@ M3, in the order of the readiness assessment:
          in the examples (K7; the third was found in its second pass, on `2719324`); both models
          are checked before either is explained; the figures and the table say that contributions
          are before calibration; and the table says that groups of features may share credit too.
-       - The analysis ran once, on 2026-12-23 at `096857d`, in 79 seconds with its report
-         (`reports/tables/lightgbm_shap.md`; four figures, `lightgbm_shap_1` to `_4`). The numbers
+       - The analysis ran on 2026-12-23 at `096857d`, in 79 seconds with its report, and once more
+         at `203f09e` without the examples (below), with the same results
+         (`reports/tables/lightgbm_shap.md`; three figures, `lightgbm_shap_1` to `_3`). The numbers
          are mean contributions to the log-odds, before calibration. They describe the model, not
          what causes severe collisions, without significance claims (protocol §7). Below, "the
          risk" is the model's:
@@ -787,6 +788,13 @@ M3, in the order of the readiness assessment:
        - **The owner chose on 2026-12-23 to remove the examples** from #151 and to add invented
          calls in a later pull request (ADR-0024, "K7 amended"), and approved the second run of
          `explain_lightgbm` on 2023 that this needs. The examples stay in #151's earlier commits.
+         - The second run, at `203f09e`, took 77 seconds. All 334 values that stay are exactly equal
+           to the first run's, and the three figures that stay are byte for byte the same.
+         - The reviewer subagent checked the change first, at `11b0e71`. It found that the new test
+           missed a single collision's value in some places. Every key of the output is now checked.
+         - It also found that CI's pipeline run on `cbed67c` (51442503212) would post the examples'
+           numbers in the pull request's metrics comment. That run was cancelled before it posted
+           anything. The next one checks the version without examples.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
