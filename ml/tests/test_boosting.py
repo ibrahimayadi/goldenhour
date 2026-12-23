@@ -92,7 +92,8 @@ def test_the_label_cannot_reach_it() -> None:
 
 
 def test_the_gate_explains_it_with_contributions_that_add_up_to_its_risk() -> None:
-    frame = _frame(2000, seed=20)
+    # Rows keep their own labels, as in a sample of the year.
+    frame = _frame(2000, seed=20).set_axis(range(5000, 7000))
     model = _fitted(frame)
     explained = gate.explain_risk(model, _features(frame), SMALL)
     risk = gate.predict_risk(model, _features(frame), SMALL).values
