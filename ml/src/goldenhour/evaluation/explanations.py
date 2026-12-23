@@ -9,12 +9,10 @@ not what causes a severe collision. On the validation year (2023), with
 * **global importance** (primary model): the mean absolute contribution of each feature, and of
   each allowlist group, whose features are added within a collision first;
 * **dependence**: the contributions at each value of the features the spec names. Age is known
-  only to the model with the borderline tier, so that part is about that model (K4);
-* **three examples** (K7, primary model): the collision at the median risk of each priority level,
-  without its index, its time, its place or the values that would point to them.
+  only to the model with the borderline tier, so that part is about that model (K4).
 
-The first two describe a random sample drawn with the first seed (K6). The examples' medians are
-over the whole year.
+Both describe a random sample drawn with the first seed (K6). No single collision is described: its
+score or its contributions could be used to find it in the public data (K7, as amended).
 
 Both models are loaded from the pipeline's own files, after an MD5 check
 (:mod:`goldenhour.models.frozen_files`). Each must have its published PR-AUC on the year, or the
@@ -72,8 +70,6 @@ DEFAULT_METRICS_PATH = REPO_ROOT / "reports" / "metrics" / "lightgbm_shap.json"
 PRIMARY_STAGE = "validate_lightgbm"
 VARIANT_STAGE = "borderline_lightgbm"
 PRIMARY, BORDERLINE = "primary", "borderline"
-LOWEST = "P3"
-"""The priority level of the collisions below every level's cut-off (ADR-0021)."""
 AGREEMENT = 1e-9
 """How far a loaded model's PR-AUC may be from the published one: ADR-0015's tolerance."""
 
@@ -108,8 +104,6 @@ class ExplanationConfig(BaseModel):
     quantiles: tuple[float, float, float, float]
     """Increasing and symmetric: the outer two bound a wide middle share, the inner two a narrow."""
     dependence: Dependence
-    hidden_groups: tuple[Group, ...]
-    hidden_features: tuple[str, ...]
     groups: dict[Group, str]
     features: dict[str, str]
     flags: dict[str, str]
@@ -128,7 +122,7 @@ class ExplanationConfig(BaseModel):
             raise ValueError("flags must name True and False")
         panels = [*self.dependence.primary.values(), *self.dependence.borderline.values()]
         described = {name for panel in panels for name in panel.features}
-        used = described | set(self.hidden_features) | set(self.units) | set(self.values)
+        used = described | set(self.units) | set(self.values)
         unnamed = sorted(used - set(self.features))
         if unnamed:
             raise ValueError(f"features without a plain name: {unnamed}")
@@ -243,77 +237,6 @@ def dependence(
                 levels[code] = level
             features[name] = {"label": config.features[name], "values": levels}
         result[key] = {"title": panel.title, "features": features}
-    return result
-
-
-def priority_of(
-    calibrated: Array, frozen: FrozenSeed, levels: Mapping[str, str]
-) -> npt.NDArray[Any]:
-    """Each collision's priority level: the first whose cut-off its calibrated risk exceeds.
-
-    Args:
-        calibrated: The refit calibrator's risk, which the frozen cut-offs apply to.
-        frozen: The model's frozen thresholds.
-        levels: Each level's alert budget, from the highest level down (ADR-0021).
-
-    Returns:
-        The level of each collision. A collision exactly at a cut-off gets the level below: the
-        tie rule for single calls is M4's (ADR-0021).
-    """
-    above = [calibrated > frozen.thresholds[budget].score for budget in levels.values()]
-    return np.select(above, list(levels), default=LOWEST)
-
-
-def median_row(calibrated: Array, keys: npt.NDArray[Any], rows: npt.NDArray[np.int64]) -> int:
-    """The row at the lower median of the risk among ``rows``, equal risks ordered by key."""
-    order = np.lexsort((keys[rows], calibrated[rows]))
-    return int(rows[order[(rows.size - 1) // 2]])
-
-
-def examples(
-    model: FrozenSeed,
-    levels: Mapping[str, str],
-    values: pd.DataFrame,
-    keys: npt.NDArray[Any],
-    risk: gate.Risk,
-    allowlist: Allowlist,
-    labels: Labels,
-) -> dict[str, dict[str, Any]]:
-    """For each priority level, the collision at its median risk, explained (K7).
-
-    The result has no collision index and no value of the configuration's hidden groups and
-    features: only their contributions.
-
-    Raises:
-        StageError: If a level has no collision.
-    """
-    config = labels.config
-    calibrated = gate.calibrate(model.calibrator, risk).values
-    level_of = priority_of(calibrated, model, levels)
-    group_of = {feature.name: feature.group for feature in allowlist.features}
-    result = {}
-    for level in [*levels, LOWEST]:
-        rows = np.flatnonzero(level_of == level)
-        if rows.size == 0:
-            raise StageError(f"no collision has priority level {level}")
-        row = median_row(calibrated, keys, rows)
-        own = values.iloc[[row]]
-        explanation = gate.explain_risk(model.model, own, allowlist)
-        features = {}
-        for name in values.columns:
-            hidden = group_of[name] in config.hidden_groups or name in config.hidden_features
-            shown = None if hidden else next(iter(labels.of(name, own[name]).values()))
-            features[name] = {
-                "label": config.features[name],
-                "value": shown,
-                "contribution": float(explanation.contributions[name].iloc[0]),
-            }
-        result[level] = {
-            "collisions": int(rows.size),
-            "risk": float(calibrated[row]),
-            "risk_before_calibration": float(explanation.risk.values[0]),
-            "features": features,
-        }
     return result
 
 
@@ -454,9 +377,8 @@ def run(
         "description": (
             "SHAP values of the frozen LightGBM models on the validation year, by LightGBM's own "
             "TreeSHAP: contributions to the log-odds of KSI, before calibration. They explain the "
-            "models, not what causes a severe collision. Importance and dependence describe a "
-            "random sample; the examples are the collisions at each priority level's median risk "
-            "over the whole year (ADR-0024)."
+            "models, not what causes a severe collision. They describe a random sample, never a "
+            "single collision (ADR-0024)."
         ),
         "year": year,
         "collisions": len(frame),
@@ -465,21 +387,11 @@ def run(
         PRIMARY: {
             "pr_auc": own_pr_auc,
             "base": own_sample.base,
-            "priority_levels": dict(primary.priority_levels),
             "importance": importance(own_sample.contributions, allowlist, config),
             "dependence": dependence(
                 config.dependence.primary,
                 own.values.iloc[sample],
                 own_sample.contributions,
-                labels,
-            ),
-            "examples": examples(
-                primary.primary,
-                primary.priority_levels,
-                own.values,
-                frame["collision_index"].to_numpy(dtype=str),
-                own.risk,
-                allowlist,
                 labels,
             ),
         },

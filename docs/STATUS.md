@@ -364,7 +364,8 @@ The owner approved the plan for #18 as recommended (ADR-0024):
 - K5: a missed KSI collision is one ranked P3, outside the top 20% of risk; fatal collisions are
   also shown apart;
 - K6: SHAP explains a random 20,000 of 2023's collisions, drawn with the first seed;
-- K7: three local examples chosen by a rule, without collision indexes, dates or locations;
+- K7: three local examples chosen by a rule, without collision indexes, dates or locations
+  (amended the same day: no real collision is shown; see part 3 under "Next");
 - K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
 
 K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
@@ -782,16 +783,25 @@ M3, in the order of the readiness assessment:
          collisions. They can (ADR-0024, consequences). For this, 2023's stored scores and the
          values shown were compared with the examples, and only counts came out: each exact score
          matches one collision, and the values shown alone match 10 (P1), 10 (P2) and 1,057 (P3).
-         Nothing was scored or explained again. What to do about it is the owner's decision, and
-         the pull request stays open until then.
+         Nothing was scored or explained again for it.
+       - **The owner chose on 2026-12-23 to remove the examples** from #151 and to add invented
+         calls in a later pull request (ADR-0024, "K7 amended"), and approved the second run of
+         `explain_lightgbm` on 2023 that this needs. The examples stay in #151's earlier commits.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
+     - Then three invented calls, explained by the frozen model, for #18's "local" criterion
+       (ADR-0024, "K7 amended"). Their inputs are committed before they are scored, and no
+       collision data is read. #18 closes with the last of these two.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
+- **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
+  outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
+  can rebuild them from the public code and data, but a release would hand them over ready-made.
+  The owner is to decide whether to publish them, without the index or at all.
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
 - Dependabot #117, #122 and #143 to #148: left untouched until the owner decides. Dependabot

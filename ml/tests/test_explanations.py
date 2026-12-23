@@ -290,13 +290,6 @@ def _contributions(
 
 def test_the_configuration_is_what_the_owner_approved() -> None:
     assert REAL.sample_size == 20_000  # K6
-    # K7: no date and no location, nor the values that would point to them (ADR-0024).
-    assert set(REAL.hidden_groups) == {"temporal", "location"}
-    assert set(REAL.hidden_features) == {
-        "trunk_road_flag",
-        "pedestrian_crossing",
-        "reporting_regime",
-    }
     primary = [name for panel in REAL.dependence.primary.values() for name in panel.features]
     # Spec §4: speed limit, lighting, road type and vulnerable road users.
     assert primary == [
@@ -329,8 +322,9 @@ def test_the_ages_named_are_the_borderline_tables_values() -> None:
 @pytest.mark.skipif(not DEFAULT_GUIDE_PATH.is_file(), reason="needs the downloaded data guide")
 def test_the_data_guide_names_the_codes_of_every_feature_shown() -> None:
     codebook = read_codebook()
-    hidden = {f.name for f in ALLOWLIST.features if f.group in REAL.hidden_groups}
-    for name in set(CATEGORICAL) - hidden:
+    shown = {name for panel in REAL.dependence.primary.values() for name in panel.features}
+    assert shown & set(CATEGORICAL) == {"light_conditions", "road_type"}
+    for name in shown & set(CATEGORICAL):
         assert len(codebook.field("collision", name).codes) > 2, name
 
 
@@ -352,8 +346,7 @@ def _changed(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         (lambda c: c.update(min_collisions=0), "greater than 0"),
         (lambda c: c["flags"].pop("False"), "flags must name"),
         (lambda c: c["features"].pop("speed_limit"), "without a plain name"),
-        (lambda c: c.update(hidden_groups=["place"]), "hidden_groups"),
-        (lambda c: c.update(hidden_features=["trunk_road"]), "without a plain name"),
+        (lambda c: c["units"].update(speed="mph"), "without a plain name"),
         (lambda c: c.update(extra=1), "extra"),
     ],
 )
@@ -456,6 +449,10 @@ def test_the_sample_is_drawn_with_the_first_seed_and_explains_the_primary_model(
     level = primary["dependence"]["speed_limit"]["features"]["speed_limit"]["values"]["60"]
     assert level["collisions"] == len(fast)
     assert level["mean"] == pytest.approx(fast.mean(), rel=1e-12)
+    # With the base value, the contributions add up to the log-odds of the risk before calibration.
+    risk = gate.predict_risk(contents["primary"].seeds[0].model, values, ALLOWLIST).values
+    total = primary["base"] + own.sum(axis=1).to_numpy()
+    assert total == pytest.approx(np.log(risk / (1.0 - risk)), abs=1e-9)
     # The synthetic risk rises with the speed limit, and so do its contributions.
     slow = primary["dependence"]["speed_limit"]["features"]["speed_limit"]["values"]["20"]
     assert slow["mean"] < 0.0 < level["mean"]
@@ -480,111 +477,51 @@ def test_age_is_the_borderline_models_and_nothing_else_is(
     assert levels["child+older"]["reported"] is False
 
 
-# --- the examples ---
+# --- no single collision (K7, as amended) ---
 
 
-def test_priority_levels_follow_the_frozen_cutoffs() -> None:
-    cutoffs = {"10": metrics.Cutoff(0.5, 0.4), "20": metrics.Cutoff(0.3, 0.4)}
-    frozen = FrozenSeed(0, model=None, calibrator=None, thresholds=cutoffs)  # type: ignore[arg-type]
-    calibrated = np.array([0.6, 0.5, 0.4, 0.3, 0.1])
-    levels = explanations.priority_of(calibrated, frozen, LEVELS)
-    # A collision exactly at a cut-off is not above it.
-    assert levels.tolist() == ["P1", "P2", "P2", "P3", "P3"]
-
-
-def test_the_median_is_the_lower_one_and_ties_follow_the_index() -> None:
-    risk = np.array([0.9, 0.2, 0.4, 0.4, 0.4, 0.8])
-    keys = np.array(["f", "e", "d", "b", "c", "a"])
-    every = np.arange(6)
-    # In order: e (0.2), b, c, d (0.4 each), a (0.8), f (0.9); the third of six is c.
-    assert explanations.median_row(risk, keys, every) == 4
-    assert explanations.median_row(risk, keys, np.array([0, 1, 5])) == 5
-    assert explanations.median_row(risk, keys, np.array([3])) == 3
-
-
-def test_each_example_is_at_its_levels_median_over_the_whole_year(
-    stage: tuple[dict[str, Any], Path], contents: dict[str, Any], year: pd.DataFrame
-) -> None:
-    frozen = contents["primary"].seeds[0]
-    values, own = _contributions(frozen, year)
-    risk = gate.predict_risk(frozen.model, values, ALLOWLIST)
-    calibrated = gate.calibrate(frozen.calibrator, risk).values
-    high, low = (frozen.thresholds[budget].score for budget in ("10", "20"))
-    members = {
-        "P1": calibrated > high,
-        "P2": (calibrated > low) & (calibrated <= high),
-        "P3": calibrated <= low,
+def _check_only_summaries(payload: dict[str, Any], min_collisions: int) -> None:
+    """Every part of the output summarises the sample, or a value's collisions if enough."""
+    assert set(payload) == {
+        "description",
+        "year",
+        "collisions",
+        "sample",
+        "min_collisions",
+        "primary",
+        "borderline",
     }
-    examples = stage[0]["primary"]["examples"]
-    assert list(examples) == ["P1", "P2", "P3"]
-    assert sum(example["collisions"] for example in examples.values()) == SIZE
-    for level, example in examples.items():
-        rows = np.flatnonzero(members[level])
-        ordered = sorted(rows, key=lambda r: (calibrated[r], year["collision_index"].iloc[r]))
-        row = ordered[(len(ordered) - 1) // 2]
-        assert example["collisions"] == len(rows)
-        assert example["risk"] == pytest.approx(calibrated[row], rel=1e-12)
-        assert example["risk_before_calibration"] == pytest.approx(risk.values[row], rel=1e-12)
-        found = {name: item["contribution"] for name, item in example["features"].items()}
-        assert found == pytest.approx(own.iloc[row].to_dict(), rel=1e-9, abs=1e-12)
-        # The contributions and the base value add up to the risk's log-odds.
-        total = stage[0]["primary"]["base"] + sum(found.values())
-        before = example["risk_before_calibration"]
-        assert total == pytest.approx(math.log(before / (1.0 - before)), abs=1e-9)
+    assert payload["min_collisions"] == min_collisions
+    assert set(payload["primary"]) == {"pr_auc", "base", "importance", "dependence"}
+    assert set(payload["borderline"]) == {"pr_auc", "base", "dependence"}
+    for items in payload["primary"]["importance"].values():
+        for item in items.values():
+            assert set(item) <= {"label", "group", "features", "mean_absolute"}
+    for model in ("primary", "borderline"):
+        for panel in payload[model]["dependence"].values():
+            for feature in panel["features"].values():
+                for level in feature["values"].values():
+                    summary = {"mean", "quantiles"} if level["reported"] else set()
+                    assert set(level) == {"label", "collisions", "reported"} | summary
+                    assert level["reported"] == (level["collisions"] >= min_collisions)
 
 
-def test_the_examples_show_no_index_and_no_value_of_time_or_place(
+def test_the_output_describes_no_single_collision(
     stage: tuple[dict[str, Any], Path], year: pd.DataFrame
 ) -> None:
     payload, path = stage
-    hidden = {
-        "hour_of_day",
-        "day_of_week",
-        "month",
-        "latitude",
-        "longitude",
-        "police_force",
-        "local_authority",
-        "trunk_road_flag",
-        "pedestrian_crossing",
-        "reporting_regime",
-    }
-    for example in payload["primary"]["examples"].values():
-        for name, item in example["features"].items():
-            assert (item["value"] is None) == (name in hidden), name
-            assert set(item) == {"label", "value", "contribution"}
-    texts = [path.read_text(encoding="utf-8"), explanation_report.table_of(payload)]
-    for text in texts:
+    _check_only_summaries(payload, CONFIG.min_collisions)
+    for text in (path.read_text(encoding="utf-8"), explanation_report.table_of(payload)):
         assert not any(index in text for index in year["collision_index"])
 
 
-def test_the_committed_examples_hide_the_same_values() -> None:
-    """The published file itself, not only a synthetic one, keeps to K7."""
+def test_the_committed_results_describe_no_single_collision() -> None:
+    """The published files themselves, not only the synthetic ones, keep to K7 as amended."""
     published = json.loads(explanations.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
-    hidden = {f.name for f in ALLOWLIST.features if f.group in REAL.hidden_groups}
-    hidden |= set(REAL.hidden_features)
-    examples = published["primary"]["examples"]
-    assert list(examples) == ["P1", "P2", "P3"]
-    for example in examples.values():
-        assert set(example) == {"collisions", "risk", "risk_before_calibration", "features"}
-        assert list(example["features"]) == PRIMARY_NAMES
-        found = {name for name, item in example["features"].items() if item["value"] is None}
-        assert found == hidden
+    _check_only_summaries(published, REAL.min_collisions)
     assert published["sample"] == {"collisions": REAL.sample_size, "seed": PARAMS.seeds[0]}
-
-
-def test_a_level_without_a_collision_stops_the_stage(
-    contents: dict[str, Any], year: pd.DataFrame
-) -> None:
-    seed = contents["primary"].seeds[0]
-    frozen = replace(seed, thresholds={**seed.thresholds, "10": metrics.Cutoff(1.0, 0.0)})
-    values = select(year, ALLOWLIST)
-    risk = gate.predict_risk(frozen.model, values, ALLOWLIST)
-    keys = year["collision_index"].to_numpy(dtype=str)
-    with pytest.raises(StageError, match="no collision has priority level P1"):
-        explanations.examples(
-            frozen, LEVELS, values, keys, risk, ALLOWLIST, Labels(CONFIG, CODEBOOK)
-        )
+    drawn = explanation_report.DEFAULT_FIGURES_DIR.glob("lightgbm_shap_*")
+    assert {path.name for path in drawn} == set(explanation_report.FIGURES)
 
 
 # --- the stage ---
@@ -734,9 +671,6 @@ def test_the_table_quotes_the_metrics_file(stage: tuple[dict[str, Any], Path]) -
     rare = payload["primary"]["dependence"]["road_type"]["features"]["road_type"]["values"]["7"]
     few = next(line for line in lines if line.startswith("**Too few collisions"))
     assert f"Road type: Slip road ({rare['collisions']})" in few
-    assert sum(line.endswith("| not shown |") for line in lines) == 0
-    # In each example: 3 values of time, 4 of place and the 3 that would point to them.
-    assert sum("| not shown |" in line for line in lines) == 3 * 10
 
 
 def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Path]) -> None:
@@ -745,9 +679,7 @@ def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Pa
     assert "how a police force records" in text
     assert "before calibration" in text
     assert "Groups may share credit too" in text
-    assert "can still hint at it" in text
-    assert "The hour, day, month, coordinates, police force and local authority are not" in text
-    assert "P1 is the top 10% by risk, P2 the rest of the top 20%, P3 all others." in text
+    assert "No single collision is shown" in text
     assert "## Age (the model with the borderline tier, not the primary model)" in text
 
 
@@ -803,7 +735,7 @@ def test_the_dependence_figures_show_every_described_value(
         plt.close(figure)
 
 
-@pytest.mark.parametrize("name", ["importance", "dependence", "age", "examples"])
+@pytest.mark.parametrize("name", ["importance", "dependence", "age"])
 def test_every_figure_says_that_contributions_are_before_calibration(
     stage: tuple[dict[str, Any], Path], name: str
 ) -> None:
@@ -811,16 +743,6 @@ def test_every_figure_says_that_contributions_are_before_calibration(
     labels = [axis.get_xlabel() for axis in figure.get_axes()]
     assert all("before calibration" in label for label in labels if label)
     assert any(labels)
-    plt.close(figure)
-
-
-def test_the_examples_figure_names_its_model_year_and_levels(
-    stage: tuple[dict[str, Any], Path],
-) -> None:
-    figure = _figure("examples", stage[0])
-    title = figure.get_suptitle().replace("\n", " ")
-    for part in ("primary LightGBM", str(YEAR), "P1 is the top 10% by risk", "top 20%"):
-        assert part in title
     plt.close(figure)
 
 
@@ -832,33 +754,7 @@ def test_the_age_figure_names_its_model(stage: tuple[dict[str, Any], Path]) -> N
     plt.close(figure)
 
 
-def test_the_example_figures_bars_add_up_to_the_prediction(
-    stage: tuple[dict[str, Any], Path],
-) -> None:
-    payload, _ = stage
-    figure = _figure("examples", payload)
-    examples = payload["primary"]["examples"]
-    for axis, (level, example) in zip(figure.get_axes(), examples.items(), strict=True):
-        before = f"{example['risk_before_calibration']:.1%} before calibration"
-        assert axis.get_title() == f"{level}: risk {example['risk']:.1%} ({before})"
-        raises, lowers = axis.containers
-        assert all(bar.get_width() >= 0.0 for bar in raises)
-        assert all(bar.get_width() <= 0.0 for bar in lowers)
-        drawn = sum(bar.get_width() for bar in (*raises, *lowers))
-        total = sum(item["contribution"] for item in example["features"].values())
-        assert drawn == pytest.approx(total, abs=1e-7)
-        texts = [label.get_text().replace("\n", " ") for label in axis.get_yticklabels()]
-        assert len(texts) == explanation_report.SHOWN + 1
-        others = len(example["features"]) - explanation_report.SHOWN
-        assert texts[-1] == f"The {others} other features together"
-        for item in example["features"].values():
-            for text in texts:
-                if text.startswith(f"{item['label']}: "):
-                    assert text == f"{item['label']}: {item['value'] or 'not shown'}"
-    plt.close(figure)
-
-
-@pytest.mark.parametrize("name", ["importance", "dependence", "age", "examples"])
+@pytest.mark.parametrize("name", ["importance", "dependence", "age"])
 def test_the_figures_ignore_the_float_noise_between_machines(
     stage: tuple[dict[str, Any], Path], name: str
 ) -> None:
@@ -882,7 +778,7 @@ def test_the_figures_ignore_the_float_noise_between_machines(
     assert drawn(noisy(payload)) == drawn(payload)
 
 
-@pytest.mark.parametrize("name", ["importance", "dependence", "age", "examples"])
+@pytest.mark.parametrize("name", ["importance", "dependence", "age"])
 def test_the_figures_labels_and_legends_hide_nothing(
     stage: tuple[dict[str, Any], Path], name: str
 ) -> None:
@@ -891,16 +787,6 @@ def test_the_figures_labels_and_legends_hide_nothing(
     light = payload["primary"]["dependence"]["light"]["features"]["light_conditions"]["values"]
     light["6"]["label"] = "Darkness - lighting unknown"
     light["-1"]["label"] = "Data missing or out of range"
-    for example in payload["primary"]["examples"].values():
-        surface = example["features"]["road_surface_conditions"]
-        surface["value"] = "Data missing or out of range"
-        surface["contribution"] = 0.5
-        control = example["features"]["junction_control"]
-        control["value"] = "Not at junction or within 20 metres"
-        control["contribution"] = 0.5
-        junction = example["features"]["junction_detail"]
-        junction["value"] = "Junction with more than four arms (not roundabout)"
-        junction["contribution"] = -0.5
     figure = _figure(name, payload)
     page = figure.bbox
     plots = [axis.get_window_extent() for axis in figure.get_axes()]

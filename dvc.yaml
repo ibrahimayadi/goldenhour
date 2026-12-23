@@ -666,8 +666,8 @@ stages:
       ADR-0024). Loads models/lightgbm_frozen.pkl and models/lightgbm_borderline_frozen.pkl only
       after their MD5s match the ones dvc.lock records, and checks each model's published PR-AUC.
       LightGBM's own TreeSHAP, through the gate, gives the primary model's importance and
-      dependence on a random sample and explains one collision at each priority level's median
-      risk. The model with the borderline tier gives only age. Reads the validation year only.
+      dependence on a random sample. The model with the borderline tier gives only age. No single
+      collision is described. Reads the validation year only.
     cmd: python -m goldenhour.evaluation.explanations
     deps:
       - data/features/collisions.parquet
@@ -707,8 +707,8 @@ stages:
           cache: false
   report_explanations:
     desc: >-
-      The explanations' figures and table (issue #18, ADR-0024): importance, dependence, age and
-      three examples. Drawn from explain_lightgbm's output alone; nothing is explained again.
+      The explanations' figures and table (issue #18, ADR-0024): importance, dependence and age.
+      Drawn from explain_lightgbm's output alone; nothing is explained again.
     cmd: python -m goldenhour.evaluation.explanation_report
     deps:
       - reports/metrics/lightgbm_shap.json
@@ -726,8 +726,6 @@ stages:
       - reports/figures/lightgbm_shap_2_dependence.png:
           cache: false
       - reports/figures/lightgbm_shap_3_age.png:
-          cache: false
-      - reports/figures/lightgbm_shap_4_examples.png:
           cache: false
       - reports/tables/lightgbm_shap.md:
           cache: false

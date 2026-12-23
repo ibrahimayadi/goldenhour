@@ -9,8 +9,6 @@ again:
   features the spec names;
 * ``reports/figures/lightgbm_shap_3_age.png``: the same for age, from the model with the borderline
   tier (K4);
-* ``reports/figures/lightgbm_shap_4_examples.png``: what moved the risk of three example
-  collisions (K7);
 * ``reports/tables/lightgbm_shap.md``: the same numbers, and how to read them.
 
 As the subgroups' figure, they are drawn with matplotlib's default style and from rounded values,
@@ -27,7 +25,6 @@ import logging
 import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
-from textwrap import fill
 from typing import Any
 
 import matplotlib as mpl
@@ -49,22 +46,14 @@ DEFAULT_TABLE_PATH = REPO_ROOT / "reports" / "tables" / "lightgbm_shap.md"
 IMPORTANCE_SIZE = (12.0, 7.0)
 DEPENDENCE_SIZE = (13.0, 7.5)
 AGE_SIZE = (8.0, 3.6)
-EXAMPLES_SIZE = (10.0, 12.5)
 """The figures' widths and heights in inches."""
-SHOWN = 8
-"""The features named in each example's panel; the others are added into one bar."""
 FEATURE_GAP = 0.6
 """Extra space between two features in one dependence panel, in rows."""
 MARGIN = 0.6
 """Space above the first and below the last row of a dependence panel, in rows."""
 LEGEND_SHARE = 0.05
 """The share of a figure's height kept for the legend under its panels."""
-LABEL_WIDTH = 50
-"""The most characters on one line of a label: DfT's longest needs two."""
-RAISES, LOWERS = "C1", "C0"
-"""matplotlib's orange and blue, which colour-blind readers can tell apart."""
 LOG_ODDS = "Contribution to the log-odds of KSI, before calibration"
-HIDDEN = "not shown"
 
 Levels = Mapping[str, Mapping[str, Any]]
 
@@ -79,15 +68,6 @@ def _middle(low: str, high: str) -> str:
     return f"Middle {float(high[1:]) - float(low[1:]):g}% of collisions"
 
 
-def _levels(payload: Mapping[str, Any]) -> str:
-    """What the priority levels mean, by the alert budgets that bound them (ADR-0021)."""
-    budgets = payload[PRIMARY]["priority_levels"]
-    return (
-        f"P1 is the top {budgets['P1']}% by risk, P2 the rest of the top {budgets['P2']}%, "
-        "P3 all others."
-    )
-
-
 def _place_legend(figure: Figure, axis: Axes) -> None:
     """Put ``axis``'s legend under the panels, where it hides nothing, and fit the rest above."""
     handles, labels = axis.get_legend_handles_labels()
@@ -95,9 +75,9 @@ def _place_legend(figure: Figure, axis: Axes) -> None:
     figure.tight_layout(rect=(0.0, LEGEND_SHARE, 1.0, 1.0))
 
 
-def _by_size(items: Mapping[str, Mapping[str, Any]], key: str) -> list[Mapping[str, Any]]:
-    """The items from the largest absolute ``key`` to the smallest; ties keep their order."""
-    return sorted(items.values(), key=lambda item: -abs(item[key]))
+def _by_size(items: Levels) -> list[Mapping[str, Any]]:
+    """The items from the largest mean absolute contribution to the smallest."""
+    return sorted(items.values(), key=lambda item: -item["mean_absolute"])
 
 
 def importance_figure(payload: Mapping[str, Any]) -> Figure:
@@ -106,7 +86,7 @@ def importance_figure(payload: Mapping[str, Any]) -> Figure:
     figure, axes = plt.subplots(1, 2, figsize=IMPORTANCE_SIZE)
     titles = {"groups": "By group of features", "features": "By feature"}
     for axis, (kind, title) in zip(axes, titles.items(), strict=True):
-        items = _by_size(payload[PRIMARY]["importance"][kind], "mean_absolute")
+        items = _by_size(payload[PRIMARY]["importance"][kind])
         axis.barh([item["label"] for item in items], [item["mean_absolute"] for item in items])
         axis.invert_yaxis()
         axis.set_title(title, fontsize="medium")
@@ -180,56 +160,10 @@ def age_figure(payload: Mapping[str, Any]) -> Figure:
     return figure
 
 
-def _example_bars(example: Mapping[str, Any]) -> list[tuple[str, float]]:
-    """The largest contributions with their features' values, then the sum of the others."""
-    ordered = _by_size(example["features"], "contribution")
-    bars = [
-        (f"{item['label']}: {item['value'] or HIDDEN}", item["contribution"])
-        for item in ordered[:SHOWN]
-    ]
-    others = ordered[SHOWN:]
-    if others:
-        total = sum(item["contribution"] for item in others)
-        bars.append((f"The {len(others)} other features together", total))
-    return bars
-
-
-def examples_figure(payload: Mapping[str, Any]) -> Figure:
-    """What raised and lowered the risk of the example at each priority level."""
-    payload = rounded(payload)
-    examples = payload[PRIMARY]["examples"]
-    figure, axes = plt.subplots(len(examples), 1, figsize=EXAMPLES_SIZE, sharex=True)
-    for axis, (level, example) in zip(axes, examples.items(), strict=True):
-        bars = _example_bars(example)
-        for (raises, colour), label in zip(
-            ((True, RAISES), (False, LOWERS)), ("Raises the risk", "Lowers the risk"), strict=True
-        ):
-            widths = [value if (value > 0.0) == raises else 0.0 for _, value in bars]
-            axis.barh(range(len(bars)), widths, color=colour, label=label)
-        labels = [fill(label, LABEL_WIDTH) for label, _ in bars]
-        axis.set_yticks(range(len(bars)), labels, fontsize="small")
-        axis.invert_yaxis()
-        axis.axvline(0.0, color="grey", linewidth=1)
-        axis.set_title(
-            f"{level}: risk {example['risk']:.1%} "
-            f"({example['risk_before_calibration']:.1%} before calibration)",
-            fontsize="medium",
-        )
-        axis.grid(axis="x", alpha=0.3)
-    axes[-1].set_xlabel(LOG_ODDS)
-    figure.suptitle(
-        "What moves the primary LightGBM's risk for one collision per priority level: "
-        f"the one\nat the level's median risk in {payload['year']}. {_levels(payload)}"
-    )
-    _place_legend(figure, axes[0])
-    return figure
-
-
 FIGURES: Mapping[str, Callable[[Mapping[str, Any]], Figure]] = {
     "lightgbm_shap_1_importance.png": importance_figure,
     "lightgbm_shap_2_dependence.png": dependence_figure,
     "lightgbm_shap_3_age.png": age_figure,
-    "lightgbm_shap_4_examples.png": examples_figure,
 }
 """Each figure's file name and how it is drawn."""
 
@@ -240,7 +174,7 @@ def _importance_lines(items: Levels, header: str) -> list[str]:
         "|---|---|",
         *(
             f"| {item['label']} | {item['mean_absolute']:.{DECIMALS}f} |"
-            for item in _by_size(items, "mean_absolute")
+            for item in _by_size(items)
         ),
     ]
 
@@ -267,23 +201,6 @@ def _dependence_lines(panels: Mapping[str, Mapping[str, Any]]) -> list[str]:
         if not level["reported"]
     ]
     return [*lines, "", f"**Too few collisions to describe:** {'; '.join(few) or 'none'}."]
-
-
-def _example_lines(level: str, example: Mapping[str, Any]) -> list[str]:
-    return [
-        f"### {level}",
-        "",
-        f"Risk {example['risk']:.1%} after calibration, {example['risk_before_calibration']:.1%} "
-        f"before. The level has {example['collisions']:,} collisions.",
-        "",
-        "| Feature | Value | Contribution |",
-        "|---|---|---|",
-        *(
-            f"| {item['label']} | {item['value'] or HIDDEN} | {_number(item['contribution'])} |"
-            for item in _by_size(example["features"], "contribution")
-        ),
-        "",
-    ]
 
 
 def table_of(payload: Mapping[str, Any]) -> str:
@@ -317,20 +234,6 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "",
         *_dependence_lines(borderline["dependence"]),
         "",
-        "## Three examples (primary model)",
-        "",
-        f"The collision at the median risk of each priority level, over all of {year}. "
-        f"{_levels(payload)}",
-        "",
-        "The hour, day, month, coordinates, police force and local authority are not shown, nor "
-        "are three values that would point to them. The lighting, the weather and the kind of area "
-        "are shown, and still say something about when and where.",
-        "",
-        *(
-            line
-            for level, item in primary["examples"].items()
-            for line in _example_lines(level, item)
-        ),
         "How to read these results:",
         "",
         "* They explain what the model does, not what causes a severe collision. The model learned "
@@ -359,9 +262,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "* A pedestrian counts if injured; a cyclist or motorcycle counts if involved, whether or "
         "not its rider was injured. A child is aged 0 to 15 and an older person 66 or over, among "
         "the injured only.",
-        "* In the examples, the contribution of a value that is not shown can still hint at it.",
-        "* The examples are typical of their level's risk, not of its reasons: another collision "
-        "with the same risk can have other reasons.",
+        "* No single collision is shown, because its score or its contributions could be used to "
+        "find it in the public data (ADR-0024).",
         "* The sample adds a little noise. No interval is given, and no significance is claimed "
         "(protocol §7).",
     ]
