@@ -148,6 +148,15 @@ judge compares those outputs. If the rerun differs beyond the tolerance, work st
 owner decides; the tolerance is not widened (above). This response was fixed before that
 rerun.
 
+### Amendment (2026-12-23, #18): the job's limit is 90 minutes
+
+The owner raised the limit of "Reproduce the pipeline" from 60 to 90 minutes (ADR-0024, K8),
+because each analysis stage adds to the job. CI still does not rerun the search. If the search's
+inputs ever did not reproduce, DVC would rerun it, and the amendment above says that the job
+would then fail at its limit. At 90 minutes that is no longer certain. If the search
+did finish, the check would judge its record like any other output, so a search that differs
+would still fail the job.
+
 ## Pros and Cons of the Options
 
 ### 1. Identical bytes

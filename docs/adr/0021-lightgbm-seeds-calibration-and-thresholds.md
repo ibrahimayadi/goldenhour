@@ -189,6 +189,11 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
   the last commit of their pull requests, once, after the tests pass.
 * After that run nothing is changed to improve a 2023 result. A rerun happens only to fix a bug,
   with a test that would have caught it. Both results are then recorded in this ADR's history.
+  * **Amended on 2026-12-23 (owner, #18): identical reruns.** A rerun is also allowed when it is
+    forced by a change that is not meant to alter results, such as a dependency update or code
+    that these stages do not use. It counts only if every output comes out byte for byte
+    identical on the development machine. Otherwise nothing is committed, and work stops for the
+    owner. The same holds for the other stages that read 2023 (ADR-0019, ADR-0023).
 * The 2023 numbers are slightly optimistic, and the results table says so:
   * the weighting was chosen on 2023's PR-AUC (a gap of 0.0007, ADR-0019);
   * each calibrator's method is chosen on 2023.

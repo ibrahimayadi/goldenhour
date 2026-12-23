@@ -1,0 +1,195 @@
+---
+status: accepted
+date: 2026-12-23
+decision-makers: project owner (decisions K1 to K8 of the plan for #18, approved as recommended on 2026-12-23, and the rule on identical reruns, chosen the same day); Claude Code (proposed in #18; the details under "Set in #18" below)
+---
+
+# Subgroups, explanations, missed KSI and the decision curve of the frozen LightGBM
+
+## Context and Problem Statement
+
+Issue #18 asks for four analyses of the frozen primary model on 2023 (spec §4): subgroups with
+fairlearn's `MetricFrame`, SHAP (global, dependence and local), an error analysis of missed KSI
+collisions, and the decision curve. Like #17's analyses (ADR-0023), they describe the model. None
+of them changes a feature, the calibrator, a threshold or any other development decision.
+
+The protocol fixes the groups, their metrics and their minimum size (§8), the decision curve's
+grid and comparators (§6), and that these comparisons are descriptive (§7). It leaves open the
+tools, what counts as a missed KSI collision, which collisions SHAP explains, and how single
+collisions are chosen and shown.
+
+Two facts shape the choices:
+
+* **The primary model has no age feature.** Spec §4 asks for a dependence plot on age, but age
+  is known only as `child_or_older_casualty`, a borderline feature (ADR-0007), so only the model
+  with the borderline tier has it.
+* **`uv.lock`, `gate.py` and `boosting.py` are inputs of the search and of the later model
+  stages.** Changing any of them reruns those stages, about 1 h 45 min locally.
+
+## Decision Drivers
+
+* No influence on development, and the validation year protected (protocol §3 and §4; the M3
+  GO's boundaries). Every rule below is fixed before a stage of #18 reads 2023.
+* The leakage gate covers every call to a model (ADR-0007).
+* Nothing published helps to identify the people in a collision.
+* Every number reproduces on CI, within the job's time limit (ADR-0015).
+
+## Considered Options
+
+* **K1, subgroups:** (a) **fairlearn's `MetricFrame` for the estimates, the project's bootstrap
+  for the intervals**; (b) the project's code alone.
+* **K2, SHAP values:** (a) **LightGBM's own TreeSHAP (`pred_contrib`), called through the gate**;
+  (b) the `shap` package.
+* **K3, the groups:** (a) **all of §8's groups that exist in 2023**, and "none of the three
+  road-user groups"; (b) only the four that issue #18 lists.
+* **K4, age:** (a) **from the model with the borderline tier, labelled as such**; (b) no age plot.
+* **K5, a missed KSI collision:** (a) **a KSI collision outside the 20% of the year with the
+  highest risk (priority P3)**; (b) one outside the top 30%.
+* **K6, the collisions SHAP explains:** (a) **a random 20,000 of 2023's**; (b) all 82,468.
+* **K7, local examples:** (a) **chosen by a rule, without identifying values**; (b) chosen by hand.
+* **K8, CI's time limit:** (a) **90 minutes**; (b) 60, as before.
+
+## Decision Outcome
+
+Chosen: (a) for each, approved by the owner on 2026-12-23.
+
+* **K1.** The spec and the issue name fairlearn. `MetricFrame` splits the year into groups and
+  computes each group's estimates. The intervals come from the same percentile bootstrap as
+  every other interval of the project (§7), not from `MetricFrame`'s own.
+* **K2.** LightGBM computes exact TreeSHAP values itself, and for a LightGBM model the `shap`
+  package calls that same function. The spec's API uses it too (spec §5), so the report and the API
+  explain a prediction the same way, and no package is added.
+  * `Boosting.predict_contributions` makes the call. Only `gate.explain_risk` calls it, after the
+    same allowlist check as a prediction. The gate test's list of approved calls gains this one
+    (ADR-0007, note of 2026-12-23).
+  * `explain_risk` refuses contributions that do not add up to the model's own prediction.
+* **K3.** Country (England, Scotland, Wales), reporting regime by DfT's dates, urban or rural, day
+  or night, and pedestrian, cyclist or motorcycle involved, with "none of these three". The
+  reporting-regime groups are also S1 of #61 (protocol §3), computed once, here.
+* **K4.** The age plot is drawn from the frozen model with the borderline tier and says so. The
+  other plots and the global importance are the primary model's.
+* **K5.** P3 is what the tool would call low priority (ADR-0021), so a missed KSI collision is a
+  KSI collision the tool would not have prioritised. Fatal and serious collisions are also shown
+  apart.
+* **K6.** The sample is drawn with the first seed. The model with the borderline tier explains
+  the same collisions.
+* **K7.** One collision for each of P1, P2 and P3: the one at the level's median risk.
+* **K8.** `ml-pipeline.yml`'s "Reproduce the pipeline" job gets 90 minutes. Its slowest run took
+  38 min 48 s (2026-12-23), and #18's and #61's analyses add to it.
+
+**#18 comes in four pull requests:** this ADR with fairlearn, the gate's new call, the CI limit
+and the rerun they force; the subgroups; SHAP; missed KSI and the decision curve. As in #17, each
+analysis runs on the real data once, in its pull request's last commit, after its tests pass on
+synthetic data.
+
+### Set in #18
+
+Claude Code set these details, before any stage of #18 existed:
+
+* **fairlearn 0.15.0, not 0.16.0.** 0.16.0 was uploaded on 2026-12-22, the day before. 0.15.0 has
+  been public since 2026-10-12, has `MetricFrame`, and accepts every version in the lock. Adding
+  it changed no other locked version.
+* **Groups.** Night is any darkness code (`light_conditions` 4 to 7, §8). The road-user groups
+  overlap: a collision with a pedestrian and a motorcycle is in both. A code outside a
+  dimension's groups, such as an unallocated area, is listed with its size like any other group,
+  so the sizes add up to the year. §8's minimum size applies to every group.
+* **Subgroup metrics.** As in ADR-0014, PR-AUC and ROC-AUC use the uncalibrated score, and the
+  calibration metrics use the cross-fitted calibrated predictions. The alert rate is the group's
+  share of collisions in the year's top 20%, with the tied fraction at the cut-off. Each resample
+  is of the whole year, so the cut-off is recomputed in it as everywhere else.
+* **Missed KSI.** The cut-off is the year's 20% matched budget on the uncalibrated score, tied
+  fraction included, so the missed share is exactly 1 minus the published recall at 20%. It is
+  given for each group of K3, and by speed limit, road type, light conditions and number of
+  vehicles. A level is reported only with §8's minimum size. Missed and caught KSI collisions are
+  also compared by each feature's mean contribution, on K6's sample.
+* **Global importance** is the mean absolute contribution, per feature and per allowlist group.
+  For a group, the contributions are added within each collision first, because related features
+  share credit.
+* **Units.** Contributions are in log-odds, before calibration.
+* **Local examples.** The median is the lower one, and equal risks are ordered by
+  `collision_index`. The page shows the priority level and the features' contributions, with the
+  values of the `temporal` and `location` features left out, and no collision index.
+* **Loading a frozen model.** A stage that explains a model loads this project's own frozen file,
+  only if its MD5 is the one `dvc.lock` records (SECURITY.md, CVE-2026-92786).
+
+### Identical reruns
+
+This pull request changes `uv.lock`, `gate.py` and `boosting.py`, so the search and every later
+model stage rerun, on 2023 too. ADR-0021 allowed a rerun of its stages only to fix a bug. The
+owner was told that this one is not a bug fix, and chose on 2026-12-23 to allow a rerun forced by
+a change that is not meant to alter results, only if every output comes out byte for byte
+identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Protecting 2023").
+
+### Consequences
+
+* Good, because every call to a model, SHAP included, still goes through one checked gate.
+* Good, because the report, the website and the API explain predictions with the same values.
+* Good, because the groups, the definition of a missed KSI collision and the examples were fixed
+  before their results were known.
+* Bad, because a group's PR-AUC depends on its KSI rate, so PR-AUC cannot be compared directly
+  between groups. The tables give each group's KSI rate and say so.
+* Bad, because ECE is biased upward by sampling noise, more so in a small group.
+* Bad, because SHAP explains the model, not what causes severe collisions. Features that carry the
+  same information, such as the police force and the coordinates, share credit.
+* Bad, because the age plot is not the primary model's.
+* Bad, because a sample of 20,000 adds a little sampling noise to the SHAP summaries.
+* Bad, because the patterns in missed KSI are found by looking at 2023. The reasons given for
+  them are hypotheses.
+* Bad, because fairlearn is one more package to audit and update.
+* Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
+  not cover. No release is being prepared, so it is left to the owner (STATUS).
+
+### Confirmation
+
+* `ml/tests/test_features.py`: the scan also catches `predict_contributions`, and each approved
+  call must sit in its own method of `Boosting`; `explain_risk` refuses a column not permitted for
+  the run before it reaches the model, and contributions of the wrong shape, without one base
+  value, or that do not add up to the prediction.
+* `ml/tests/test_boosting.py`: the contributions add up to the prediction, sit in their own
+  feature's column, and use the rounds the predictions use.
+* The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
+  `dvc.lock` are unchanged.
+* Each analysis adds its own tests in its pull request.
+
+## Pros and Cons of the Options
+
+### K1 (b), the project's code alone
+
+* Good, because it adds no dependency.
+* Bad, because it departs from the spec for no gain in the results.
+
+### K2 (b), the `shap` package
+
+* Good, because it has ready-made plots.
+* Bad, because it adds two packages to call the function LightGBM already has, outside the gate.
+
+### K5 (b), outside the top 30%
+
+* Bad, because no priority level ends there, so it matches nothing the tool shows.
+
+### K6 (b), every collision
+
+* Good, because it has no sampling noise.
+* Bad, because it takes about 3 minutes per model locally instead of under one (timed on synthetic
+  data with a model of the primary's size), on every CI run.
+
+### K7 (b), examples chosen by hand
+
+* Bad, because a chosen example can be picked to flatter the model.
+
+### K8 (b), 60 minutes
+
+* Bad, because the estimate with #18 is 50 to 55 minutes, before #61, and a run that times out
+  shows nothing.
+
+## More Information
+
+* Issue #18; #61 (S1); spec §4 and §5; protocol §6, §7 and §8.
+* ADR-0007 (the gate), ADR-0014 (which predictions each metric uses), ADR-0015 (reproduction and
+  the job's limit), ADR-0021 (the frozen model and the priority levels), ADR-0023 (#17).
+* `shap`'s call for LightGBM models: `shap/explainers/_tree.py` in
+  [shap/shap](https://github.com/shap/shap), read on 2026-12-23.
+
+## History
+
+* 2026-12-23: accepted with the owner's approval of K1 to K8 (#18).
