@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-20 (#17 parts 1 and 2 merged (#137, #138; ADR-0023); #17 part 3 (the
-frozen borderline model) built and reviewed in its pull request; release preparation paused by
-the owner)_
+_Last updated: 2026-12-23 (#17 parts 1 to 3 merged (#137, #138, #139; ADR-0023); #17 part 4 (the
+frozen borderline model's registration) in its pull request, #140; two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -569,7 +569,8 @@ M3, in the order of the readiness assessment:
          part 1: every stage reran, `ablate_lightgbm` in 10 min 31 s and `stability_lightgbm`
          in 9 min 25 s (7 min 4 s on the pull request's runner). It is within the job's 60-minute
          limit; each later analysis stage adds to it.
-     - Part 3 (open; not merged): the `borderline_lightgbm` stage (E7) and `report_borderline`.
+     - Part 3, PR #139 (merged as `30c7c1a`): the `borderline_lightgbm` stage (E7) and
+       `report_borderline`.
        The model with the borderline tier is compared with the primary model on 2023, given its
        own 2023 calibrator and thresholds, and frozen as `models/lightgbm_borderline_frozen.pkl`,
        which the release workflow now publishes (ADR-0016).
@@ -583,17 +584,46 @@ M3, in the order of the readiness assessment:
          a joined string literal left a trailing space in the table, which the pre-commit hook
          would strip after `dvc.lock` recorded the file. Fixed, with a test for both methods.
          Its third pass found nothing left.
-       - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally):
-         the refitted primary reproduced its record and its five intervals exactly, and no other
+       - The single run on the real data, on 2026-12-20 (20:16 to 20:24 CET, 475 s locally): the
+         refitted primary reproduced its record and its five intervals exactly, and no other
          stage reran. From `reports/tables/lightgbm_borderline.md`: PR-AUC 0.515 against the
-         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), so by E6 the
-         difference is material; recall at 20% rises by 0.0321 (0.0277 to 0.0361). The model
-         was Platt-calibrated. The borderline features are not reliably known on the call
-         (ADR-0007), so this is the pre-specified sensitivity run; the primary model is
-         unchanged.
-     - Then part 4 (its registration).
+         primary's 0.471, a paired difference of 0.0432 (0.0396 to 0.0468), whose interval
+         excludes 0; recall at 20% rises by 0.0321 (0.0277 to 0.0361). Both are descriptive
+         (protocol §7). The model was Platt-calibrated. The borderline features are not reliably
+         known on the call (ADR-0007), so this is the pre-specified sensitivity run; the primary
+         model is unchanged.
+       - On the pull request, the ML pipeline reproduced every committed output (run
+         50705422712; the job took 35 min 23 s, of which `borderline_lightgbm` 3 min 25 s). The
+         metrics diff listed only the new `lightgbm_borderline.json`.
+       - The owner authorised the merge once that job had passed ("Merge after pipeline"). It
+         merged as `30c7c1a` (2026-12-21, 02:45 CET) at its head `30b0965`; the squash commit's
+         tree is the head's. On `main`, every workflow passed: CI (run 50709569479), Security
+         (run 50709569662), Release, Scorecard and the ML pipeline (run 50709569527), which
+         reproduced every committed output. Its job took 38 min 34 s, of which
+         `borderline_lightgbm` 3 min 42 s, within the 60-minute limit.
+     - Part 4, PR #140 (open; not merged): registers the frozen borderline model as
+       `lightgbm_borderline_frozen`, status `frozen`, in `models/registry.json` (ADR-0020: a pull
+       request that changes a model cannot promote it too). It is the last part of #17.
+       - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are its role
+         (`sensitivity`), the fixed settings, the refit's hyperparameters, seed, rounds and
+         weighting, the borderline features, the borderline table's hash, the calibrator (Platt),
+         the thresholds and the priority levels. Its validation metric is its own uncalibrated
+         PR-AUC with its interval. Like the primary's entries, it says `calibrated: false` and
+         `chosen_on_this_year: true`.
+       - `lightgbm_frozen` stays the primary model. No model, metric or DVC stage changes, and
+         the three earlier entries are unchanged.
+       - The reviewer subagent's pass on `ae23a8b` found nothing blocking and approved it with
+         two wording fixes, both made: a config comment that called `lightgbm_frozen` the only
+         frozen LightGBM, and the entry's `role`, which can't be added once merged. It also
+         found that part 3's records applied E6 to the borderline model; E6 covers only the run
+         without 2020, so the wording is corrected here and in ADR-0023. No number changes.
+       - At `c4fc90f`, CI (run 50957157918) and the ML pipeline (run 50957157909; the job took
+         28 min 8 s) passed, but the required `pip-audit` failed on two new advisories that
+         `main`'s versions match too. The owner accepted both temporarily (#142, merged as
+         `0f1c058` on 2026-12-23, 01:15 CET), and this pull request was then updated from `main`.
    - Then #18, #61, #19 and #20; #94 alongside.
-4. #21's command, tested on synthetic data only; then STOP 1.
+4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
+   (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
@@ -620,9 +650,9 @@ With the owner, none of them blocking M3:
     ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it;
   - the registry: a stronger check that the refit's record it reads at the source is the
     file `validate_lightgbm` read, by the MD5 `dvc.lock` records, in place of the trial,
-    rounds and weighting compared now;
+    rounds and weighting compared now. The same goes for `borderline_lightgbm` (#17);
   - `make track`: `EXTRA_RECORDS` could add `lightgbm.json` to the frozen model's MLflow
-    run, since its hyperparameters come from that file.
+    run, since its hyperparameters come from that file, and to the borderline model's.
 - A question from #110's review: whether a second job named `pip-audit` or `CI OK`, in any
   workflow, could satisfy a required check is unverified. A policy test could forbid such a
   name outside its own job. The gap predates #110.
@@ -643,6 +673,8 @@ After release-please creates a release:
   their calibrators and thresholds, registered as `frozen` (#133); #129 added it and its 2023
   predictions to the assets. `lightgbm.pkl` stays the uncalibrated first-seed refit
   (ADR-0019), a candidate;
+- #17 froze the sensitivity model with the borderline tier: #139 added
+  `lightgbm_borderline_frozen.pkl` to the assets, with its calibrator and thresholds;
 - #72 (#136) added the borderline table to the assets, as `borderline_features.parquet`.
 
 ### Blockers and open items

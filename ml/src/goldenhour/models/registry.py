@@ -44,6 +44,9 @@ DEFAULT_REGISTRY_PATH = REPO_ROOT / "models" / "registry.json"
 MAIN = "origin/main"
 LOCK = "dvc.lock"
 FEATURES = "data/features/collisions.parquet"
+BORDERLINE = "data/features/borderline.parquet"
+BORDERLINE_STAGE = "borderline_lightgbm"
+SENSITIVITY = "sensitivity"
 PARAMS = "params.yaml"
 LIGHTGBM_CONFIG = "ml/configs/lightgbm.yaml"
 REFIT_RECORD = "reports/metrics/lightgbm.json"
@@ -276,12 +279,12 @@ def _lightgbm(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], 
     return params, metrics
 
 
-def _lightgbm_frozen(
-    read: Reader, record: Mapping[str, Any]
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    refit = record["refit"]
-    # The stage refits the refit's trial once per seed, after checking that trial is the
-    # search's best (ADR-0021): its hyperparameters are in the refit's record, at the source.
+def _hyperparameters(read: Reader, refit: Mapping[str, Any]) -> dict[str, Any]:
+    """The refit's hyperparameters, from its record at the source.
+
+    A frozen model's stage fits the refit's trial, after checking that trial is the search's best
+    (ADR-0021, ADR-0023). Its own record names the trial but not the hyperparameters.
+    """
     fitted = json.loads(read(REFIT_RECORD))
     if (fitted["trial"], fitted["rounds"], fitted["chosen"]) != (
         refit["trial"],
@@ -291,11 +294,19 @@ def _lightgbm_frozen(
         raise RegistryError(
             f"{REFIT_RECORD} at the source is not the frozen model's trial, rounds and weighting"
         )
+    hyperparameters: dict[str, Any] = fitted["params"]
+    return hyperparameters
+
+
+def _lightgbm_frozen(
+    read: Reader, record: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    refit = record["refit"]
     by_seed = {item["seed"]: item for item in record["by_seed"]}
     seeds = record["seeds"]
     params = {
         "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
-        "hyperparameters": fitted["params"],
+        "hyperparameters": _hyperparameters(read, refit),
         "rounds": refit["rounds"],
         "class_weighting": refit["weighting"],
         "seeds": seeds,
@@ -317,6 +328,40 @@ def _lightgbm_frozen(
     return params, metrics
 
 
+def _lightgbm_borderline_frozen(
+    read: Reader, record: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    configuration = record["configuration"]
+    model = record["borderline"]
+    deps = _stage(read(LOCK), BORDERLINE_STAGE).get("deps", [])
+    params = {
+        # Frozen for the test run, but never the primary model, whatever it scores: its extra
+        # features are not reliably known on the call (ADR-0007, ADR-0023).
+        "role": SENSITIVITY,
+        "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
+        "hyperparameters": _hyperparameters(read, configuration),
+        "seed": configuration["seed"],
+        "rounds": configuration["rounds"],
+        "class_weighting": configuration["weighting"],
+        "include_borderline": True,
+        "borderline_features": record["features"]["added"],
+        # The stage reads two tables. The entry's data hash is the feature table's, as for every
+        # model; this is the other one's (ADR-0022).
+        "borderline_table": {"path": BORDERLINE, "md5": _md5(deps, BORDERLINE, BORDERLINE_STAGE)},
+        "calibrator": model["calibration"]["method"],
+        "thresholds": model["thresholds"],
+        "priority_levels": record["priority_levels"],
+    }
+    # From the uncalibrated score (ADR-0014). The weighting it shares with the primary model was
+    # chosen on this same year (ADR-0019), as the primary's entries say.
+    metrics = {
+        "pr_auc": model["metrics"]["pr_auc"],
+        "calibrated": False,
+        "chosen_on_this_year": True,
+    }
+    return params, metrics
+
+
 def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     params = yaml.safe_load(read(PARAMS))["baselines"]
     metrics = {
@@ -326,7 +371,12 @@ def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any],
 
 
 _DESCRIBE: dict[str, Callable[[Reader, Mapping[str, Any]], tuple[dict[str, Any], dict[str, Any]]]]
-_DESCRIBE = {"lightgbm": _lightgbm, "lightgbm_frozen": _lightgbm_frozen, "baselines": _baselines}
+_DESCRIBE = {
+    "lightgbm": _lightgbm,
+    "lightgbm_frozen": _lightgbm_frozen,
+    "lightgbm_borderline_frozen": _lightgbm_borderline_frozen,
+    "baselines": _baselines,
+}
 """Each registered model's params and validation metrics, from its record."""
 
 

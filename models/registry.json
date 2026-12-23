@@ -260,6 +260,94 @@
         },
         "test": null
       }
+    },
+    {
+      "name": "lightgbm_borderline_frozen",
+      "status": "frozen",
+      "stage": "borderline_lightgbm",
+      "model": {
+        "path": "models/lightgbm_borderline_frozen.pkl",
+        "md5": "28ef017f0ed9b0cfad6061f5f00a2d93"
+      },
+      "data": {
+        "path": "data/features/collisions.parquet",
+        "md5": "32d5b0acdbde1c80e1667d0118221a97"
+      },
+      "source": {
+        "commit": "30c7c1a988e1036ed1af62ec163c0aaa36b5d4cc",
+        "pull_request": 139
+      },
+      "params": {
+        "role": "sensitivity",
+        "fixed": {
+          "objective": "binary",
+          "deterministic": true,
+          "force_row_wise": true,
+          "num_threads": 4,
+          "verbosity": -1,
+          "bagging_freq": 1
+        },
+        "hyperparameters": {
+          "learning_rate": 0.022171665959894695,
+          "num_leaves": 30,
+          "min_data_in_leaf": 380,
+          "feature_fraction": 0.5188361757790275,
+          "bagging_fraction": 0.8976384413321924,
+          "lambda_l1": 2.4906241339916115,
+          "lambda_l2": 0.4650661811363157,
+          "cat_smooth": 89.88168050369441
+        },
+        "seed": 0,
+        "rounds": 646,
+        "class_weighting": "unweighted",
+        "include_borderline": true,
+        "borderline_features": [
+          "carriageway_hazards",
+          "number_of_casualties",
+          "vehicle_manoeuvres",
+          "vehicle_impact_circumstances",
+          "child_or_older_casualty"
+        ],
+        "borderline_table": {
+          "path": "data/features/borderline.parquet",
+          "md5": "35aee6d2d8d7176ad92fc0b322e243c6"
+        },
+        "calibrator": "platt",
+        "thresholds": {
+          "10": {
+            "score": 0.5129213881870122,
+            "tied_fraction": 0.8,
+            "collisions_at_cutoff": 1
+          },
+          "20": {
+            "score": 0.41122637817034013,
+            "tied_fraction": 0.6,
+            "collisions_at_cutoff": 1
+          },
+          "30": {
+            "score": 0.3436823229877093,
+            "tied_fraction": 0.4,
+            "collisions_at_cutoff": 1
+          }
+        },
+        "priority_levels": {
+          "P1": "10",
+          "P2": "20"
+        }
+      },
+      "metrics": {
+        "record": "reports/metrics/lightgbm_borderline.json",
+        "validation": {
+          "pr_auc": {
+            "estimate": 0.5145700503512394,
+            "lower": 0.5076730360074858,
+            "upper": 0.5215490699172247
+          },
+          "calibrated": false,
+          "chosen_on_this_year": true
+        },
+        "test": null
+      }
     }
   ]
 }

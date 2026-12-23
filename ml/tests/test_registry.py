@@ -40,6 +40,12 @@ FROZEN = Registered(
     record="reports/metrics/lightgbm_validation.json",
     status="frozen",
 )
+BORDERLINE = Registered(
+    stage="borderline_lightgbm",
+    path="models/lightgbm_borderline_frozen.pkl",
+    record="reports/metrics/lightgbm_borderline.json",
+    status="frozen",
+)
 THRESHOLDS = {
     "10": {"score": 0.47, "tied_fraction": 0.8, "collisions_at_cutoff": 1},
     "20": {"score": 0.38, "tied_fraction": 0.6, "collisions_at_cutoff": 1},
@@ -347,6 +353,105 @@ def test_a_frozen_model_of_another_trial_than_the_refits_is_refused(
         )
 
 
+def _borderline_record(configuration: dict[str, Any] | None = None) -> str:
+    """The borderline stage's record: the primary's metrics beside the model's own."""
+    model = {
+        "metrics": {"pr_auc": {"estimate": 0.51, "lower": 0.5}, "roc_auc": {"estimate": 0.72}},
+        "minus_primary": {"pr_auc": {"estimate": 0.04}},
+        "calibration": {"method": "isotonic", "platt_log_loss": 0.53, "isotonic_log_loss": 0.52},
+        "thresholds": THRESHOLDS,
+    }
+    record = {
+        "configuration": configuration
+        or {"trial": 7, "rounds": 100, "weighting": "unweighted", "seed": 3},
+        "features": {"primary": 26, "added": ["number_of_casualties", "vehicle_manoeuvres"]},
+        "primary": {"metrics": {"pr_auc": {"estimate": 0.47, "lower": 0.46}}},
+        "borderline": model,
+        "priority_levels": {"P1": "10", "P2": "20"},
+    }
+    return json.dumps(record)
+
+
+def _borderline_lock(table: str | None = "table-b1") -> str:
+    deps = [{"path": registry.FEATURES, "md5": "data-b1"}]
+    if table is not None:
+        deps.insert(0, {"path": registry.BORDERLINE, "md5": table})
+    outs = [{"path": BORDERLINE.path, "md5": "b1"}, {"path": BORDERLINE.record, "md5": "r"}]
+    return yaml.safe_dump({"stages": {BORDERLINE.stage: {"deps": deps, "outs": outs}}})
+
+
+def _borderline(repo: Repo, record: str, lock: str) -> str:
+    return repo.commit(
+        "feat: the borderline model (#7)",
+        {
+            registry.LOCK: lock,
+            registry.REFIT_RECORD: _lightgbm_record(0.47),
+            BORDERLINE.record: record,
+        },
+    )
+
+
+def test_the_borderline_entry_holds_its_tier_calibrator_thresholds_and_pr_auc(repo: Repo) -> None:
+    commit = _borderline(repo, _borderline_record(), _borderline_lock())
+    # After the merge another trial is refit and the borderline table changes: the entry keeps
+    # what the source's files say.
+    later = {**json.loads(_lightgbm_record(0.5)), "params": {"learning_rate": 0.9}, "trial": 8}
+    current = _borderline_lock("table-b2")
+    repo.commit(
+        "feat: another refit (#8)",
+        {registry.REFIT_RECORD: json.dumps(later), registry.LOCK: current},
+    )
+    config = RegistryConfig(models={"lightgbm_borderline_frozen": BORDERLINE})
+
+    [item] = registry.build(config, repo=repo.path, lock_text=current, ref="main")
+
+    assert item["source"] == {"commit": commit, "pull_request": 7}
+    assert item["status"] == "frozen"
+    assert item["model"] == {"path": BORDERLINE.path, "md5": "b1"}
+    assert item["data"] == {"path": registry.FEATURES, "md5": "data-b1"}
+    assert item["params"] == {
+        "role": "sensitivity",
+        "fixed": FIXED,
+        "hyperparameters": {"learning_rate": 0.05, "num_leaves": 31},
+        "seed": 3,
+        "rounds": 100,
+        "class_weighting": "unweighted",
+        "include_borderline": True,
+        "borderline_features": ["number_of_casualties", "vehicle_manoeuvres"],
+        "borderline_table": {"path": registry.BORDERLINE, "md5": "table-b1"},
+        "calibrator": "isotonic",
+        "thresholds": THRESHOLDS,
+        "priority_levels": {"P1": "10", "P2": "20"},
+    }
+    assert item["metrics"] == {
+        "record": BORDERLINE.record,
+        "validation": {
+            "pr_auc": {"estimate": 0.51, "lower": 0.5},
+            "calibrated": False,
+            "chosen_on_this_year": True,
+        },
+        "test": None,
+    }
+
+
+@pytest.mark.parametrize("changed", [{"trial": 8}, {"rounds": 101}, {"weighting": "weighted"}])
+def test_a_borderline_model_of_another_trial_than_the_refits_is_refused(
+    repo: Repo, changed: dict[str, Any]
+) -> None:
+    configuration = {"trial": 7, "rounds": 100, "weighting": "unweighted", "seed": 0, **changed}
+    commit = _borderline(repo, _borderline_record(configuration), _borderline_lock())
+    read = registry.reader_at(repo.path, commit)
+    with pytest.raises(RegistryError, match="not the frozen model's trial, rounds and weighting"):
+        registry.entry("lightgbm_borderline_frozen", BORDERLINE, read, {"commit": commit})
+
+
+def test_a_borderline_model_without_its_table_in_the_lock_is_refused(repo: Repo) -> None:
+    commit = _borderline(repo, _borderline_record(), _borderline_lock(table=None))
+    read = registry.reader_at(repo.path, commit)
+    with pytest.raises(RegistryError, match=r"does not record data/features/borderline\.parquet"):
+        registry.entry("lightgbm_borderline_frozen", BORDERLINE, read, {"commit": commit})
+
+
 def test_a_model_without_a_description_is_refused(repo: Repo) -> None:
     other = Registered(stage="s", path="models/x.pkl", record="r.json", status="candidate")
     head = repo.git("rev-parse", "HEAD").strip()
@@ -602,3 +707,11 @@ def test_the_committed_config_registers_the_pipelines_models() -> None:
         stage = stages[registered.stage]
         assert registered.path in stage["outs"], name
         assert {registered.record: {"cache": False}} in stage["metrics"], name
+
+
+def test_the_borderline_entry_names_the_stage_and_table_the_pipeline_uses() -> None:
+    registered = registry.load_config().models["lightgbm_borderline_frozen"]
+    stages = yaml.safe_load((registry.REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
+
+    assert registered.stage == registry.BORDERLINE_STAGE
+    assert registry.BORDERLINE in stages[registered.stage]["deps"]

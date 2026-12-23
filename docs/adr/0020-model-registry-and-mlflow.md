@@ -72,7 +72,8 @@ below treat it as the newest version.
 the run. One entry per model version:
 * the name, the DVC stage and the model's path;
 * **model hash**: the md5 that `dvc.lock` records for the model file;
-* **data hash**: the md5 that `dvc.lock` records for the feature table the stage read;
+* **data hash**: the md5 that `dvc.lock` records for the feature table the stage read. A model
+  that also reads the borderline table (ADR-0022) has that table's md5 in its params;
 * **source**: the squash commit (B) and its pull request number;
 * **params**: the settings that define the fit. For LightGBM: the fixed settings, the best
   trial's hyperparameters, the seed, the rounds and the class weighting. For the baselines:
@@ -81,7 +82,9 @@ the run. One entry per model version:
   names. On test: null until the single test evaluation, after STOP 1;
 * **status**: one of
   * `candidate`: fitted, not frozen;
-  * `frozen`: frozen with its calibrator and thresholds for the test run;
+  * `frozen`: frozen with its calibrator and thresholds for the test run. It does not mean
+    primary: the baselines and the sensitivity model are frozen too, and the sensitivity model's
+    params say `role: sensitivity` (ADR-0023);
   * `superseded`: a later version replaced it;
   * `evaluated`, scored once on the test year, is added with the test evaluation, which also
     fills the test metrics. Until then no entry can claim it.
@@ -121,7 +124,8 @@ SQLite store at `mlruns/mlflow.db`, with its artifacts under `mlruns/`; both are
 holds:
 * the params;
 * the validation metric;
-* tags: the hashes, the source commit, the pull request and the status;
+* tags: the model's hash and the data hash, the source commit, the pull request and the status.
+  The borderline table's md5 is logged with the params;
 * artifacts: the model file, after its hash is checked against the registry, and the stage's
   records.
 
@@ -197,6 +201,9 @@ The review of #126 added:
 * failed runs;
 * the dependency's trade-off;
 * the file store's opt-out.
+
+#17 added the borderline table's md5 and the sensitivity role, both in that model's params
+(ADR-0023). The data hash of every entry keeps its meaning, so no earlier entry changes.
 
 The rest is as first proposed.
 
