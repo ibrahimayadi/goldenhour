@@ -340,3 +340,6 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
     (ADR-0019).
   * The registry reads the hyperparameters from the refit's record at the source, and refuses
     one that is not the frozen model's trial, rounds and weighting.
+* 2026-12-23, #18's first part: `validate_lightgbm` and `freeze_baseline_thresholds` reran under
+  the rule for identical reruns above, with the stages before and after them (ADR-0024). Every
+  output is byte for byte the committed one.

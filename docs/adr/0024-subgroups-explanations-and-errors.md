@@ -24,7 +24,7 @@ Two facts shape the choices:
   is known only as `child_or_older_casualty`, a borderline feature (ADR-0007), so only the model
   with the borderline tier has it.
 * **`uv.lock`, `gate.py` and `boosting.py` are inputs of the search and of the later model
-  stages.** Changing them reruns those stages, about 1 h 45 min locally.
+  stages.** Changing them reruns those stages, about two hours locally.
 
 ## Decision Drivers
 
@@ -220,3 +220,6 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 ## History
 
 * 2026-12-23: accepted with the owner's approval of K1 to K8 (#18).
+* 2026-12-23: the 13 stages reran at `07c17f9`, in 1 h 57 min on the development machine. All 44
+  outputs of the pipeline are byte for byte those on `main` at `283b42f`. In `dvc.lock`, only the
+  hashes and sizes of the four changed inputs differ.

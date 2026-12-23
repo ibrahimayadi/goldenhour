@@ -368,7 +368,7 @@ The owner approved the plan for #18 as recommended (ADR-0024):
 - K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
 
 K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
-baselines and the EDA. They rerun once. ADR-0021 allowed a rerun on 2023 only to fix a bug, which
+baselines and the EDA. They reran once (under "Next"). ADR-0021 allowed a rerun on 2023 only to fix a bug, which
 the plan had not said. Asked about "the search and the 2023 stages" the same day, the owner chose
 to allow a rerun forced by a change that is not meant to alter results, only if
 every output comes out byte for byte identical; otherwise work stops (ADR-0021, "Protecting
@@ -661,6 +661,12 @@ M3, in the order of the readiness assessment:
        version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
        rows and percentile interval made public for the subgroups; the 90-minute limit; and the
        rerun these force. No stage uses the new functions yet.
+       - The rerun, on 2026-12-23 at `07c17f9`, took 1 h 57 min locally, 57 min of it the search.
+         All 44 outputs of the pipeline are byte for byte those on `main`. In `dvc.lock`, only
+         the hashes and sizes of `uv.lock`, `gate.py`, `boosting.py` and `bootstrap.py` changed.
+       - Before it, the reviewer subagent's pass on `80b9b4b` found no blocker and nothing to
+         change in the gate or the model code. It asked for the rules ADR-0024 had left open and
+         for the full list of stages. Its second pass, on `b10ef4e`, cleared the rerun.
      - Then the subgroups; SHAP; and missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
