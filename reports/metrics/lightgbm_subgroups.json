@@ -1,0 +1,589 @@
+{
+  "description": "The primary LightGBM (the first seed) in the protocol's subgroups. PR-AUC, ROC-AUC and the alert rate use the uncalibrated score, and the calibration metrics the cross-fitted probabilities. The alert rate uses the year's cut-off at the primary budget and ECE the year's bins. Estimates are fairlearn's MetricFrame's; intervals are percentile bootstrap intervals over resamples of the whole year (ADR-0024).",
+  "year": 2023,
+  "collisions": 82468,
+  "ksi": 22964,
+  "ksi_rate": 0.2784595236940389,
+  "seed": 0,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "primary_alert_budget": 0.2,
+  "calibration_bins": 10,
+  "minimum": {
+    "collisions": 500,
+    "ksi": 50
+  },
+  "metrics": {
+    "pr_auc": {
+      "estimate": 0.47134681264361583,
+      "lower": 0.46483247622069657,
+      "upper": 0.4780158696901841
+    },
+    "roc_auc": {
+      "estimate": 0.6896995819947599,
+      "lower": 0.6857660432183708,
+      "upper": 0.6936936043936354
+    },
+    "calibration_intercept": {
+      "estimate": -8.728633696396642e-06,
+      "lower": -0.01572794373336328,
+      "upper": 0.015552392813010935
+    },
+    "calibration_slope": {
+      "estimate": 0.9997324498093233,
+      "lower": 0.9762258573265253,
+      "upper": 1.022852459640043
+    },
+    "ece": {
+      "estimate": 0.005384348343250822,
+      "lower": 0.0042266420612287504,
+      "upper": 0.00886432647990162
+    }
+  },
+  "dimensions": {
+    "country": {
+      "label": "Country",
+      "groups": {
+        "england": {
+          "label": "England",
+          "collisions": 75171,
+          "ksi": 20189,
+          "reported": true,
+          "ksi_rate": 0.2685743172233973,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.44850628951104266,
+              "lower": 0.441259946400205,
+              "upper": 0.45576482251832146
+            },
+            "roc_auc": {
+              "estimate": 0.6832843969185821,
+              "lower": 0.6789283056914673,
+              "upper": 0.6875091153981018
+            },
+            "alert_rate": {
+              "estimate": 0.17597211690678585,
+              "lower": 0.1748217647484022,
+              "upper": 0.17717450399498028
+            },
+            "calibration_intercept": {
+              "estimate": -0.0073606863833869255,
+              "lower": -0.023768031267275634,
+              "upper": 0.00886602671946369
+            },
+            "calibration_slope": {
+              "estimate": 0.987446502150168,
+              "lower": 0.961234027258493,
+              "upper": 1.0123349436530107
+            },
+            "ece": {
+              "estimate": 0.005614120773571634,
+              "lower": 0.004287240735799159,
+              "upper": 0.00915709321397563
+            }
+          }
+        },
+        "scotland": {
+          "label": "Scotland",
+          "collisions": 4096,
+          "ksi": 1812,
+          "reported": true,
+          "ksi_rate": 0.4423828125,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.64174087578116,
+              "lower": 0.6187191372786183,
+              "upper": 0.6648714394218066
+            },
+            "roc_auc": {
+              "estimate": 0.6860629226058617,
+              "lower": 0.6697407600179525,
+              "upper": 0.7027393366776753
+            },
+            "alert_rate": {
+              "estimate": 0.61123046875,
+              "lower": 0.5968369829683698,
+              "upper": 0.6249095396227649
+            },
+            "calibration_intercept": {
+              "estimate": 0.07999201935179082,
+              "lower": 0.015821424825956738,
+              "upper": 0.1460833082610341
+            },
+            "calibration_slope": {
+              "estimate": 1.0546061665758828,
+              "lower": 0.9493878043203872,
+              "upper": 1.1608696739810282
+            },
+            "ece": {
+              "estimate": 0.027163615135146,
+              "lower": 0.019516886683965225,
+              "upper": 0.04413581234128208
+            }
+          }
+        },
+        "wales": {
+          "label": "Wales",
+          "collisions": 3201,
+          "ksi": 963,
+          "reported": true,
+          "ksi_rate": 0.30084348641049674,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.5036452660239372,
+              "lower": 0.4698322448056376,
+              "upper": 0.5377652603580022
+            },
+            "roc_auc": {
+              "estimate": 0.7030726700241371,
+              "lower": 0.6829593739386568,
+              "upper": 0.7217814922008533
+            },
+            "alert_rate": {
+              "estimate": 0.2380506091846298,
+              "lower": 0.2229635155832158,
+              "upper": 0.2527658981309575
+            },
+            "calibration_intercept": {
+              "estimate": 0.04488366929422136,
+              "lower": -0.03554540426769774,
+              "upper": 0.12712394255045653
+            },
+            "calibration_slope": {
+              "estimate": 1.0156700984024998,
+              "lower": 0.9113802983376568,
+              "upper": 1.1253002503748328
+            },
+            "ece": {
+              "estimate": 0.02502851906080972,
+              "lower": 0.01960612749205044,
+              "upper": 0.043473366706655706
+            }
+          }
+        }
+      }
+    },
+    "reporting_regime": {
+      "label": "Severity reporting",
+      "groups": {
+        "injury_based": {
+          "label": "Injury-based system",
+          "collisions": 59551,
+          "ksi": 17406,
+          "reported": true,
+          "ksi_rate": 0.2922872831690484,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.48334824428437256,
+              "lower": 0.47558529883344663,
+              "upper": 0.4911737228390145
+            },
+            "roc_auc": {
+              "estimate": 0.6847927577007134,
+              "lower": 0.6800860368655727,
+              "upper": 0.6893488730688897
+            },
+            "alert_rate": {
+              "estimate": 0.21562358314721836,
+              "lower": 0.21401302268912697,
+              "upper": 0.2171788473731951
+            },
+            "calibration_intercept": {
+              "estimate": 0.01882775171356677,
+              "lower": 0.0013013578597950725,
+              "upper": 0.03704788054908957
+            },
+            "calibration_slope": {
+              "estimate": 1.0073299337599695,
+              "lower": 0.9799103441397463,
+              "upper": 1.0358377865050925
+            },
+            "ece": {
+              "estimate": 0.006129025737091091,
+              "lower": 0.004856355238086879,
+              "upper": 0.010312012808358466
+            }
+          }
+        },
+        "severity_based": {
+          "label": "No injury-based system",
+          "collisions": 22917,
+          "ksi": 5558,
+          "reported": true,
+          "ksi_rate": 0.24252738141990662,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.43069843797616103,
+              "lower": 0.41635048457043244,
+              "upper": 0.44414524206777667
+            },
+            "roc_auc": {
+              "estimate": 0.6953811795820957,
+              "lower": 0.6874727346166777,
+              "upper": 0.7028853759518983
+            },
+            "alert_rate": {
+              "estimate": 0.15940131779901384,
+              "lower": 0.15545831288370365,
+              "upper": 0.16361023814266018
+            },
+            "calibration_intercept": {
+              "estimate": -0.054759208523687236,
+              "lower": -0.08664947886585983,
+              "upper": -0.022520095734425233
+            },
+            "calibration_slope": {
+              "estimate": 0.965880088482388,
+              "lower": 0.9216994112083907,
+              "upper": 1.0081874347642628
+            },
+            "ece": {
+              "estimate": 0.011254173672048572,
+              "lower": 0.009090896080512771,
+              "upper": 0.01744061958712681
+            }
+          }
+        }
+      }
+    },
+    "area": {
+      "label": "Area",
+      "groups": {
+        "urban": {
+          "label": "Urban",
+          "collisions": 52161,
+          "ksi": 13430,
+          "reported": true,
+          "ksi_rate": 0.25747205766760606,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.4223822750219254,
+              "lower": 0.4141980766187226,
+              "upper": 0.4310553295012997
+            },
+            "roc_auc": {
+              "estimate": 0.681822926536477,
+              "lower": 0.6769637404559872,
+              "upper": 0.6869981533436357
+            },
+            "alert_rate": {
+              "estimate": 0.15437970897797207,
+              "lower": 0.15221922283438388,
+              "upper": 0.15664593879265876
+            },
+            "calibration_intercept": {
+              "estimate": 0.009937493323417944,
+              "lower": -0.009876665830830324,
+              "upper": 0.02903770330036573
+            },
+            "calibration_slope": {
+              "estimate": 0.9966096876111904,
+              "lower": 0.9663874443753818,
+              "upper": 1.0283072614529363
+            },
+            "ece": {
+              "estimate": 0.00457847597506948,
+              "lower": 0.0037511088997439356,
+              "upper": 0.00905345681543707
+            }
+          }
+        },
+        "rural": {
+          "label": "Rural",
+          "collisions": 30296,
+          "ksi": 9530,
+          "reported": true,
+          "ksi_rate": 0.31456297861103777,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.5289672369603913,
+              "lower": 0.5183006172739307,
+              "upper": 0.5390150288095541
+            },
+            "roc_auc": {
+              "estimate": 0.6954461162653984,
+              "lower": 0.688685529735348,
+              "upper": 0.7014132625143328
+            },
+            "alert_rate": {
+              "estimate": 0.2784856086612094,
+              "lower": 0.274678928396684,
+              "upper": 0.28225706345588986
+            },
+            "calibration_intercept": {
+              "estimate": -0.015801074286216035,
+              "lower": -0.041135391052447824,
+              "upper": 0.008796982953538498
+            },
+            "calibration_slope": {
+              "estimate": 1.0119217342226277,
+              "lower": 0.9755159000594629,
+              "upper": 1.0470454023914795
+            },
+            "ece": {
+              "estimate": 0.0101860767810121,
+              "lower": 0.007469285230037984,
+              "upper": 0.015968567012585765
+            }
+          }
+        },
+        "other": {
+          "label": "Other or unknown",
+          "collisions": 11,
+          "ksi": 4,
+          "reported": false
+        }
+      }
+    },
+    "light": {
+      "label": "Light",
+      "groups": {
+        "day": {
+          "label": "Daylight",
+          "collisions": 57928,
+          "ksi": 15548,
+          "reported": true,
+          "ksi_rate": 0.26840215439856374,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.46096755935505773,
+              "lower": 0.4529792340495084,
+              "upper": 0.4690293610776683
+            },
+            "roc_auc": {
+              "estimate": 0.6889521631500459,
+              "lower": 0.6840203435926797,
+              "upper": 0.6935788850946205
+            },
+            "alert_rate": {
+              "estimate": 0.17253487087418864,
+              "lower": 0.17073009545090417,
+              "upper": 0.17442523366100857
+            },
+            "calibration_intercept": {
+              "estimate": 0.012644040103384347,
+              "lower": -0.006476273017379359,
+              "upper": 0.03138319223488068
+            },
+            "calibration_slope": {
+              "estimate": 0.9899254862171661,
+              "lower": 0.9620174325614556,
+              "upper": 1.0164138740217707
+            },
+            "ece": {
+              "estimate": 0.006260280112911549,
+              "lower": 0.004587200214936641,
+              "upper": 0.010162046790105078
+            }
+          }
+        },
+        "night": {
+          "label": "Darkness",
+          "collisions": 24540,
+          "ksi": 7416,
+          "reported": true,
+          "ksi_rate": 0.30220048899755503,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.4911458346648771,
+              "lower": 0.4791938642266824,
+              "upper": 0.502534213347801
+            },
+            "roc_auc": {
+              "estimate": 0.68735636843462,
+              "lower": 0.6803337174143506,
+              "upper": 0.6943404047128785
+            },
+            "alert_rate": {
+              "estimate": 0.2648329258353708,
+              "lower": 0.2603172069837565,
+              "upper": 0.26910272544070946
+            },
+            "calibration_intercept": {
+              "estimate": -0.027415868939356783,
+              "lower": -0.05492287037853857,
+              "upper": 0.0022285751483575346
+            },
+            "calibration_slope": {
+              "estimate": 1.0370495796493462,
+              "lower": 0.9927620354605179,
+              "upper": 1.0817888815402623
+            },
+            "ece": {
+              "estimate": 0.00872529764788008,
+              "lower": 0.006015943421011301,
+              "upper": 0.014786128372649766
+            }
+          }
+        }
+      }
+    },
+    "road_users": {
+      "label": "Road users involved",
+      "groups": {
+        "pedestrian": {
+          "label": "Pedestrian",
+          "collisions": 14980,
+          "ksi": 5426,
+          "reported": true,
+          "ksi_rate": 0.3622162883845127,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.4933716044079769,
+              "lower": 0.480019789618788,
+              "upper": 0.5067111480353698
+            },
+            "roc_auc": {
+              "estimate": 0.6183631081509947,
+              "lower": 0.6090723642033088,
+              "upper": 0.6276907276301863
+            },
+            "alert_rate": {
+              "estimate": 0.3495994659546061,
+              "lower": 0.34299238935585,
+              "upper": 0.356087294934256
+            },
+            "calibration_intercept": {
+              "estimate": 0.015972981384429614,
+              "lower": -0.016376449024525376,
+              "upper": 0.049865762632889235
+            },
+            "calibration_slope": {
+              "estimate": 0.9083001218404125,
+              "lower": 0.8365467585851435,
+              "upper": 0.9805034201139071
+            },
+            "ece": {
+              "estimate": 0.012013377156470413,
+              "lower": 0.008994879741154161,
+              "upper": 0.021153542483906468
+            }
+          }
+        },
+        "cyclist": {
+          "label": "Cyclist",
+          "collisions": 10310,
+          "ksi": 3156,
+          "reported": true,
+          "ksi_rate": 0.3061105722599418,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.45867954154862106,
+              "lower": 0.4409055714631416,
+              "upper": 0.477649020066941
+            },
+            "roc_auc": {
+              "estimate": 0.6388248812207835,
+              "lower": 0.6269415336064075,
+              "upper": 0.6507339797566485
+            },
+            "alert_rate": {
+              "estimate": 0.17740058195926287,
+              "lower": 0.17045970823233694,
+              "upper": 0.18405350906577314
+            },
+            "calibration_intercept": {
+              "estimate": 0.03640425439573249,
+              "lower": -0.006134753893076516,
+              "upper": 0.07947283643111476
+            },
+            "calibration_slope": {
+              "estimate": 1.0329601368623254,
+              "lower": 0.9494469175481959,
+              "upper": 1.1203833958809668
+            },
+            "ece": {
+              "estimate": 0.011316626574231638,
+              "lower": 0.009649639618939438,
+              "upper": 0.02251165780046669
+            }
+          }
+        },
+        "motorcycle": {
+          "label": "Motorcycle",
+          "collisions": 12853,
+          "ksi": 5391,
+          "reported": true,
+          "ksi_rate": 0.4194351513265385,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.6076965992371384,
+              "lower": 0.5935883968017814,
+              "upper": 0.6213577338741058
+            },
+            "roc_auc": {
+              "estimate": 0.6881818352664071,
+              "lower": 0.6789127316476308,
+              "upper": 0.6971206092889957
+            },
+            "alert_rate": {
+              "estimate": 0.5371508597214658,
+              "lower": 0.5298248552645952,
+              "upper": 0.544569456653284
+            },
+            "calibration_intercept": {
+              "estimate": 0.01998186684373796,
+              "lower": -0.017142631562726406,
+              "upper": 0.0570608415070701
+            },
+            "calibration_slope": {
+              "estimate": 1.0464870528290675,
+              "lower": 0.9882279593036468,
+              "upper": 1.105185855207226
+            },
+            "ece": {
+              "estimate": 0.011434092195813376,
+              "lower": 0.008130259528230982,
+              "upper": 0.02093615843437047
+            }
+          }
+        },
+        "none": {
+          "label": "None of these three",
+          "collisions": 45637,
+          "ksi": 9490,
+          "reported": true,
+          "ksi_rate": 0.2079453075355523,
+          "metrics": {
+            "pr_auc": {
+              "estimate": 0.33618735654866944,
+              "lower": 0.32724510623023456,
+              "upper": 0.3455500972077922
+            },
+            "roc_auc": {
+              "estimate": 0.6621113957370476,
+              "lower": 0.6561377844365824,
+              "upper": 0.668085863106222
+            },
+            "alert_rate": {
+              "estimate": 0.07120538159826456,
+              "lower": 0.06907669984741208,
+              "upper": 0.07325968841471636
+            },
+            "calibration_intercept": {
+              "estimate": -0.0315099180664879,
+              "lower": -0.05493640535246678,
+              "upper": -0.007619325448823961
+            },
+            "calibration_slope": {
+              "estimate": 0.942992833814969,
+              "lower": 0.9055492175385425,
+              "upper": 0.980635820473117
+            },
+            "ece": {
+              "estimate": 0.006969808195630606,
+              "lower": 0.005899354347121128,
+              "upper": 0.011411049901341768
+            }
+          }
+        }
+      }
+    }
+  },
+  "versions": {
+    "fairlearn": "0.15.0"
+  }
+}

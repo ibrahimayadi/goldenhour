@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024) and
-its part 1, the groundwork, in its pull request; two advisories accepted temporarily (#142);
-release preparation paused by the owner)_
+_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
+its part 1, the groundwork, merged (#149), and its part 2, the subgroups, in its pull request; two
+advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -368,9 +368,9 @@ The owner approved the plan for #18 as recommended (ADR-0024):
 - K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
 
 K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
-baselines and the EDA. They reran once (under "Next"). ADR-0021 allowed a rerun on 2023 only to fix a bug, which
-the plan had not said. Asked about "the search and the 2023 stages" the same day, the owner chose
-to allow a rerun forced by a change that is not meant to alter results, only if
+baselines and the EDA. They reran once (under "Next"). ADR-0021 allowed a rerun on 2023 only to
+fix a bug, which the plan had not said. Asked about "the search and the 2023 stages" the same day,
+the owner chose to allow a rerun forced by a change that is not meant to alter results, only if
 every output comes out byte for byte identical; otherwise work stops (ADR-0021, "Protecting
 2023").
 
@@ -657,7 +657,7 @@ M3, in the order of the readiness assessment:
          pipeline (run 51213650432; the job took 28 min 15 s), which reproduced every committed
          output.
    - #18, in four pull requests (ADR-0024, accepted with K1 to K8):
-     - Part 1, the groundwork (this pull request): ADR-0024; fairlearn 0.15.0, the only locked
+     - Part 1, the groundwork (#149): ADR-0024; fairlearn 0.15.0, the only locked
        version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
        rows and percentile interval made public for the subgroups; the 90-minute limit; and the
        rerun these force. No stage uses the new functions yet.
@@ -667,7 +667,53 @@ M3, in the order of the readiness assessment:
        - Before it, the reviewer subagent's pass on `80b9b4b` found no blocker and nothing to
          change in the gate or the model code. It asked for the rules ADR-0024 had left open and
          for the full list of stages. Its second pass, on `b10ef4e`, cleared the rerun.
-     - Then the subgroups; SHAP; and missed KSI with the decision curve.
+       - At its head `ae3edd3`, every workflow passed: CI (run 51353663814), Security (run
+         51353663841) and the ML pipeline (run 51353663980; the job took 36 min 19 s), which
+         reproduced every committed output. No committed metric changed. The owner authorised
+         the merge ("Merge #149"). It merged as `f3a6f07` (18:12 CET); the squash commit's tree is
+         the head's.
+       - On `main` at `f3a6f07`, every workflow passed: CI (run 51391326888), Security (run
+         51391327694), Release (run 51391327525), Scorecard (run 51391327040) and the ML
+         pipeline (run 51391327346; the job took 28 min 14 s), which reproduced every committed
+         output.
+     - Part 2, the subgroups (this pull request): the stages `subgroups_lightgbm` and
+       `report_subgroups`, which add no input to an existing stage, so nothing else reran.
+       - The reviewer subagent's pass on `51e58de`, before any real data, found no error in a
+         metric, a group or an interval. It asked for four fixes, made in `0856fca`: a clearer
+         name for the severity-based group, a rounding tolerance (1e-9) on the check against the
+         published metrics, the caveats on recording practice, and one overstated sentence.
+       - The analysis ran once, on 2026-12-23 at `0856fca`, in about six minutes
+         (`reports/tables/lightgbm_subgroups.md`; figure of the same name). The results are
+         descriptive, without significance claims (protocol §7):
+         - Average risk is close to the observed rate in every reported group: the calibration
+           intercepts lie between -0.055 (no injury-based system: risk predicted too high) and
+           0.080 (Scotland: too low).
+         - Among the road-user groups, ROC-AUC is lowest for collisions with an injured pedestrian
+           (0.618) and with a cyclist (0.639), against 0.662 with none of the three and 0.688 with
+           a motorcycle. The year's 0.690 also counts ranking between groups, so a group can be
+           below it for that reason alone.
+         - One national 20% budget is shared very unevenly. Scotland gets alerts for 61.1% of its
+           collisions, for a KSI rate of 44.2%; collisions with a motorcycle 53.7%, for 41.9%;
+           collisions with none of the three road users 7.1%, for 20.8%.
+         - Collisions with a cyclist get fewer alerts than the year's average (17.7%), although
+           their KSI rate is higher (30.6% against 27.8%). Their average risk is close to the
+           observed rate (intercept 0.036), but fewer than average are among the year's
+           highest risks.
+         - Forces without an injury-based system get fewer alerts (15.9% against 21.6%), for a
+           lower recorded KSI rate (24.3% against 29.2%). This is the pattern that ADR-0006's
+           equity risk would produce, and the model card must state that risk (issue #36). The
+           data cannot say whether, or how much, recording explains it. Scotland's force has used
+           an injury-based system since 2019, so the two systems alone do not explain Scotland's
+           rate.
+         - The 11 collisions whose area is unallocated or unknown are too few to report.
+       - The reviewer subagent's pass on the results, at `eeff937`, confirmed the numbers and
+         asked for more careful wording in the table, here and in the pull request. The table was
+         rewritten from the saved results.
+       - CI's pipeline check failed at `808eb78` (run 51405736537): every number was reproduced,
+         but the new figure had different pixels. Float noise between machines can move one
+         panel's title by a fraction of a pixel. Work stopped (boundary 5), and the owner chose to
+         draw the figure from its values rounded to 9 decimals. The check is unchanged.
+     - Then SHAP; and missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
@@ -684,12 +730,13 @@ With the owner, none of them blocking M3:
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
-  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 is 50 to 55 minutes, so the
-  release build's limit needs a decision before the first release.
+  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 was 50 to 55 minutes, but
+  #150's run already took 56 min 14 s, with parts 3 and 4 still to come. So the release build's
+  limit needs a decision before the first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
-  Hypothesis's 200 ms deadline in a full local run (2026-12-22). It passes alone and on CI. It
-  has no issue yet.
+  Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
+  eight groups of tests at once (2026-12-23). It passes alone and on CI. It has no issue yet.
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
   observations (ADR-0004).
 - H: the DagsHub account and token, and where the token is kept (#67).

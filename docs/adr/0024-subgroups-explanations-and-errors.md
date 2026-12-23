@@ -102,6 +102,9 @@ Claude Code set these details, before any stage of #18 existed:
   year's bins, as §6 defines them, not the group's own quantiles, so a bin is the same range of
   risk for every group. Each resample is of the whole year, the same resamples as the primary
   model's intervals, and the cut-off and the bins are recomputed in it.
+  * The analysis reads the predictions that `validate_lightgbm` saved. It loads no model. The
+    whole year's estimates, recomputed from them, must agree with the published ones within
+    ADR-0015's 1e-9, or the stage stops.
 * **Missed KSI.** The cut-off is the year's 20% matched budget on the uncalibrated score, tied
   fraction included, so the missed share is exactly 1 minus the published recall at 20%. It is
   given for each group of K3, and by speed limit, road type, light conditions and number of
@@ -174,6 +177,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   feature's column, and use the rounds the predictions use.
 * `ml/tests/test_evaluation.py`: the public rows and percentile interval give `bootstrap`'s own
   result.
+* `ml/tests/test_subgroups.py`: the groups are K3's, each force has its country (against the data
+  guide), `MetricFrame`'s estimates are the project's metrics on the group's own rows, a group of
+  everyone has the published metrics and intervals exactly, and a group's intervals match an
+  independent resampling of the whole year.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.
@@ -223,3 +230,15 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * 2026-12-23: the 13 stages reran at `07c17f9`, in 1 h 57 min on the development machine. All 44
   outputs of the pipeline are byte for byte those on `main` at `283b42f`. In `dvc.lock`, only the
   hashes and sizes of the four changed inputs differ.
+* 2026-12-23: `subgroups_lightgbm` ran once, at `0856fca`, after the reviewer subagent's pass on
+  its code. The whole year's metrics agreed with the published ones. The results are in
+  `reports/tables/lightgbm_subgroups.md`, and STATUS sums them up. They change no rule here. The
+  figure was then redrawn from the saved results, because one panel's axis labels ran into each
+  other. So was the table, for more careful reading notes after the reviewer's second pass.
+* 2026-12-23: CI's pipeline check failed on #150 (run 51405736537). It reproduced every number, but
+  the new figure had different pixels. Locally, float noise of the size CI reported (2.2e-16)
+  sometimes moves one panel's title by a fraction of a pixel. Work stopped, and the owner chose
+  to draw the figure from its values rounded to 9 decimals. The check itself (ADR-0015:
+  identical pixels) is unchanged.
+* 2026-12-23: the same run took 56 min 14 s, 17 of them for the subgroups, so K8's estimate of 50 to
+  55 minutes with all of #18 was too low. The limit stays at 90 minutes.
