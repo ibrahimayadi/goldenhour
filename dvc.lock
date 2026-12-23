@@ -1640,8 +1640,8 @@ stages:
       size: 13082
     - path: ml/src/goldenhour/evaluation/subgroup_report.py
       hash: md5
-      md5: 9c68fe4367c791e1384e025742d49331
-      size: 14335
+      md5: d42de8b29abc8ed88fdf186b43107e81
+      size: 14382
     - path: ml/src/goldenhour/evaluation/subgroups.py
       hash: md5
       md5: 2f3cb705bf3c7e075a4348b3d613712c
