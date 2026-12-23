@@ -91,6 +91,63 @@ def test_the_label_cannot_reach_it() -> None:
         gate.fit(Boosting(PARAMS, 5), frame, frame["ksi"], SMALL)
 
 
+def test_the_gate_explains_it_with_contributions_that_add_up_to_its_risk() -> None:
+    frame = _frame(2000, seed=20)
+    model = _fitted(frame)
+    explained = gate.explain_risk(model, _features(frame), SMALL)
+    risk = gate.predict_risk(model, _features(frame), SMALL).values
+    np.testing.assert_array_equal(explained.risk.values, risk)
+    assert list(explained.contributions.columns) == list(baselines.HEURISTIC_FEATURES)
+    assert explained.contributions.index.equals(frame.index)
+    log_odds = explained.base + explained.contributions.sum(axis=1).to_numpy()
+    np.testing.assert_allclose(log_odds, np.log(risk / (1.0 - risk)), rtol=0.0, atol=1e-9)
+
+
+def test_each_contribution_is_in_its_own_feature_s_column() -> None:
+    """Only a pedestrian tells the outcomes apart here, so only that column may be non-zero."""
+    frame = _frame(1000, seed=21).assign(
+        ksi=lambda data: data["pedestrian_casualty"],
+        motorcycle_involved=False,
+        speed_limit=30.0,
+        light_conditions=pd.Series("1", index=range(1000), dtype="string"),
+    )
+    model = Boosting({**PARAMS, "feature_fraction": 1.0}, 5)
+    gate.fit(model, _features(frame), frame["ksi"], SMALL)
+    contributions = gate.explain_risk(model, _features(frame), SMALL).contributions
+    others = contributions.drop(columns="pedestrian_casualty")
+    assert (others.to_numpy() == 0.0).all()
+    pedestrian = frame["pedestrian_casualty"]
+    assert (contributions.loc[pedestrian, "pedestrian_casualty"] > 0.0).all()
+    assert (contributions.loc[~pedestrian, "pedestrian_casualty"] < 0.0).all()
+
+
+def test_contributions_use_the_rounds_the_predictions_use() -> None:
+    frame = _frame(1000, seed=22)
+    model = _fitted(frame, rounds=30)
+    model.best_iteration_ = 10
+    ten_rounds = _fitted(frame, rounds=10)
+    np.testing.assert_allclose(
+        gate.explain_risk(model, _features(frame), SMALL).contributions,
+        gate.explain_risk(ten_rounds, _features(frame), SMALL).contributions,
+        rtol=0.0,
+        atol=1e-12,
+    )
+
+
+def test_contributions_need_a_fitted_model_and_the_fit_s_columns() -> None:
+    frame = _frame(500, seed=23)
+    with pytest.raises(BoostingError, match="not fitted"):
+        Boosting(PARAMS, 5).predict_contributions(_features(frame))
+    with pytest.raises(BoostingError, match="columns differ"):
+        _fitted(frame).predict_contributions(_features(frame).iloc[:, ::-1])
+
+
+def test_the_label_cannot_reach_the_contributions() -> None:
+    frame = _frame(500, seed=24)
+    with pytest.raises(LeakageError):
+        gate.explain_risk(_fitted(frame), frame, SMALL)
+
+
 def test_one_seed_gives_identical_predictions() -> None:
     frame = _frame(2000, seed=2)
     first = _fitted(frame).predict_proba(_features(frame))

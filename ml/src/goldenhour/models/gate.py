@@ -1,9 +1,12 @@
-"""The only entry points that fit a model or ask it for predictions (issue #49, ADR-0007).
+"""The only entry points that fit a model, or ask it for predictions or SHAP values (ADR-0007).
 
 Each call checks the exact columns of the frame it hands to the model with
 :func:`goldenhour.features.allowlist.enforce`, so a column that is not allowlisted for the run, such
 as the label, raises :class:`~goldenhour.features.allowlist.LeakageError` before the model sees it.
 Build the frame with :func:`goldenhour.features.table.select`; this check is the second line.
+
+:func:`explain_risk` says how much each feature moved each prediction (ADR-0024). It makes the
+same check, and refuses contributions that do not add up to the model's own prediction.
 
 Calibrators (protocol §5) take one model's output, never columns. That output is a :class:`Risk`,
 which only this module makes: :func:`predict_risk` makes one after checking the model's input
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Collection
+from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
@@ -25,7 +29,11 @@ import numpy.typing as npt
 import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
 
+from goldenhour.evaluation.metrics import sigmoid
 from goldenhour.features.allowlist import Allowlist, Group, LeakageError, enforce
+
+ADDITIVITY_TOLERANCE = 1e-9
+"""How far a prediction may be from its contributions' sum, as a probability: rounding only."""
 
 
 class Classifier(Protocol):
@@ -36,6 +44,13 @@ class Classifier(Protocol):
 
     def predict_proba(self, features: pd.DataFrame, /) -> npt.NDArray[np.float64]:
         """Class probabilities, one column per class, the positive class last."""
+
+
+class Explainable(Classifier, Protocol):
+    """A classifier that also splits each prediction into its features' contributions."""
+
+    def predict_contributions(self, features: pd.DataFrame, /) -> npt.NDArray[np.float64]:
+        """Contributions to the log-odds, one column per feature, then the base value."""
 
 
 def fit[ModelT: Classifier](
@@ -144,6 +159,59 @@ class Risk:
     def rows(self, which: npt.NDArray[np.bool_]) -> Risk:
         """The same model's probabilities for the collisions that ``which`` selects."""
         return Risk(self._values[which])
+
+
+@dataclass(frozen=True)
+class Explanation:
+    """One model's risk for each collision, split into its features' contributions.
+
+    They explain the model's prediction, not what causes a severe collision (ADR-0024).
+    """
+
+    risk: Risk
+    """The model's uncalibrated risk, as :func:`predict_risk` gives it."""
+    contributions: pd.DataFrame
+    """One row per collision and one column per feature, in log-odds."""
+    base: float
+    """The model's base value, in log-odds: what the contributions are added to."""
+
+
+def explain_risk(
+    model: Explainable,
+    features: pd.DataFrame,
+    allowlist: Allowlist,
+    *,
+    include_borderline: bool = False,
+    drop_groups: Collection[Group] = (),
+) -> Explanation:
+    """Each feature's contribution to the model's risk, after the same check as :func:`fit`.
+
+    Raises:
+        LeakageError: If any column is not permitted for this run.
+        ValueError: If a prediction is not a finite probability in [0, 1], or the contributions
+            are not one per feature and a constant base value that add up to the prediction.
+    """
+    risk = predict_risk(
+        model,
+        features,
+        allowlist,
+        include_borderline=include_borderline,
+        drop_groups=drop_groups,
+    )
+    values = np.asarray(model.predict_contributions(features), dtype=np.float64)
+    if values.shape != (len(features), features.shape[1] + 1):
+        raise ValueError("one contribution per feature and a base value are needed per collision")
+    base = values[:, -1]
+    if (base != base[0]).any():
+        raise ValueError("the base value must be the same for every collision")
+    total = sigmoid(values.sum(axis=1))
+    if not np.allclose(total, risk.values, rtol=0.0, atol=ADDITIVITY_TOLERANCE):
+        raise ValueError("the contributions do not add up to the model's prediction")
+    return Explanation(
+        risk=risk,
+        contributions=pd.DataFrame(values[:, :-1], index=features.index, columns=features.columns),
+        base=float(base[0]),
+    )
 
 
 def require_risk(risk: object) -> Risk:
