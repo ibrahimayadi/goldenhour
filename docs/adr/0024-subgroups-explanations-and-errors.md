@@ -149,6 +149,29 @@ Claude Code set these details of the SHAP analysis on 2026-12-23, before it read
 * **Names.** Codes have the data guide's own labels. The plain names of the features and groups, and
   every setting above, are in `ml/configs/explanations.yaml`.
 
+### Set in part 4, before its run
+
+Claude Code set these details of the missed-KSI analysis on 2026-12-24, before it read any real data:
+
+* **Values.** Speed limits, road types and light conditions are given code by code, with the data
+  guide's labels. Four or more vehicles are one group. Unknown, missing and unlisted codes are
+  "other or unknown". The list is in `ml/configs/missed_ksi.yaml`.
+* **Fatal and serious** collisions are shown apart for the whole year only, because most groups have
+  too few fatal ones. §8's minimum size applies to every group.
+* **A collision tied at the cut-off** counts as partly missed, in the shares and in the mean
+  contributions. The numbers of missed collisions are therefore expected values.
+* **The comparison** covers the KSI collisions of `explain_lightgbm`'s sample. A group of features has
+  the sum of its features' means, so the values add up to the model's mean log-odds. The missed
+  collisions have the lower scores by definition, so only the split between features is informative.
+* **What a perfect ranking would miss** is given beside the missed share: with more KSI collisions
+  than alerts, no ranking can catch them all.
+* **The stage stops** unless the saved predictions give the published metrics; the year's missed share
+  and both ends of its interval are 1 minus the published recall; the frozen model gives the saved
+  scores; and the sample's importance is the published one. Each is checked within ADR-0015's 1e-9.
+* **The decision curve's table** gives every fifth threshold, and which strategy has the highest net
+  benefit over the whole grid, compared after rounding to 9 decimals. It says that a threshold is
+  not an alert budget.
+
 ### K7 amended: no real collision as an example
 
 The three examples were computed on 2026-12-23 and removed the same day, before the merge of #151.
@@ -236,6 +259,12 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   describes a single collision or holds an index; age comes from the borderline model alone; only
   2023 is read; flipping the outcomes changes nothing but the check; the figures ignore float
   noise.
+* `ml/tests/test_missed_ksi.py`: each group's missed share, and the intervals checked, match a separate
+  calculation from the definition, with ties at the cut-off; the year's is 1 minus its recall; the
+  contributions add up to the model's scores; the stage stops on another model, sample, importance or
+  recall; only 2023 is read; the output has no key beyond the known summaries.
+* `ml/tests/test_decision_curve_report.py`: the strategies and the grid are §6's, the figure draws the
+  published values, and ties and float noise do not change which strategy is highest.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.
