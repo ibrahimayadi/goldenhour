@@ -121,9 +121,13 @@ def test_the_groups_are_those_of_decision_k3() -> None:
         for name, dimension in CONFIG.dimensions.items()
     }
     assert list(codes["country"]) == ["england", "scotland", "wales"]
+    # Without the data guide, as on CI, this list is the only check of England's codes.
+    england = [1, *range(3, 8), *range(10, 15), 16, 17, *range(20, 24), *range(30, 38)]
+    england += [*range(40, 49), 50, *range(52, 56)]
+    assert codes["country"]["england"] == [str(code) for code in england]
     assert codes["country"]["scotland"] == ["99"]
     assert codes["country"]["wales"] == ["60", "61", "62", "63"]
-    assert codes["reporting_regime"] == {"injury_based": ["True"], "other_reporting": ["False"]}
+    assert codes["reporting_regime"] == {"injury_based": ["True"], "severity_based": ["False"]}
     assert codes["area"] == {"urban": ["1"], "rural": ["2"]}
     assert codes["light"] == {"day": ["1"], "night": ["4", "5", "6", "7"]}
     assert set(codes) == {"country", "reporting_regime", "area", "light"}
@@ -548,6 +552,35 @@ def test_other_published_metrics_stop_the_stage(
         _run(inputs, tmp_path / "out.json", primary_metrics_path=path)
 
 
+@pytest.mark.parametrize(("gap", "stops"), [(1e-12, False), (1e-6, True)])
+def test_the_published_metrics_may_differ_by_rounding_only(
+    inputs: dict[str, Path], gap: float, stops: bool
+) -> None:
+    """A calibration fit's last bits depend on the number of threads (ADR-0015's tolerance)."""
+    content = json.loads(inputs["published"].read_text(encoding="utf-8"))
+    content["primary"]["metrics"]["calibration_intercept"]["estimate"] += gap
+    frame = subgroups.read_years(inputs["features"], [YEAR])
+    year = subgroups.read_primary(inputs["predictions"], frame, PARAMS)
+    if stops:
+        with pytest.raises(StageError, match="calibration_intercept of the whole year"):
+            subgroups.check_published(content, year, YEAR, PARAMS)
+    else:
+        whole = subgroups.check_published(content, year, YEAR, PARAMS)
+        published = content["primary"]["metrics"]["calibration_intercept"]
+        assert whole["calibration_intercept"] == published
+
+
+def test_the_table_says_what_a_difference_between_forces_may_mean(
+    stage: tuple[dict[str, Any], Path],
+) -> None:
+    """Protocol §3 and ADR-0006: recording practice, and country read with severity reporting."""
+    table = " ".join(subgroup_report.table_of(stage[0]).split())
+    assert "Recorded KSI reflects both how severe collisions are and how a police force" in table
+    assert "may come from recording, not from severity" in table
+    assert "Read the results by country and by severity reporting together" in table
+    assert "indicative" in table
+
+
 def test_the_command_passes_its_arguments(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[tuple[Path, dict[str, Any]]] = []
     monkeypatch.setattr(subgroups, "run", lambda path, **kwargs: calls.append((path, kwargs)))
@@ -592,7 +625,7 @@ def test_the_table_lists_the_groups_that_are_too_small(
     (line,) = [line for line in table.splitlines() if line.startswith("**Too small to report**")]
     assert "fewer than 500 collisions or 50 KSI" in line
     assert f"Country: Wales ({wales['collisions']:,} collisions, {wales['ksi']:,} KSI)" in line
-    assert "Area: Any other code" in line
+    assert "Area: Other or unknown" in line
     assert "| Country: Wales |" not in table
     everything = json.loads(json.dumps(payload))
     for item in everything["dimensions"].values():

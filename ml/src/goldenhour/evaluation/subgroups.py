@@ -17,8 +17,8 @@ change no development decision.
   as the primary model's intervals (:func:`goldenhour.evaluation.bootstrap.resampled_rows`). The
   cut-off and the bins are recomputed in each resample.
 
-The year's own estimates are recomputed and must equal ``validate_lightgbm``'s, or the stage stops.
-Its intervals are copied from there.
+The year's own estimates are recomputed and must agree with ``validate_lightgbm``'s, or the stage
+stops. Those published estimates and their intervals are the ones written.
 
 Output: ``reports/metrics/lightgbm_subgroups.json``.
 
@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import multiprocessing
 import os
 from collections.abc import Callable, Mapping, Sequence
@@ -67,12 +68,15 @@ DEFAULT_METRICS_PATH = REPO_ROOT / "reports" / "metrics" / "lightgbm_subgroups.j
 
 OTHER = "other"
 """A dimension's collisions whose code no group lists."""
-OTHER_LABEL = "Any other code"
+OTHER_LABEL = "Other or unknown"
 ROAD_USERS = "road_users"
 """The dimension whose groups overlap."""
 NONE = "none"
 """The collisions that involve none of the listed road users."""
 ALERT_RATE = "alert_rate"
+AGREEMENT = 1e-9
+"""How far a recomputed estimate may be from the published one, relative and absolute: ADR-0015's
+tolerance. The last bits of a calibration fit depend on the linear algebra's number of threads."""
 
 Array = npt.NDArray[np.float64]
 Mask = npt.NDArray[np.bool_]
@@ -465,8 +469,8 @@ def check_published(
         none: over the whole year it is the budget.
 
     Raises:
-        StageError: If the file is of another year, seed or bootstrap, or an estimate differs from
-            the one recomputed here.
+        StageError: If the file is of another year, seed or bootstrap, or an estimate is further
+            than :data:`AGREEMENT` from the one recomputed here.
     """
     settings = suite.Settings.from_params(params)
     expected = {
@@ -486,7 +490,8 @@ def check_published(
         if name == ALERT_RATE:
             continue
         value = published["primary"]["metrics"][name]
-        if metric.of(year, everyone) != value["estimate"]:
+        found_here = metric.of(year, everyone)
+        if not math.isclose(found_here, value["estimate"], rel_tol=AGREEMENT, abs_tol=AGREEMENT):
             raise StageError(f"{name} of the whole year is not the published one: rerun")
         whole[name] = asdict(Interval(**value))
     return whole

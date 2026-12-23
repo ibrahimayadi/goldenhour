@@ -614,8 +614,8 @@ stages:
       users involved, each with PR-AUC, ROC-AUC, the alert rate at the year's primary budget and
       the calibration metrics. Reads the saved predictions; no model is loaded or fitted.
       Estimates come from fairlearn's MetricFrame, and intervals from resamples of the whole
-      year. The whole year's estimates must equal validate_lightgbm's. Reads the validation year
-      only.
+      year. The whole year's estimates must agree with validate_lightgbm's. Reads the validation
+      year only.
     cmd: python -m goldenhour.evaluation.subgroups
     deps:
       - data/features/collisions.parquet

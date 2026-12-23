@@ -3,7 +3,7 @@
 # first ran.
 #
 # In each dimension, a collision is in the group that lists its code. A code that no group lists
-# is counted as "any other code". The codes are STATS19's, from the feature table.
+# is counted as "other or unknown". The codes are STATS19's, from the feature table.
 dimensions:
   country:
     label: Country
@@ -24,12 +24,13 @@ dimensions:
   reporting_regime:
     label: Severity reporting
     column: reporting_regime
-    # By DfT's adoption dates (ADR-0010). These two groups are also S1 of issue #61.
+    # The protocol's two regimes, by DfT's adoption dates (ADR-0010): also S1 of issue #61. Neither is
+    # the protocol's group of systems that DfT lists as "Other", which exists from the test year.
     groups:
       injury_based:
         label: Injury-based system
         codes: ["True"]
-      other_reporting:
+      severity_based:
         label: No injury-based system
         codes: ["False"]
   area:

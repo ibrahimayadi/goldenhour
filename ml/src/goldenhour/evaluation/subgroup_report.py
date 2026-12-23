@@ -157,7 +157,7 @@ def table_of(payload: Mapping[str, Any]) -> str:
         f"{level}% percentile bootstrap intervals ({bootstrap['resamples']:,} resamples of the "
         f"whole year, seed {bootstrap['seed']}).",
         "",
-        "## Ranking and alerts",
+        "## Ranking and alerts (uncalibrated score)",
         "",
         *_table(
             payload,
@@ -183,7 +183,7 @@ def table_of(payload: Mapping[str, Any]) -> str:
             lines.append("| " + " | ".join(cells) + " |")
     lines += [
         "",
-        "## Calibration",
+        "## Calibration (cross-fitted calibrated predictions)",
         "",
         *_table(payload, list(CALIBRATION.values()), [_interval(whole[n]) for n in CALIBRATION]),
     ]
@@ -210,19 +210,29 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "* The ranking metrics compare collisions within one group. They do not say how the group "
         "ranks against the others; the alert rate does.",
         f"* The alert rate is the share of the group's collisions among the {budget}% of the "
-        "year with the highest risk. A group with a higher KSI rate should get more alerts, so "
-        "read it beside the KSI rate.",
+        "year with the highest risk. Read it beside the KSI rate: where severity is recorded in "
+        "the same way, a group with a higher KSI rate should get more alerts.",
+        "* Recorded KSI reflects both how severe collisions are and how a police force records "
+        "them (protocol §3). In an injury-based system the officer records the injury and the "
+        "system derives the severity; otherwise the officer judges it. So a difference in KSI "
+        "rate or alert rate between the two severity reporting groups, or between countries, may "
+        "come from recording, not from severity: a force without an injury-based system may get "
+        "fewer alerts because it records fewer injuries as serious (ADR-0006).",
+        "* Read the results by country and by severity reporting together, because which system a "
+        "force uses depends on the region. The groups follow DfT's adoption dates, which DfT "
+        "calls indicative (ADR-0010).",
         "* A calibration intercept above 0 means that the group had more KSI collisions than "
         "predicted, and below 0 fewer. A slope below 1 means that its predictions are too spread "
         f"out, and above 1 too close together. Over all of {year} they are near 0 and 1 by "
         "construction, because the calibrator was fitted on that year (cross-fitted).",
         f"* ECE uses the year's {payload['calibration_bins']} bins of predicted risk, the same "
-        "for every group. Sampling noise raises it, more in a small group, so a small group's "
-        "ECE overstates its miscalibration.",
-        "* Severity reporting is a property of the police force and the date (ADR-0010), so its "
-        "two groups also differ in region, roads and traffic.",
+        "for every group. Sampling noise tends to raise it, more in a small group, so do not "
+        "compare ECE between groups of very different sizes.",
         f"* The groups under {payload['dimensions'][ROAD_USERS]['label'].lower()!r} overlap: a "
-        "collision with a pedestrian and a motorcycle is in both.",
+        "collision with a pedestrian and a motorcycle is in both. A pedestrian counts if injured; "
+        "a cyclist or motorcycle counts if the vehicle was involved, injured or not.",
+        f"* The {year} results are slightly optimistic: the model's class weighting (ADR-0019) and "
+        "its calibration method were chosen on this year.",
         "* The intervals resample collisions only, hold the model and its calibrator fixed, and "
         "ignore clustering by police force and over time, so they are likely too narrow "
         "(protocol §7).",
