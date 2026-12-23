@@ -770,17 +770,20 @@ M3, in the order of the readiness assessment:
          2025, it printed the number of collisions and how many lack a value in seven features
          (trunk road, pedestrian crossing, junction control, class of the other road, urban or
          rural, road surface, latitude). They are totals: no record, no outcome and no score. The
-         report has been public in this repository since 2026-12-08. The printed line remains in
-         one place, the subagent's transcript on the owner's computer. It is not in the
-         repository, the pull request or CI's logs, because the subagent ran locally. No choice in
-         part 3 used it.
+         report has been public in this repository since 2026-12-08. The only known copy of the
+         printed line on the owner's computer is the subagent's transcript; like all session
+         output, it also passed through Claude's service. It is not in the repository, the pull
+         request or CI's logs, because the subagent ran locally. No choice in part 3 used it.
        - **2024 stayed sealed in part 3.** The report above has no 2024 entry, and no data,
          feature or prediction table on the development machine holds a 2024 row (the year column
          of each was checked). `explain_lightgbm` reads 2023 only. In the transcripts of part 3,
          every mention of 2024 is documentation, configuration or code.
        - The owner asked for an assessment of whether the three examples can be linked to real
-         collisions. They can (ADR-0024, consequences). What to do about it is the owner's
-         decision, and the pull request stays open until then.
+         collisions. They can (ADR-0024, consequences). For this, 2023's stored scores and the
+         values shown were compared with the examples, and only counts came out: each exact score
+         matches one collision, and the values shown alone match 10 (P1), 10 (P2) and 1,057 (P3).
+         Nothing was scored or explained again. What to do about it is the owner's decision, and
+         the pull request stays open until then.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
