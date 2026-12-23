@@ -1,7 +1,7 @@
 # Project status
 
-_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024), its
-part 1, the groundwork, merged (#149), and its part 2, the subgroups, in its pull request; two
+_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
+its part 1, the groundwork, merged (#149), and its part 2, the subgroups, in its pull request; two
 advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
@@ -685,22 +685,29 @@ M3, in the order of the readiness assessment:
        - The analysis ran once, on 2026-12-23 at `0856fca`, in about six minutes
          (`reports/tables/lightgbm_subgroups.md`; figure of the same name). The results are
          descriptive, without significance claims (protocol §7):
-         - Average risk is close to the observed rate in every group: the calibration intercepts
-           lie between -0.055 (no injury-based system: risk predicted too high) and 0.080
-           (Scotland: too low).
-         - The model ranks less well among collisions with an injured pedestrian (ROC-AUC 0.618)
-           or a cyclist (0.639) than over the year (0.690).
+         - Average risk is close to the observed rate in every reported group: the calibration
+           intercepts lie between -0.055 (no injury-based system: risk predicted too high) and
+           0.080 (Scotland: too low).
+         - Among the road-user groups, ROC-AUC is lowest for collisions with an injured pedestrian
+           (0.618) and with a cyclist (0.639), against 0.662 with none of the three and 0.688 with
+           a motorcycle. The year's 0.690 also counts ranking between groups, so a group can be
+           below it for that reason alone.
          - One national 20% budget is shared very unevenly. Scotland gets alerts for 61.1% of its
            collisions, for a KSI rate of 44.2%; collisions with a motorcycle 53.7%, for 41.9%;
            collisions with none of the three road users 7.1%, for 20.8%.
          - Collisions with a cyclist get fewer alerts than the year's average (17.7%), although
-           their KSI rate is higher (30.6% against 27.8%).
+           their KSI rate is higher (30.6% against 27.8%). Their average risk is close to the
+           observed rate (intercept 0.036), but few are among the year's highest risks.
          - Forces without an injury-based system get fewer alerts (15.9% against 21.6%), for a
-           lower recorded KSI rate (24.3% against 29.2%). This is the equity risk that ADR-0006
-           foresaw, which the model card must state (issue #36). The data cannot say how much of the
-           gap is recording. Scotland's force has used an injury-based system since 2019, so the
-           two systems alone do not explain Scotland's rate.
-         - The 11 collisions whose area is neither urban nor rural are too few to report.
+           lower recorded KSI rate (24.3% against 29.2%). This is the pattern that ADR-0006's
+           equity risk would produce, and the model card must state that risk (issue #36). The
+           data cannot say whether, or how much, recording explains it. Scotland's force has used
+           an injury-based system since 2019, so the two systems alone do not explain Scotland's
+           rate.
+         - The 11 collisions whose area is unallocated or unknown are too few to report.
+       - The reviewer subagent's pass on the results, at `eeff937`, confirmed the numbers and
+         asked for more careful wording in the table, here and in the pull request. The table was
+         rewritten from the saved results.
      - Then SHAP; and missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
@@ -722,8 +729,8 @@ With the owner, none of them blocking M3:
   release build's limit needs a decision before the first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
-  Hypothesis's 200 ms deadline in a full local run (2026-12-22). It passes alone and on CI. It
-  has no issue yet.
+  Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
+  eight groups of tests at once (2026-12-23). It passes alone and on CI. It has no issue yet.
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
   observations (ADR-0004).
 - H: the DagsHub account and token, and where the token is kept (#67).

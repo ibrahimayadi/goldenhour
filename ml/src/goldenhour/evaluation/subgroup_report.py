@@ -211,18 +211,20 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "Compare a group's PR-AUC with its own KSI rate, not with another group's PR-AUC. ROC-AUC "
         "is not mechanically affected by the rate.",
         "* The ranking metrics compare collisions within one group. They do not say how the group "
-        "ranks against the others; the alert rate does.",
+        "ranks against the others; the alert rate does. The whole year's ROC-AUC also "
+        "counts ranking between groups, so a group can be below it for that reason alone.",
         f"* The alert rate is the share of the group's collisions among the {budget}% of the "
         "year with the highest risk. Read it beside the KSI rate: where severity is recorded in "
-        "the same way, a group with a higher KSI rate should get more alerts.",
+        "the same way, a group with a higher KSI rate usually gets more alerts, but not always: "
+        "alerts go to the highest risks, not to the highest average.",
         "* Recorded KSI reflects both how severe collisions are and how a police force records "
         "them (protocol §3). In an injury-based system the officer records the injury and the "
         "system derives the severity; otherwise the officer judges it. So a difference in KSI "
         "rate or alert rate between the two severity reporting groups, or between countries, may "
         "come from recording, not from severity: a force without an injury-based system may get "
         "fewer alerts because it records fewer injuries as serious (ADR-0006).",
-        "* Read the results by country and by severity reporting together, because which system a "
-        "force uses depends on the region. The groups follow DfT's adoption dates, which DfT "
+        "* Read the results by country and by severity reporting together, because the forces' "
+        "systems differ between regions. The groups follow DfT's adoption dates, which DfT "
         "calls indicative (ADR-0010).",
         "* A calibration intercept above 0 means that the group had more KSI collisions than "
         "predicted, and below 0 fewer. A slope below 1 means that its predictions are too spread "
@@ -233,7 +235,7 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "compare ECE between groups of very different sizes.",
         f"* The groups under {payload['dimensions'][ROAD_USERS]['label'].lower()!r} overlap: a "
         "collision with a pedestrian and a motorcycle is in both. A pedestrian counts if injured; "
-        "a cyclist or motorcycle counts if the vehicle was involved, injured or not.",
+        "a cyclist or motorcycle counts if involved, whether or not its rider was injured.",
         f"* The {year} results are slightly optimistic: the model's class weighting (ADR-0019) and "
         "its calibration method were chosen on this year.",
         "* The intervals resample collisions only, hold the model and its calibrator fixed, and "

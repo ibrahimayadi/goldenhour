@@ -234,4 +234,4 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   its code. The whole year's metrics agreed with the published ones. The results are in
   `reports/tables/lightgbm_subgroups.md`, and STATUS sums them up. They change no rule here. The
   figure was then redrawn from the saved results, because one panel's axis labels ran into each
-  other.
+  other. So was the table, for more careful reading notes after the reviewer's second pass.
