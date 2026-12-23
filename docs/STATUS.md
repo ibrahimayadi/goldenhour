@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-22 (#17 parts 1 to 3 merged (#137, #138, #139; ADR-0023); #17 part 4 (the
-frozen borderline model's registration) in its pull request; release preparation paused by the
-owner)_
+_Last updated: 2026-12-23 (#17 parts 1 to 3 merged (#137, #138, #139; ADR-0023); #17 part 4 (the
+frozen borderline model's registration) in its pull request, #140; two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -601,7 +601,7 @@ M3, in the order of the readiness assessment:
          (run 50709569662), Release, Scorecard and the ML pipeline (run 50709569527), which
          reproduced every committed output. Its job took 38 min 34 s, of which
          `borderline_lightgbm` 3 min 42 s, within the 60-minute limit.
-     - Part 4 (open; not merged): registers the frozen borderline model as
+     - Part 4, PR #140 (open; not merged): registers the frozen borderline model as
        `lightgbm_borderline_frozen`, status `frozen`, in `models/registry.json` (ADR-0020: a pull
        request that changes a model cannot promote it too). It is the last part of #17.
        - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are its role
@@ -617,6 +617,10 @@ M3, in the order of the readiness assessment:
          frozen LightGBM, and the entry's `role`, which can't be added once merged. It also
          found that part 3's records applied E6 to the borderline model; E6 covers only the run
          without 2020, so the wording is corrected here and in ADR-0023. No number changes.
+       - At `c4fc90f`, CI (run 50957157918) and the ML pipeline (run 50957157909; the job took
+         28 min 8 s) passed, but the required `pip-audit` failed on two new advisories that
+         `main`'s versions match too. The owner accepted both temporarily (#142, merged as
+         `0f1c058` on 2026-12-23, 01:15 CET), and this pull request was then updated from `main`.
    - Then #18, #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
