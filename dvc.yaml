@@ -607,3 +607,56 @@ stages:
     outs:
       - reports/tables/lightgbm_borderline.md:
           cache: false
+  subgroups_lightgbm:
+    desc: >-
+      The primary LightGBM in the protocol's subgroups on the validation year (issue #18, protocol
+      §8, ADR-0024, decisions K1 and K3): country, severity reporting, area, light and the road
+      users involved, each with PR-AUC, ROC-AUC, the alert rate at the year's primary budget and
+      the calibration metrics. Reads the saved predictions; no model is loaded or fitted.
+      Estimates come from fairlearn's MetricFrame, and intervals from resamples of the whole
+      year. The whole year's estimates must equal validate_lightgbm's. Reads the validation year
+      only.
+    cmd: python -m goldenhour.evaluation.subgroups
+    deps:
+      - data/features/collisions.parquet
+      - data/predictions/lightgbm_validation.parquet
+      - reports/metrics/lightgbm_validation.json
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/subgroups.yaml
+      # An estimate can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.validation_years
+      - evaluation
+    metrics:
+      - reports/metrics/lightgbm_subgroups.json:
+          cache: false
+  report_subgroups:
+    desc: >-
+      The subgroups' figure and table (issue #18, ADR-0024): each group's PR-AUC beside its KSI
+      rate, ROC-AUC, calibration and alert rate, and the groups too small to report. Drawn from
+      subgroups_lightgbm's output alone.
+    cmd: python -m goldenhour.evaluation.subgroup_report
+    deps:
+      - reports/metrics/lightgbm_subgroups.json
+      - ml/src/goldenhour/evaluation/subgroup_report.py
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_subgroups.png:
+          cache: false
+      - reports/tables/lightgbm_subgroups.md:
+          cache: false
