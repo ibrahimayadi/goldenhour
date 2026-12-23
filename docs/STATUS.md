@@ -368,9 +368,9 @@ The owner approved the plan for #18 as recommended (ADR-0024):
 - K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
 
 K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
-baselines and the EDA. They reran once (under "Next"). ADR-0021 allowed a rerun on 2023 only to fix a bug, which
-the plan had not said. Asked about "the search and the 2023 stages" the same day, the owner chose
-to allow a rerun forced by a change that is not meant to alter results, only if
+baselines and the EDA. They reran once (under "Next"). ADR-0021 allowed a rerun on 2023 only to
+fix a bug, which the plan had not said. Asked about "the search and the 2023 stages" the same day,
+the owner chose to allow a rerun forced by a change that is not meant to alter results, only if
 every output comes out byte for byte identical; otherwise work stops (ADR-0021, "Protecting
 2023").
 
@@ -657,7 +657,7 @@ M3, in the order of the readiness assessment:
          pipeline (run 51213650432; the job took 28 min 15 s), which reproduced every committed
          output.
    - #18, in four pull requests (ADR-0024, accepted with K1 to K8):
-     - Part 1, the groundwork (this pull request): ADR-0024; fairlearn 0.15.0, the only locked
+     - Part 1, the groundwork (#149): ADR-0024; fairlearn 0.15.0, the only locked
        version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
        rows and percentile interval made public for the subgroups; the 90-minute limit; and the
        rerun these force. No stage uses the new functions yet.

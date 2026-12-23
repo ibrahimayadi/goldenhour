@@ -102,6 +102,9 @@ Claude Code set these details, before any stage of #18 existed:
   year's bins, as §6 defines them, not the group's own quantiles, so a bin is the same range of
   risk for every group. Each resample is of the whole year, the same resamples as the primary
   model's intervals, and the cut-off and the bins are recomputed in it.
+  * The analysis reads the predictions that `validate_lightgbm` saved. It loads no model. The
+    whole year's estimates, recomputed from them, must equal the published ones exactly, or the
+    stage stops.
 * **Missed KSI.** The cut-off is the year's 20% matched budget on the uncalibrated score, tied
   fraction included, so the missed share is exactly 1 minus the published recall at 20%. It is
   given for each group of K3, and by speed limit, road type, light conditions and number of
@@ -174,6 +177,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   feature's column, and use the rounds the predictions use.
 * `ml/tests/test_evaluation.py`: the public rows and percentile interval give `bootstrap`'s own
   result.
+* `ml/tests/test_subgroups.py`: the groups are K3's, each force has its country (against the data
+  guide), `MetricFrame`'s estimates are the project's metrics on the group's own rows, a group of
+  everyone has the published metrics and intervals exactly, and a group's intervals match an
+  independent resampling of the whole year.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.
