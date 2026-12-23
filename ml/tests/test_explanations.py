@@ -471,6 +471,11 @@ def test_age_is_the_borderline_models_and_nothing_else_is(
     assert list(borderline["dependence"]) == ["age"]
     values, own = _contributions(contents["variant"].frozen, year.iloc[sample], wide=True)
     levels = borderline["dependence"]["age"]["features"][AGE]["values"]
+    risk = gate.predict_risk(
+        contents["variant"].frozen.model, values, ALLOWLIST, include_borderline=True
+    ).values
+    total = borderline["base"] + own.sum(axis=1).to_numpy()
+    assert total == pytest.approx(np.log(risk / (1.0 - risk)), abs=1e-9)
     older = own.loc[values[AGE] == "older", AGE]
     assert levels["older"]["mean"] == pytest.approx(older.mean(), rel=1e-12)
     assert levels["older"]["label"] == "Older person"
@@ -481,7 +486,7 @@ def test_age_is_the_borderline_models_and_nothing_else_is(
 
 
 def _check_only_summaries(payload: dict[str, Any], min_collisions: int) -> None:
-    """Every part of the output summarises the sample, or a value's collisions if enough."""
+    """Every key of the output is a known summary, of the sample or of enough collisions."""
     assert set(payload) == {
         "description",
         "year",
@@ -492,18 +497,49 @@ def _check_only_summaries(payload: dict[str, Any], min_collisions: int) -> None:
         "borderline",
     }
     assert payload["min_collisions"] == min_collisions
+    assert set(payload["sample"]) == {"collisions", "seed"}
     assert set(payload["primary"]) == {"pr_auc", "base", "importance", "dependence"}
     assert set(payload["borderline"]) == {"pr_auc", "base", "dependence"}
-    for items in payload["primary"]["importance"].values():
-        for item in items.values():
-            assert set(item) <= {"label", "group", "features", "mean_absolute"}
-    for model in ("primary", "borderline"):
-        for panel in payload[model]["dependence"].values():
-            for feature in panel["features"].values():
-                for level in feature["values"].values():
-                    summary = {"mean", "quantiles"} if level["reported"] else set()
-                    assert set(level) == {"label", "collisions", "reported"} | summary
-                    assert level["reported"] == (level["collisions"] >= min_collisions)
+    importance = payload["primary"]["importance"]
+    assert set(importance) == {"groups", "features"}
+    for kind, other in (("groups", "features"), ("features", "group")):
+        for item in importance[kind].values():
+            assert set(item) == {"label", "mean_absolute", other}
+    panels = [p for m in ("primary", "borderline") for p in payload[m]["dependence"].values()]
+    assert all(set(panel) == {"title", "features"} for panel in panels)
+    features = [feature for panel in panels for feature in panel["features"].values()]
+    assert all(set(feature) == {"label", "values"} for feature in features)
+    for level in (level for feature in features for level in feature["values"].values()):
+        summary = {"mean", "quantiles"} if level["reported"] else set()
+        assert set(level) == {"label", "collisions", "reported"} | summary
+        assert level["reported"] == (level["collisions"] >= min_collisions)
+        assert set(level.get("quantiles", {})) in (set(), {"p5", "p25", "p75", "p95"})
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        ("sample",),
+        ("primary",),
+        ("primary", "importance"),
+        ("primary", "importance", "groups", "location"),
+        ("primary", "importance", "features", "speed_limit"),
+        ("primary", "dependence", "speed_limit"),
+        ("primary", "dependence", "speed_limit", "features", "speed_limit"),
+        ("primary", "dependence", "speed_limit", "features", "speed_limit", "values", "60"),
+        ("borderline", "dependence", "age", "features", AGE, "values", "older", "quantiles"),
+    ],
+)
+def test_a_single_collisions_value_would_be_found_anywhere(
+    stage: tuple[dict[str, Any], Path], place: tuple[str, ...]
+) -> None:
+    payload = deepcopy(stage[0])
+    part = payload
+    for key in place:
+        part = part[key]
+    part["one"] = 0.5
+    with pytest.raises(AssertionError):
+        _check_only_summaries(payload, CONFIG.min_collisions)
 
 
 def test_the_output_describes_no_single_collision(

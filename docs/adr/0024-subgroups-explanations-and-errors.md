@@ -199,7 +199,7 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Good, because the report, the website and the API explain predictions with the same values.
 * Good, because the groups and the definition of a missed KSI collision were fixed before their
   results were known.
-* Good, because no output describes a single real collision.
+* Good, because no report, figure or metrics file describes a single real collision.
 * Bad, because a group's PR-AUC depends on its KSI rate, so PR-AUC cannot be compared directly
   between groups. The tables give each group's KSI rate and say so.
 * Bad, because ECE is biased upward by sampling noise, more so in a small group.
