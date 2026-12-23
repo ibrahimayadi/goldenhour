@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 import warnings
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -142,10 +142,15 @@ def test_a_flag_that_is_not_boolean_is_refused() -> None:
 
 
 # The only model calls outside the gate, each exactly as written: LightGBM's own, inside the
-# model whose fit and predictions only the gate reaches (ADR-0007, note of 2026-12-16, approved
-# by the owner). Another call, a second copy or a missing one fails the test below.
+# model whose fit, predictions and contributions only the gate reaches (ADR-0007, notes of
+# 2026-12-16 and 2026-12-23, approved by the owner). Another call, another copy or a missing one
+# fails the test below.
 GATE_EXEMPTIONS: dict[str, list[str]] = {
-    "ml/src/goldenhour/models/boosting.py": ["lightgbm.train(", "self.booster_.predict("],
+    "ml/src/goldenhour/models/boosting.py": [
+        "lightgbm.train(",
+        "self.booster_.predict(",  # Boosting.predict_proba
+        "self.booster_.predict(",  # Boosting.predict_contributions, TreeSHAP (ADR-0024)
+    ],
 }
 
 
@@ -166,7 +171,9 @@ def _package_sources() -> dict[str, str]:
 def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
     """Every model call goes through goldenhour.models.gate. An exemption needs the owner's
     approval and a note in ADR-0007."""
-    call = re.compile(r"[\w.]*\.(?:fit|predict|predict_proba|train|cv|refit)\(")
+    call = re.compile(
+        r"[\w.]*\.(?:fit|predict|predict_proba|predict_contributions|train|cv|refit)\("
+    )
     found = {name: sorted(call.findall(text)) for name, text in _package_sources().items()}
     allowed = {name: sorted(calls) for name, calls in GATE_EXEMPTIONS.items()}
     offenders = {name: calls for name, calls in found.items() if calls != allowed.get(name, [])}
@@ -175,8 +182,8 @@ def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
 
 
 def test_the_exempt_calls_sit_in_the_methods_only_the_gate_calls() -> None:
-    """Each exempt call is inside the method the gate calls, Boosting.fit or
-    Boosting.predict_proba, not in a helper another module could call."""
+    """Each exempt call is inside the method the gate calls (Boosting.fit, predict_proba or
+    predict_contributions), not in a helper another module could call."""
     name = "ml/src/goldenhour/models/boosting.py"
     exempt = {call.removesuffix("(") for call in GATE_EXEMPTIONS[name]}
     found: list[tuple[str, str]] = []
@@ -193,6 +200,7 @@ def test_the_exempt_calls_sit_in_the_methods_only_the_gate_calls() -> None:
     visit(ast.parse(_package_sources()[name]), ())
     assert sorted(found) == [
         ("lightgbm.train", "Boosting.fit"),
+        ("self.booster_.predict", "Boosting.predict_contributions"),
         ("self.booster_.predict", "Boosting.predict_proba"),
     ]
 
@@ -437,6 +445,105 @@ def test_the_gate_fits_and_predicts_on_the_permitted_features() -> None:
     model = gate.fit(StubModel(), model_input, table["ksi"], ALLOWLIST)
     assert model.fitted_on == list(ALLOWLIST.permitted())
     assert gate.predict_risk(model, model_input, ALLOWLIST).values.tolist() == [0.25, 0.25]
+
+
+class ExplainedModel(StubModel):
+    """A constant risk of 0.25, split as told: each row's contributions, then the base value."""
+
+    def __init__(self, matrix: npt.NDArray[np.float64]) -> None:
+        super().__init__()
+        self.matrix = matrix
+        self.explained = False
+
+    def predict_contributions(self, frame: pd.DataFrame, /) -> npt.NDArray[np.float64]:
+        self.explained = True
+        return self.matrix
+
+
+def _split(rows: int, columns: int) -> npt.NDArray[np.float64]:
+    """Contributions of zero and a base value of logit(0.25): they add up to ExplainedModel's."""
+    matrix = np.zeros((rows, columns + 1))
+    matrix[:, -1] = np.log(0.25 / 0.75)
+    return matrix
+
+
+def test_the_gate_explains_a_risk_by_the_permitted_features() -> None:
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    model_input = features.select(table, ALLOWLIST)
+    matrix = _split(2, model_input.shape[1])
+    # Two features that cancel out in the second collision.
+    matrix[1, 0], matrix[1, 2] = 0.5, -0.5
+    explained = gate.explain_risk(ExplainedModel(matrix), model_input, ALLOWLIST)
+    assert explained.risk.values.tolist() == [0.25, 0.25]
+    assert explained.base == np.log(0.25 / 0.75)
+    assert tuple(explained.contributions.columns) == ALLOWLIST.permitted()
+    assert explained.contributions.to_numpy().tolist() == matrix[:, :-1].tolist()
+
+
+def test_a_leaky_frame_is_refused_before_the_model_explains_it() -> None:
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    leaky = features.select(table, ALLOWLIST).assign(collision_severity=["3", "2"])
+    model = ExplainedModel(_split(2, leaky.shape[1]))
+    with pytest.raises(LeakageError, match="collision_severity"):
+        gate.explain_risk(model, leaky, ALLOWLIST)
+    assert not model.explained
+
+
+def test_an_explanation_checks_the_run_s_own_features() -> None:
+    """The run settings reach the check: borderline features only in the borderline run, and
+    none of a dropped group."""
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    model_input = features.select(table, ALLOWLIST)
+    borderline = model_input.assign(number_of_casualties=1.0)
+    model = ExplainedModel(_split(2, borderline.shape[1]))
+    with pytest.raises(LeakageError, match="number_of_casualties"):
+        gate.explain_risk(model, borderline, ALLOWLIST)
+    explained = gate.explain_risk(model, borderline, ALLOWLIST, include_borderline=True)
+    assert "number_of_casualties" in explained.contributions.columns
+    with pytest.raises(LeakageError, match="latitude"):
+        gate.explain_risk(
+            ExplainedModel(_split(2, model_input.shape[1])),
+            model_input,
+            ALLOWLIST,
+            drop_groups=["location"],
+        )
+
+
+def _without_base(matrix: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    return matrix[:, 1:]
+
+
+def _uneven_base(matrix: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """The second row still adds up, with a part of its base value moved to a feature."""
+    matrix[1, 0], matrix[1, -1] = -0.5, matrix[1, -1] + 0.5
+    return matrix
+
+
+def _off_by(gap: float) -> Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]]:
+    def change(matrix: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        matrix[1, 0] = gap
+        return matrix
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (_without_base, "one contribution per feature"),
+        (_uneven_base, "same for every collision"),
+        (_off_by(1e-6), "do not add up"),
+        (_off_by(float("nan")), "do not add up"),
+    ],
+)
+def test_contributions_that_do_not_explain_the_risk_are_refused(
+    change: Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]], message: str
+) -> None:
+    table = features.build_table(_processed({}, {"ksi": True}), {}, SPECS)
+    model_input = features.select(table, ALLOWLIST)
+    model = ExplainedModel(change(_split(2, model_input.shape[1])))
+    with pytest.raises(ValueError, match=message):
+        gate.explain_risk(model, model_input, ALLOWLIST)
 
 
 class UnconvergedModel(StubModel):

@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 license = "MIT"
 dependencies = [
     "defusedxml>=0.7.1",
+    "fairlearn>=0.15",
     "ipykernel>=6.29",
     "lightgbm>=4.7.0",
     "matplotlib>=3.10",

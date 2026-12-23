@@ -189,6 +189,13 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
   the last commit of their pull requests, once, after the tests pass.
 * After that run nothing is changed to improve a 2023 result. A rerun happens only to fix a bug,
   with a test that would have caught it. Both results are then recorded in this ADR's history.
+  * **Amended on 2026-12-23 (owner, #18): identical reruns.** A rerun is also allowed when it is
+    forced by a change that is not meant to alter results, such as a dependency update, a new
+    function that these stages do not call, or code reorganised without changing what it
+    computes. It counts only if every output comes out byte for byte identical on the development
+    machine. Otherwise nothing is committed, and work stops for the owner. The same holds for
+    every other stage that reads 2023: the EDA, the baselines (ADR-0012 to ADR-0014, and the
+    history of 2026-12-19 below), the refit (ADR-0019) and #17's analyses (ADR-0023).
 * The 2023 numbers are slightly optimistic, and the results table says so:
   * the weighting was chosen on 2023's PR-AUC (a gap of 0.0007, ADR-0019);
   * each calibrator's method is chosen on 2023.
@@ -333,3 +340,6 @@ unchanged hashes of `lightgbm.json` and `lightgbm.pkl` after `refit_lightgbm` re
     (ADR-0019).
   * The registry reads the hyperparameters from the refit's record at the source, and refuses
     one that is not the frozen model's trial, rounds and weighting.
+* 2026-12-23, #18's first part: `validate_lightgbm` and `freeze_baseline_thresholds` reran under
+  the rule for identical reruns above, with the stages before and after them (ADR-0024). Every
+  output is byte for byte the committed one.

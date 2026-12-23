@@ -172,8 +172,9 @@ class Boosting:
     """A LightGBM binary classifier with the interface :mod:`goldenhour.models.gate` expects.
 
     The fitted model keeps the categories each categorical feature had in the fit, the LightGBM
-    booster, and the number of rounds its predictions use. Only the gate calls :meth:`fit` and
-    :meth:`predict_proba`, after checking the columns against the allowlist.
+    booster, and the number of rounds its predictions use. Only the gate calls :meth:`fit`,
+    :meth:`predict_proba` and :meth:`predict_contributions`, after checking the columns against
+    the allowlist.
     """
 
     def __init__(
@@ -273,6 +274,30 @@ class Boosting:
             self.booster_.predict(encoded, num_iteration=self.best_iteration_), dtype=np.float64
         )
         return np.column_stack([1.0 - positive, positive])
+
+    def predict_contributions(self, features: pd.DataFrame) -> npt.NDArray[np.float64]:
+        """Each feature's contribution to each collision's log-odds, by TreeSHAP (ADR-0024).
+
+        LightGBM computes them itself (``pred_contrib``), with the rounds and the encoding that
+        :meth:`predict_proba` uses.
+
+        Args:
+            features: A frame with exactly the fit's columns, in the fit's order.
+
+        Returns:
+            An array of shape (rows, features + 1): one column per feature, then the model's base
+            value. Each row sums to the collision's log-odds before calibration.
+
+        Raises:
+            BoostingError: If the model is not fitted, or the columns differ from the fit's.
+        """
+        if self.booster_ is None or self.columns_ is None:
+            raise BoostingError("the model is not fitted")
+        encoded = _encode(features, self.columns_, self.categories_)
+        return np.asarray(
+            self.booster_.predict(encoded, num_iteration=self.best_iteration_, pred_contrib=True),
+            dtype=np.float64,
+        )
 
 
 def _encode(

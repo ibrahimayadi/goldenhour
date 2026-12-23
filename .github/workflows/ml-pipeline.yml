@@ -70,7 +70,7 @@ jobs:
       ${{ !cancelled() && (github.event_name == 'workflow_dispatch'
       || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     outputs:
       comment: ${{ steps.report.outputs.comment }}
     steps:

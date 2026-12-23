@@ -40,14 +40,19 @@ def _check_settings(size: int, resamples: int, confidence: float) -> None:
         raise ValueError("the confidence level must be strictly between 0 and 1")
 
 
-def _resamples(size: int, resamples: int, seed: int) -> Iterator[npt.NDArray[np.int64]]:
-    """Row indices of each resample, drawn one at a time (a year has about 80,000 rows)."""
+def resampled_rows(size: int, resamples: int, seed: int) -> Iterator[npt.NDArray[np.int64]]:
+    """Row indices of each resample, drawn one at a time (a year has about 80,000 rows).
+
+    One seed gives the same resamples to every caller, so an analysis that needs more than a
+    metric of (outcomes, scores), such as a subgroup's, resamples the same collisions.
+    """
     generator = np.random.default_rng(seed)
     for _ in range(resamples):
         yield generator.integers(0, size, size=size)
 
 
-def _interval(estimate: float, draws: Array, confidence: float) -> Interval:
+def percentile_interval(estimate: float, draws: Array, confidence: float) -> Interval:
+    """``estimate`` with the percentile interval of its resampled values, ``draws``."""
     tail = (1.0 - confidence) / 2.0
     lower, upper = np.quantile(draws, [tail, 1.0 - tail])
     return Interval(estimate=estimate, lower=float(lower), upper=float(upper))
@@ -78,10 +83,10 @@ def bootstrap(
     draws = np.array(
         [
             metric(outcomes[rows], scores[rows])
-            for rows in _resamples(outcomes.size, resamples, seed)
+            for rows in resampled_rows(outcomes.size, resamples, seed)
         ]
     )
-    return _interval(metric(outcomes, scores), draws, confidence)
+    return percentile_interval(metric(outcomes, scores), draws, confidence)
 
 
 def paired_bootstrap(
@@ -114,8 +119,8 @@ def paired_bootstrap(
     draws = np.array(
         [
             metric(outcomes[rows], model[rows]) - metric(outcomes[rows], reference[rows])
-            for rows in _resamples(outcomes.size, resamples, seed)
+            for rows in resampled_rows(outcomes.size, resamples, seed)
         ]
     )
     estimate = metric(outcomes, model) - metric(outcomes, reference)
-    return _interval(estimate, draws, confidence)
+    return percentile_interval(estimate, draws, confidence)

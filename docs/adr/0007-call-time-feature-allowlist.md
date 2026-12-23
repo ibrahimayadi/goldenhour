@@ -167,6 +167,18 @@ A mutation check confirmed that each of these fails the tests: a third call, a s
 imported `train`, and the call moved into a helper. The owner approved the exemption on
 2026-12-16.
 
+### Note (2026-12-23, #18): LightGBM's SHAP values, a third approved call
+
+SHAP values need one more call to LightGBM: `self.booster_.predict(` with `pred_contrib`, inside
+`Boosting.predict_contributions` (ADR-0024). Only the gate calls that method, from
+`explain_risk`, after the same `enforce` check as a prediction. The list of approved calls
+therefore holds `self.booster_.predict(` twice, and the syntax-tree test requires one in
+`Boosting.predict_proba` and one in `Boosting.predict_contributions`.
+
+Nothing else is relaxed, and the scan became stricter: a call to `predict_contributions` outside
+the gate now fails it, like a call to `predict_proba`. The owner approved the entry on 2026-12-23
+(decision K2).
+
 ### Confirmation
 
 `ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:

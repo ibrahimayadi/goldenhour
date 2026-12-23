@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-23 (#17 parts 1 to 3 merged (#137, #138, #139; ADR-0023); #17 part 4 (the
-frozen borderline model's registration) in its pull request, #140; two advisories accepted
-temporarily (#142); release preparation paused by the owner)_
+_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024) and
+its part 1, the groundwork, in its pull request; two advisories accepted temporarily (#142);
+release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -349,6 +349,31 @@ the run without 2020; the learning curve and per-year stability; the frozen bord
 its registration. Each runs on the real data once, in its last commit, after its tests pass on
 synthetic data. Limitations to state: fixed rounds; the year confounded with the training size.
 
+### Decided for #18 (2026-12-23)
+
+The owner approved the plan for #18 as recommended (ADR-0024):
+- K1: fairlearn's `MetricFrame` for the subgroup estimates, the project's bootstrap for the
+  intervals;
+- K2: SHAP values from LightGBM's own `pred_contrib`, called through the gate, without the `shap`
+  package. The gate test's list of approved calls gains that one call (ADR-0007, note of
+  2026-12-23);
+- K3: all of protocol §8's groups that exist in 2023, with "none of the three road-user groups".
+  The reporting-regime groups are also #61's S1;
+- K4: the age plot comes from the model with the borderline tier, labelled as such, since the
+  primary model has no age feature;
+- K5: a missed KSI collision is one ranked P3, outside the top 20% of risk; fatal collisions are
+  also shown apart;
+- K6: SHAP explains a random 20,000 of 2023's collisions, drawn with the first seed;
+- K7: three local examples chosen by a rule, without collision indexes, dates or locations;
+- K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
+
+K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
+baselines and the EDA. They reran once (under "Next"). ADR-0021 allowed a rerun on 2023 only to fix a bug, which
+the plan had not said. Asked about "the search and the 2023 stages" the same day, the owner chose
+to allow a rerun forced by a change that is not meant to alter results, only if
+every output comes out byte for byte identical; otherwise work stops (ADR-0021, "Protecting
+2023").
+
 ### Next
 
 M3, in the order of the readiness assessment:
@@ -526,7 +551,8 @@ M3, in the order of the readiness assessment:
        reproduced every committed output. The metrics diff found no committed metric changed.
 3. #72 with #17: the plan was approved on 2026-12-20 ("Decided for #72 and #17" above).
    - #72: complete ("Done" above).
-   - #17, in four pull requests (ADR-0023, accepted with E3 to E7):
+   - #17, in four pull requests (ADR-0023, accepted with E3 to E7): complete, closed by #140 on
+     2026-12-23.
      - Part 1, PR #137 (merged as `1e9f39c`): ADR-0023, the shared module
        `goldenhour.evaluation.variants`, the `ablate_lightgbm` stage (the six feature groups and
        the run without 2020) and `report_ablation`.
@@ -601,7 +627,7 @@ M3, in the order of the readiness assessment:
          (run 50709569662), Release, Scorecard and the ML pipeline (run 50709569527), which
          reproduced every committed output. Its job took 38 min 34 s, of which
          `borderline_lightgbm` 3 min 42 s, within the 60-minute limit.
-     - Part 4, PR #140 (open; not merged): registers the frozen borderline model as
+     - Part 4, PR #140 (merged as `283b42f`): registers the frozen borderline model as
        `lightgbm_borderline_frozen`, status `frozen`, in `models/registry.json` (ADR-0020: a pull
        request that changes a model cannot promote it too). It is the last part of #17.
        - Its entry: the model's hash `28ef017f…`, from #139 (`30c7c1a`). Its params are its role
@@ -621,20 +647,49 @@ M3, in the order of the readiness assessment:
          28 min 8 s) passed, but the required `pip-audit` failed on two new advisories that
          `main`'s versions match too. The owner accepted both temporarily (#142, merged as
          `0f1c058` on 2026-12-23, 01:15 CET), and this pull request was then updated from `main`.
-   - Then #18, #61, #19 and #20; #94 alongside.
+       - At its head `ac7f32f`, every workflow passed: CI (run 51206708120), Security (run
+         51206708127) and the ML pipeline (run 51206708121; the job took 38 min 48 s), which
+         reproduced every committed output. No committed metric changed. The owner authorised
+         the merge ("Merge both", with #142). It merged as `283b42f` (01:58 CET); the squash
+         commit's tree is the head's.
+       - On `main` at `283b42f`, every workflow passed: CI (run 51213650623), Security (run
+         51213650659), Release (run 51213650517), Scorecard (run 51213650469) and the ML
+         pipeline (run 51213650432; the job took 28 min 15 s), which reproduced every committed
+         output.
+   - #18, in four pull requests (ADR-0024, accepted with K1 to K8):
+     - Part 1, the groundwork (this pull request): ADR-0024; fairlearn 0.15.0, the only locked
+       version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
+       rows and percentile interval made public for the subgroups; the 90-minute limit; and the
+       rerun these force. No stage uses the new functions yet.
+       - The rerun, on 2026-12-23 at `07c17f9`, took 1 h 57 min locally, 57 min of it the search.
+         All 44 outputs of the pipeline are byte for byte those on `main`. In `dvc.lock`, only
+         the hashes and sizes of `uv.lock`, `gate.py`, `boosting.py` and `bootstrap.py` changed.
+       - Before it, the reviewer subagent's pass on `80b9b4b` found no blocker and nothing to
+         change in the gate or the model code. It asked for the rules ADR-0024 had left open and
+         for the full list of stages. Its second pass, on `b10ef4e`, cleared the rerun.
+     - Then the subgroups; SHAP; and missed KSI with the decision curve.
+   - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
-- Dependabot #117, #122, #123 and #124: left untouched until the owner decides. Dependabot
-  itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124. #122 (scikit-learn
+- Dependabot #117, #122 and #143 to #148: left untouched until the owner decides. Dependabot
+  itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124, and closed those two on
+  2026-12-23, the day it opened #146 and #148 for the same updates. #122 (scikit-learn
   1.10.0) would rerun the search. Since #132's merge, it would also stop
   `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1; on
   CI, the reproduction check would flag the version in `baselines_thresholds.json`. Committing
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
+- `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
+  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 is 50 to 55 minutes, so the
+  release build's limit needs a decision before the first release.
+- A test that can fail on a loaded machine: `test_borderline.py`'s
+  `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
+  Hypothesis's 200 ms deadline in a full local run (2026-12-22). It passes alone and on CI. It
+  has no issue yet.
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
   observations (ADR-0004).
 - H: the DagsHub account and token, and where the token is kept (#67).
@@ -647,7 +702,8 @@ With the owner, none of them blocking M3:
     validation year", where `validate_baselines` refits the baselines on 2019 to 2022 and
     their calibrators on 2023; and `md5()` is now used only by the tests. The stage's code is
     one of its dependencies in `dvc.yaml`, so changing either reruns the stage on 2023, which
-    ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it;
+    ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it, or
+    if every output comes out byte for byte identical;
   - the registry: a stronger check that the refit's record it reads at the source is the
     file `validate_lightgbm` read, by the MD5 `dvc.lock` records, in place of the trial,
     rounds and weighting compared now. The same goes for `borderline_lightgbm` (#17);
@@ -694,8 +750,9 @@ After release-please creates a release:
 - **Accepted risks (owner, 2026-12-22, #141):** two advisories with no fixed release, documented
   in SECURITY.md. They failed `pip-audit` on #140 and would have on every pull request.
   - CVE-2026-92786, `lightgbm` 4.7.0 (Dependabot alert #2, high): a crafted model file can
-    corrupt memory. Load only models this project trained, after checking their hash. Reassess
-    it in #18 (SHAP), wherever a frozen LightGBM model is first loaded from its file (#18 or
+    corrupt memory. Load only models this project trained, after checking their hash. Reassessed
+    in #18's part 1 (2026-12-23): the exposure is unchanged. Reassess it again in #18's SHAP
+    part, wherever a frozen LightGBM model is first loaded from its file (#18 or
     #21), before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
     every triage request, the vulnerable path) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
@@ -784,6 +841,10 @@ After release-please creates a release:
 - ADR-0020: the model registry and local MLflow tracking (owner, accepted on 2026-12-18, #126).
 - ADR-0021: LightGBM's five seeds, their calibration and the thresholds frozen from 2023
   (owner: #16's plan and D1 to D4 approved on 2026-12-18; accepted on 2026-12-19, #129).
+  Amended on 2026-12-23: byte-identical reruns are allowed (owner, #18).
+- ADR-0022: the borderline features in their own stage and table (owner, 2026-12-20, #136).
+- ADR-0023: #17's analyses of the frozen LightGBM (owner: E3 to E7, 2026-12-20, #137).
+- ADR-0024: #18's subgroups, SHAP, missed KSI and decision curve (owner: K1 to K8, 2026-12-23).
 
 ## Test-set evaluation log
 
