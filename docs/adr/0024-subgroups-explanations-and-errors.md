@@ -140,7 +140,7 @@ Claude Code set these details of the SHAP analysis on 2026-12-23, before it read
   half of the collisions. A value with fewer than 100 of the sample's collisions is listed with its
   size only.
 * **Vulnerable road users** are three separate flags: a pedestrian injured, a cyclist involved and a
-  motorcycle involved. The protocol's own definition has only the first and the third (S2);
+  motorcycle involved. The protocol's own definition has only the first and the third (§5);
   cyclists are added because K3's subgroups have them.
 * **Age** has the borderline table's values: a child (0 to 15) or an older person (66 or over)
   among the injured, both, neither, or age not recorded.
