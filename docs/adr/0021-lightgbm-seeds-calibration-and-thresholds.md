@@ -193,7 +193,9 @@ It runs `python -m goldenhour.evaluation.lightgbm_validation`.
     forced by a change that is not meant to alter results, such as a dependency update or code
     that these stages do not use. It counts only if every output comes out byte for byte
     identical on the development machine. Otherwise nothing is committed, and work stops for the
-    owner. The same holds for the other stages that read 2023 (ADR-0019, ADR-0023).
+    owner. The same holds for every other stage that reads 2023: the baselines (ADR-0012 to
+    ADR-0014, and the history of 2026-12-19 below), the refit (ADR-0019) and #17's analyses
+    (ADR-0023).
 * The 2023 numbers are slightly optimistic, and the results table says so:
   * the weighting was chosen on 2023's PR-AUC (a gap of 0.0007, ADR-0019);
   * each calibrator's method is chosen on 2023.

@@ -38,10 +38,11 @@ Dependabot bumps the Dockerfile image, update the other places in the same PR.
 
 ### Updating Python dependencies (`uv.lock`)
 
-The stages that draw figures or execute the notebook (`eda`, `plot_baselines`) depend on
-`uv.lock` (the owner's decision, 2026-12-10, #97; ADR-0015). Every change to `uv.lock`, Dependabot's
-included and even a dev-tool bump that cannot change a figure, therefore needs a rerun of those
-stages and a new `dvc.lock` in the same PR, or `test_dvc_lock_matches_the_files_in_git` fails:
+The stages that draw figures or execute the notebook depend on `uv.lock` (the owner's decision,
+2026-12-10, #97; ADR-0015), and so do the LightGBM stages, the search included (ADR-0018).
+Every change to `uv.lock`, Dependabot's included and even a dev-tool bump that cannot change a
+result, therefore needs a rerun of those stages, about 1 h 45 min locally, and a new `dvc.lock` in
+the same PR, or `test_dvc_lock_matches_the_files_in_git` fails:
 
 1. Bring the branch up to date with `main`, then `uv sync --all-packages --locked`.
 2. `make repro`. It reruns the stages whose dependencies changed. Without `make` (on Windows,

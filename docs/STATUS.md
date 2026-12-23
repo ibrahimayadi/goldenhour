@@ -367,9 +367,10 @@ The owner approved the plan for #18 as recommended (ADR-0024):
 - K7: three local examples chosen by a rule, without collision indexes, dates or locations;
 - K8: CI's "Reproduce the pipeline" job gets 90 minutes instead of 60.
 
-K1 and K2 change inputs of the search, so it and every later model stage rerun once. ADR-0021
-allowed such a rerun only to fix a bug, which the plan had not said. Asked about it the same day,
-the owner chose to allow a rerun forced by a change that is not meant to alter results, only if
+K1 and K2 change inputs of 13 stages, listed in ADR-0024: the search, the later model stages, the
+baselines and the EDA. They rerun once. ADR-0021 allowed a rerun on 2023 only to fix a bug, which
+the plan had not said. Asked about "the search and the 2023 stages" the same day, the owner chose
+to allow a rerun forced by a change that is not meant to alter results, only if
 every output comes out byte for byte identical; otherwise work stops (ADR-0021, "Protecting
 2023").
 
@@ -657,8 +658,9 @@ M3, in the order of the readiness assessment:
          output.
    - #18, in four pull requests (ADR-0024, accepted with K1 to K8):
      - Part 1, the groundwork (this pull request): ADR-0024; fairlearn 0.15.0, the only locked
-       version added; `Boosting.predict_contributions` and `gate.explain_risk`; the 90-minute
-       limit; and the rerun these force. No stage uses the new code yet.
+       version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
+       rows and percentile interval made public for the subgroups; the 90-minute limit; and the
+       rerun these force. No stage uses the new functions yet.
      - Then the subgroups; SHAP; and missed KSI with the decision curve.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
@@ -694,7 +696,8 @@ With the owner, none of them blocking M3:
     validation year", where `validate_baselines` refits the baselines on 2019 to 2022 and
     their calibrators on 2023; and `md5()` is now used only by the tests. The stage's code is
     one of its dependencies in `dvc.yaml`, so changing either reruns the stage on 2023, which
-    ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it;
+    ADR-0021 ("Protecting 2023") allows only to fix a bug, with a test that would catch it, or
+    if every output comes out byte for byte identical;
   - the registry: a stronger check that the refit's record it reads at the source is the
     file `validate_lightgbm` read, by the MD5 `dvc.lock` records, in place of the trial,
     rounds and weighting compared now. The same goes for `borderline_lightgbm` (#17);
