@@ -46,7 +46,11 @@ LOCK = "dvc.lock"
 FEATURES = "data/features/collisions.parquet"
 BORDERLINE = "data/features/borderline.parquet"
 BORDERLINE_STAGE = "borderline_lightgbm"
+REPORTING_SYSTEMS = "data/reference/reporting_systems.csv"
+REGIME_STAGE = "regime_variants_lightgbm"
 SENSITIVITY = "sensitivity"
+WITHOUT_REGIME = "without_regime"
+FLAG_SWITCH_MONTHS = "flag_switch_months"
 PARAMS = "params.yaml"
 LIGHTGBM_CONFIG = "ml/configs/lightgbm.yaml"
 REFIT_RECORD = "reports/metrics/lightgbm.json"
@@ -58,6 +62,8 @@ REGISTRY = "models/registry.json"
 type Status = Literal["candidate", "frozen"]
 type Reader = Callable[[str], str]
 """Reads a repository file, by its path with forward slashes, at one commit."""
+type Describe = Callable[[Reader, Mapping[str, Any]], tuple[dict[str, Any], dict[str, Any]]]
+"""Gives a model's params and validation metrics, from the files at its source and its record."""
 
 
 class RegistryError(RuntimeError):
@@ -362,6 +368,57 @@ def _lightgbm_borderline_frozen(
     return params, metrics
 
 
+def _regime_variant(variant: str) -> Describe:
+    """The description of one of issue #61's sensitivity models, by its name in their record.
+
+    S3 leaves the reporting regime out, and S4a builds it from the flag-derived switch months of
+    four forces (protocol §3, ADR-0025). One stage writes both models and one record.
+    """
+
+    def describe(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        configuration = record["configuration"]
+        model = record["variants"][variant]
+        # What the model changes: each has one difference from the primary model.
+        change: dict[str, Any] = {"dropped_groups": model["dropped_groups"]}
+        if variant == FLAG_SWITCH_MONTHS:
+            deps = _stage(read(LOCK), REGIME_STAGE).get("deps", [])
+            change = {
+                # Never adoption dates: the months from which a force's records carry the flag.
+                "flag_switch_months": {
+                    force: months["flag_switch_month"]
+                    for force, months in record["flag_switch_months"].items()
+                },
+                # Every other force's dates, from which the stage builds the feature again.
+                "reporting_systems": {
+                    "path": REPORTING_SYSTEMS,
+                    "md5": _md5(deps, REPORTING_SYSTEMS, REGIME_STAGE),
+                },
+            }
+        params = {
+            # Frozen for the test run, but never the primary model, whatever it scores (§3).
+            "role": SENSITIVITY,
+            "fixed": yaml.safe_load(read(LIGHTGBM_CONFIG))["fixed"],
+            "hyperparameters": _hyperparameters(read, configuration),
+            "seed": configuration["seed"],
+            "rounds": configuration["rounds"],
+            "class_weighting": configuration["weighting"],
+            **change,
+            "calibrator": model["calibration"]["method"],
+            "thresholds": model["thresholds"],
+            "priority_levels": record["priority_levels"],
+        }
+        # As for the model with the borderline tier: from the uncalibrated score, with a weighting
+        # chosen on this same year.
+        metrics = {
+            "pr_auc": model["metrics"]["pr_auc"],
+            "calibrated": False,
+            "chosen_on_this_year": True,
+        }
+        return params, metrics
+
+    return describe
+
+
 def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     params = yaml.safe_load(read(PARAMS))["baselines"]
     metrics = {
@@ -370,11 +427,12 @@ def _baselines(read: Reader, record: Mapping[str, Any]) -> tuple[dict[str, Any],
     return params, metrics
 
 
-_DESCRIBE: dict[str, Callable[[Reader, Mapping[str, Any]], tuple[dict[str, Any], dict[str, Any]]]]
-_DESCRIBE = {
+_DESCRIBE: dict[str, Describe] = {
     "lightgbm": _lightgbm,
     "lightgbm_frozen": _lightgbm_frozen,
     "lightgbm_borderline_frozen": _lightgbm_borderline_frozen,
+    "lightgbm_no_regime_frozen": _regime_variant(WITHOUT_REGIME),
+    "lightgbm_flag_months_frozen": _regime_variant(FLAG_SWITCH_MONTHS),
     "baselines": _baselines,
 }
 """Each registered model's params and validation metrics, from its record."""

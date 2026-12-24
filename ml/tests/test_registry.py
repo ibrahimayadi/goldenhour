@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
+from goldenhour.evaluation import regime_variants
 from goldenhour.models import registry
 from goldenhour.models.registry import Registered, RegistryConfig, RegistryError
 
@@ -452,6 +453,133 @@ def test_a_borderline_model_without_its_table_in_the_lock_is_refused(repo: Repo)
         registry.entry("lightgbm_borderline_frozen", BORDERLINE, read, {"commit": commit})
 
 
+REGIME_RECORD = "reports/metrics/lightgbm_regime_variants.json"
+REGIME = {
+    name: Registered(
+        stage="regime_variants_lightgbm",
+        path=f"models/{name}.pkl",
+        record=REGIME_RECORD,
+        status="frozen",
+    )
+    for name in ("lightgbm_no_regime_frozen", "lightgbm_flag_months_frozen")
+}
+
+
+def _regime_record(configuration: dict[str, Any] | None = None) -> str:
+    """S3 and S4a's record: the primary's metrics beside each model's own."""
+    without, months = (
+        {
+            "dropped_groups": dropped,
+            "metrics": {"pr_auc": {"estimate": pr_auc, "lower": pr_auc - 0.01}},
+            "minus_primary": {"pr_auc": {"estimate": -0.002}},
+            "calibration": {"method": method},
+            "thresholds": {**THRESHOLDS, "10": {"score": pr_auc}},
+        }
+        for dropped, pr_auc, method in ((["reporting"], 0.46, "platt"), ([], 0.48, "isotonic"))
+    )
+    record = {
+        "configuration": configuration
+        or {"trial": 7, "rounds": 100, "weighting": "unweighted", "seed": 3},
+        "primary": {"metrics": {"pr_auc": {"estimate": 0.47, "lower": 0.46}}},
+        "variants": {"without_regime": without, "flag_switch_months": months},
+        "flag_switch_months": {
+            "Sussex": {"dft_month": "2019-04", "flag_switch_month": "2019-06"},
+            "Police Scotland": {"dft_month": "2019-06", "flag_switch_month": "2019-07"},
+        },
+        "priority_levels": {"P1": "10", "P2": "20"},
+    }
+    return json.dumps(record)
+
+
+def _regime_lock(systems: str | None = "systems-1") -> str:
+    deps = [{"path": registry.FEATURES, "md5": "data-r1"}]
+    if systems is not None:
+        deps.append({"path": registry.REPORTING_SYSTEMS, "md5": systems})
+    outs = [{"path": item.path, "md5": f"md5-{name}"} for name, item in REGIME.items()]
+    outs.append({"path": REGIME_RECORD, "md5": "r"})
+    return yaml.safe_dump({"stages": {registry.REGIME_STAGE: {"deps": deps, "outs": outs}}})
+
+
+def _regime(repo: Repo, record: str, lock: str) -> str:
+    return repo.commit(
+        "exp: S3 and S4a (#9)",
+        {
+            registry.LOCK: lock,
+            registry.REFIT_RECORD: _lightgbm_record(0.47),
+            REGIME_RECORD: record,
+        },
+    )
+
+
+def test_each_regime_model_s_entry_holds_its_own_change_calibrator_and_thresholds(
+    repo: Repo,
+) -> None:
+    commit = _regime(repo, _regime_record(), _regime_lock())
+    # After the merge the reporting systems change: the entry keeps what its source says.
+    current = _regime_lock("systems-2")
+    repo.commit("feat: other dates (#10)", {registry.LOCK: current})
+
+    items = registry.build(
+        RegistryConfig(models=REGIME), repo=repo.path, lock_text=current, ref="main"
+    )
+
+    shared = {
+        "role": "sensitivity",
+        "fixed": FIXED,
+        "hyperparameters": {"learning_rate": 0.05, "num_leaves": 31},
+        "seed": 3,
+        "rounds": 100,
+        "class_weighting": "unweighted",
+        "priority_levels": {"P1": "10", "P2": "20"},
+    }
+    changes = {
+        "lightgbm_no_regime_frozen": {"dropped_groups": ["reporting"], "calibrator": "platt"},
+        "lightgbm_flag_months_frozen": {
+            "flag_switch_months": {"Sussex": "2019-06", "Police Scotland": "2019-07"},
+            "reporting_systems": {"path": registry.REPORTING_SYSTEMS, "md5": "systems-1"},
+            "calibrator": "isotonic",
+        },
+    }
+    assert [item["name"] for item in items] == list(REGIME)
+    for item, pr_auc in zip(items, (0.46, 0.48), strict=True):
+        name = item["name"]
+        assert item["source"] == {"commit": commit, "pull_request": 9}
+        assert (item["status"], item["stage"]) == ("frozen", registry.REGIME_STAGE)
+        assert item["model"] == {"path": REGIME[name].path, "md5": f"md5-{name}"}
+        assert item["data"] == {"path": registry.FEATURES, "md5": "data-r1"}
+        thresholds = {**THRESHOLDS, "10": {"score": pr_auc}}
+        assert item["params"] == {**shared, **changes[name], "thresholds": thresholds}
+        assert item["metrics"] == {
+            "record": REGIME_RECORD,
+            "validation": {
+                "pr_auc": {"estimate": pr_auc, "lower": pr_auc - 0.01},
+                "calibrated": False,
+                "chosen_on_this_year": True,
+            },
+            "test": None,
+        }
+
+
+@pytest.mark.parametrize("name", REGIME)
+@pytest.mark.parametrize("changed", [{"trial": 8}, {"rounds": 101}, {"weighting": "weighted"}])
+def test_a_regime_model_of_another_trial_than_the_refits_is_refused(
+    repo: Repo, name: str, changed: dict[str, Any]
+) -> None:
+    configuration = {"trial": 7, "rounds": 100, "weighting": "unweighted", "seed": 0, **changed}
+    commit = _regime(repo, _regime_record(configuration), _regime_lock())
+    read = registry.reader_at(repo.path, commit)
+    with pytest.raises(RegistryError, match="not the frozen model's trial, rounds and weighting"):
+        registry.entry(name, REGIME[name], read, {"commit": commit})
+
+
+def test_s4a_without_its_reporting_systems_in_the_lock_is_refused(repo: Repo) -> None:
+    commit = _regime(repo, _regime_record(), _regime_lock(systems=None))
+    read = registry.reader_at(repo.path, commit)
+    name = "lightgbm_flag_months_frozen"
+    with pytest.raises(RegistryError, match=r"does not record data/reference/reporting_systems"):
+        registry.entry(name, REGIME[name], read, {"commit": commit})
+
+
 def test_a_model_without_a_description_is_refused(repo: Repo) -> None:
     other = Registered(stage="s", path="models/x.pkl", record="r.json", status="candidate")
     head = repo.git("rev-parse", "HEAD").strip()
@@ -715,3 +843,19 @@ def test_the_borderline_entry_names_the_stage_and_table_the_pipeline_uses() -> N
 
     assert registered.stage == registry.BORDERLINE_STAGE
     assert registry.BORDERLINE in stages[registered.stage]["deps"]
+
+
+def test_the_regime_entries_name_the_stage_record_and_inputs_the_pipeline_uses() -> None:
+    """Their names in the record are the stage's own, so neither entry can hold the other's."""
+    models = registry.load_config().models
+    stages = yaml.safe_load((registry.REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
+    variants = {
+        registry.WITHOUT_REGIME: "lightgbm_no_regime_frozen",
+        registry.FLAG_SWITCH_MONTHS: "lightgbm_flag_months_frozen",
+    }
+    assert set(variants) == set(regime_variants.DEFAULT_MODEL_PATHS)
+    for variant, name in variants.items():
+        path = regime_variants.DEFAULT_MODEL_PATHS[variant]
+        assert models[name].path == path.relative_to(registry.REPO_ROOT).as_posix()
+        assert models[name].stage == registry.REGIME_STAGE
+    assert registry.REPORTING_SYSTEMS in stages[registry.REGIME_STAGE]["deps"]

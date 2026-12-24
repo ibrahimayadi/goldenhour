@@ -348,6 +348,171 @@
         },
         "test": null
       }
+    },
+    {
+      "name": "lightgbm_no_regime_frozen",
+      "status": "frozen",
+      "stage": "regime_variants_lightgbm",
+      "model": {
+        "path": "models/lightgbm_no_regime_frozen.pkl",
+        "md5": "6f84c5664fb53c9a945c3ee537e2bb35"
+      },
+      "data": {
+        "path": "data/features/collisions.parquet",
+        "md5": "32d5b0acdbde1c80e1667d0118221a97"
+      },
+      "source": {
+        "commit": "c1c6d27b730df27cae882df547dfef40f849fdbd",
+        "pull_request": 155
+      },
+      "params": {
+        "role": "sensitivity",
+        "fixed": {
+          "objective": "binary",
+          "deterministic": true,
+          "force_row_wise": true,
+          "num_threads": 4,
+          "verbosity": -1,
+          "bagging_freq": 1
+        },
+        "hyperparameters": {
+          "learning_rate": 0.022171665959894695,
+          "num_leaves": 30,
+          "min_data_in_leaf": 380,
+          "feature_fraction": 0.5188361757790275,
+          "bagging_fraction": 0.8976384413321924,
+          "lambda_l1": 2.4906241339916115,
+          "lambda_l2": 0.4650661811363157,
+          "cat_smooth": 89.88168050369441
+        },
+        "seed": 0,
+        "rounds": 646,
+        "class_weighting": "unweighted",
+        "dropped_groups": [
+          "reporting"
+        ],
+        "calibrator": "platt",
+        "thresholds": {
+          "10": {
+            "score": 0.4669426305507658,
+            "tied_fraction": 0.8,
+            "collisions_at_cutoff": 1
+          },
+          "20": {
+            "score": 0.3836032587111468,
+            "tied_fraction": 0.6,
+            "collisions_at_cutoff": 1
+          },
+          "30": {
+            "score": 0.3326883954533809,
+            "tied_fraction": 0.4,
+            "collisions_at_cutoff": 1
+          }
+        },
+        "priority_levels": {
+          "P1": "10",
+          "P2": "20"
+        }
+      },
+      "metrics": {
+        "record": "reports/metrics/lightgbm_regime_variants.json",
+        "validation": {
+          "pr_auc": {
+            "estimate": 0.46935162924563395,
+            "lower": 0.4627756541820724,
+            "upper": 0.4760086649532436
+          },
+          "calibrated": false,
+          "chosen_on_this_year": true
+        },
+        "test": null
+      }
+    },
+    {
+      "name": "lightgbm_flag_months_frozen",
+      "status": "frozen",
+      "stage": "regime_variants_lightgbm",
+      "model": {
+        "path": "models/lightgbm_flag_months_frozen.pkl",
+        "md5": "daa90953d15dacf391ca5d2291ce1253"
+      },
+      "data": {
+        "path": "data/features/collisions.parquet",
+        "md5": "32d5b0acdbde1c80e1667d0118221a97"
+      },
+      "source": {
+        "commit": "c1c6d27b730df27cae882df547dfef40f849fdbd",
+        "pull_request": 155
+      },
+      "params": {
+        "role": "sensitivity",
+        "fixed": {
+          "objective": "binary",
+          "deterministic": true,
+          "force_row_wise": true,
+          "num_threads": 4,
+          "verbosity": -1,
+          "bagging_freq": 1
+        },
+        "hyperparameters": {
+          "learning_rate": 0.022171665959894695,
+          "num_leaves": 30,
+          "min_data_in_leaf": 380,
+          "feature_fraction": 0.5188361757790275,
+          "bagging_fraction": 0.8976384413321924,
+          "lambda_l1": 2.4906241339916115,
+          "lambda_l2": 0.4650661811363157,
+          "cat_smooth": 89.88168050369441
+        },
+        "seed": 0,
+        "rounds": 646,
+        "class_weighting": "unweighted",
+        "flag_switch_months": {
+          "Sussex": "2019-06",
+          "Police Scotland": "2019-07",
+          "Nottinghamshire": "2022-01",
+          "Dyfed-Powys": "2023-05"
+        },
+        "reporting_systems": {
+          "path": "data/reference/reporting_systems.csv",
+          "md5": "6aac409638c162863577860900603e11"
+        },
+        "calibrator": "platt",
+        "thresholds": {
+          "10": {
+            "score": 0.46842087676656974,
+            "tied_fraction": 0.8,
+            "collisions_at_cutoff": 1
+          },
+          "20": {
+            "score": 0.3838327694344344,
+            "tied_fraction": 0.6,
+            "collisions_at_cutoff": 1
+          },
+          "30": {
+            "score": 0.3334924008372521,
+            "tied_fraction": 0.4,
+            "collisions_at_cutoff": 1
+          }
+        },
+        "priority_levels": {
+          "P1": "10",
+          "P2": "20"
+        }
+      },
+      "metrics": {
+        "record": "reports/metrics/lightgbm_regime_variants.json",
+        "validation": {
+          "pr_auc": {
+            "estimate": 0.4714078234904012,
+            "lower": 0.46487781870504963,
+            "upper": 0.47804917868159147
+          },
+          "calibrated": false,
+          "chosen_on_this_year": true
+        },
+        "test": null
+      }
     }
   ]
 }
