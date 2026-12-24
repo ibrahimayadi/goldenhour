@@ -1021,3 +1021,56 @@ stages:
     outs:
       - reports/tables/lightgbm_adjusted_labels.md:
           cache: false
+  key_secondary_lightgbm:
+    desc: >-
+      The key secondary analysis (issue #61, ADR-0025, protocol section 3): the primary comparison,
+      LightGBM minus the rule heuristic in KSI recall at the primary alert budget, among the
+      validation year's collisions in injury-based periods by DfT's dates. The budget and the
+      bootstrap are recomputed within them. Reads both models' saved predictions; no model is loaded
+      or fitted. The whole year's comparison must be the published one. Reads the validation year
+      only.
+    cmd: python -m goldenhour.evaluation.key_secondary
+    deps:
+      - data/features/collisions.parquet
+      - data/predictions/lightgbm_validation.parquet
+      - data/predictions/baselines_validation.parquet
+      - reports/metrics/lightgbm_validation.json
+      - reports/metrics/baselines.json
+      - ml/src/goldenhour/evaluation/key_secondary.py
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      # An estimate can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.validation_years
+      - evaluation
+    metrics:
+      - reports/metrics/lightgbm_key_secondary.json:
+          cache: false
+  report_key_secondary:
+    desc: >-
+      The table of the key secondary analysis (issue #61, ADR-0025), with S1, the primary model in
+      each reporting regime, beside it. Written from key_secondary_lightgbm's and
+      subgroups_lightgbm's outputs alone; nothing is computed again.
+    cmd: python -m goldenhour.evaluation.key_secondary_report
+    deps:
+      - reports/metrics/lightgbm_key_secondary.json
+      - reports/metrics/lightgbm_subgroups.json
+      - ml/src/goldenhour/evaluation/key_secondary_report.py
+      - ml/src/goldenhour/evaluation/key_secondary.py
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/stability_report.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - uv.lock
+    outs:
+      - reports/tables/lightgbm_key_secondary.md:
+          cache: false
