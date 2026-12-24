@@ -181,7 +181,7 @@ at least 500 collisions and 50 **fatal** collisions.
 * Good, because a negative answer would be about the question and not about borrowed settings.
 * Good, because the wording of the conclusion is fixed before the result.
 * Good, because no finished stage reruns and the leakage gate's exemptions stay as they are.
-* Bad, because the search took 28 minutes on the development machine, twice, and CI does not repeat
+* Bad, because the search took 28 and 30 minutes on the development machine, and CI does not repeat
   it. CI checks that its inputs reproduce exactly. The Pillow upgrade of issue #154 changes `uv.lock`,
   so it will rerun this search once more, as it will the primary's.
 * Bad, because the fatal-only model has no result on 2024.
