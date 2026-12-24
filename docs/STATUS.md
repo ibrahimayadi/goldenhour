@@ -1,8 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork (#149), and its part 2, the subgroups (#150), merged, and its part 3,
-SHAP, in its pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
+_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
+its part 1, the groundwork (#149), part 2, the subgroups (#150), and part 3, SHAP (#151), merged, and
+its part 4, missed KSI and the decision curve, in its pull request; two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -717,14 +718,19 @@ M3, in the order of the readiness assessment:
          noise is the likely cause, not a proven one: CI's own image was never compared.
        - At its final head `466cfc3`, every workflow passed: CI (run 51419798182), Security (run
          51419798078) and the ML pipeline (run 51419798086; the job took 54 min 31 s), which
-         reproduced every committed output. No existing metric changed. The reviewer approved it at
-         `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
+         reproduced the outputs of every stage it ran (below). No existing metric changed. The
+         reviewer approved it at `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
          as `9789cf9` (21:29 CET); the squash commit's tree is the head's.
        - On `main` at `9789cf9`, every workflow passed: CI (run 51431170554), Security (run
          51431170330), Release (run 51431170245), Scorecard (run 51431170269) and the ML
-         pipeline (run 51431170422; the job took 52 min 35 s), which reproduced every committed
-         output.
-     - Part 3, SHAP (this pull request): the stages `explain_lightgbm` and `report_explanations`,
+         pipeline (run 51431170422; the job took 52 min 35 s), which reproduced the outputs of
+         every stage it ran.
+       - **What "reproduced" covers.** This file said "every committed output" here, and still does
+         for earlier runs. That is too strong. DVC skips a stage whose inputs are byte for byte those
+         that `dvc.lock` records, and then compares nothing. In the run on `main` above, it skipped
+         four: the download, the search, and the reports of the ablation and the stability
+         analysis. The figures and tables of a skipped report are not redrawn on CI's machine.
+     - Part 3, SHAP (#151): the stages `explain_lightgbm` and `report_explanations`,
        which add no input to an existing stage. Two comments of part 2 now call float noise the
        likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
        outputs.
@@ -797,6 +803,16 @@ M3, in the order of the readiness assessment:
            anything. The next one checks the version without examples.
          - Its last pass, at `3cbe353`, approved the change and confirmed the second run's results
            from the committed files.
+       - At its final head `ba6b580`, every workflow passed: CI (run 51450790146), Security (run
+         51450790189) and the ML pipeline (run 51450790112; the job took 41 min 12 s). It ran 18 of
+         the 23 stages and reproduced their outputs, `lightgbm_shap.json` byte for byte. It skipped
+         `report_explanations` with the four above, so the three SHAP figures were not redrawn on
+         CI. No metric of `main` changed. None of the examples' values are in the bot's comment, the
+         log or the pull request's text. The files the run uploaded were not downloaded; the bot's
+         list of them names no SHAP file.
+       - The owner authorised the merge ("Merge #151") on 2026-12-24. The security audit was rerun
+         that day and passed (ADR-0017). It merged as `56065d6` (00:22 CET); the squash commit's tree
+         is the head's.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Then missed KSI with the decision curve.
