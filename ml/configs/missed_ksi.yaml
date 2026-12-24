@@ -1,0 +1,47 @@
+# The values by which the missed_ksi_lightgbm stage shows missed KSI collisions, beside the groups of
+# ml/configs/subgroups.yaml (issue #18; ADR-0024, "Set in #18" and "Set in part 4"). Fixed before
+# the stage first ran.
+#
+# As there, a code that no group lists is counted as "other or unknown". Labels are DfT's data
+# guide's; the guide gives none for speed limits and numbers of vehicles.
+dimensions:
+  speed_limit:
+    label: Speed limit
+    column: speed_limit
+    groups:
+      "20": {label: 20 mph, codes: ["20"]}
+      "30": {label: 30 mph, codes: ["30"]}
+      "40": {label: 40 mph, codes: ["40"]}
+      "50": {label: 50 mph, codes: ["50"]}
+      "60": {label: 60 mph, codes: ["60"]}
+      "70": {label: 70 mph, codes: ["70"]}
+  road_type:
+    label: Road type
+    column: road_type
+    groups:
+      roundabout: {label: Roundabout, codes: ["1"]}
+      one_way: {label: One way street, codes: ["2"]}
+      dual: {label: Dual carriageway, codes: ["3"]}
+      single: {label: Single carriageway, codes: ["6"]}
+      slip_road: {label: Slip road, codes: ["7"]}
+  lighting:
+    label: Lighting
+    column: light_conditions
+    groups:
+      daylight: {label: Daylight, codes: ["1"]}
+      lit: {label: Darkness - lights lit, codes: ["4"]}
+      unlit: {label: Darkness - lights unlit, codes: ["5"]}
+      no_lighting: {label: Darkness - no lighting, codes: ["6"]}
+      lighting_unknown: {label: Darkness - lighting unknown, codes: ["7"]}
+  vehicles:
+    label: Number of vehicles
+    column: number_of_vehicles
+    groups:
+      "1": {label: One, codes: ["1"]}
+      "2": {label: Two, codes: ["2"]}
+      "3": {label: Three, codes: ["3"]}
+      "4": {label: Four or more, codes: ["4"]}
+
+# A number above its column's cap counts as the cap.
+caps:
+  number_of_vehicles: 4

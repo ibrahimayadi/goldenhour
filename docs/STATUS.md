@@ -1,8 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-23 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork (#149), and its part 2, the subgroups (#150), merged, and its part 3,
-SHAP, in its pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
+_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
+its part 1, the groundwork (#149), part 2, the subgroups (#150), and part 3, SHAP (#151), merged, and
+its part 4, missed KSI and the decision curve, in its pull request; two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -717,14 +718,20 @@ M3, in the order of the readiness assessment:
          noise is the likely cause, not a proven one: CI's own image was never compared.
        - At its final head `466cfc3`, every workflow passed: CI (run 51419798182), Security (run
          51419798078) and the ML pipeline (run 51419798086; the job took 54 min 31 s), which
-         reproduced every committed output. No existing metric changed. The reviewer approved it at
-         `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
+         reproduced the outputs of every stage it ran (below). No existing metric changed. The
+         reviewer approved it at `808eb78` and at `466cfc3`, and the owner authorised the merge ("Merge #150"). It merged
          as `9789cf9` (21:29 CET); the squash commit's tree is the head's.
        - On `main` at `9789cf9`, every workflow passed: CI (run 51431170554), Security (run
          51431170330), Release (run 51431170245), Scorecard (run 51431170269) and the ML
-         pipeline (run 51431170422; the job took 52 min 35 s), which reproduced every committed
-         output.
-     - Part 3, SHAP (this pull request): the stages `explain_lightgbm` and `report_explanations`,
+         pipeline (run 51431170422; the job took 52 min 35 s), which reproduced the outputs of
+         every stage it ran.
+       - **What "reproduced" covers.** This file said "every committed output" here, and still does
+         for earlier runs. That can be too strong. DVC skips a stage whose inputs are byte for byte
+         those that `dvc.lock` records, so there is no fresh result to compare. In the run on `main`
+         above, it skipped four: the download, the search, and the reports of the ablation and the
+         stability analysis. The figures and tables of a skipped report are not redrawn on CI's
+         machine.
+     - Part 3, SHAP (#151): the stages `explain_lightgbm` and `report_explanations`,
        which add no input to an existing stage. Two comments of part 2 now call float noise the
        likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
        outputs.
@@ -797,17 +804,96 @@ M3, in the order of the readiness assessment:
            anything. The next one checks the version without examples.
          - Its last pass, at `3cbe353`, approved the change and confirmed the second run's results
            from the committed files.
+       - At its final head `ba6b580`, every workflow passed: CI (run 51450790146), Security (run
+         51450790189) and the ML pipeline (run 51450790112; the job took 41 min 12 s). It ran 18 of
+         the 23 stages and reproduced their outputs. `lightgbm_shap.json` is not among the files its
+         rerun changed. It skipped
+         `report_explanations` with the four above, so the three SHAP figures were not redrawn on
+         CI. No metric of `main` changed. None of the examples' values are in the bot's comment, the
+         log or the pull request's text. The files the run uploaded were not downloaded; the bot's
+         list of them names no SHAP file.
+       - The owner authorised the merge ("Merge #151") on 2026-12-24. The security audit was rerun
+         that day and passed (ADR-0017). It merged as `56065d6` (00:22 CET); the squash commit's tree
+         is the head's.
+       - On `main` at `56065d6`, every workflow passed: CI (run 51462671892), Security (run
+         51462671840), Release (run 51462671835), Scorecard (run 51462671859) and the ML pipeline
+         (run 51462671776; the job took 53 min), which ran the same 18 stages and reproduced their
+         outputs.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
-     - Then missed KSI with the decision curve.
+     - Part 4, missed KSI and the decision curve (this pull request): the stages
+       `missed_ksi_lightgbm`, `report_missed_ksi` and `report_decision_curve`, which add no input to
+       an existing stage.
+       - The reviewer subagent's pass on `c88f2a9`, before any real data, found the calculation
+         right, but held the run. Exact missed numbers of the large groups, subtracted from the
+         year's, would have given the number missed in a group too small to report. Groups' shares
+         are now rounded, without their numbers (ADR-0024). Two wrong sentences in the tables and
+         several test gaps were fixed too. Its second pass, on `7f4e00b`, approved the run.
+       - The analysis ran once, on 2026-12-24 at `6873655`, in 88 seconds. The groups' sizes and
+         shares, the comparison's mean log-odds and the decision curve were then recomputed from the
+         saved scores with separate code, and agree. The results are in
+         `reports/tables/lightgbm_missed_ksi.md` and `reports/tables/lightgbm_decision_curve.md`, with
+         three figures. They are descriptive, without significance claims (protocol §7).
+       - **The model misses 64.5% of the KSI collisions (64.0 to 64.9) at the 20% budget.** A perfect
+         ranking would miss 28.2%, because there are more KSI collisions than alerts. A random one
+         would miss 80% on average.
+       - **Fatal collisions are missed less often than serious ones, but still nearly half of them:**
+         48.8% against 65.6%. The model is trained on KSI and never told which collisions are fatal.
+       - Where it misses most and least. The reasons given are hypotheses that this analysis does
+         not test:
+         - **Collisions without a pedestrian, cyclist or motorcycle: 85.5% missed.** They are 41% of
+           the KSI collisions and about 55% of the missed ones. The model's features may say little
+           that separates a severe collision of cars or other motor vehicles, single-vehicle
+           crashes included, from a slight one: speed on impact, seat belts and the occupants'
+           ages are not among them.
+         - **Collisions with a motorcycle: 30.6% missed**, the lowest share by road user. Cyclists'
+           collisions are missed more (71.1%) than those with an injured pedestrian (54.7%), though
+           a cyclist raises the model's risk (part 3). Their other features may lower it, for
+           example the low speed limits of towns.
+         - **Low speed limits, one-way streets and roundabouts:** 79.1% at 20 mph and 70.6% at
+           30 mph, against 45.2% at 60 mph; 87.7% on one-way streets and 81.1% at roundabouts. All
+           of these lower the model's risk (part 3), so the severe collisions that do happen there
+           tend to rank low. At 70 mph the share rises again (68.7%), although that limit itself
+           raises the model's risk the most. Other features must lower it, perhaps the road type,
+           or few pedestrians, cyclists and motorcycles.
+         - **Scotland 24.9%, England 68.2%.** One cut-off serves the whole year, and part 2 showed
+           that Scotland's collisions get far more alerts (61.1% against 17.6%).
+         - **Forces without an injury-based system: 68.3% missed, against 63.2%.** Most of this
+           gap is Scotland, which has an injury-based system and few missed. Without it, the other
+           injury-based forces miss about 67.7%. The missed share counts only recorded KSI, so it
+           cannot show severe injuries that a force records as slight. The equity risk of ADR-0006
+           rests on the alert rates (part 2), and the model card must state it (issue #36). That
+           gap narrows without Scotland too: 15.9% against about 18.6%, not 21.6%.
+       - **What sets the missed collisions apart**, on the SHAP sample (3,638 missed and 1,962
+         caught): the vehicles and people involved make up half of the difference in mean log-odds
+         (0.62 of 1.23), the motorcycle feature alone a third (0.42), then the place (0.29) and the
+         road and junction (0.16). For the missed collisions every group of features averages close
+         to 0, so on average the model gives them about its base risk (log-odds -1.272 against
+         -1.281). Single contributions can still be large and cancel out. The place's part can
+         again be how forces record severity.
+       - **Decision curve:** the calibrated model has the highest net benefit at every threshold
+         from 6% to 50%, among itself, the rule, treating all and treating none. At 20% its net
+         benefit is 0.122, against 0.098 for treating all and 0.096 for the rule. Up to about 10% it
+         is hardly better than treating all (0.199 against 0.198 at 10%). So where one caught KSI
+         collision is judged worth nine or more false alerts, the model adds little by this
+         measure, which ignores that ambulances are limited. The curve has no interval (ADR-0014).
+       - The reviewer subagent's pass on the results, at `5ec1fff`, confirmed the numbers, the
+         figures and that no small group's missed number can be worked out. It asked for more
+         careful wording here, above all on the reporting systems. No output changed.
      - Then three invented calls, explained by the frozen model, for #18's "local" criterion
        (ADR-0024, "K7 amended"). Their inputs are committed before they are scored, and no
-       collision data is read. #18 closes with the last of these two.
+       collision data is read. #18 closes with that pull request.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
+- **Alert rates in part 2's results.** `lightgbm_subgroups.json`, on `main` since #150, gives exact
+  alert rates for the urban and the rural collisions. Subtracted from the year's 20%, they give the
+  number of alerts among the 11 collisions whose area is unallocated or unknown (4 of them KSI),
+  but not which ones. With part 4's results, this still leaves anywhere from 0 to 4 of the 4 KSI
+  collisions missed. Rounding those rates, as part 4 does, would change published results. The owner
+  decides whether to.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.

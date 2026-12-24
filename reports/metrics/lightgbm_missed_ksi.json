@@ -1,0 +1,682 @@
+{
+  "description": "The KSI collisions that the primary LightGBM (the first seed) misses: those outside the primary budget's share of the year with the highest uncalibrated score, priority level P3. A collision tied at the cut-off counts as partly missed. Intervals are percentile bootstrap intervals over resamples of the whole year. Groups' shares are rounded, so that the number missed in a group too small to report cannot be worked out exactly from the others. The contributions are SHAP values in log-odds, before calibration, averaged over the missed and over the caught KSI collisions of explain_lightgbm's sample. They explain the model, not what causes a severe collision (ADR-0024).",
+  "year": 2023,
+  "collisions": 82468,
+  "ksi": 22964,
+  "seed": 0,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "primary_alert_budget": 0.2,
+  "minimum": {
+    "collisions": 500,
+    "ksi": 50
+  },
+  "missed": 14801.4,
+  "missed_share": {
+    "estimate": 0.6445479881553736,
+    "lower": 0.6397261075533376,
+    "upper": 0.649183534842207
+  },
+  "dimensions": {
+    "severity": {
+      "label": "Severity",
+      "groups": {
+        "fatal": {
+          "label": "Fatal",
+          "collisions": 1513,
+          "ksi": 1513,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.488,
+            "lower": 0.464,
+            "upper": 0.513
+          }
+        },
+        "serious": {
+          "label": "Serious",
+          "collisions": 21451,
+          "ksi": 21451,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.656,
+            "lower": 0.65,
+            "upper": 0.661
+          }
+        }
+      }
+    },
+    "country": {
+      "label": "Country",
+      "groups": {
+        "england": {
+          "label": "England",
+          "collisions": 75171,
+          "ksi": 20189,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.682,
+            "lower": 0.677,
+            "upper": 0.688
+          }
+        },
+        "scotland": {
+          "label": "Scotland",
+          "collisions": 4096,
+          "ksi": 1812,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.249,
+            "lower": 0.23,
+            "upper": 0.268
+          }
+        },
+        "wales": {
+          "label": "Wales",
+          "collisions": 3201,
+          "ksi": 963,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.597,
+            "lower": 0.568,
+            "upper": 0.628
+          }
+        }
+      }
+    },
+    "reporting_regime": {
+      "label": "Severity reporting",
+      "groups": {
+        "injury_based": {
+          "label": "Injury-based system",
+          "collisions": 59551,
+          "ksi": 17406,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.632,
+            "lower": 0.626,
+            "upper": 0.638
+          }
+        },
+        "severity_based": {
+          "label": "No injury-based system",
+          "collisions": 22917,
+          "ksi": 5558,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.683,
+            "lower": 0.671,
+            "upper": 0.694
+          }
+        }
+      }
+    },
+    "area": {
+      "label": "Area",
+      "groups": {
+        "urban": {
+          "label": "Urban",
+          "collisions": 52161,
+          "ksi": 13430,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.719,
+            "lower": 0.712,
+            "upper": 0.725
+          }
+        },
+        "rural": {
+          "label": "Rural",
+          "collisions": 30296,
+          "ksi": 9530,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.54,
+            "lower": 0.531,
+            "upper": 0.549
+          }
+        },
+        "other": {
+          "label": "Other or unknown",
+          "collisions": 11,
+          "ksi": 4,
+          "reported": false
+        }
+      }
+    },
+    "light": {
+      "label": "Light",
+      "groups": {
+        "day": {
+          "label": "Daylight",
+          "collisions": 57928,
+          "ksi": 15548,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.679,
+            "lower": 0.672,
+            "upper": 0.685
+          }
+        },
+        "night": {
+          "label": "Darkness",
+          "collisions": 24540,
+          "ksi": 7416,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.573,
+            "lower": 0.563,
+            "upper": 0.583
+          }
+        }
+      }
+    },
+    "speed_limit": {
+      "label": "Speed limit",
+      "groups": {
+        "20": {
+          "label": "20 mph",
+          "collisions": 10953,
+          "ksi": 2810,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.791,
+            "lower": 0.776,
+            "upper": 0.806
+          }
+        },
+        "30": {
+          "label": "30 mph",
+          "collisions": 42576,
+          "ksi": 11035,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.706,
+            "lower": 0.699,
+            "upper": 0.714
+          }
+        },
+        "40": {
+          "label": "40 mph",
+          "collisions": 7801,
+          "ksi": 2246,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.557,
+            "lower": 0.536,
+            "upper": 0.578
+          }
+        },
+        "50": {
+          "label": "50 mph",
+          "collisions": 4061,
+          "ksi": 1280,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.542,
+            "lower": 0.516,
+            "upper": 0.568
+          }
+        },
+        "60": {
+          "label": "60 mph",
+          "collisions": 12008,
+          "ksi": 4269,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.452,
+            "lower": 0.438,
+            "upper": 0.466
+          }
+        },
+        "70": {
+          "label": "70 mph",
+          "collisions": 5069,
+          "ksi": 1324,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.687,
+            "lower": 0.664,
+            "upper": 0.713
+          }
+        }
+      }
+    },
+    "road_type": {
+      "label": "Road type",
+      "groups": {
+        "roundabout": {
+          "label": "Roundabout",
+          "collisions": 4248,
+          "ksi": 921,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.811,
+            "lower": 0.785,
+            "upper": 0.835
+          }
+        },
+        "one_way": {
+          "label": "One way street",
+          "collisions": 1425,
+          "ksi": 324,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.877,
+            "lower": 0.837,
+            "upper": 0.909
+          }
+        },
+        "dual": {
+          "label": "Dual carriageway",
+          "collisions": 12951,
+          "ksi": 3321,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.678,
+            "lower": 0.664,
+            "upper": 0.694
+          }
+        },
+        "single": {
+          "label": "Single carriageway",
+          "collisions": 62156,
+          "ksi": 17987,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.623,
+            "lower": 0.617,
+            "upper": 0.629
+          }
+        },
+        "slip_road": {
+          "label": "Slip road",
+          "collisions": 1254,
+          "ksi": 301,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.741,
+            "lower": 0.689,
+            "upper": 0.789
+          }
+        },
+        "other": {
+          "label": "Other or unknown",
+          "collisions": 434,
+          "ksi": 110,
+          "reported": false
+        }
+      }
+    },
+    "lighting": {
+      "label": "Lighting",
+      "groups": {
+        "daylight": {
+          "label": "Daylight",
+          "collisions": 57928,
+          "ksi": 15548,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.679,
+            "lower": 0.672,
+            "upper": 0.685
+          }
+        },
+        "lit": {
+          "label": "Darkness - lights lit",
+          "collisions": 17498,
+          "ksi": 5046,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.595,
+            "lower": 0.582,
+            "upper": 0.608
+          }
+        },
+        "unlit": {
+          "label": "Darkness - lights unlit",
+          "collisions": 633,
+          "ksi": 193,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.606,
+            "lower": 0.54,
+            "upper": 0.671
+          }
+        },
+        "no_lighting": {
+          "label": "Darkness - no lighting",
+          "collisions": 5382,
+          "ksi": 1895,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.489,
+            "lower": 0.467,
+            "upper": 0.512
+          }
+        },
+        "lighting_unknown": {
+          "label": "Darkness - lighting unknown",
+          "collisions": 1027,
+          "ksi": 282,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.727,
+            "lower": 0.674,
+            "upper": 0.774
+          }
+        }
+      }
+    },
+    "vehicles": {
+      "label": "Number of vehicles",
+      "groups": {
+        "1": {
+          "label": "One",
+          "collisions": 26412,
+          "ksi": 9158,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.541,
+            "lower": 0.532,
+            "upper": 0.55
+          }
+        },
+        "2": {
+          "label": "Two",
+          "collisions": 47623,
+          "ksi": 11537,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.721,
+            "lower": 0.713,
+            "upper": 0.728
+          }
+        },
+        "3": {
+          "label": "Three",
+          "collisions": 6479,
+          "ksi": 1706,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.678,
+            "lower": 0.655,
+            "upper": 0.698
+          }
+        },
+        "4": {
+          "label": "Four or more",
+          "collisions": 1954,
+          "ksi": 563,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.664,
+            "lower": 0.624,
+            "upper": 0.706
+          }
+        }
+      }
+    },
+    "road_users": {
+      "label": "Road users involved",
+      "groups": {
+        "pedestrian": {
+          "label": "Pedestrian",
+          "collisions": 14980,
+          "ksi": 5426,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.547,
+            "lower": 0.534,
+            "upper": 0.559
+          }
+        },
+        "cyclist": {
+          "label": "Cyclist",
+          "collisions": 10310,
+          "ksi": 3156,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.711,
+            "lower": 0.696,
+            "upper": 0.726
+          }
+        },
+        "motorcycle": {
+          "label": "Motorcycle",
+          "collisions": 12853,
+          "ksi": 5391,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.306,
+            "lower": 0.293,
+            "upper": 0.317
+          }
+        },
+        "none": {
+          "label": "None of these three",
+          "collisions": 45637,
+          "ksi": 9490,
+          "reported": true,
+          "missed_share": {
+            "estimate": 0.855,
+            "lower": 0.849,
+            "upper": 0.862
+          }
+        }
+      }
+    }
+  },
+  "contributions": {
+    "sample": {
+      "collisions": 20000,
+      "seed": 0
+    },
+    "base": -1.280878162827034,
+    "collisions": {
+      "missed": 3638.0,
+      "caught": 1962.0
+    },
+    "log_odds": {
+      "missed": -1.2719396417193793,
+      "caught": -0.038660542640050144
+    },
+    "groups": {
+      "temporal": {
+        "label": "Time",
+        "missed": -0.00343514742049288,
+        "caught": 0.061797389134299524
+      },
+      "location": {
+        "label": "Place",
+        "missed": 0.005660903042675405,
+        "caught": 0.2974613039864844
+      },
+      "area": {
+        "label": "Urban or rural",
+        "missed": 0.0010310169588038625,
+        "caught": 0.04796589142158635
+      },
+      "road": {
+        "label": "Road and junction",
+        "missed": 0.013391617192011568,
+        "caught": 0.17195076636034645
+      },
+      "environment": {
+        "label": "Light and weather",
+        "missed": -0.0016074423800509132,
+        "caught": 0.03699852396722534
+      },
+      "involvement": {
+        "label": "Vehicles and people involved",
+        "missed": -0.02400296702346869,
+        "caught": 0.595859389403973
+      },
+      "reporting": {
+        "label": "Severity reporting system",
+        "missed": 0.01790054073817635,
+        "caught": 0.030184355913068783
+      }
+    },
+    "features": {
+      "hour_of_day": {
+        "label": "Hour of day",
+        "group": "temporal",
+        "missed": -0.0011526353800504776,
+        "caught": 0.04847403555355369
+      },
+      "day_of_week": {
+        "label": "Day of week",
+        "group": "temporal",
+        "missed": -0.001710843879317119,
+        "caught": 0.009099242529110664
+      },
+      "month": {
+        "label": "Month",
+        "group": "temporal",
+        "missed": -0.0005716681611252837,
+        "caught": 0.00422411105163517
+      },
+      "latitude": {
+        "label": "Latitude",
+        "group": "location",
+        "missed": 0.0006968700093042213,
+        "caught": 0.025230698414687593
+      },
+      "longitude": {
+        "label": "Longitude",
+        "group": "location",
+        "missed": 0.00013422748500803357,
+        "caught": 0.006624686806119205
+      },
+      "police_force": {
+        "label": "Police force",
+        "group": "location",
+        "missed": -0.0003271144311167014,
+        "caught": 0.13343353471747893
+      },
+      "local_authority": {
+        "label": "Local authority",
+        "group": "location",
+        "missed": 0.005156919979479852,
+        "caught": 0.13217238404819864
+      },
+      "urban_or_rural_area": {
+        "label": "Urban or rural area",
+        "group": "area",
+        "missed": 0.0010310169588038625,
+        "caught": 0.04796589142158635
+      },
+      "first_road_class": {
+        "label": "Road class",
+        "group": "road",
+        "missed": 0.002258280224948414,
+        "caught": 0.012663648324897775
+      },
+      "road_type": {
+        "label": "Road type",
+        "group": "road",
+        "missed": 0.0034305710492183944,
+        "caught": 0.030554186667551237
+      },
+      "speed_limit": {
+        "label": "Speed limit",
+        "group": "road",
+        "missed": 0.004075873961330505,
+        "caught": 0.10778952217404741
+      },
+      "junction_detail": {
+        "label": "Junction type",
+        "group": "road",
+        "missed": 0.002633023885118094,
+        "caught": -0.0023781854648790746
+      },
+      "junction_control": {
+        "label": "Junction control",
+        "group": "road",
+        "missed": 0.0003225804974901421,
+        "caught": 0.0043849370634220335
+      },
+      "second_road_class": {
+        "label": "Class of the other road",
+        "group": "road",
+        "missed": 0.003031065575829768,
+        "caught": 0.013344485407310508
+      },
+      "pedestrian_crossing": {
+        "label": "Pedestrian crossing",
+        "group": "road",
+        "missed": -0.002646791094688483,
+        "caught": -0.00015983479451880698
+      },
+      "trunk_road_flag": {
+        "label": "Trunk road",
+        "group": "road",
+        "missed": 0.00028701309276473255,
+        "caught": 0.005752006982515351
+      },
+      "light_conditions": {
+        "label": "Lighting",
+        "group": "environment",
+        "missed": -0.0032105666160925045,
+        "caught": 0.01999448487254153
+      },
+      "weather_conditions": {
+        "label": "Weather",
+        "group": "environment",
+        "missed": 0.001568935660202219,
+        "caught": 0.01172005487487388
+      },
+      "road_surface_conditions": {
+        "label": "Road surface",
+        "group": "environment",
+        "missed": 3.4188575839372054e-05,
+        "caught": 0.005283984219809931
+      },
+      "number_of_vehicles": {
+        "label": "Number of vehicles",
+        "group": "involvement",
+        "missed": 0.0010394699872983066,
+        "caught": 0.10051411647605328
+      },
+      "pedestrian_casualty": {
+        "label": "Pedestrian injured",
+        "group": "involvement",
+        "missed": 0.005999591887611956,
+        "caught": 0.10481181831188112
+      },
+      "cyclist_involved": {
+        "label": "Cyclist involved",
+        "group": "involvement",
+        "missed": 0.0035599135812790002,
+        "caught": 0.001882430903923285
+      },
+      "motorcycle_involved": {
+        "label": "Motorcycle involved",
+        "group": "involvement",
+        "missed": -0.03360245139061405,
+        "caught": 0.3832001261232581
+      },
+      "hgv_involved": {
+        "label": "Heavy goods vehicle involved",
+        "group": "involvement",
+        "missed": -0.001989870004329816,
+        "caught": 0.005053980298539124
+      },
+      "bus_or_coach_involved": {
+        "label": "Bus or coach involved",
+        "group": "involvement",
+        "missed": 0.0009903789152859164,
+        "caught": 0.000396917290318142
+      },
+      "reporting_regime": {
+        "label": "Injury-based reporting system",
+        "group": "reporting",
+        "missed": 0.01790054073817635,
+        "caught": 0.030184355913068783
+      }
+    }
+  }
+}

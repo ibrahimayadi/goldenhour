@@ -729,3 +729,93 @@ stages:
           cache: false
       - reports/tables/lightgbm_shap.md:
           cache: false
+  missed_ksi_lightgbm:
+    desc: >-
+      The KSI collisions the primary LightGBM misses on the validation year (issue #18, ADR-0024,
+      decision K5): those outside the primary budget. The share missed over the year, for fatal and
+      serious collisions, in the protocol's subgroups and by speed limit, road type, lighting and
+      number of vehicles, with intervals; and each feature's mean SHAP value over the missed and
+      the caught ones, on explain_lightgbm's sample. Loads models/lightgbm_frozen.pkl only after
+      its MD5 matches the one dvc.lock records. Stops unless the scores, the recall and the
+      sample's importance are the published ones. Reads the validation year only.
+    cmd: python -m goldenhour.evaluation.missed_ksi
+    deps:
+      - data/features/collisions.parquet
+      - data/predictions/lightgbm_validation.parquet
+      - models/lightgbm_frozen.pkl
+      - reports/metrics/lightgbm_validation.json
+      - reports/metrics/lightgbm_shap.json
+      - ml/src/goldenhour/evaluation/missed_ksi.py
+      - ml/src/goldenhour/evaluation/explanations.py
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/frozen_files.py
+      - ml/src/goldenhour/models/frozen.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/missed_ksi.yaml
+      - ml/configs/subgroups.yaml
+      - ml/configs/explanations.yaml
+      - ml/configs/features_allowlist.yaml
+      # The frozen model is unpickled with the locked libraries, which the stage checks.
+      - uv.lock
+    params:
+      - seeds
+      - splits.validation_years
+      - evaluation
+    metrics:
+      - reports/metrics/lightgbm_missed_ksi.json:
+          cache: false
+  report_missed_ksi:
+    desc: >-
+      The missed KSI collisions' figures and table (issue #18, ADR-0024): the share missed in each
+      group, and the features' mean contributions over missed and caught KSI collisions. Drawn from
+      missed_ksi_lightgbm's output alone.
+    cmd: python -m goldenhour.evaluation.missed_ksi_report
+    deps:
+      - reports/metrics/lightgbm_missed_ksi.json
+      - ml/src/goldenhour/evaluation/missed_ksi_report.py
+      - ml/src/goldenhour/evaluation/missed_ksi.py
+      - ml/src/goldenhour/evaluation/subgroup_report.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/configs/figures.yaml
+      # A figure can change with a matplotlib version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_missed_1_groups.png:
+          cache: false
+      - reports/figures/lightgbm_missed_2_contributions.png:
+          cache: false
+      - reports/tables/lightgbm_missed_ksi.md:
+          cache: false
+  report_decision_curve:
+    desc: >-
+      The primary LightGBM's decision curve and its table (issue #18, protocol §6, ADR-0024): net
+      benefit against threshold probability for the model, the rule heuristic, treat-all and
+      treat-none. Drawn from the curves validate_lightgbm published; nothing is scored.
+    cmd: python -m goldenhour.evaluation.decision_curve_report
+    deps:
+      - reports/metrics/lightgbm_curves.json
+      - ml/src/goldenhour/evaluation/decision_curve_report.py
+      - ml/src/goldenhour/evaluation/subgroup_report.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/configs/figures.yaml
+      # A figure can change with a matplotlib version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_decision_curve.png:
+          cache: false
+      - reports/tables/lightgbm_decision_curve.md:
+          cache: false
