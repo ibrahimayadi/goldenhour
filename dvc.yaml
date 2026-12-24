@@ -879,3 +879,80 @@ stages:
           cache: false
       - reports/tables/lightgbm_calls.md:
           cache: false
+  regime_variants_lightgbm:
+    desc: >-
+      The label sensitivity analyses S3 and S4a (issue #61, ADR-0025, protocol section 3): the
+      primary LightGBM's frozen configuration fitted on 2019-2022 without the reporting-regime
+      feature, and with it built from the flag-derived switch months of four forces. Each is
+      compared with the refitted and checked primary model on 2023 by paired bootstrap, then given
+      its own 2023 calibrator and thresholds and frozen for the test run. Runs only after the
+      primary model is frozen, and no development stage reads its outputs. Reads 2019-2023 only.
+    cmd: python -m goldenhour.evaluation.regime_variants
+    deps:
+      - data/features/collisions.parquet
+      # Only the forces' codes and labels are read.
+      - data/raw/data-guide.xlsx
+      - data/reference/reporting_systems.csv
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - reports/metrics/lightgbm_validation.json
+      - reports/metrics/lightgbm_curves.json
+      - ml/src/goldenhour/evaluation/regime_variants.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/models/frozen.py
+      - ml/src/goldenhour/models/frozen_variant.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/data/reporting_systems.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      - ml/configs/codebook.yaml
+      - ml/configs/reporting_systems.yaml
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+      # S4a's flag-derived switch months, under the key's old name until issue #154.
+      - sensitivity.adoption_dates.evidence_switch_months
+    outs:
+      - models/lightgbm_no_regime_frozen.pkl
+      - models/lightgbm_flag_months_frozen.pkl
+    metrics:
+      - reports/metrics/lightgbm_regime_variants.json:
+          cache: false
+  report_regime_variants:
+    desc: >-
+      The table of S3 and S4a (issue #61, ADR-0025): their comparison with the primary model on
+      2023, the other metrics of protocol section 6, the collisions whose regime S4a changes, the
+      frozen calibrators and thresholds, and the limitations. Written from
+      regime_variants_lightgbm's output alone; nothing is refitted.
+    cmd: python -m goldenhour.evaluation.regime_variants_report
+    deps:
+      - reports/metrics/lightgbm_regime_variants.json
+      - ml/src/goldenhour/evaluation/regime_variants_report.py
+      - ml/src/goldenhour/evaluation/regime_variants.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/borderline_report.py
+      - ml/src/goldenhour/evaluation/decision_curve_report.py
+      - ml/src/goldenhour/evaluation/stability_report.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - uv.lock
+    outs:
+      - reports/tables/lightgbm_regime_variants.md:
+          cache: false

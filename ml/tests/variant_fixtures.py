@@ -8,6 +8,7 @@ and the five seeds (``validate_lightgbm``), all on the synthetic table.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from goldenhour.evaluation import lightgbm_validation, validation
-from goldenhour.features.allowlist import load_allowlist
+from goldenhour.features.allowlist import Allowlist, load_allowlist
 from goldenhour.models import refit
 from goldenhour.models.boosting import load_config
 from goldenhour.params import load_params
@@ -84,8 +85,11 @@ def _text(values: np.ndarray[Any, Any]) -> pd.Series:
     return pd.Series(values.astype(str), dtype="string")
 
 
-def write_table(path: Path) -> None:
-    """Every year's synthetic collisions, shuffled, with a KSI risk that the features raise."""
+def write_table(path: Path, extend: Callable[[pd.DataFrame], pd.DataFrame] | None = None) -> None:
+    """Every year's synthetic collisions, shuffled, with a KSI risk that the features raise.
+
+    ``extend`` can add or change columns before the table is written.
+    """
     generator = np.random.default_rng(0)
     frames = []
     for year in ALL_YEARS:
@@ -113,13 +117,18 @@ def write_table(path: Path) -> None:
             )
         )
     table = pd.concat(frames, ignore_index=True).sample(frac=1.0, random_state=0)
-    table.to_parquet(path, index=False)
+    (table if extend is None else extend(table)).to_parquet(path, index=False)
 
 
-def prepare(directory: Path) -> dict[str, Path]:
+def prepare(
+    directory: Path,
+    *,
+    allowlist: Allowlist = SMALL,
+    extend: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
+) -> dict[str, Path]:
     """The synthetic table and every record the analyses read, made by the pipeline's code."""
     paths = {key: directory / name for key, name in NAMES.items()}
-    write_table(paths["features"])
+    write_table(paths["features"], extend)
     search = {
         "config": CONFIG.model_dump(mode="json"),
         "seed": PARAMS.seeds[0],
@@ -133,7 +142,7 @@ def prepare(directory: Path) -> dict[str, Path]:
     refit.run(
         paths["features"],
         params=PARAMS,
-        allowlist=SMALL,
+        allowlist=allowlist,
         config=CONFIG,
         tuning_path=paths["tuning"],
         record_path=paths["record"],
@@ -142,7 +151,7 @@ def prepare(directory: Path) -> dict[str, Path]:
     validation.run(
         paths["features"],
         params=PARAMS,
-        allowlist=SMALL,
+        allowlist=allowlist,
         metrics_path=paths["baseline_metrics"],
         curves_path=paths["baseline_curves"],
         table_path=paths["baseline_table"],
@@ -152,7 +161,7 @@ def prepare(directory: Path) -> dict[str, Path]:
     lightgbm_validation.run(
         paths["features"],
         params=PARAMS,
-        allowlist=SMALL,
+        allowlist=allowlist,
         config=CONFIG,
         record_path=paths["record"],
         tuning_path=paths["tuning"],

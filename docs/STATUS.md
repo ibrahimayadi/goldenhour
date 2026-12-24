@@ -1,9 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork (#149), part 2, the subgroups (#150), part 3, SHAP (#151), and part 4,
-missed KSI and the decision curve (#152), merged, and its last part, three invented calls, in its
-pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
+_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+ADR-0024); #61 in progress, S3 and S4a done (#155; ADR-0025); two advisories accepted temporarily
+(#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -183,7 +182,8 @@ owner's post-review decisions.
   - On `main` at `9520044`, every workflow passed, both required checks included.
   - Left untouched, by the owner's decision: Dependabot #117, #118 and #119, and release PR #50.
 - Issue #61 updated for protocol 1.4, with the owner's agreement: S4a's requirements, and the
-  rename of `evidence_switch_months` to `flag_switch_months` in S4a's pull request.
+  rename of `evidence_switch_months` to `flag_switch_months` in S4a's pull request (moved to issue
+  #154 on 2026-12-24).
 - #15 (LightGBM) is complete and closed (2026-12-18), in three pull requests, each authorised by
   the owner:
 
@@ -375,6 +375,24 @@ fix a bug, which the plan had not said. Asked about "the search and the 2023 sta
 the owner chose to allow a rerun forced by a change that is not meant to alter results, only if
 every output comes out byte for byte identical; otherwise work stops (ADR-0021, "Protecting
 2023").
+
+### Decided for #61 (2026-12-24)
+
+The owner approved the plan for #61 as recommended (ADR-0025):
+- S2 (DfT-adjusted labels) goes ahead with 2024 sealed: it reads no 2024 row, but its labels carry
+  some 2024 information, and every S2 result says so (F2, confirmed again);
+- the rename of `evidence_switch_months` moves from S4a's pull request to issue #154, with the
+  Pillow upgrade that is due about 2027-01-02, because `params.py` is now an input of 18 stages;
+- S2's weighted training goes in its own module, with two more calls on the gate test's approved
+  list;
+- S3 gets its own 2023 calibrator and thresholds, frozen for the test run;
+- the five metrics of #17 get intervals, the rest of protocol §6 point estimates;
+- S4b's code is written in #21, with the test command, its only caller;
+- S2's PR-AUC counts a collision's two rows as one unit, and the key secondary analysis recomputes
+  the 20% budget and the bootstrap within injury-based collisions.
+
+#61 comes in three pull requests: S3 and S4a; S2; the key secondary analysis with S1 beside it, and
+the registration of the S3 and S4a models. S1 is #18's, reused.
 
 ### Next
 
@@ -658,7 +676,7 @@ M3, in the order of the readiness assessment:
          51213650659), Release (run 51213650517), Scorecard (run 51213650469) and the ML
          pipeline (run 51213650432; the job took 28 min 15 s), which reproduced every committed
          output.
-   - #18, in five pull requests (ADR-0024, accepted with K1 to K8):
+   - #18, complete, in five pull requests (ADR-0024, accepted with K1 to K8):
      - Part 1, the groundwork (#149): ADR-0024; fairlearn 0.15.0, the only locked
        version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
        rows and percentile interval made public for the subgroups; the 90-minute limit; and the
@@ -889,15 +907,19 @@ M3, in the order of the readiness assessment:
        - The owner authorised the merge in advance on 2026-12-24, if every check passed, the
          pipeline reproduced its results and the public comment showed only group summaries. It
          merged as `3a601ef` (02:09 CET); the squash commit's tree is the head's.
+       - On `main` at `3a601ef`, every workflow passed: CI (run 51479809530), Security (run
+         51479809609), Release (run 51479809543), Scorecard (run 51479809429) and the ML pipeline
+         (run 51479809378; the job took 59 min 50 s), which ran the same 20 stages and reproduced
+         their outputs.
        - **The owner decided on 2026-12-24 to leave part 2's exact alert rates as they are.**
          `lightgbm_subgroups.json` gives them for the urban and the rural collisions. Subtracted
          from the year's 20%, they give the number of alerts among the 11 collisions whose area is
          unallocated or unknown (4 of them KSI), but not which ones. With part 4's results, this
          still leaves anywhere from 0 to 4 of the 4 KSI collisions missed. Claude Code judged the
          risk low and recommended this. The published results stay unchanged.
-     - Part 5, three invented calls (this pull request), for #18's "local" criterion (ADR-0024,
-       "K7 amended"): the stages `explain_calls` and `report_calls`, which add no input to an
-       existing stage. #18 closes with it.
+     - Part 5, three invented calls (#153), for #18's "local" criterion (ADR-0024, "K7
+       amended"): the stages `explain_calls` and `report_calls`, which add no input to an existing
+       stage. #18 closed with it.
        - The owner chose the three kinds of call on 2026-12-24, before any was scored: a pedestrian
          hit on a city street at night, a motorcycle and a car at a rural junction by day, and a
          two-car shunt in a town by day.
@@ -923,7 +945,53 @@ M3, in the order of the readiness assessment:
          - **The shunt's call: P3, 11.1%.** The morning hour lowers it most (-0.226), then the
            absence of a motorcycle (-0.194) and the two vehicles (-0.164).
          - None of the three is P2. They were not chosen by their level, and none was replaced.
-   - Then #61, #19 and #20; #94 alongside.
+       - The reviewer subagent's last pass, at `76ee234`, confirmed the results and approved the
+         merge, given green CI. It found that the bot's comment would show an invented call without
+         saying so, because the comment is cut at its size limit. The pull request's text says it
+         first.
+       - At its final head `0f32877`, every workflow passed: CI (run 51481321942), Security (run
+         51481321915) and the ML pipeline (run 51481322066; the job took 59 min 57 s). It ran 22
+         of the 28 stages, both new ones included, and reproduced their outputs. It skipped the six
+         that #152's run skipped.
+       - The owner authorised the merge in advance on 2026-12-24, if the reviewer approved and every
+         check passed. It merged as `7735b14` (03:21 CET); the squash commit's tree is the head's.
+       - On `main` at `7735b14`, every workflow passed: CI (run 51490713346), Security (run
+         51490713338), Release (run 51490713333), Scorecard (run 51490713394) and the ML pipeline
+         (run 51490713359; the job took 52 min 12 s), which ran the same 22 stages and reproduced
+         their outputs.
+   - #61, the label sensitivity analyses, in three pull requests (ADR-0025, accepted with the
+     owner's seven choices of 2026-12-24):
+     - Part 1, S3 and S4a (#155): the stages `regime_variants_lightgbm` and
+       `report_regime_variants`, which add no input to an existing stage.
+       - ADR-0025 was committed before any code. The reviewer subagent read the code before the run
+         and found no blocker, but two of §6's metrics missing: the calibration curve and the
+         decision curve. Both were added, and a second pass approved the run. The tests caught each
+         of 64 mistakes planted in the code, the table and the pipeline.
+       - The stage ran once, at `cd61d5b`, in 7 min 15 s, on 2019 to 2023 only. The refitted primary
+         model matched its published PR-AUC and intervals exactly. The regime rebuilt with DfT's
+         dates was the feature table's on every row.
+       - The results on 2023 (`reports/tables/lightgbm_regime_variants.md`), as differences from the
+         primary model with 95% intervals. They are descriptive (protocol §7):
+         - **S3, without the regime feature:** PR-AUC -0.0020 (-0.0027 to -0.0012), ROC-AUC -0.0014
+           (-0.0019 to -0.0009), recall at the 20% budget -0.0010 (-0.0027 to 0.0009) and at the 30%
+           budget, the largest change in recall, -0.0027 (-0.0049 to -0.0006). On 2023 the feature adds
+           little beside the police force, which stays in the model and tells it most of the regime.
+           So S3 does not show that the model is free of recording practice. By DfT's dates, only one
+           force switched during 2023, and five switch in 2024, so the test run may differ.
+         - **S4a, flag-derived switch months:** PR-AUC 0.0001 (-0.0002 to 0.0004), recall at the 20%
+           budget 0.0002 (-0.0013 to 0.0017). The months change the regime of 2,793 of the 363,917
+           training collisions and of 93 of 2023's, the numbers the EDA gives. The results on 2023
+           barely depend on these four known date errors. S4a says nothing about the test year's
+           switchers, whose dates cannot be checked yet: that is S4b, in #21.
+       - Both models are frozen with their own calibrators and thresholds for the test run, and added
+         to the release assets. They are registered in part 3 (ADR-0020). Neither changed the primary
+         model.
+       - Tests check that no development stage depends on these results, and that nothing uses S4b's
+         offsets before #21.
+       - The reviewer subagent's last pass, at `0b2311c`, checked every number and approved the merge,
+         given green CI. It asked for the limit to 2023 in S3's conclusion, now stated above.
+     - Next: part 2, S2; then part 3, the key secondary analysis.
+   - Then #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
@@ -945,9 +1013,9 @@ With the owner, none of them blocking M3:
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
-  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 was 50 to 55 minutes, but
-  #150's run already took 56 min 14 s, with parts 3 and 4 still to come. So the release build's
-  limit needs a decision before the first release.
+  its own. K8 raised only `ml-pipeline.yml`'s. With all of #18, two of the latest runs took 59 min
+  50 s and 59 min 57 s, and #61 adds to them, so a release build will exceed that limit. It needs a
+  decision before the first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
   Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
@@ -1107,6 +1175,8 @@ After release-please creates a release:
 - ADR-0022: the borderline features in their own stage and table (owner, 2026-12-20, #136).
 - ADR-0023: #17's analyses of the frozen LightGBM (owner: E3 to E7, 2026-12-20, #137).
 - ADR-0024: #18's subgroups, SHAP, missed KSI and decision curve (owner: K1 to K8, 2026-12-23).
+- ADR-0025: the label sensitivity analyses S1 to S4 and the key secondary analysis (owner: the plan
+  for #61 and its seven choices, 2026-12-24).
 
 ## Test-set evaluation log
 

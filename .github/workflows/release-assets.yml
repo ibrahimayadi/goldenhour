@@ -57,6 +57,8 @@ jobs:
           cp models/lightgbm.pkl dist/lightgbm.pkl
           cp models/lightgbm_frozen.pkl dist/lightgbm_frozen.pkl
           cp models/lightgbm_borderline_frozen.pkl dist/lightgbm_borderline_frozen.pkl
+          cp models/lightgbm_no_regime_frozen.pkl dist/lightgbm_no_regime_frozen.pkl
+          cp models/lightgbm_flag_months_frozen.pkl dist/lightgbm_flag_months_frozen.pkl
           cp data/processed/collisions.parquet dist/collisions_processed.parquet
           cp data/features/collisions.parquet dist/collisions_features.parquet
           cp data/features/borderline.parquet dist/borderline_features.parquet

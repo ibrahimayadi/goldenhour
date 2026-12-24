@@ -72,6 +72,8 @@ _FIXED_NAMES = {
     "models/lightgbm.pkl": "lightgbm.pkl",
     "models/lightgbm_frozen.pkl": "lightgbm_frozen.pkl",
     "models/lightgbm_borderline_frozen.pkl": "lightgbm_borderline_frozen.pkl",
+    "models/lightgbm_no_regime_frozen.pkl": "lightgbm_no_regime_frozen.pkl",
+    "models/lightgbm_flag_months_frozen.pkl": "lightgbm_flag_months_frozen.pkl",
     "data/processed/collisions.parquet": "collisions_processed.parquet",
     "data/features/collisions.parquet": "collisions_features.parquet",
     "data/features/borderline.parquet": "borderline_features.parquet",
