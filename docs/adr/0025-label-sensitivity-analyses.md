@@ -1,0 +1,211 @@
+---
+status: accepted
+date: 2026-12-24
+decision-makers: project owner (the plan for #61 and its seven choices, approved as recommended on 2026-12-24); Claude Code (proposed in #61; the details under "Set in #61" below)
+---
+
+# The label sensitivity analyses S1 to S4 and the key secondary analysis, on 2023
+
+## Context and Problem Statement
+
+Recorded KSI reflects both how severe a collision was and how its police force records severity.
+Protocol §3 therefore requires four sensitivity analyses on the label, and a key secondary
+analysis within injury-based periods. Issue #61 implements them on the validation year (2023).
+
+The protocol already fixes what each analysis is, that all of them run after the primary model, its
+calibrator and its thresholds are frozen, that S2 and S4a reuse the primary's configuration, and
+that no result feeds back into development. It leaves open:
+
+* whether S2 fits the owner's instruction of 2026-12-24 to keep 2024 completely sealed;
+* when to rename the parameter that holds S4a's months;
+* where S2's weighted training is written, since the gate and the LightGBM wrapper have no weights;
+* what S3 needs before the single test run;
+* which metrics get intervals;
+* where S4b's code is written, since only the test run may perform it;
+* two computations: PR-AUC against a soft label, and the 20% budget within a part of the year.
+
+## Decision Drivers
+
+* No influence on development, and 2024 sealed (protocol §3, §4 and §10).
+* No change to what the protocol says; only what it leaves open is decided here.
+* The leakage gate covers every fit and every prediction (ADR-0007).
+* No rerun of finished stages without a reason: `params.py`, `gate.py`, `boosting.py` and
+  `uv.lock` are inputs of the search and of most model stages.
+
+## Considered Options
+
+1. **S2 and the sealed year:** (a) **run it, with the caveat on every result**; (b) drop it.
+2. **The rename of `evidence_switch_months`:** (a) **with the Pillow upgrade, in issue #154**; (b) in
+   S4a's pull request, as decided on 2026-12-12.
+3. **S2's weighted training:** (a) **in S2's own module, with two more approved calls in the gate
+   test's list**; (b) weights added to `gate.py` and `boosting.py`.
+4. **S3 before the test run:** (a) **its own 2023 calibrator and thresholds, frozen and
+   registered**; (b) its uncalibrated scores only.
+5. **Intervals:** (a) **for the five metrics of ADR-0023, with point estimates for the rest of
+   §6**; (b) for every metric.
+6. **S4b's code:** (a) **in #21, with the test command**; (b) here, unused until then.
+7. **The two computations:** (a) **as set below**; (b) left to the implementation.
+
+## Decision Outcome
+
+Chosen: (a) for each, approved by the owner on 2026-12-24.
+
+1. **S2 runs** (it confirms the owner's decision F2 of 2026-12-07). It reads no 2024 row. Its labels
+   still carry some 2024 information, because DfT revises the adjustments of every year when it adds
+   one. Every S2 result says so, and S2 is never scored on 2024 or 2025.
+2. **The rename waits for the Pillow upgrade** (issue #154, due about 2027-01-02). On 2026-12-12
+   `params.py` was an input of six stages; it is now an input of 18, the search among them. The
+   upgrade reruns 21 stages anyway, and the rename adds five. Until then the parameter keeps its
+   name, and every output calls the months "flag-derived switch months".
+3. **S2's training is in S2's own module.** Its features pass the allowlist's check as in every other
+   fit. The gate test's list of approved calls gains two, weighted training and weighted
+   calibration, with a dated note in ADR-0007. This is done in S2's pull request.
+4. **S3 gets its own calibrator and thresholds on 2023**, like the model with the borderline tier
+   (ADR-0023, E7), because the test run scores it (§10) and its raw scores differ from the primary
+   model's. S4a has them already by the protocol. Both models are frozen for the test run and
+   registered (ADR-0020). S2's model is not kept.
+5. **PR-AUC, ROC-AUC and KSI recall at 10, 20 and 30%** get a bootstrap interval, and a paired one for
+   the difference from the primary model. The other §6 metrics are point estimates, as in #17.
+   Precision at a budget is recall times a factor that is the same for every model, so recall's
+   comparison covers it.
+6. **S4b is written in #21,** with the test command, its only caller. Here a test checks that nothing
+   in the package uses S4b's settings.
+7. **The two computations** are under "S2" and "The key secondary analysis" below.
+
+**#61 comes in three pull requests:** S3 and S4a with this ADR; S2; the key secondary analysis, with
+S1 beside it and the registration of the S3 and S4a models. As in #17 and #18, each analysis runs on
+the real data once, after its tests pass on synthetic data and the reviewer subagent has read the
+code. New modules only: no input of an existing stage changes.
+
+### Set in #61
+
+Claude Code set these details on 2026-12-24, before any analysis below had run. These results on 2023
+were already known: the primary model's and its five seeds', the ablation's, S1's (#18, part 2), the
+primary comparison's over the whole year, the regime feature's mean SHAP value, and the numbers of
+collisions that S4a changes (from `eda.json`).
+
+**S1** is reused from `reports/metrics/lightgbm_subgroups.json` and is not computed again.
+
+**S3 and S4a** (the `regime_variants_lightgbm` stage):
+
+* Both are fitted on 2019–2022 with the primary's frozen configuration and first seed (ADR-0023,
+  E3). S3 is the primary model without the allowlist's `reporting` group, whose only feature is
+  `reporting_regime`.
+* The primary model is refitted by the same code. The stage stops unless its PR-AUC and its
+  intervals are the published ones exactly, as in #17.
+* **S4a's regime** is rebuilt from the feature table's own force, year and month, by the function that
+  built the original. The stage first rebuilds it with DfT's dates and stops unless it is the table's
+  feature on every row read. It then replaces the date of the four forces only. The feature is rebuilt
+  for 2019–2022 and for 2023, so Dyfed-Powys's May 2023 changes in the validation year too.
+* The output gives the number of collisions whose regime changes, by force, and the five limitations
+  that protocol §3 lists.
+* **S3 does not remove recording practice from the model.** The police force stays among its features,
+  and it tells the model most of the regime. S3 measures what the feature adds beside the force, and
+  the write-up says so.
+
+**S2:**
+
+* Each collision becomes two rows, KSI with weight p and not KSI with weight 1 − p, next to each other.
+  A row of weight 0 is dropped. With labels of only 0 and 1 the training set, and so the model, is
+  then exactly the primary's: a test checks it.
+* The primary model is unweighted (ADR-0019), so S2 has no class weight.
+* LightGBM counts rows, not weights, towards its minimum leaf size, and its bagging can separate a
+  collision's two rows. Both are stated with the result. LightGBM's `cross_entropy` objective takes a
+  soft label directly, but the protocol fixes the two rows.
+* **Both models on both labels.** Each keeps its own calibration: the primary's was fitted to the
+  recorded label, S2's to the adjusted one. The calibration metrics therefore favour each model on its
+  own label by construction, and the write-up says so.
+* Against the adjusted label, every §6 metric is computed on the two weighted rows. For **PR-AUC**, a
+  collision's two rows are one unit in the ranking: they always have the same score, so splitting
+  them would create ties that are not in the data. In a group of n tied collisions with r collisions
+  ranked above, let h be the sum of p over those above, S the group's sum of p and Q its sum of p².
+  The group adds, for each position j from 1 to n,
+
+      [h·S/n + Q/n + (j − 1)·(S² − Q) / (n·(n − 1))] / (r + j)
+
+  to the total, which is divided by the year's sum of p (for n = 1 the last term is 0). With labels
+  of 0 and 1 this is ADR-0014's formula: a test checks it.
+* The folds are the primary's, drawn over collisions and stratified on the recorded label. The
+  resamples are the primary's too.
+
+**The key secondary analysis** (protocol §3): the primary comparison, LightGBM minus the heuristic in KSI
+recall at the 20% budget (§7), on the 2023 collisions in injury-based periods by DfT's dates.
+
+* Each model flags the top 20% **of those collisions**, and the bootstrap resamples them alone. The
+  budget is therefore 20% of what is compared, for both models, not whatever share of the year's
+  alerts falls there.
+* The saved predictions of both models are used; nothing is scored again.
+* On 2023 it is descriptive. The comparison that counts is on 2024, in the single test run.
+
+**Wording.** Every output says that recorded KSI reflects both injury severity and reporting practice, so
+a gain is not automatically a better identification of severe injuries (§3). The comparisons make no
+significance claim (§7).
+
+### Consequences
+
+* Good, because every choice above was written down before its result existed.
+* Good, because no finished stage reruns.
+* Bad, because the parameter keeps the name "evidence" for a few more days, and the code has to say
+  "flag-derived" around it.
+* Bad, because "Reproduce the pipeline" takes an estimated 12 to 15 minutes more on CI, of its 90.
+
+### Confirmation
+
+* `ml/tests/test_regime_variants.py`, on synthetic data: S3 and S4a are the shared fit in the primary's
+  configuration, each with its own calibrator and thresholds; the regime rebuilt with DfT's dates is
+  the feature; the four months change only their forces' rows; the stage reads only 2019 to 2023; a
+  refitted primary that is not the published one stops it; no development stage depends on a
+  sensitivity analysis; nothing in the package uses S4b's settings.
+* On the committed outputs: the changed collisions are those of `eda.json`, and the tables are generated
+  from the metrics files.
+* "Reproduce the pipeline" reruns each analysis on CI (ADR-0015).
+
+## Pros and Cons of the Options
+
+### 1 (b), S2 dropped
+
+* Good, because no label then carries 2024 information.
+* Bad, because the protocol requires S2 where feasible, and it is the only analysis that asks what the
+  model would look like if every force recorded severity in the same way.
+
+### 2 (b), the rename in S4a's pull request
+
+* Good, because the name would be right from S4a's first result.
+* Bad, because 18 stages would rerun, about two hours, a few days before the upgrade reruns 13 of them
+  again.
+
+### 3 (b), weights in the gate
+
+* Good, because every fit would go through one function.
+* Bad, because 11 finished stages would rerun, and every later model could be given weights.
+
+### 4 (b), S3 without a calibrator
+
+* Good, because it is less to freeze.
+* Bad, because S3's calibration and its fixed thresholds could not be reported on 2024, and a
+  calibrator fitted after the test run would break the protocol.
+
+### 5 (b), intervals for every metric
+
+* Good, because the tables would be uniform.
+* Bad, because it more than doubles the bootstrap runs, on CI too, for secondary and descriptive
+  results.
+
+### 6 (b), S4b's code now
+
+* Good, because it could be reviewed early.
+* Bad, because code that only the test run may use would sit unused, within reach of other callers.
+
+### 7 (b), the computations left to the implementation
+
+* Bad, because a choice made after a result is known can be made for the result.
+
+## More Information
+
+* Issue #61; protocol §3, §6, §7, §8 and §10; `docs/milestones/M1-report.md` (F1, F2, J).
+* ADR-0006 (the label), ADR-0010 (the regime feature), ADR-0013 (calibration), ADR-0014 (ties and
+  intervals), ADR-0021 (thresholds), ADR-0023 (the configuration every variant reuses), ADR-0024 (S1).
+
+### History
+
+* 2026-12-24: accepted with the owner's approval of the plan for #61.
