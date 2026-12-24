@@ -73,7 +73,8 @@ the run. One entry per model version:
 * the name, the DVC stage and the model's path;
 * **model hash**: the md5 that `dvc.lock` records for the model file;
 * **data hash**: the md5 that `dvc.lock` records for the feature table the stage read. A model
-  that also reads the borderline table (ADR-0022) has that table's md5 in its params;
+  that also reads the borderline table (ADR-0022) has that table's md5 in its params, and S4a's
+  model that of the reporting systems' dates (ADR-0025);
 * **source**: the squash commit (B) and its pull request number;
 * **params**: the settings that define the fit. For LightGBM: the fixed settings, the best
   trial's hyperparameters, the seed, the rounds and the class weighting. For the baselines:
@@ -83,8 +84,8 @@ the run. One entry per model version:
 * **status**: one of
   * `candidate`: fitted, not frozen;
   * `frozen`: frozen with its calibrator and thresholds for the test run. It does not mean
-    primary: the baselines and the sensitivity model are frozen too, and the sensitivity model's
-    params say `role: sensitivity` (ADR-0023);
+    primary: the baselines and the sensitivity models are frozen too, and the sensitivity models'
+    params say `role: sensitivity` (ADR-0023, ADR-0025);
   * `superseded`: a later version replaced it;
   * `evaluated`, scored once on the test year, is added with the test evaluation, which also
     fills the test metrics. Until then no entry can claim it.
@@ -204,6 +205,10 @@ The review of #126 added:
 
 #17 added the borderline table's md5 and the sensitivity role, both in that model's params
 (ADR-0023). The data hash of every entry keeps its meaning, so no earlier entry changes.
+
+#61 added its two sensitivity models, S3 and S4a (ADR-0025). One stage writes both, with one record;
+each entry's params give the model's one change: the dropped feature group, or the flag-derived
+switch months with the md5 of the reporting systems' dates.
 
 The rest is as first proposed.
 

@@ -187,6 +187,27 @@ recall at the 20% budget (§7), on the 2023 collisions in injury-based periods b
 * The saved predictions of both models are used; nothing is scored again.
 * On 2023 it is descriptive. The comparison that counts is on 2024, in the single test run.
 
+Claude Code added these details on 2026-12-24, before the analysis had run (the
+`key_secondary_lightgbm` stage). S2's, S3's and S4a's results were known by then. So were two results of
+the primary model among the same collisions: S1's metrics, and the 63.2% of their KSI that it misses at
+the **whole year's** budget (`lightgbm_missed_ksi.json`). Its recall at their own 20% budget was not
+known, but these two results already placed it between about 31% and 37%. Nothing was known of the
+heuristic's results there, nor therefore of the difference.
+
+* **One metric,** KSI recall at the 20% budget, for each model and for their paired difference, as in
+  the primary comparison. No other metric or budget is computed.
+* **A check on the method.** The same function first repeats the comparison over the whole year. Its
+  estimates and intervals must equal the published ones exactly, or the stage stops.
+* **The label among these collisions.** The protocol says that the recorded label equals DfT's adjusted
+  one there. By DfT's dates this holds almost exactly on 2023: DfT adjusted 0.02% of these collisions,
+  against 65.9% of the others (`eda.json`, `rates_by_regime`).
+* **What it does not remove.** Forces with the same kind of system may still record differently, and
+  the police force stays among the model's features. The table says so.
+* **S1 beside it** is copied from `lightgbm_subgroups.json`. The table's stage stops unless S1's
+  injury-based group has the same year, collisions and KSI.
+* **The two rows' recalls** are not on the same scale: a 20% budget can reach at most 20% divided by the
+  KSI rate, which differs between the rows. The table gives both limits.
+
 **Wording.** Every output says that recorded KSI reflects both injury severity and reporting practice, so
 a gain is not automatically a better identification of severe injuries (§3). The comparisons make no
 significance claim (§7).
@@ -216,6 +237,11 @@ significance claim (§7).
   explicit weighted rows; PR-AUC with ties is the mean over every order of the tied collisions; a
   2024 or 2025 row stops the stage; it runs only after the primary is frozen; the caveat is in the
   metrics file and opens the table; no other stage or module uses S2's outputs or code.
+* `ml/tests/test_key_secondary.py`, on synthetic data: the budget and the resamples are the injury-based
+  collisions' own; the whole year must be the published comparison; only the validation year is read,
+  and a sealed year's prediction stops the stage; no other stage or module uses its output or code.
+* `ml/tests/test_registry.py`: S3's and S4a's entries each hold their own change, calibrator and
+  thresholds, read at the source commit.
 * On the committed outputs: the changed collisions and the adjusted labels are those of `eda.json`, and
   the tables are generated from the metrics files.
 * "Reproduce the pipeline" reruns each analysis on CI (ADR-0015).
@@ -271,3 +297,4 @@ significance claim (§7).
 * 2026-12-24: accepted with the owner's approval of the plan for #61.
 * 2026-12-24: S2's details completed before its run, and the CI time corrected with the first part's
   measured time. Choice unchanged.
+* 2026-12-24: the key secondary analysis's details added before its run. Choice unchanged.

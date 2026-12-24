@@ -34,3 +34,16 @@ models:
     path: models/lightgbm_borderline_frozen.pkl
     record: reports/metrics/lightgbm_borderline.json
     status: frozen
+  # The label sensitivity models of issue #61 (ADR-0025), each with its calibrator and thresholds from
+  # 2023: S3 without the reporting regime, and S4a with it built from the flag-derived switch months
+  # of four forces. They are frozen for the test run only; neither can replace lightgbm_frozen.
+  lightgbm_no_regime_frozen:
+    stage: regime_variants_lightgbm
+    path: models/lightgbm_no_regime_frozen.pkl
+    record: reports/metrics/lightgbm_regime_variants.json
+    status: frozen
+  lightgbm_flag_months_frozen:
+    stage: regime_variants_lightgbm
+    path: models/lightgbm_flag_months_frozen.pkl
+    record: reports/metrics/lightgbm_regime_variants.json
+    status: frozen
