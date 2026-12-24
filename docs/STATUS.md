@@ -1104,8 +1104,10 @@ M3, in the order of the readiness assessment:
        - The reviewer subagent read the code before the run. It found no error in the computation
          and no path for a 2024 or 2025 row. It asked for corrections to the report's fixed text
          (ECE compared with an undefined value, for example) and for tests of its rows. They were
-         made before the run, and a second reading cleared it. The tests caught each of 50 planted
-         mistakes.
+         made before the run, and a second reading cleared it. Three small changes followed, still
+         before the run: the display of floating-point noise, a panel's title and more tests. A last
+         reading, after the run, approved them. The tests catch each of 50 planted mistakes; some
+         were missed at first, and tests were added for them.
        - The stages ran once, at `256f589`, in 19 min 39 s. By the rule fixed in advance, the model
          counts as useful on 2023: at the 20% budget it finds 0.613 of the fatal collisions,
          against 0.512 for the KSI model, a difference of 0.1005 (0.0732 to 0.1278). Its KSI recall
