@@ -278,7 +278,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Bad, because a sample of 20,000 adds a little sampling noise to the SHAP summaries.
 * Bad, because the patterns in missed KSI are found by looking at 2023. The reasons given for
   them are hypotheses.
-* Bad, because #18 has no local explanation until the invented calls are added.
+* Bad, because the only local explanations are of three invented calls. They show how the model
+  reasons on calls that Claude Code wrote, not on a sample of real ones.
 * Bad, because fairlearn is one more package to audit and update.
 * Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
   not cover. No release is being prepared, so it is left to the owner (STATUS).
@@ -397,3 +398,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   from 0 to 4 missed, and the one with 110 anywhere from about 78 to 101. A test repeats this check
   on the committed file. The results are in `reports/tables/lightgbm_missed_ksi.md` and
   `reports/tables/lightgbm_decision_curve.md`, and STATUS sums them up. They change no rule here.
+* 2026-12-24: the invented calls were pushed at `86dcab5` (02:10 CET), after two passes of the
+  reviewer subagent, and scored once, at `af74fde` (02:11 CET). Both commits stay in the pull
+  request, because the squash merge keeps only their sum. The base value and the cut-offs are the
+  published ones. The results are in `reports/tables/lightgbm_calls.md`, and STATUS sums them up.
+  They change no rule here, and no call was changed or replaced.

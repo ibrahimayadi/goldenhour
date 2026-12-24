@@ -533,6 +533,39 @@ def test_the_output_is_the_payload_and_a_rerun_gives_the_same_bytes(
     assert "None is a real collision" in payload["description"]
 
 
+def test_the_committed_results_are_the_committed_calls() -> None:
+    """The results describe the calls as they are now, with the primary model's published values."""
+    reports = REPO_ROOT / "reports" / "metrics"
+    payload, validation, shap = (
+        json.loads((reports / f"lightgbm_{name}.json").read_text(encoding="utf-8"))
+        for name in ("calls", "validation", "shap")
+    )
+    primary = validation["by_seed"][0]
+    assert payload["seed"] == primary["seed"] == SEED
+    assert payload["base"] == pytest.approx(shap["primary"]["base"], abs=1e-9)
+    levels = {"P1": "10", "P2": "20"}
+    assert payload["cutoffs"] == pytest.approx(
+        {level: primary["thresholds"][budget]["score"] for level, budget in levels.items()},
+        abs=1e-9,
+    )
+    assert payload["shown"] == CONFIG.shown
+    assert list(payload["calls"]) == list(CONFIG.calls)
+    flags = {True: WORDS.flags["True"], False: WORDS.flags["False"]}
+    for key, call in payload["calls"].items():
+        given = CONFIG.calls[key]
+        assert (call["title"], call["story"]) == (given.title, given.story)
+        assert call["level"] == invented_calls.level_of(call["risk"], payload["cutoffs"])
+        assert list(call["features"]) == NAMES
+        for name, item in call["features"].items():
+            value = given.features[name]
+            if isinstance(value, bool):
+                assert item["value"] == flags[value]
+            elif isinstance(value, float):
+                assert item["value"].split()[0] == f"{value:g}"
+            elif name in CONFIG.words:
+                assert item["value"] == CONFIG.words[name][value]
+
+
 # --- the report ---
 
 
