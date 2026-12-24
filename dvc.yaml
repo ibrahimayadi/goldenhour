@@ -1106,3 +1106,79 @@ stages:
     outs:
       - reports/metrics/lightgbm_fatal_tuning.json:
           cache: false
+  validate_fatal_lightgbm:
+    desc: >-
+      The fatal-only secondary model on the validation year (issue #19, ADR-0026, protocol section
+      3). LightGBM and the baselines are fitted on the training years with the label fatal or not,
+      through the gate: the fatal-only search's best trial with and without class weighting, then the
+      kept one with each seed. Each model's fatal metrics have bootstrap intervals. The paired
+      differences are with the heuristic, the logistic regression and the primary KSI model, whose
+      saved scores rank the same collisions and whose KSI recall must be the published one. Adds
+      KSI recall, the protocol's subgroups, the calibration curve and a decision curve. Reads the
+      training and validation years only. No model or prediction is saved.
+    cmd: python -m goldenhour.evaluation.fatal_model
+    deps:
+      - data/features/collisions.parquet
+      - data/predictions/lightgbm_validation.parquet
+      - reports/metrics/lightgbm_validation.json
+      - reports/metrics/lightgbm_fatal_tuning.json
+      - ml/src/goldenhour/evaluation/fatal_model.py
+      - ml/src/goldenhour/models/fatal_tuning.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/baselines.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      - ml/configs/fatal.yaml
+      - ml/configs/subgroups.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+      - baselines
+    metrics:
+      - reports/metrics/lightgbm_fatal.json:
+          cache: false
+  report_fatal_lightgbm:
+    desc: >-
+      The fatal-only model's figure and table (issue #19, ADR-0026): the conclusion by the rule and
+      wording fixed before any result, fatal recall, the paired differences, KSI recall,
+      calibration, net benefit and the subgroups. Drawn from validate_fatal_lightgbm's output alone.
+    cmd: python -m goldenhour.evaluation.fatal_model_report
+    deps:
+      - reports/metrics/lightgbm_fatal.json
+      - ml/src/goldenhour/evaluation/fatal_model_report.py
+      - ml/src/goldenhour/evaluation/fatal_model.py
+      - ml/src/goldenhour/evaluation/decision_curve_report.py
+      - ml/src/goldenhour/evaluation/stability_report.py
+      - ml/src/goldenhour/evaluation/subgroup_report.py
+      - ml/src/goldenhour/evaluation/subgroups.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/lightgbm_fatal.png:
+          cache: false
+      - reports/tables/lightgbm_fatal.md:
+          cache: false

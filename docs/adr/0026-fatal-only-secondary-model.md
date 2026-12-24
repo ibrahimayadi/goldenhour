@@ -197,7 +197,15 @@ at least 500 collisions and 50 **fatal** collisions.
   * the stage reads only the inner split's years;
   * two runs write the same bytes;
   * no stage and no module reads the search's record before the evaluation exists.
-* The evaluation's tests come with its pull request.
+* `ml/tests/test_fatal_model.py`, on synthetic data, for the evaluation:
+  * the refit, every seed, the baselines, their comparisons and the subgroups equal, number for
+    number, the primary's own pipeline run on a table whose KSI label is the fatal one;
+  * the KSI model ranks fatal collisions with its saved scores, and its KSI recall must be the
+    published one, or the stage stops;
+  * the differences are paired, and KSI recall uses the true KSI label;
+  * the conclusion follows the rule and the wording above, at and on each side of their limits;
+  * the stage reads the training and validation years only, and saves no model and no prediction;
+  * no other stage or module reads its results, apart from its own report.
 
 ## Pros and Cons of the Options
 

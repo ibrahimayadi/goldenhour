@@ -1,0 +1,10 @@
+# The fatal-only secondary model (issue #19, ADR-0026), read by the validate_fatal_lightgbm stage.
+# Fixed with the owner's approval on 2026-12-24, before any fatal-only model existed.
+
+# The threshold probabilities of its decision curve. A deviation from protocol §6, for this target
+# only: a fifth to twice the fatal rate of 2019-2023 (1.7%), rounded outwards. §6's 0.05 to 0.50
+# follows the KSI rate, and would start at nearly three times the fatal rate.
+decision_curve:
+  min_threshold: 0.003
+  max_threshold: 0.035
+  step: 0.001

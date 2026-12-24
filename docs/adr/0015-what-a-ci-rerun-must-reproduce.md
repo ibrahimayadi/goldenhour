@@ -157,6 +157,13 @@ would then fail at its limit. At 90 minutes that is no longer certain. If the se
 did finish, the check would judge its record like any other output, so a search that differs
 would still fail the job.
 
+### Amendment (2026-12-24, #19): the job's limit is 120 minutes
+
+The owner raised the limit from 90 to 120 minutes (ADR-0026), because the fatal-only model's
+evaluation adds to the job. There are now two searches that CI does not rerun, the primary's and the
+fatal-only one. The rest of the amendment above applies to both: if a search's inputs did not
+reproduce, the job would either fail at its limit or judge the new record like any other output.
+
 ## Pros and Cons of the Options
 
 ### 1. Identical bytes
