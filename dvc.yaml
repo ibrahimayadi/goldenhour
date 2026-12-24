@@ -1075,3 +1075,34 @@ stages:
     outs:
       - reports/tables/lightgbm_key_secondary.md:
           cache: false
+  tune_fatal_lightgbm:
+    desc: >-
+      The fatal-only model's hyperparameter search (issue #19, ADR-0026, protocol sections 3 and
+      5): the primary model's search with the label fatal or not. Each model is fitted through the
+      gate on the inner training years, stopped early on the inner validation year and scored by
+      PR-AUC on it. Reads only the inner split's years (2019-2022). Writes every trial and the best.
+      The primary model does not read it.
+    cmd: python -m goldenhour.models.fatal_tuning
+    deps:
+      - data/features/collisions.parquet
+      - ml/src/goldenhour/models/fatal_tuning.py
+      - ml/src/goldenhour/models/tuning.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.inner_train_years
+      - splits.inner_validation_years
+      - tuning
+    outs:
+      - reports/metrics/lightgbm_fatal_tuning.json:
+          cache: false
