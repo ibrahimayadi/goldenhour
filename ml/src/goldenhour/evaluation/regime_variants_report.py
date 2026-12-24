@@ -21,6 +21,7 @@ from typing import Any
 from goldenhour.evaluation import suite
 from goldenhour.evaluation.ablation import PRIMARY
 from goldenhour.evaluation.borderline_report import CALIBRATED, METHODS
+from goldenhour.evaluation.decision_curve_report import TABLE_STEP
 from goldenhour.evaluation.lightgbm_validation import LOG_LOSS_DECIMALS
 from goldenhour.evaluation.regime_variants import (
     DEFAULT_METRICS_PATH,
@@ -49,8 +50,22 @@ LABELS = {
 
 
 def _value(value: float | None) -> str:
-    """A point estimate, or ``undefined`` for a metric of constant probabilities (ADR-0013)."""
-    return "undefined" if value is None else _number(value)
+    """A point estimate, or ``undefined`` for a metric of constant probabilities (ADR-0013).
+
+    It has a difference's decimals, so that three close models can be compared.
+    """
+    return "undefined" if value is None else _number(value, DIFFERENCE_DECIMALS)
+
+
+def _models(payload: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The primary model's entry, then each variant's, in the table's order."""
+    return [payload[PRIMARY], *(payload["variants"][name] for name in LABELS)]
+
+
+def _header(first: str) -> list[str]:
+    """The head of a table with one column per model."""
+    names = ["The primary model", *LABELS.values()]
+    return [f"| {first} | " + " | ".join(names) + " |", "|---|" + "---|" * len(names)]
 
 
 def _comparison(payload: Mapping[str, Any]) -> list[str]:
@@ -79,7 +94,7 @@ def _comparison(payload: Mapping[str, Any]) -> list[str]:
 
 def _estimates(payload: Mapping[str, Any]) -> list[str]:
     """The other §6 metrics, one row each: precision, then calibrated, then before calibration."""
-    models = [payload[PRIMARY], *(payload["variants"][name] for name in LABELS)]
+    models = _models(payload)
     budgets = [suite.budget_name(budget) for budget in payload["budgets"]]
     rows = [
         (f"Precision at {budget}%", "point_estimates", f"precision_at_{budget}")
@@ -91,11 +106,45 @@ def _estimates(payload: Mapping[str, Any]) -> list[str]:
         for key, label in CALIBRATED.items()
     ]
     return [
-        "| Metric | The primary model | " + " | ".join(LABELS.values()) + " |",
-        "|---|" + "---|" * len(models),
+        *_header("Metric"),
         *(
             f"| {label} | " + " | ".join(_value(model[part][key]) for model in models) + " |"
             for label, part, key in rows
+        ),
+    ]
+
+
+def _calibration_curves(payload: Mapping[str, Any]) -> list[str]:
+    """Each model's mean prediction and observed KSI rate in each bin of its own predictions."""
+    curves = [model["calibration_curve"] for model in _models(payload)]
+    return [
+        *_header("Bin"),
+        *(
+            f"| {index + 1} | "
+            + " | ".join(
+                f"{_number(curve['predicted'][index])} / {_number(curve['observed'][index])}"
+                if index < len(curve["count"])
+                else "none"
+                for curve in curves
+            )
+            + " |"
+            for index in range(max(len(curve["count"]) for curve in curves))
+        ),
+    ]
+
+
+def _decision_curves(payload: Mapping[str, Any]) -> list[str]:
+    """Each model's net benefit at every fifth threshold of the protocol's grid."""
+    grid, models = payload["decision_thresholds"], _models(payload)
+    return [
+        *_header("Threshold"),
+        *(
+            f"| {grid[index]:.0%} | "
+            + " | ".join(
+                _number(model["net_benefit"][index], DIFFERENCE_DECIMALS) for model in models
+            )
+            + " |"
+            for index in range(0, len(grid), TABLE_STEP)
         ),
     ]
 
@@ -158,6 +207,11 @@ def table_of(payload: Mapping[str, Any]) -> str:
     level = round(bootstrap["confidence"] * 100)
     year, train = payload["year"], _years(payload["train_years"])
     levels = payload["priority_levels"]
+    rescored = {
+        force: entry["validation_collisions"]
+        for force, entry in payload["flag_switch_months"].items()
+        if entry["validation_collisions"]
+    }
     lines = [
         f"# S3 and S4a: how much the reporting-regime feature matters, on {year}",
         "",
@@ -201,6 +255,22 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "calibrated intercept and slope are close to 0 and 1 by construction. ECE is a mean of "
         "absolute gaps, so sampling noise only adds to it.",
         "",
+        "### Calibration curve",
+        "",
+        "Mean predicted risk / observed KSI rate, in equal-frequency bins of each model's "
+        "cross-fitted calibrated predictions, lowest risk first.",
+        "",
+        *_calibration_curves(payload),
+        "",
+        "### Decision curve",
+        "",
+        "Net benefit of prioritising a collision when its cross-fitted calibrated risk is at least "
+        "the threshold, at every fifth threshold; the metrics file has them all. The rule "
+        "heuristic, treat-all and treat-none do not depend on these models: they are in "
+        "`reports/tables/lightgbm_decision_curve.md`.",
+        "",
+        *_decision_curves(payload),
+        "",
         "## The collisions whose regime S4a changes",
         "",
         *_changes(payload),
@@ -237,9 +307,17 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "* A gain against recorded KSI is not automatically a better identification of severe "
         "injuries: predicting how a force records severity raises these metrics too.",
         "* The configuration was tuned with the regime feature by DfT's dates and is not tuned "
-        "again (protocol §3), so each difference is the change at the primary's configuration.",
+        "again (protocol §3 for S4a, ADR-0025 for S3), so each difference is the change at the "
+        "primary's configuration.",
+        f"* The primary's class weighting was chosen on {year} (ADR-0019), with the feature by "
+        "DfT's dates, and both variants inherit it. This can tilt every comparison slightly "
+        "towards the primary model.",
         f"* The calibrators and thresholds were chosen on {year}, as the primary model's were, so "
         f"the calibrated results on {year} are slightly optimistic.",
+        f"* S4a also changes the inputs of {sum(rescored.values()):,} collisions of {year} "
+        f"({', '.join(rescored)}), and the month that changes them comes from {year}'s own "
+        "records. Its comparison therefore mixes what training with the months changes with what "
+        "these inputs change.",
         "* The comparisons are descriptive, without a significance claim (protocol §7). The "
         "intervals resample collisions only, hold the fitted models fixed, and ignore clustering "
         "by police force and over time, so they are likely too narrow.",

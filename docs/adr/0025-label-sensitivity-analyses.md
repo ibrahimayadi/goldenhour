@@ -65,7 +65,8 @@ Chosen: (a) for each, approved by the owner on 2026-12-24.
    model's. S4a has them already by the protocol. Both models are frozen for the test run and
    registered (ADR-0020). S2's model is not kept.
 5. **PR-AUC, ROC-AUC and KSI recall at 10, 20 and 30%** get a bootstrap interval, and a paired one for
-   the difference from the primary model. The other §6 metrics are point estimates, as in #17.
+   the difference from the primary model. The other §6 metrics, the calibration curve and the
+   decision curve among them, are point estimates, as in #17.
    Precision at a budget is recall times a factor that is the same for every model, so recall's
    comparison covers it.
 6. **S4b is written in #21,** with the test command, its only caller. Here a test checks that nothing
@@ -80,9 +81,14 @@ code. New modules only: no input of an existing stage changes.
 ### Set in #61
 
 Claude Code set these details on 2026-12-24, before any analysis below had run. These results on 2023
-were already known: the primary model's and its five seeds', the ablation's, S1's (#18, part 2), the
-primary comparison's over the whole year, the regime feature's mean SHAP value, and the numbers of
-collisions that S4a changes (from `eda.json`).
+were already known:
+
+* the KSI rates by reporting regime and by police force, and the numbers of collisions that S4a
+  changes (`eda.json`);
+* the primary model's and its five seeds' results, and the primary comparison over the whole year;
+* #17's analyses: the ablation, the run without 2020 and the model with the borderline tier;
+* #18's: the subgroups with S1, the SHAP values (the regime feature's among them), the missed KSI and
+  the decision curve.
 
 **S1** is reused from `reports/metrics/lightgbm_subgroups.json` and is not computed again.
 
@@ -98,7 +104,16 @@ collisions that S4a changes (from `eda.json`).
   feature on every row read. It then replaces the date of the four forces only. The feature is rebuilt
   for 2019–2022 and for 2023, so Dyfed-Powys's May 2023 changes in the validation year too.
 * The output gives the number of collisions whose regime changes, by force, and the five limitations
-  that protocol §3 lists.
+  that protocol §3 lists. It also says that S4a's 2023 comparison mixes two effects: what training with
+  the months changes, and the different inputs of Dyfed-Powys's collisions of May 2023, a month
+  derived from 2023's own records.
+* **The curves** are computed as the primary model's: the calibration curve over ten bins and the
+  decision curve on §6's grid, both on the cross-fitted calibrated predictions. The primary's are
+  copied from `lightgbm_curves.json`. The first version left both curves out. The reviewer subagent
+  found it before the run.
+* **The primary's class weighting was chosen on 2023** with DfT's regime feature (ADR-0019), and both
+  variants inherit it. This can tilt the comparisons slightly towards the primary model, and the table
+  says so.
 * **S3 does not remove recording practice from the model.** The police force stays among its features,
   and it tells the model most of the regime. S3 measures what the feature adds beside the force, and
   the write-up says so.
@@ -147,7 +162,9 @@ significance claim (§7).
 * Good, because no finished stage reruns.
 * Bad, because the parameter keeps the name "evidence" for a few more days, and the code has to say
   "flag-derived" around it.
-* Bad, because "Reproduce the pipeline" takes an estimated 12 to 15 minutes more on CI, of its 90.
+* Bad, because "Reproduce the pipeline" takes an estimated 12 to 15 minutes more on CI, of its 90. The
+  release build runs the same pipeline with a 60-minute limit, which it will then exceed: the
+  owner decides on that limit before the first release.
 
 ### Confirmation
 
@@ -155,7 +172,8 @@ significance claim (§7).
   configuration, each with its own calibrator and thresholds; the regime rebuilt with DfT's dates is
   the feature; the four months change only their forces' rows; the stage reads only 2019 to 2023; a
   refitted primary that is not the published one stops it; no development stage depends on a
-  sensitivity analysis; nothing in the package uses S4b's settings.
+  sensitivity analysis, and no module but its table imports the stage; nothing in the package uses
+  S4b's settings.
 * On the committed outputs: the changed collisions are those of `eda.json`, and the tables are generated
   from the metrics files.
 * "Reproduce the pipeline" reruns each analysis on CI (ADR-0015).

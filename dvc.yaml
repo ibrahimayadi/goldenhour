@@ -896,6 +896,7 @@ stages:
       - reports/metrics/lightgbm.json
       - reports/metrics/lightgbm_tuning.json
       - reports/metrics/lightgbm_validation.json
+      - reports/metrics/lightgbm_curves.json
       - ml/src/goldenhour/evaluation/regime_variants.py
       - ml/src/goldenhour/evaluation/ablation.py
       - ml/src/goldenhour/evaluation/variants.py
@@ -946,6 +947,7 @@ stages:
       - ml/src/goldenhour/evaluation/regime_variants.py
       - ml/src/goldenhour/evaluation/ablation.py
       - ml/src/goldenhour/evaluation/borderline_report.py
+      - ml/src/goldenhour/evaluation/decision_curve_report.py
       - ml/src/goldenhour/evaluation/stability_report.py
       - ml/src/goldenhour/evaluation/lightgbm_validation.py
       - ml/src/goldenhour/evaluation/suite.py

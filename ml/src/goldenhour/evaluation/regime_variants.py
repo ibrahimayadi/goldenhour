@@ -17,6 +17,8 @@ On the validation year each variant:
 
 * is compared with the primary model on the ranking metrics, from uncalibrated scores (ADR-0014),
   by a paired bootstrap on the primary's resamples (protocol §7);
+* is reported with every other metric of protocol §6 as a point estimate, its calibration curve
+  and its decision curve among them;
 * gets its own calibrator, chosen and refit by ADR-0013's rule, and its own thresholds at the alert
   budgets (ADR-0021), as the model with the borderline tier did (ADR-0023, E7). They are frozen
   for the single test run, which scores both variants with the first seed (protocol §10).
@@ -56,7 +58,7 @@ import sklearn
 
 from goldenhour.data import reporting_systems
 from goldenhour.data.codebook import read_codebook
-from goldenhour.evaluation import suite
+from goldenhour.evaluation import metrics, suite
 from goldenhour.evaluation.ablation import (
     PRIMARY,
     S3_GROUP,
@@ -68,15 +70,16 @@ from goldenhour.evaluation.ablation import (
 )
 from goldenhour.evaluation.bootstrap import Interval
 from goldenhour.evaluation.calibration import CalibrationChoice, choose_calibrator
+from goldenhour.evaluation.lightgbm_validation import DEFAULT_CURVES_PATH as PRIMARY_CURVES_PATH
 from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS_PATH
 from goldenhour.evaluation.lightgbm_validation import (
+    MODEL,
     StageError,
     collisions_at,
     point_estimates,
     priority_levels,
     thresholds,
 )
-from goldenhour.evaluation.metrics import Cutoff
 from goldenhour.evaluation.validation import check_order_preserving, outcomes, read_years
 from goldenhour.evaluation.variants import (
     Primary,
@@ -250,6 +253,58 @@ def published_estimates(committed: Mapping[str, Any], seed: int) -> dict[str, An
     }
 
 
+def curves_of(
+    y: npt.NDArray[np.float64], calibrated: npt.NDArray[np.float64], params: Params
+) -> dict[str, Any]:
+    """A model's calibration curve and decision curve (protocol §6), as the primary model's are.
+
+    Args:
+        y: The validation year's outcomes.
+        calibrated: The model's cross-fitted calibrated predictions.
+        params: The pipeline's parameters: the bins and the decision curve's grid.
+
+    Returns:
+        Each bin's size, mean prediction and observed rate, and the net benefit at each threshold.
+    """
+    curve = metrics.calibration_curve(y, calibrated, params.evaluation.calibration_bins)
+    grid = params.evaluation.decision_curve.thresholds()
+    return {
+        "calibration_curve": {
+            "count": curve.count.tolist(),
+            "predicted": curve.predicted.tolist(),
+            "observed": curve.observed.tolist(),
+        },
+        "net_benefit": metrics.decision_curve(y, calibrated, grid).tolist(),
+    }
+
+
+def published_curves(
+    curves: Mapping[str, Any], *, year: int, seed: int, params: Params
+) -> dict[str, Any]:
+    """The primary model's published calibration curve and decision curve.
+
+    Args:
+        curves: ``lightgbm_curves.json``, as ``validate_lightgbm`` wrote it.
+        year: The validation year.
+        seed: The primary model's seed.
+        params: The pipeline's parameters: the decision curve's grid.
+
+    Returns:
+        The same two curves as :func:`curves_of`.
+
+    Raises:
+        StageError: If they are of another year, seed or grid than the variants'.
+    """
+    decision = curves["decision_curve"]
+    grid = list(params.evaluation.decision_curve.thresholds())
+    if (curves["year"], curves["seed"], decision["thresholds"]) != (year, seed, grid):
+        raise StageError("lightgbm_curves.json is of another year, seed or grid: rerun it")
+    return {
+        "calibration_curve": curves["calibration_curve"][MODEL],
+        "net_benefit": decision[MODEL],
+    }
+
+
 @dataclass(frozen=True, eq=False)
 class Fitted:
     """One variant: its model, its scores and what was fitted on the validation year."""
@@ -260,7 +315,7 @@ class Fitted:
     model: Boosting
     risk: Risk
     choice: CalibrationChoice
-    cutoffs: dict[str, Cutoff]
+    cutoffs: dict[str, metrics.Cutoff]
 
 
 def fit_and_freeze(
@@ -323,6 +378,7 @@ def entry_of(
     y: npt.NDArray[np.float64],
     results: Mapping[tuple[str, str, str], Interval],
     settings: suite.Settings,
+    params: Params,
 ) -> dict[str, Any]:
     """One variant's part of the output.
 
@@ -331,10 +387,11 @@ def entry_of(
         y: The validation year's outcomes.
         results: Every interval, by (variant, part, metric).
         settings: The protocol's settings.
+        params: The pipeline's parameters.
 
     Returns:
         Its features, its intervals, its paired differences from the primary model, the other
-        metrics' point estimates (ADR-0014), its calibrator and its thresholds.
+        metrics' point estimates (ADR-0014), its two curves, its calibrator and its thresholds.
     """
     choice, risk = fitted.choice, fitted.risk
     at_cutoff = collisions_at(choice.calibrator, risk, fitted.cutoffs)
@@ -347,6 +404,7 @@ def entry_of(
         DIFFERENCE: {name: asdict(results[fitted.name, DIFFERENCE, name]) for name in reported},
         "point_estimates": point_estimates(y, prediction, settings),
         "before_calibration": suite.point_estimates(y, risk.values, settings),
+        **curves_of(y, choice.cross_fitted, params),
         "calibration": {
             "method": choice.method,
             "platt_log_loss": choice.platt_log_loss,
@@ -391,6 +449,7 @@ def run(
     record_path: Path = refit.DEFAULT_RECORD_PATH,
     tuning_path: Path = refit.DEFAULT_TUNING_PATH,
     primary_metrics_path: Path = PRIMARY_METRICS_PATH,
+    primary_curves_path: Path = PRIMARY_CURVES_PATH,
     metrics_path: Path = DEFAULT_METRICS_PATH,
     model_paths: Mapping[str, Path] = DEFAULT_MODEL_PATHS,
     workers: int = 1,
@@ -408,6 +467,7 @@ def run(
         record_path: The refit's record.
         tuning_path: The search's record.
         primary_metrics_path: The primary model's metrics, ``lightgbm_validation.json``.
+        primary_curves_path: The primary model's curves, ``lightgbm_curves.json``.
         metrics_path: Where to write the output.
         model_paths: Where to pickle each frozen variant, by its name.
         workers: Processes for the bootstrap; the results do not depend on it.
@@ -428,7 +488,12 @@ def run(
     primary = load_primary(params, config, record_path=record_path, tuning_path=tuning_path)
     committed = json.loads(primary_metrics_path.read_text(encoding="utf-8"))
     check_committed(committed, primary, settings, year)
-    published = published_estimates(committed, primary.seed)
+    published = published_estimates(committed, primary.seed) | published_curves(
+        json.loads(primary_curves_path.read_text(encoding="utf-8")),
+        year=year,
+        seed=primary.seed,
+        params=params,
+    )
     months = params.sensitivity.adoption_dates.evidence_months()
 
     frame = read_years(features_path, [*splits.train_years, year])
@@ -475,9 +540,9 @@ def run(
             " the flag-derived switch months of four forces (S4a), on the validation year (issue"
             " #61, ADR-0025, protocol section 3). Both are in the primary's frozen configuration,"
             " compared with it by paired bootstrap, then calibrated and thresholded on the"
-            " validation year and frozen for the test run. The primary's point estimates are"
-            " copied from lightgbm_validation.json. Recorded KSI reflects both injury severity and"
-            " reporting practice."
+            " validation year and frozen for the test run. The primary's point estimates and"
+            " curves are copied from lightgbm_validation.json and lightgbm_curves.json."
+            " Recorded KSI reflects both injury severity and reporting practice."
         ),
         "year": year,
         "collisions": int(y.size),
@@ -489,6 +554,7 @@ def run(
         },
         "budgets": list(settings.budgets),
         "primary_alert_budget": params.evaluation.primary_alert_budget,
+        "decision_thresholds": list(params.evaluation.decision_curve.thresholds()),
         "configuration": primary.describe(),
         "train_years": first.train_years,
         "train_collisions": first.train_collisions,
@@ -497,7 +563,7 @@ def run(
             "metrics": {name: asdict(own[name]) for name in reported},
             **published,
         },
-        "variants": {item.name: entry_of(item, y, results, settings) for item in variants},
+        "variants": {item.name: entry_of(item, y, results, settings, params) for item in variants},
         "flag_switch_months": changes,
         "priority_levels": priority_levels(params),
         "versions": {"lightgbm": version("lightgbm"), "scikit-learn": sklearn.__version__},

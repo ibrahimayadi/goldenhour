@@ -5,6 +5,7 @@ The stage runs on synthetic data only.
 
 from __future__ import annotations
 
+import ast
 import json
 import pickle
 import re
@@ -21,9 +22,16 @@ import pytest
 import yaml
 
 from goldenhour.eda import load_config as load_eda_config
-from goldenhour.evaluation import ablation, regime_variants, regime_variants_report, suite
+from goldenhour.evaluation import (
+    ablation,
+    metrics,
+    regime_variants,
+    regime_variants_report,
+    suite,
+)
 from goldenhour.evaluation.bootstrap import bootstrap, paired_bootstrap
 from goldenhour.evaluation.calibration import Platt, choose_calibrator
+from goldenhour.evaluation.lightgbm_validation import DEFAULT_CURVES_PATH as PRIMARY_CURVES
 from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS
 from goldenhour.evaluation.lightgbm_validation import (
     StageError,
@@ -80,20 +88,22 @@ def expected_regime(table: pd.DataFrame, starts: dict[str, str]) -> np.ndarray[A
     start = table["police_force"].map(
         {"1": "2015-11", "33": "2024-04", "5": "9999-12", **starts}  # 5 never switches
     )
-    return np.asarray(table["collision_year"].astype(str) + "-" + table["month"] >= start)
+    month = table["month"].str.zfill(2)
+    return np.asarray(table["collision_year"].astype(str) + "-" + month >= start)
 
 
 def with_forces(table: pd.DataFrame) -> pd.DataFrame:
     """Give every synthetic collision a force and a month, and the regime DfT's dates give it.
 
-    Half of the collisions under injury-based reporting become KSI, so the feature is informative.
+    Months are written as the real feature table has them, without a leading zero. Half of the
+    collisions under injury-based reporting become KSI, so the feature is informative.
     """
     generator = np.random.default_rng(2)
     size = len(table)
     out = table.assign(
         police_force=pd.Series(generator.choice(FORCES, size), index=table.index, dtype="string"),
         month=pd.Series(
-            [f"{m:02d}" for m in generator.integers(1, 13, size)], index=table.index, dtype="string"
+            [str(m) for m in generator.integers(1, 13, size)], index=table.index, dtype="string"
         ),
     )
     regime = expected_regime(out, DFT)
@@ -126,6 +136,7 @@ def _run(
         record_path=inputs["record"],
         tuning_path=inputs["tuning"],
         primary_metrics_path=inputs["primary_metrics"],
+        primary_curves_path=inputs["primary_curves"],
         metrics_path=metrics_path,
         model_paths=model_paths,
         workers=workers,
@@ -182,8 +193,8 @@ def expected(inputs: dict[str, Path]) -> dict[str, Any]:
 
 
 def _copy_inputs(inputs: dict[str, Path], directory: Path) -> dict[str, Path]:
-    copies = {key: directory / inputs[key].name for key in INPUTS}
-    for key in INPUTS:
+    copies = {key: directory / inputs[key].name for key in (*INPUTS, "primary_curves")}
+    for key in copies:
         shutil.copyfile(inputs[key], copies[key])
     return copies
 
@@ -228,12 +239,16 @@ def test_the_primary_is_the_frozen_primary_with_its_published_estimates(
     payload, _, _ = stage
     committed = json.loads(inputs["primary_metrics"].read_text(encoding="utf-8"))
     (first,) = [entry for entry in committed["by_seed"] if entry["seed"] == PARAMS.seeds[0]]
+    curves = json.loads(inputs["primary_curves"].read_text(encoding="utf-8"))
     assert payload["primary"] == {
         "features": len(SMALL.permitted()),
         "metrics": {name: committed["primary"]["metrics"][name] for name in METRICS},
         "point_estimates": first["metrics"],
         "before_calibration": first["before_calibration"],
+        "calibration_curve": curves["calibration_curve"]["lightgbm"],
+        "net_benefit": curves["decision_curve"]["lightgbm"],
     }
+    assert payload["decision_thresholds"] == curves["decision_curve"]["thresholds"]
     assert payload["bootstrap"] == committed["bootstrap"]
     assert payload["configuration"]["seed"] == PARAMS.seeds[0]
 
@@ -312,6 +327,15 @@ def test_each_calibrator_and_its_thresholds_follow_the_primary_model_s_rules(
     predictions = suite.Predictions(score=risk.values, calibrated=choice.cross_fitted)
     assert entry["point_estimates"] == point_estimates(y, predictions, SETTINGS)
     assert entry["before_calibration"] == suite.point_estimates(y, risk.values, SETTINGS)
+    curve = metrics.calibration_curve(y, choice.cross_fitted, PARAMS.evaluation.calibration_bins)
+    assert entry["calibration_curve"] == {
+        "count": curve.count.tolist(),
+        "predicted": curve.predicted.tolist(),
+        "observed": curve.observed.tolist(),
+    }
+    grid = payload["decision_thresholds"]
+    assert entry["net_benefit"] == metrics.decision_curve(y, choice.cross_fitted, grid).tolist()
+    assert len(entry["net_benefit"]) == len(grid)
     cutoffs = thresholds(choice.calibrator, risk, PARAMS.evaluation.alert_budgets)
     at = collisions_at(choice.calibrator, risk, cutoffs)
     assert entry["thresholds"] == {
@@ -382,7 +406,7 @@ def test_dft_s_dates_give_the_feature_and_the_months_change_only_the_four_forces
     np.testing.assert_array_equal(changed, flagged[REGIME] != frame[REGIME])
     assert flagged[REGIME].dtype == frame[REGIME].dtype
     pd.testing.assert_frame_equal(flagged.drop(columns=REGIME), frame.drop(columns=REGIME))
-    month = frame["collision_year"].astype(str) + "-" + frame["month"]
+    month = frame["collision_year"].astype(str) + "-" + frame["month"].str.zfill(2)
     windows = {
         "47": ("2019-04", "2019-06"),
         "99": ("2019-06", "2019-07"),
@@ -483,6 +507,24 @@ def test_the_stage_runs_only_after_the_primary_model_is_frozen(
     _edit_json(copies["primary_metrics"], unfreeze)
     _refuse_reads(monkeypatch)
     with pytest.raises(StageError, match="the primary model is not frozen"):
+        _run({**inputs, **copies}, tmp_path)
+
+
+@pytest.mark.parametrize("changed", ["year", "seed", "thresholds"])
+def test_primary_curves_that_are_not_the_variants_are_refused_before_any_read(
+    inputs: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: str
+) -> None:
+    copies = _copy_inputs(inputs, tmp_path)
+
+    def change(curves: dict[str, Any]) -> None:
+        if changed == "thresholds":
+            curves["decision_curve"]["thresholds"][0] += 0.01
+        else:
+            curves[changed] += 1
+
+    _edit_json(copies["primary_curves"], change)
+    _refuse_reads(monkeypatch)
+    with pytest.raises(StageError, match=r"lightgbm_curves\.json is of another"):
         _run({**inputs, **copies}, tmp_path)
 
 
@@ -665,10 +707,38 @@ def test_the_table_gives_every_other_metric_of_the_protocol(
         for label, key in calibrated.items()
     ]
     for label, part, key in rows:
-        values = " | ".join(f"{round(model[part][key], 3) + 0.0:.3f}" for model in models)
+        values = " | ".join(f"{round(model[part][key], 4) + 0.0:.4f}" for model in models)
         assert f"| {label} | {values} |" in lines
     shown = {key for _, _, key in rows} | set(METRICS)
     assert shown == set(payload["primary"]["point_estimates"]), "a metric of §6 is missing"
+    # §6's two curves: every bin, and every fifth threshold of the grid.
+    curves = [model["calibration_curve"] for model in models]
+    for index in range(PARAMS.evaluation.calibration_bins):
+        cells = " | ".join(
+            f"{curve['predicted'][index]:.3f} / {curve['observed'][index]:.3f}" for curve in curves
+        )
+        assert f"| {index + 1} | {cells} |" in lines
+    grid = payload["decision_thresholds"]
+    for index in range(0, len(grid), 5):
+        cells = " | ".join(f"{round(m['net_benefit'][index], 4) + 0.0:.4f}" for m in models)
+        assert f"| {round(grid[index] * 100)}% | {cells} |" in lines
+
+
+def test_a_model_with_fewer_bins_leaves_the_others_empty(
+    stage: tuple[dict[str, Any], Path, dict[str, Path]],
+) -> None:
+    """Tied predictions share a bin, so isotonic regression can give fewer than ten."""
+    payload, _, _ = stage
+    edited = json.loads(json.dumps(payload))
+    curve = edited["variants"][FLAG_MONTHS]["calibration_curve"]
+    for values in curve.values():
+        values.pop()
+    (last,) = [
+        line
+        for line in regime_variants_report.table_of(edited).splitlines()
+        if line.startswith(f"| {PARAMS.evaluation.calibration_bins} | ")
+    ]
+    assert last.split(" | ")[3] == "none |"
 
 
 def test_the_table_states_the_protocol_s_limits(
@@ -693,6 +763,9 @@ def test_the_table_states_the_protocol_s_limits(
         "scored on 2024 only in the single test run, and S3 on 2025 too (protocol §10).",
     ):
         assert sentence in text, sentence
+    changed = payload["flag_switch_months"]["Dyfed-Powys"]["validation_collisions"]
+    assert f"the inputs of {changed} collisions of 2023 (Dyfed-Powys), and the month" in text
+    assert "both variants inherit it" in text
     assert "evidence" not in text
     assert len(payload["flag_switch_months"]) == 4
 
@@ -794,6 +867,42 @@ def test_only_the_stage_its_table_and_the_release_tool_name_the_sensitivity_outp
     assert found == {"regime_variants.py", "regime_variants_report.py", "release_assets.py"}
 
 
+def _imports(path: Path) -> set[str]:
+    """Every module of the package that ``path`` imports, as a path from the repository's root."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found |= {node.module, *(f"{node.module}.{alias.name}" for alias in node.names)}
+    files = {f"ml/src/{name.replace('.', '/')}.py" for name in found}
+    return {file for file in files if (ROOT / file).is_file()}
+
+
+def test_only_the_table_imports_the_sensitivity_stage() -> None:
+    """A module could read the results through this one's paths, without naming a file."""
+    stage = "ml/src/goldenhour/evaluation/regime_variants.py"
+    table = "ml/src/goldenhour/evaluation/regime_variants_report.py"
+    sources = {
+        path.relative_to(ROOT).as_posix(): _imports(path)
+        for path in (ROOT / "ml" / "src").rglob("*.py")
+    }
+    assert {path for path, imported in sources.items() if stage in imported} == {table}
+    assert not [path for path, imported in sources.items() if table in imported]
+
+
+@pytest.mark.parametrize(
+    ("stage", "module"),
+    [
+        ("regime_variants_lightgbm", "regime_variants"),
+        ("report_regime_variants", "regime_variants_report"),
+    ],
+)
+def test_each_stage_depends_on_every_module_it_imports(stage: str, module: str) -> None:
+    path = f"ml/src/goldenhour/evaluation/{module}.py"
+    assert _imports(ROOT / path) | {path} <= set(_stages()[stage]["deps"])
+
+
 S4B_CALLERS: set[str] = set()
 """The modules that may use S4b's date offsets. None until #21, whose test command will be the only
 one (protocol §3 and §10, ADR-0025). ``params.py`` defines the offsets."""
@@ -825,19 +934,24 @@ def test_the_stages_are_wired_to_their_inputs_and_outputs() -> None:
     stages = _stages()
     stage = stages["regime_variants_lightgbm"]
     for dependency in (
+        "data/features/collisions.parquet",
         "data/reference/reporting_systems.csv",
-        "ml/src/goldenhour/data/reporting_systems.py",
+        "data/raw/data-guide.xlsx",
         "ml/configs/reporting_systems.yaml",
-        "ml/src/goldenhour/evaluation/ablation.py",
-        "ml/src/goldenhour/evaluation/calibration.py",
-        "ml/src/goldenhour/models/frozen_variant.py",
+        "ml/configs/codebook.yaml",
+        "ml/configs/features_allowlist.yaml",
+        "ml/configs/lightgbm.yaml",
+        "reports/metrics/lightgbm.json",
+        "reports/metrics/lightgbm_tuning.json",
         "reports/metrics/lightgbm_validation.json",
+        "reports/metrics/lightgbm_curves.json",
+        "uv.lock",
     ):
         assert dependency in stage["deps"]
     models = [path.relative_to(ROOT).as_posix() for path in _default_models()]
     assert stage["outs"] == models
-    metrics = regime_variants.DEFAULT_METRICS_PATH.relative_to(ROOT).as_posix()
-    assert stage["metrics"] == [{metrics: {"cache": False}}]
+    metrics_file = regime_variants.DEFAULT_METRICS_PATH.relative_to(ROOT).as_posix()
+    assert stage["metrics"] == [{metrics_file: {"cache": False}}]
     assert stage["params"] == [
         "seeds",
         "splits.train_years",
@@ -846,7 +960,7 @@ def test_the_stages_are_wired_to_their_inputs_and_outputs() -> None:
         "sensitivity.adoption_dates.evidence_switch_months",
     ]
     report = stages["report_regime_variants"]
-    assert "ml/src/goldenhour/evaluation/borderline_report.py" in report["deps"]
+    assert metrics_file in report["deps"]
     table = regime_variants_report.DEFAULT_TABLE_PATH.relative_to(ROOT).as_posix()
     assert report["outs"] == [{table: {"cache": False}}]
 
@@ -869,8 +983,42 @@ def test_the_stage_is_set_up_for_the_committed_primary_model() -> None:
     (year,) = params.splits.validation_years
     ablation.check_committed(committed, primary, suite.Settings.from_params(params), year)
     published = regime_variants.published_estimates(committed, primary.seed)
+    curves = json.loads(PRIMARY_CURVES.read_text(encoding="utf-8"))
+    regime_variants.published_curves(curves, year=year, seed=primary.seed, params=params)
     pr_auc = committed["primary"]["metrics"]["pr_auc"]["estimate"]
     assert published["point_estimates"]["pr_auc"] == pr_auc
     assert params.sensitivity.adoption_dates.evidence_months() == {
         ADOPTION[code][0]: month for code, month in FLAG.items()
     }
+
+
+def test_the_committed_outputs_are_of_the_committed_primary_model_and_the_eda_s_months() -> None:
+    """The committed run refitted the committed primary model on its resamples; the regime changes
+    for the collisions the EDA found, counted from the same population; and the committed table is
+    generated from the committed file."""
+    payload = json.loads(regime_variants.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    saved = json.loads(PRIMARY_METRICS.read_text(encoding="utf-8"))
+    record = json.loads(refit.DEFAULT_RECORD_PATH.read_text(encoding="utf-8"))
+    assert payload["configuration"] == COMMITTED_PRIMARY
+    assert (payload["year"], payload["bootstrap"]) == (saved["year"], saved["bootstrap"])
+    assert (payload["collisions"], payload["ksi"]) == (saved["collisions"], saved["ksi"])
+    reported = payload["primary"]["metrics"]
+    assert reported == {name: saved["primary"]["metrics"][name] for name in METRICS}
+    assert reported["pr_auc"]["estimate"] == record["pr_auc"][record["chosen"]]
+    allowlist = load_allowlist()
+    every = len(allowlist.permitted())
+    counts = [
+        payload["primary"]["features"],
+        *(e["features"] for e in payload["variants"].values()),
+    ]
+    assert counts == [every, every - 1, every]
+    eda = json.loads((ROOT / "reports" / "metrics" / "eda.json").read_text(encoding="utf-8"))
+    mismatches = {row["force"]: row for row in eda["switch_month_mismatches"]}
+    assert set(payload["flag_switch_months"]) == set(mismatches)
+    for force, entry in payload["flag_switch_months"].items():
+        row = mismatches[force]
+        later = int(row["first_month"][:4]) == payload["year"]
+        expected = (0, row["collisions"]) if later else (row["collisions"], 0)
+        assert (entry["train_collisions"], entry["validation_collisions"]) == expected, force
+    table = regime_variants_report.DEFAULT_TABLE_PATH.read_text(encoding="utf-8")
+    assert table == regime_variants_report.table_of(payload)
