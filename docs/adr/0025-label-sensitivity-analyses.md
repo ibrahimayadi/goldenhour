@@ -165,15 +165,15 @@ were known, and so were DfT's adjusted KSI rates by year, by regime and by force
 * **Outputs:** one metrics file and one table. Neither the model nor its predictions are saved.
 
 The reviewer subagent read the code before the run. It found no error in the computation and no path
-for a 2024 or 2025 row. Its findings were fixed before the run, these among them:
+for a 2024 or 2025 row. Its findings were fixed or answered before the run, these among them:
 
 * **The decision curve's reference strategies.** Protocol §6 asks for the rule heuristic, treat-all and
   treat-none beside the model. They depend on the label, so the published ones do not serve for the
   adjusted label. The stage now computes them against both, from the heuristic's saved scores.
 * **2025 in the caveat**, as above.
 * **The training label's own effect.** Each model is favoured on the label it was trained on, before any
-  calibration. S2 can gain against the adjusted label by imitating DfT's model, whose outputs are
-  both its training label and that yardstick. The table says so. This limit was written down before
+  calibration. S2 can gain against the adjusted label by imitating DfT's model: where DfT adjusts a
+  label, that model's output is both what S2 learns and what it is compared with. The table says so. This limit was written down before
   any result of S2 existed.
 * **More rows.** LightGBM also counts rows where it splits categorical features, not only towards the
   minimum leaf size. The reviewer showed the effect on synthetic data; its size here is not known.

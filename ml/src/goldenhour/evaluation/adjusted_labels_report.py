@@ -285,20 +285,20 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "the true severity, and doing better against it is not proof of a better identification "
         "of severe injuries. Nor is a gain against recorded KSI: predicting how a force records "
         "severity raises these metrics too.",
-        "* Each model is favoured on the label it was trained on, before any calibration. S2 "
-        "learns from the outputs of DfT's model and is compared, on the adjusted label, with "
-        "outputs of the same model. It can gain there by imitating DfT's adjustment, including "
-        "its patterns by police force, which S2 sees too. Against the recorded label it can lose "
-        "because it was not trained to reproduce recording practice. Neither says which model is "
-        "closer to the true severity.",
+        "* Each model is favoured on the label it was trained on, before any calibration. Where "
+        "DfT adjusts a label, S2 learns from an output of DfT's model and is compared with an "
+        "output of the same model. It can gain on the adjusted label by imitating DfT's "
+        "adjustment, including its patterns by police force, which S2 sees too. Against the "
+        "recorded label it can lose because it was not trained to reproduce recording practice. "
+        "Neither says which model is closer to the true severity.",
         "* S2 keeps the police force and the reporting regime among its features. With adjusted "
         "labels they should carry less of the recording practice, but what the adjustment misses "
         "can remain.",
         "* LightGBM counts rows, not only weights: towards its minimum leaf size, and in how it "
         "splits the categorical features, the police force and the local authority among them. "
-        "Its bagging can also put a collision's two rows on different sides. So a small part of "
-        "S2's difference can come from having more rows. With labels of only 0 and 1 the fit "
-        "would be the primary model's exactly.",
+        "Its bagging can also put a collision's two rows on different sides. So part of S2's "
+        "difference can come from having more rows; how much is not known. With labels of only 0 "
+        "and 1 the fit would be the primary model's exactly.",
         "* The configuration was tuned, and the class weighting chosen, for the recorded label "
         "(protocol §3, ADR-0019). This can favour the primary model on both labels.",
         f"* The calibrators were chosen on {year}, and the primary's class weighting too, so the "
