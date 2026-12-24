@@ -1,9 +1,8 @@
 # Project status
 
-_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork (#149), part 2, the subgroups (#150), part 3, SHAP (#151), and part 4,
-missed KSI and the decision curve (#152), merged, and its last part, three invented calls, in its
-pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
+_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+ADR-0024); #61 is next; two advisories accepted temporarily (#142); release preparation paused by
+the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -658,7 +657,7 @@ M3, in the order of the readiness assessment:
          51213650659), Release (run 51213650517), Scorecard (run 51213650469) and the ML
          pipeline (run 51213650432; the job took 28 min 15 s), which reproduced every committed
          output.
-   - #18, in five pull requests (ADR-0024, accepted with K1 to K8):
+   - #18, complete, in five pull requests (ADR-0024, accepted with K1 to K8):
      - Part 1, the groundwork (#149): ADR-0024; fairlearn 0.15.0, the only locked
        version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
        rows and percentile interval made public for the subgroups; the 90-minute limit; and the
@@ -889,15 +888,19 @@ M3, in the order of the readiness assessment:
        - The owner authorised the merge in advance on 2026-12-24, if every check passed, the
          pipeline reproduced its results and the public comment showed only group summaries. It
          merged as `3a601ef` (02:09 CET); the squash commit's tree is the head's.
+       - On `main` at `3a601ef`, every workflow passed: CI (run 51479809530), Security (run
+         51479809609), Release (run 51479809543), Scorecard (run 51479809429) and the ML pipeline
+         (run 51479809378; the job took 59 min 50 s), which ran the same 20 stages and reproduced
+         their outputs.
        - **The owner decided on 2026-12-24 to leave part 2's exact alert rates as they are.**
          `lightgbm_subgroups.json` gives them for the urban and the rural collisions. Subtracted
          from the year's 20%, they give the number of alerts among the 11 collisions whose area is
          unallocated or unknown (4 of them KSI), but not which ones. With part 4's results, this
          still leaves anywhere from 0 to 4 of the 4 KSI collisions missed. Claude Code judged the
          risk low and recommended this. The published results stay unchanged.
-     - Part 5, three invented calls (this pull request), for #18's "local" criterion (ADR-0024,
-       "K7 amended"): the stages `explain_calls` and `report_calls`, which add no input to an
-       existing stage. #18 closes with it.
+     - Part 5, three invented calls (#153), for #18's "local" criterion (ADR-0024, "K7
+       amended"): the stages `explain_calls` and `report_calls`, which add no input to an existing
+       stage. #18 closed with it.
        - The owner chose the three kinds of call on 2026-12-24, before any was scored: a pedestrian
          hit on a city street at night, a motorcycle and a car at a rural junction by day, and a
          two-car shunt in a town by day.
@@ -923,6 +926,20 @@ M3, in the order of the readiness assessment:
          - **The shunt's call: P3, 11.1%.** The morning hour lowers it most (-0.226), then the
            absence of a motorcycle (-0.194) and the two vehicles (-0.164).
          - None of the three is P2. They were not chosen by their level, and none was replaced.
+       - The reviewer subagent's last pass, at `76ee234`, confirmed the results and approved the
+         merge, given green CI. It found that the bot's comment would show an invented call without
+         saying so, because the comment is cut at its size limit. The pull request's text says it
+         first.
+       - At its final head `0f32877`, every workflow passed: CI (run 51481321942), Security (run
+         51481321915) and the ML pipeline (run 51481322066; the job took 59 min 57 s). It ran 22
+         of the 28 stages, both new ones included, and reproduced their outputs. It skipped the six
+         that #152's run skipped.
+       - The owner authorised the merge in advance on 2026-12-24, if the reviewer approved and every
+         check passed. It merged as `7735b14` (03:21 CET); the squash commit's tree is the head's.
+       - On `main` at `7735b14`, every workflow passed: CI (run 51490713346), Security (run
+         51490713338), Release (run 51490713333), Scorecard (run 51490713394) and the ML pipeline
+         (run 51490713359; the job took 52 min 12 s), which ran the same 22 stages and reproduced
+         their outputs.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
@@ -945,9 +962,9 @@ With the owner, none of them blocking M3:
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
-  its own. K8 raised only `ml-pipeline.yml`'s. The estimate with #18 was 50 to 55 minutes, but
-  #150's run already took 56 min 14 s, with parts 3 and 4 still to come. So the release build's
-  limit needs a decision before the first release.
+  its own. K8 raised only `ml-pipeline.yml`'s. With all of #18, two of the latest runs took 59 min
+  50 s and 59 min 57 s, so a release build could reach that limit. It needs a decision before the
+  first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
   Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
