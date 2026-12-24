@@ -635,6 +635,15 @@ def test_the_output_describes_no_single_collision(
         assert not any(index in text for index in frame["collision_index"])
 
 
+def test_the_committed_results_describe_no_single_collision() -> None:
+    """The published file itself, not only the synthetic one, keeps to K7 as amended."""
+    published = json.loads(missed_ksi.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
+    _check_only_summaries(published)
+    assert (published["year"], published["seed"]) == (2023, 0)
+    drawn = missed_ksi_report.DEFAULT_FIGURES_DIR.glob("lightgbm_missed_*")
+    assert {path.name for path in drawn} == set(missed_ksi_report.FIGURES)
+
+
 # --- the stage ---
 
 
