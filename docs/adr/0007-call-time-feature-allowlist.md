@@ -179,6 +179,25 @@ Nothing else is relaxed, and the scan became stricter: a call to `predict_contri
 the gate now fails it, like a call to `predict_proba`. The owner approved the entry on 2026-12-23
 (decision K2).
 
+### Note (2026-12-24, #61): the soft labels of S2, two more approved calls in their own module
+
+The sensitivity analysis S2 trains LightGBM on weighted rows and calibrates it on a soft label
+(ADR-0025). The gate and the LightGBM wrapper have no weights, and adding them would rerun 11
+finished stages. S2's module, `evaluation/soft_labels.py`, therefore holds two more approved calls,
+which the owner approved on 2026-12-24 (ADR-0025, choice 3):
+
+* `lightgbm.train(`, inside `SoftBoosting.fit`. The gate calls that method, after the same `enforce`
+  check of the columns as for every other fit.
+* `regression.fit(`, inside `fit_soft_isotonic`. Like the gate's own calibration, it takes only a
+  `Risk`, which only the gate makes, and an outcome. It never sees a feature.
+
+One consequence was not spelled out in the approved plan. The first call needs `import lightgbm` in
+S2's module, and the test allowed that import in `models/boosting.py` only. It now allows it in the
+modules of the approved list and nowhere else, whole as before. The syntax-tree test pins each of
+the five calls to its method or function, and a new test checks that every module of the list is
+pinned. Another test checks that only S2's stage imports the module. The scan is otherwise
+unchanged.
+
 ### Confirmation
 
 `ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:

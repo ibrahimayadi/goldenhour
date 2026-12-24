@@ -151,6 +151,11 @@ GATE_EXEMPTIONS: dict[str, list[str]] = {
         "self.booster_.predict(",  # Boosting.predict_proba
         "self.booster_.predict(",  # Boosting.predict_contributions, TreeSHAP (ADR-0024)
     ],
+    # S2 alone, against DfT's soft labels (ADR-0025, note of 2026-12-24 in ADR-0007).
+    "ml/src/goldenhour/evaluation/soft_labels.py": [
+        "lightgbm.train(",  # SoftBoosting.fit
+        "regression.fit(",  # fit_soft_isotonic, on a Risk and S2's label
+    ],
 }
 
 
@@ -181,10 +186,29 @@ def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
     assert set(GATE_EXEMPTIONS) <= set(found)
 
 
-def test_the_exempt_calls_sit_in_the_methods_only_the_gate_calls() -> None:
-    """Each exempt call is inside the method the gate calls (Boosting.fit, predict_proba or
-    predict_contributions), not in a helper another module could call."""
-    name = "ml/src/goldenhour/models/boosting.py"
+@pytest.mark.parametrize(
+    ("name", "places"),
+    [
+        (
+            "ml/src/goldenhour/models/boosting.py",
+            [
+                ("lightgbm.train", "Boosting.fit"),
+                ("self.booster_.predict", "Boosting.predict_contributions"),
+                ("self.booster_.predict", "Boosting.predict_proba"),
+            ],
+        ),
+        (
+            "ml/src/goldenhour/evaluation/soft_labels.py",
+            [("lightgbm.train", "SoftBoosting.fit"), ("regression.fit", "fit_soft_isotonic")],
+        ),
+    ],
+)
+def test_the_exempt_calls_sit_in_their_approved_places(
+    name: str, places: list[tuple[str, str]]
+) -> None:
+    """Each exempt call is inside the method the gate calls (a model's fit, predict_proba or
+    predict_contributions), not in a helper another module could call. The one exception is S2's
+    isotonic calibration, a function that takes only a Risk, as the gate's own does."""
     exempt = {call.removesuffix("(") for call in GATE_EXEMPTIONS[name]}
     found: list[tuple[str, str]] = []
 
@@ -198,23 +222,25 @@ def test_the_exempt_calls_sit_in_the_methods_only_the_gate_calls() -> None:
             visit(child, scope)
 
     visit(ast.parse(_package_sources()[name]), ())
-    assert sorted(found) == [
-        ("lightgbm.train", "Boosting.fit"),
-        ("self.booster_.predict", "Boosting.predict_contributions"),
-        ("self.booster_.predict", "Boosting.predict_proba"),
-    ]
+    assert sorted(found) == places
 
 
-def test_only_the_model_module_imports_a_boosting_library() -> None:
-    """LightGBM is imported whole, in goldenhour.models.boosting only, so the scan above sees
-    every call to it: ``from lightgbm import train`` would hide one."""
+def test_every_exempt_module_has_its_calls_places_checked() -> None:
+    marks = test_the_exempt_calls_sit_in_their_approved_places.pytestmark  # type: ignore[attr-defined]
+    (cases,) = [mark.args[1] for mark in marks if mark.name == "parametrize"]
+    assert {name for name, _ in cases} == set(GATE_EXEMPTIONS)
+
+
+def test_only_the_exempt_modules_import_a_boosting_library() -> None:
+    """LightGBM is imported whole, in the main model's module and in S2's only, so the scan above
+    sees every call to it: ``from lightgbm import train`` would hide one."""
     library = re.compile(r"^\s*(?:import|from)\s+(?:lightgbm|xgboost|catboost)\b.*$", re.MULTILINE)
     found = {
         name: [line.strip() for line in library.findall(text)]
         for name, text in _package_sources().items()
         if library.search(text)
     }
-    assert found == {"ml/src/goldenhour/models/boosting.py": ["import lightgbm"]}
+    assert found == {name: ["import lightgbm"] for name in GATE_EXEMPTIONS}
 
 
 def test_only_the_gate_makes_a_risk() -> None:

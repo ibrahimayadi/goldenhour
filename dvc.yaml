@@ -956,3 +956,65 @@ stages:
     outs:
       - reports/tables/lightgbm_regime_variants.md:
           cache: false
+  adjusted_labels_lightgbm:
+    desc: >-
+      The label sensitivity analysis S2 (issue #61, ADR-0025, protocol section 3): the primary
+      LightGBM's frozen configuration fitted on 2019-2022 with DfT-adjusted soft labels, compared
+      with the refitted and checked primary model on 2023 against the recorded and the adjusted
+      label. DfT revises these labels when it adds a year, so they carry some 2024 information,
+      which stays inside this result: no other stage but its table's reads it, and no model or
+      prediction is saved. Runs only after the primary model is frozen. Reads 2019-2023 only.
+    cmd: python -m goldenhour.evaluation.adjusted_labels
+    deps:
+      - data/features/collisions.parquet
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - reports/metrics/lightgbm_validation.json
+      - ml/src/goldenhour/evaluation/adjusted_labels.py
+      - ml/src/goldenhour/evaluation/soft_labels.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/calibration.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation
+    metrics:
+      - reports/metrics/lightgbm_adjusted_labels.json:
+          cache: false
+  report_adjusted_labels:
+    desc: >-
+      The table of S2 (issue #61, ADR-0025): its caveat, then its comparison with the primary model
+      on 2023 against both labels, with the metrics of protocol section 6. Written from
+      adjusted_labels_lightgbm's output alone; nothing is refitted.
+    cmd: python -m goldenhour.evaluation.adjusted_labels_report
+    deps:
+      - reports/metrics/lightgbm_adjusted_labels.json
+      - ml/src/goldenhour/evaluation/adjusted_labels_report.py
+      - ml/src/goldenhour/evaluation/adjusted_labels.py
+      - ml/src/goldenhour/evaluation/ablation.py
+      - ml/src/goldenhour/evaluation/borderline_report.py
+      - ml/src/goldenhour/evaluation/decision_curve_report.py
+      - ml/src/goldenhour/evaluation/stability_report.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - uv.lock
+    outs:
+      - reports/tables/lightgbm_adjusted_labels.md:
+          cache: false

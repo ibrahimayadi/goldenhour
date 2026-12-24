@@ -145,6 +145,23 @@ were already known:
 * The folds are the primary's, drawn over collisions and stratified on the recorded label. The
   resamples are the primary's too.
 
+These details of S2 were completed with its code, before its run. By then the results of S3 and S4a
+were known, and so were DfT's adjusted KSI rates by year, by regime and by force (`eda.json`).
+
+* **Calibration on one row per collision.** Fitting Platt scaling or isotonic regression to p, with one
+  row per collision, gives the same calibrator as the two weighted rows: the two objectives differ by
+  a constant at most. Tests compare them.
+* **ROC-AUC** is the weighted ROC-AUC of the two rows, ties counting one half. As usual, that includes a
+  collision's own pair, about one pair in 80,000 for each collision.
+* **Two checks of the years.** The reader loads 2019 to 2023 only. The stage then checks the rows it
+  received, and checks them again before S2's fit and before its predictions. A row of any other year
+  stops it.
+* **Checks on the primary model.** The stage stops unless the primary is frozen (its calibrator and
+  thresholds are published), and unless its refit gives every published metric exactly, before and
+  after calibration, and its published intervals. It also stops if the primary weights its positive
+  class, because S2 would then need that weight on the expected counts.
+* **Outputs:** one metrics file and one table. Neither the model nor its predictions are saved.
+
 **The key secondary analysis** (protocol §3): the primary comparison, LightGBM minus the heuristic in KSI
 recall at the 20% budget (§7), on the 2023 collisions in injury-based periods by DfT's dates.
 
@@ -164,9 +181,11 @@ significance claim (§7).
 * Good, because no finished stage reruns.
 * Bad, because the parameter keeps the name "evidence" for a few more days, and the code has to say
   "flag-derived" around it.
-* Bad, because "Reproduce the pipeline" takes an estimated 12 to 15 minutes more on CI, of its 90. The
-  release build runs the same pipeline with a 60-minute limit, which it will then exceed: the
-  owner decides on that limit before the first release.
+* Bad, because "Reproduce the pipeline" takes longer on CI, of its 90 minutes. The plan estimated 12 to
+  15 minutes more for the three parts; S3 and S4a's stage took about 4. The release build runs the
+  same pipeline with a 60-minute limit, which it could exceed: the runs of #18 took up to 60 minutes,
+  and #155's, which skipped 6 of 30 stages, took 48. The owner decides on that limit before the first
+  release.
 
 ### Confirmation
 
@@ -176,8 +195,13 @@ significance claim (§7).
   refitted primary that is not the published one stops it; no development stage depends on a
   sensitivity analysis, and no module but its table imports the stage; nothing in the package uses
   S4b's settings.
-* On the committed outputs: the changed collisions are those of `eda.json`, and the tables are generated
-  from the metrics files.
+* `ml/tests/test_soft_labels.py` and `ml/tests/test_adjusted_labels.py`, on synthetic data: with labels of
+  0 and 1, S2's model, calibrators and metrics are the primary's; otherwise they are those of two
+  explicit weighted rows; PR-AUC with ties is the mean over every order of the tied collisions; a
+  2024 or 2025 row stops the stage; it runs only after the primary is frozen; the caveat is in the
+  metrics file and opens the table; no other stage or module uses S2's outputs or code.
+* On the committed outputs: the changed collisions and the adjusted labels are those of `eda.json`, and
+  the tables are generated from the metrics files.
 * "Reproduce the pipeline" reruns each analysis on CI (ADR-0015).
 
 ## Pros and Cons of the Options
@@ -229,3 +253,5 @@ significance claim (§7).
 ### History
 
 * 2026-12-24: accepted with the owner's approval of the plan for #61.
+* 2026-12-24: S2's details completed before its run, and the CI time corrected with the first part's
+  measured time. Choice unchanged.
