@@ -182,7 +182,7 @@ the gate now fails it, like a call to `predict_proba`. The owner approved the en
 ### Note (2026-12-24, #61): the soft labels of S2, two more approved calls in their own module
 
 The sensitivity analysis S2 trains LightGBM on weighted rows and calibrates it on a soft label
-(ADR-0025). The gate and the LightGBM wrapper have no weights, and adding them would rerun 11
+(ADR-0025). The gate and the LightGBM wrapper have no weights, and adding them would rerun 12
 finished stages. S2's module, `evaluation/soft_labels.py`, therefore holds two more approved calls,
 which the owner approved on 2026-12-24 (ADR-0025, choice 3):
 

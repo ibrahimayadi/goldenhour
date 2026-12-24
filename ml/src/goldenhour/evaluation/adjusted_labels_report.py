@@ -45,6 +45,8 @@ DEFAULT_TABLE_PATH = REPO_ROOT / "reports" / "tables" / "lightgbm_adjusted_label
 MODELS = {PRIMARY: "The primary model", S2: "S2"}
 """Each model's name in the table."""
 LABELS = {RECORDED: "recorded label", ADJUSTED: "adjusted label"}
+REFERENCES = {"heuristic": 'Rule heuristic ("score >= 1")', "treat_all": "Treat all"}
+"""The decision curve's reference strategies; treating none is 0 everywhere."""
 
 
 def _entries(payload: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
@@ -122,17 +124,19 @@ def _calibration_curves(payload: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def _decision_curves(payload: Mapping[str, Any]) -> list[str]:
-    """Each model's net benefit against each label, at every fifth threshold of the grid."""
-    grid, entries = payload["decision_thresholds"], _entries(payload)
+def _decision_curves(payload: Mapping[str, Any], label: str) -> list[str]:
+    """Net benefit against one label, at every fifth threshold: both models, then the references."""
+    grid, entry = payload["decision_thresholds"], payload["labels"][label]
+    reference = payload["reference_net_benefit"][label]
+    curves = {
+        **{name: entry[model]["net_benefit"] for model, name in MODELS.items()},
+        **{name: reference[strategy] for strategy, name in REFERENCES.items()},
+    }
     return [
-        *_header("Threshold", list(entries)),
+        *_header("Threshold", list(curves)),
         *(
             f"| {grid[index]:.0%} | "
-            + " | ".join(
-                _number(entry["net_benefit"][index], DIFFERENCE_DECIMALS)
-                for entry in entries.values()
-            )
+            + " | ".join(_number(curve[index], DIFFERENCE_DECIMALS) for curve in curves.values())
             + " |"
             for index in range(0, len(grid), TABLE_STEP)
         ),
@@ -195,8 +199,9 @@ def table_of(payload: Mapping[str, Any]) -> str:
         f"{payload['caveat']}",
         "",
         "Recorded KSI reflects both how severe a collision was and how its police force records "
-        "severity (protocol §3). DfT publishes, for each collision, an adjusted probability that "
-        "it would be KSI if every force used injury-based reporting. S2 asks how the primary "
+        "severity (protocol §3). DfT publishes, for each non-fatal collision, an adjusted "
+        "probability that it would be serious if every force used injury-based reporting. With "
+        "fatal collisions at 1, this is the adjusted label. S2 asks how the primary "
         "model would change if it learned from these probabilities instead of the recorded label "
         "(issue #61, ADR-0025). A collision with probability p enters training as two rows, KSI "
         "with weight p and not KSI with weight 1 - p.",
@@ -246,7 +251,9 @@ def table_of(payload: Mapping[str, Any]) -> str:
         *_calibrators(payload),
         "",
         "So the calibrated rows favour each model on the label its calibrator was fitted to, by "
-        "construction: compare them with that in mind.",
+        "construction. Platt scaling fits an intercept and a slope on logit(p), so where it was "
+        "chosen, the calibrated intercept and slope against that label are close to 0 and 1 by "
+        "construction too. ECE is a mean of absolute gaps, so sampling noise only adds to it.",
         "",
         "### Calibration curve",
         "",
@@ -259,23 +266,43 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "### Decision curve",
         "",
         "Net benefit of prioritising a collision when its cross-fitted calibrated risk is at least "
-        "the threshold, at every fifth threshold; the metrics file has them all.",
+        "the threshold, at every fifth threshold; the metrics file has them all. The rule "
+        "heuristic prioritises the same collisions at every threshold, and treating none is 0 "
+        "everywhere. Treating all depends on how much KSI a label counts, so compare the lines "
+        "within one table only.",
         "",
-        *_decision_curves(payload),
+        "Against the recorded label:",
+        "",
+        *_decision_curves(payload, RECORDED),
+        "",
+        "Against the adjusted label:",
+        "",
+        *_decision_curves(payload, ADJUSTED),
         "",
         "How to read these results:",
         "",
         "* DfT's adjusted probability is itself an estimate, made by DfT's own model. It is not "
         "the true severity, and doing better against it is not proof of a better identification "
-        "of severe injuries.",
+        "of severe injuries. Nor is a gain against recorded KSI: predicting how a force records "
+        "severity raises these metrics too.",
+        "* Each model is favoured on the label it was trained on, before any calibration. S2 "
+        "learns from the outputs of DfT's model and is compared, on the adjusted label, with "
+        "outputs of the same model. It can gain there by imitating DfT's adjustment, including "
+        "its patterns by police force, which S2 sees too. Against the recorded label it can lose "
+        "because it was not trained to reproduce recording practice. Neither says which model is "
+        "closer to the true severity.",
         "* S2 keeps the police force and the reporting regime among its features. With adjusted "
         "labels they should carry less of the recording practice, but what the adjustment misses "
         "can remain.",
-        "* LightGBM counts rows, not weights, towards its minimum leaf size, and its bagging can "
-        "put a collision's two rows on different sides. With labels of only 0 and 1 the fit would "
-        "be the primary model's exactly.",
+        "* LightGBM counts rows, not only weights: towards its minimum leaf size, and in how it "
+        "splits the categorical features, the police force and the local authority among them. "
+        "Its bagging can also put a collision's two rows on different sides. So a small part of "
+        "S2's difference can come from having more rows. With labels of only 0 and 1 the fit "
+        "would be the primary model's exactly.",
         "* The configuration was tuned, and the class weighting chosen, for the recorded label "
-        "(protocol §3, ADR-0019). This can tilt every comparison towards the primary model.",
+        "(protocol §3, ADR-0019). This can favour the primary model on both labels.",
+        f"* The calibrators were chosen on {year}, and the primary's class weighting too, so the "
+        f"calibrated results on {year} are slightly optimistic.",
         "* The comparisons are descriptive, without a significance claim (protocol §7). The "
         "intervals resample collisions only, hold the fitted models and the adjusted labels fixed, "
         "and ignore clustering by police force and over time, so they are likely too narrow.",

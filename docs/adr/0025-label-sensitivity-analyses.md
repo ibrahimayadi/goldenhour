@@ -52,7 +52,9 @@ Chosen: (a) for each, approved by the owner on 2026-12-24.
 
 1. **S2 runs** (it confirms the owner's decision F2 of 2026-12-07). It reads no 2024 row. Its labels
    still carry some 2024 information, because DfT revises the adjustments of every year when it adds
-   one. Every S2 result says so, and S2 is never scored on 2024 or 2025.
+   one. Every S2 result says so, and S2 is never scored on 2024 or 2025. The same holds for 2025, the
+   drift year, whose data the published adjustments also used (ADR-0006). The protocol's caveat names
+   2024 only; S2's outputs name both years.
 2. **The rename waits for the Pillow upgrade** (issue #154, due about 2027-01-02). On 2026-12-12
    `params.py` was an input of six stages; it is now an input of 18, the search among them. The
    upgrade reruns 21 stages anyway, and the rename adds five. Until then the parameter keeps its
@@ -161,6 +163,20 @@ were known, and so were DfT's adjusted KSI rates by year, by regime and by force
   after calibration, and its published intervals. It also stops if the primary weights its positive
   class, because S2 would then need that weight on the expected counts.
 * **Outputs:** one metrics file and one table. Neither the model nor its predictions are saved.
+
+The reviewer subagent read the code before the run. It found no error in the computation and no path
+for a 2024 or 2025 row. Its findings were fixed before the run, these among them:
+
+* **The decision curve's reference strategies.** Protocol §6 asks for the rule heuristic, treat-all and
+  treat-none beside the model. They depend on the label, so the published ones do not serve for the
+  adjusted label. The stage now computes them against both, from the heuristic's saved scores.
+* **2025 in the caveat**, as above.
+* **The training label's own effect.** Each model is favoured on the label it was trained on, before any
+  calibration. S2 can gain against the adjusted label by imitating DfT's model, whose outputs are
+  both its training label and that yardstick. The table says so. This limit was written down before
+  any result of S2 existed.
+* **More rows.** LightGBM also counts rows where it splits categorical features, not only towards the
+  minimum leaf size. The reviewer showed the effect on synthetic data; its size here is not known.
 
 **The key secondary analysis** (protocol §3): the primary comparison, LightGBM minus the heuristic in KSI
 recall at the 20% budget (§7), on the 2023 collisions in injury-based periods by DfT's dates.

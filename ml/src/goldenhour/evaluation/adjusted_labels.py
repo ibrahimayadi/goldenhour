@@ -7,8 +7,9 @@ primary LightGBM's frozen configuration (:mod:`goldenhour.evaluation.variants`) 
 then compared on 2023 against both labels.
 
 **What every S2 result must say.** DfT revises the adjustments of every year when it adds one. The
-2019-2023 adjusted labels therefore come from a model updated with 2024 data, and carry some
-information from the sealed test year (:data:`CAVEAT`). It stays inside S2's own result:
+2019-2023 adjusted labels therefore come from a model updated with 2024 and 2025 data (ADR-0006).
+They carry some information from the sealed test year and from the drift year (:data:`CAVEAT`). It
+stays inside S2's own result:
 
 * the stage reads 2019-2023 only, and :func:`only_years` refuses any other row before S2's fit and
   before its predictions;
@@ -24,6 +25,9 @@ stage refits the primary model and stops unless it is the published one, metric 
 * **Each model keeps its own calibration** (ADR-0013's rule, on the primary's folds): the primary's
   is fitted to the recorded label, S2's to the adjusted one. The calibrated metrics therefore
   favour each model on its own label by construction.
+* **The decision curve's reference strategies** (protocol §6) depend on the label, so the rule
+  heuristic's and treat-all's net benefits are given against both. The heuristic's scores are the
+  saved ones (``validate_baselines``).
 * The five metrics of ADR-0023 get intervals and paired differences from uncalibrated scores, on
   the primary's resamples; the other §6 metrics are point estimates.
 
@@ -55,7 +59,10 @@ from goldenhour.evaluation.ablation import PRIMARY, check_committed, check_prima
 from goldenhour.evaluation.bootstrap import Interval, Metric
 from goldenhour.evaluation.calibration import CalibrationChoice, choose_calibrator
 from goldenhour.evaluation.lightgbm_validation import DEFAULT_METRICS_PATH as PRIMARY_METRICS_PATH
-from goldenhour.evaluation.lightgbm_validation import StageError
+from goldenhour.evaluation.lightgbm_validation import StageError, baseline_scores
+from goldenhour.evaluation.validation import (
+    DEFAULT_PREDICTIONS_PATH as BASELINES_PREDICTIONS_PATH,
+)
 from goldenhour.evaluation.validation import outcomes, read_years
 from goldenhour.evaluation.variants import (
     Primary,
@@ -68,7 +75,7 @@ from goldenhour.evaluation.variants import (
 )
 from goldenhour.features.allowlist import Allowlist, load_allowlist
 from goldenhour.features.table import DEFAULT_FEATURES_PATH, select
-from goldenhour.models import refit
+from goldenhour.models import baselines, refit
 from goldenhour.models.boosting import Boosting, BoostingConfig
 from goldenhour.models.boosting import load_config as load_boosting_config
 from goldenhour.models.gate import Risk, fit
@@ -90,9 +97,10 @@ S2 = "adjusted_labels"
 DIFFERENCE = "minus_primary"
 CAVEAT = (
     "DfT revises the severity adjustments of every year when it adds one, so the 2019-2023"
-    " adjusted labels come from a model updated with 2024 data: S2's training and validation"
-    " labels carry some information from the sealed test year. No 2024 or 2025 collision is read,"
-    " and S2 is never selected and never scored on 2024 or 2025."
+    " adjusted labels come from a model updated with 2024 and 2025 data. S2's training and"
+    " validation labels therefore carry some information from the sealed test year, 2024, and from"
+    " the drift year, 2025, although no collision of either year is read. S2 is never selected and"
+    " never scored on 2024 or 2025."
 )
 """Protocol §3's caveat, stated with every S2 result."""
 
@@ -218,6 +226,47 @@ def estimates_of(
     }
 
 
+def score_validation(
+    model: Boosting, validation: pd.DataFrame, allowlist: Allowlist, year: int
+) -> Risk:
+    """S2's uncalibrated risk on the validation year, through the gate.
+
+    Raises:
+        StageError: If a row is of any other year.
+    """
+    return variant_risk(model, only_years(validation, [year]), allowlist)
+
+
+def references(
+    heuristic: Array, labels: Mapping[str, Label], params: Params
+) -> dict[str, dict[str, list[float]]]:
+    """The decision curve's reference strategies against each label (protocol §6).
+
+    Treating none has a net benefit of 0 against any label, so it is not listed.
+
+    Args:
+        heuristic: The rule heuristic's saved scores.
+        labels: The labels, by name.
+        params: The pipeline's parameters: the decision curve's grid.
+
+    Returns:
+        For each label, the net benefit of the rule heuristic (score of at least 1) and of
+        treating every collision, at each threshold.
+    """
+    grid = params.evaluation.decision_curve.thresholds()
+    strategies = {
+        "heuristic": (heuristic >= baselines.DECISION_RULE_MIN_SCORE).astype(np.float64),
+        "treat_all": np.ones_like(heuristic),
+    }
+    return {
+        name: {
+            strategy: label.net_benefit(label.values, treated, grid).tolist()
+            for strategy, treated in strategies.items()
+        }
+        for name, label in labels.items()
+    }
+
+
 def frozen_record(committed: Mapping[str, Any], seed: int) -> Mapping[str, Any]:
     """The primary model's published record, once it is frozen.
 
@@ -277,6 +326,7 @@ def run(
     record_path: Path = refit.DEFAULT_RECORD_PATH,
     tuning_path: Path = refit.DEFAULT_TUNING_PATH,
     primary_metrics_path: Path = PRIMARY_METRICS_PATH,
+    baselines_predictions_path: Path = BASELINES_PREDICTIONS_PATH,
     metrics_path: Path = DEFAULT_METRICS_PATH,
     workers: int = 1,
 ) -> dict[str, Any]:
@@ -292,6 +342,7 @@ def run(
         record_path: The refit's record.
         tuning_path: The search's record.
         primary_metrics_path: The primary model's metrics, ``lightgbm_validation.json``.
+        baselines_predictions_path: The baselines' saved predictions, for the rule heuristic.
         metrics_path: Where to write the output.
         workers: Processes for the bootstrap; the results do not depend on it.
 
@@ -301,7 +352,8 @@ def run(
     Raises:
         ValueError: If there is not exactly one validation year.
         StageError: If the records disagree, the primary model is not frozen or weights its
-            positive class, its refit is not the published one, or a row is of another year.
+            positive class, its refit is not the published one, a row is of another year, or the
+            baselines' saved predictions are not of the same collisions, labels and folds.
     """
     splits = params.splits
     if len(splits.validation_years) != 1:
@@ -347,10 +399,13 @@ def run(
         workers=workers,
     )
     check_primary_intervals(own, committed)
+    heuristic = baseline_scores(
+        baselines_predictions_path, validation, labels[RECORDED].values, choice.folds
+    )["heuristic"]
     logger.info("primary: refitted, and its metrics and intervals are the published ones")
 
     model = fit_adjusted(train, allowlist, primary, splits.train_years)
-    adjusted_risk = variant_risk(model, only_years(validation, [year]), allowlist)
+    adjusted_risk = score_validation(model, validation, allowlist, year)
     second = Model(
         adjusted_risk,
         soft_labels.choose_soft_calibrator(
@@ -429,8 +484,10 @@ def run(
             }
             for name, label in labels.items()
         },
+        "reference_net_benefit": references(heuristic, labels, params),
         "versions": {"lightgbm": version("lightgbm"), "scikit-learn": sklearn.__version__},
     }
+    logger.info("%s", CAVEAT)
     for name in labels:
         difference = results[name, DIFFERENCE]["pr_auc"]
         logger.info(

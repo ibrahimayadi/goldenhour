@@ -78,6 +78,7 @@ def _run(
         record_path=inputs["record"],
         tuning_path=inputs["tuning"],
         primary_metrics_path=inputs["primary_metrics"],
+        baselines_predictions_path=inputs["baseline_predictions"],
         metrics_path=path,
         workers=workers,
     )
@@ -158,7 +159,9 @@ def test_the_stage_reads_only_the_training_and_validation_years(
 
     monkeypatch.setattr(pd, "read_parquet", spy)
     _run(inputs, tmp_path)
-    assert calls == [(inputs["features"], {"filters": [("collision_year", "in", READ)]})]
+    features, baselines = calls
+    assert features == (inputs["features"], {"filters": [("collision_year", "in", READ)]})
+    assert baselines[0] == inputs["baseline_predictions"], "the saved scores of the same year"
     assert not {*SPLITS.test_years, *SPLITS.drift_years} & set(READ)
 
 
@@ -198,6 +201,17 @@ def test_s2_is_never_fitted_on_a_row_outside_the_training_years(
         adjusted_labels.fit_adjusted(train, SMALL, primary, SPLITS.train_years)
 
 
+@pytest.mark.parametrize("other", [2022, 2024, 2025])
+def test_s2_never_scores_a_row_outside_the_validation_year(
+    expected: dict[str, Any], other: int
+) -> None:
+    validation = expected["validation"].copy()
+    model: Any = object()  # refused before the model is asked
+    validation.loc[0, "collision_year"] = other
+    with pytest.raises(StageError, match=rf"got rows of \[{other}\]"):
+        adjusted_labels.score_validation(model, validation, SMALL, SPLITS.validation_years[0])
+
+
 def test_the_stage_writes_its_metrics_and_nothing_else(
     inputs: dict[str, Path], tmp_path: Path
 ) -> None:
@@ -212,7 +226,12 @@ def test_the_caveat_is_in_the_output_and_opens_the_table(stage: Stage) -> None:
     payload, _ = stage
     assert payload["caveat"] == CAVEAT
     assert CAVEAT in payload["description"]
-    for part in ("updated with 2024 data", "sealed test year", "never scored on 2024 or 2025"):
+    for part in (
+        "updated with 2024 and 2025 data",
+        "the sealed test year, 2024",
+        "the drift year, 2025",
+        "never scored on 2024 or 2025",
+    ):
         assert part in CAVEAT
     text = adjusted_labels_report.table_of(payload)
     assert text.count(CAVEAT) == 1
@@ -304,6 +323,48 @@ def test_s2_s_other_metrics_use_its_own_calibration_on_both_labels(
     }
     grid = payload["decision_thresholds"]
     assert entry["net_benefit"] == code.decision_curve(y, choice.cross_fitted, grid).tolist()
+
+
+def test_the_reference_strategies_are_given_against_both_labels(
+    inputs: dict[str, Path], stage: Stage, expected: dict[str, Any]
+) -> None:
+    """Protocol §6: the curve covers the model, the heuristic, treat-all and treat-none."""
+    payload, _ = stage
+    reference = payload["reference_net_benefit"]
+    curves = json.loads(inputs["primary_curves"].read_text(encoding="utf-8"))["decision_curve"]
+    assert reference["recorded"] == {k: curves[k] for k in ("heuristic", "treat_all")}
+    assert set(curves["treat_none"]) == {0.0}
+    saved = pd.read_parquet(inputs["baseline_predictions"]).set_index("collision_index")
+    rule = saved.loc[expected["validation"]["collision_index"], "heuristic_score"].to_numpy() >= 1
+    assert 0 < rule.sum() < rule.size
+    p = expected["labels"]["adjusted"]
+    for index, t in enumerate(payload["decision_thresholds"]):
+        for name, treated in (("heuristic", rule), ("treat_all", np.ones(p.size, dtype=bool))):
+            hits, false_alarms = p[treated].sum(), (1 - p[treated]).sum()
+            benefit = (hits - false_alarms * t / (1 - t)) / p.size
+            assert reference["adjusted"][name][index] == pytest.approx(benefit, abs=1e-12)
+
+
+def test_saved_baselines_of_other_collisions_stop_the_stage(
+    inputs: dict[str, Path], tmp_path: Path
+) -> None:
+    saved = pd.read_parquet(inputs["baseline_predictions"])
+    path = tmp_path / "baselines.parquet"
+    saved.iloc[1:].to_parquet(path, index=False)
+    with pytest.raises(StageError, match="no saved baseline prediction"):
+        _run({**inputs, "baseline_predictions": path}, tmp_path)
+    assert not (tmp_path / OUTPUT).exists()
+
+
+def test_the_log_gives_the_caveat_before_any_result(
+    inputs: dict[str, Path], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("INFO"):
+        _run(inputs, tmp_path)
+    messages = [record.getMessage() for record in caplog.records]
+    results = [index for index, text in enumerate(messages) if text.startswith("S2 against")]
+    assert len(results) == 2
+    assert messages.index(CAVEAT) < results[0]
 
 
 def test_the_header_counts_both_labels(stage: Stage, expected: dict[str, Any]) -> None:
@@ -499,7 +560,6 @@ def test_the_table_gives_every_other_metric_against_both_labels(stage: Stage) ->
     assert [line.split(" | ")[0] for line in lines if line.endswith(head)] == [
         "| Metric",
         "| Bin",
-        "| Threshold",
     ]
     calibrated = {
         "Brier score": "brier",
@@ -523,9 +583,15 @@ def test_the_table_gives_every_other_metric_against_both_labels(stage: Stage) ->
         )
         assert f"| {index + 1} | {cells} |" in lines
     grid = payload["decision_thresholds"]
-    for index in range(0, len(grid), 5):
-        cells = " | ".join(f"{round(e['net_benefit'][index], 4) + 0.0:.4f}" for e in entries)
-        assert f"| {round(grid[index] * 100)}% | {cells} |" in lines
+    head = '| Threshold | The primary model | S2 | Rule heuristic ("score >= 1") | Treat all |'
+    first, second = (index for index, line in enumerate(lines) if line == head)
+    for label, start in (("recorded", first), ("adjusted", second)):
+        assert lines[start - 2] == f"Against the {label} label:"
+        curves = [payload["labels"][label][model]["net_benefit"] for model in ("primary", S2)]
+        curves += [payload["reference_net_benefit"][label][k] for k in ("heuristic", "treat_all")]
+        for row, index in enumerate(range(0, len(grid), 5)):
+            cells = " | ".join(f"{round(curve[index], 4) + 0.0:.4f}" for curve in curves)
+            assert lines[start + 2 + row] == f"| {round(grid[index] * 100)}% | {cells} |"
 
 
 def test_a_model_with_fewer_bins_leaves_the_others_empty(stage: Stage) -> None:
@@ -570,7 +636,12 @@ def test_the_table_counts_the_labels_and_states_the_limits(stage: Stage) -> None
         "Compare the models within one label, not across them.",
         "favour each model on the label its calibrator was fitted to, by construction",
         "It is not the true severity",
-        "LightGBM counts rows, not weights, towards its minimum leaf size",
+        "LightGBM counts rows, not only weights: towards its minimum leaf size",
+        "splits the categorical features",
+        "Each model is favoured on the label it was trained on",
+        "Nor is a gain against recorded KSI",
+        "are slightly optimistic",
+        "close to 0 and 1 by construction too",
         "without a significance claim (protocol §7)",
         "Its model is not kept, it changes no development decision",
     ):
@@ -616,7 +687,12 @@ def test_s2_s_output_reaches_its_table_and_no_other_stage() -> None:
     assert _outputs(stages[STAGE]) == {f"reports/metrics/{OUTPUT}"}, "no model, no predictions"
     assert _outputs(stages[REPORT]) == {"reports/tables/lightgbm_adjusted_labels.md"}
     for written, readers in ((stages[STAGE], {REPORT}), (stages[REPORT], set())):
-        found = {name for name, stage in stages.items() if _outputs(written) & set(stage["deps"])}
+        paths = {
+            parent.as_posix()
+            for output in _outputs(written)
+            for parent in (Path(output), *Path(output).parents)
+        }
+        found = {name for name, stage in stages.items() if paths & set(stage["deps"])}
         assert found == readers
 
 
@@ -667,6 +743,7 @@ def test_the_stages_are_wired_to_their_inputs() -> None:
         "reports/metrics/lightgbm.json",
         "reports/metrics/lightgbm_tuning.json",
         "reports/metrics/lightgbm_validation.json",
+        "data/predictions/baselines_validation.parquet",
         "ml/configs/features_allowlist.yaml",
         "ml/configs/lightgbm.yaml",
         "ml/src/goldenhour/params.py",
@@ -717,6 +794,8 @@ def test_the_committed_outputs_are_of_the_committed_primary_model_and_the_eda_s_
     assert primary["metrics"] == {name: saved["primary"]["metrics"][name] for name in METRICS}
     assert primary["calibration_curve"] == curves["calibration_curve"]["lightgbm"]
     assert primary["net_benefit"] == curves["decision_curve"]["lightgbm"]
+    references = {name: curves["decision_curve"][name] for name in ("heuristic", "treat_all")}
+    assert payload["reference_net_benefit"]["recorded"] == references
     eda = json.loads((ROOT / "reports" / "metrics" / "eda.json").read_text(encoding="utf-8"))
     years = {row["collision_year"]: row for row in eda["population_rates_per_year"]}
     parts = {"train": payload["train_years"], "validation": [payload["year"]]}

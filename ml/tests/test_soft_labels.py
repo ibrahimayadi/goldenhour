@@ -233,6 +233,25 @@ def test_pr_auc_with_ties_is_the_mean_over_every_order_of_the_tied_collisions() 
     assert len(values) == 48
 
 
+@pytest.mark.parametrize("seed", range(12))
+def test_pr_auc_on_a_resample_is_the_mean_over_every_order_of_its_ties(seed: int) -> None:
+    """A bootstrap resample repeats collisions, so it has ties even when the year has none."""
+    generator = np.random.default_rng(seed)
+    label = np.r_[1.0, 0.0, generator.random(3)]
+    score = generator.permutation([0.1, 0.3, 0.5, 0.5, 0.9])
+    drawn = generator.integers(0, 5, 6)
+    p, q = label[drawn], score[drawn]
+    if not 0.0 < p.sum() < p.size:
+        p = np.r_[p[:-1], 0.5]
+    values = []
+    for order in itertools.permutations(range(6)):
+        ranked = list(order)
+        if all(q[a] >= q[b] for a, b in itertools.pairwise(ranked)):
+            x = p[ranked]
+            values.append(float(np.sum(x * np.cumsum(x) / np.arange(1, 7)) / p.sum()))
+    assert soft_labels.pr_auc(p, q) == pytest.approx(np.mean(values), rel=1e-12)
+
+
 @pytest.mark.parametrize("budget", [0.1, 0.2, 0.3])
 @pytest.mark.parametrize("tied", [False, True])
 def test_recall_and_precision_weigh_each_flagged_collision_by_its_label(

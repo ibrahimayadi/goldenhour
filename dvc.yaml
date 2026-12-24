@@ -961,15 +961,17 @@ stages:
       The label sensitivity analysis S2 (issue #61, ADR-0025, protocol section 3): the primary
       LightGBM's frozen configuration fitted on 2019-2022 with DfT-adjusted soft labels, compared
       with the refitted and checked primary model on 2023 against the recorded and the adjusted
-      label. DfT revises these labels when it adds a year, so they carry some 2024 information,
-      which stays inside this result: no other stage but its table's reads it, and no model or
-      prediction is saved. Runs only after the primary model is frozen. Reads 2019-2023 only.
+      label. DfT revises these labels when it adds a year, so they carry some 2024 and 2025
+      information, which stays inside this result: no other stage but its table's reads it, and no
+      model or prediction is saved. The baselines' saved predictions give the decision curve's rule
+      heuristic. Runs only after the primary model is frozen. Reads 2019-2023 only.
     cmd: python -m goldenhour.evaluation.adjusted_labels
     deps:
       - data/features/collisions.parquet
       - reports/metrics/lightgbm.json
       - reports/metrics/lightgbm_tuning.json
       - reports/metrics/lightgbm_validation.json
+      - data/predictions/baselines_validation.parquet
       - ml/src/goldenhour/evaluation/adjusted_labels.py
       - ml/src/goldenhour/evaluation/soft_labels.py
       - ml/src/goldenhour/evaluation/ablation.py
@@ -982,6 +984,7 @@ stages:
       - ml/src/goldenhour/evaluation/validation.py
       - ml/src/goldenhour/models/refit.py
       - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/baselines.py
       - ml/src/goldenhour/models/gate.py
       - ml/src/goldenhour/features/allowlist.py
       - ml/src/goldenhour/features/table.py
