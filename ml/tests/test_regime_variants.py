@@ -867,8 +867,16 @@ def test_only_the_stage_its_table_and_two_listing_tools_name_the_sensitivity_out
     }
     listing = {"release_assets.py", "registry.py"}
     assert found == {"regime_variants.py", "regime_variants_report.py"} | listing
-    deps = {Path(dep).name for stage in _stages().values() for dep in stage["deps"]}
-    assert not listing & deps
+    deps = {dep for stage in _stages().values() for dep in stage["deps"]}
+    assert not listing & {Path(dep).name for dep in deps}
+    # The registry's file holds both models' metrics on 2023: no stage may read it, and only the
+    # tracking command, which is not a stage, may import the module that names it.
+    assert not {"models", "models/registry.json"} & deps
+    module = "ml/src/goldenhour/models/registry.py"
+    package = ROOT / "ml" / "src" / "goldenhour"
+    importers = {path.name for path in package.rglob("*.py") if module in _imports(path)}
+    assert importers == {"tracking.py"}
+    assert "ml/src/goldenhour/tracking.py" not in deps
 
 
 def _imports(path: Path) -> set[str]:

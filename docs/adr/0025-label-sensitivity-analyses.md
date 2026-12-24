@@ -190,8 +190,9 @@ recall at the 20% budget (§7), on the 2023 collisions in injury-based periods b
 Claude Code added these details on 2026-12-24, before the analysis had run (the
 `key_secondary_lightgbm` stage). S2's, S3's and S4a's results were known by then. So were two results of
 the primary model among the same collisions: S1's metrics, and the 63.2% of their KSI that it misses at
-the **whole year's** budget (`lightgbm_missed_ksi.json`). Not known were the heuristic's results there,
-and either model's recall at the collisions' own 20% budget.
+the **whole year's** budget (`lightgbm_missed_ksi.json`). Its recall at their own 20% budget was not
+known, but these two results already placed it between about 31% and 37%. Nothing was known of the
+heuristic's results there, nor therefore of the difference.
 
 * **One metric,** KSI recall at the 20% budget, for each model and for their paired difference, as in
   the primary comparison. No other metric or budget is computed.

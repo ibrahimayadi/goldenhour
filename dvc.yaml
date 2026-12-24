@@ -1070,6 +1070,7 @@ stages:
       - ml/src/goldenhour/evaluation/stability_report.py
       - ml/src/goldenhour/evaluation/lightgbm_validation.py
       - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/validation.py
       - uv.lock
     outs:
       - reports/tables/lightgbm_key_secondary.md:

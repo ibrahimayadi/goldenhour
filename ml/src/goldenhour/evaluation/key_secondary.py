@@ -2,8 +2,8 @@
 
 Issue #61, ADR-0025, protocol §3. It repeats the protocol's primary comparison (§7), LightGBM minus
 the rule heuristic in KSI recall at the primary alert budget, among the collisions in injury-based
-periods only. There the recorded label is DfT's adjusted one, so an advantage of the model cannot
-come from telling the two kinds of recording system apart.
+periods only. There the recorded label is almost exactly DfT's adjusted one, so an advantage of the
+model cannot come from telling the two kinds of recording system apart.
 
 * **Injury-based periods** are the ``reporting_regime`` feature: DfT's adoption dates, as
   published (decision J). They are S1's group.

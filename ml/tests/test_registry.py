@@ -858,4 +858,6 @@ def test_the_regime_entries_name_the_stage_record_and_inputs_the_pipeline_uses()
         path = regime_variants.DEFAULT_MODEL_PATHS[variant]
         assert models[name].path == path.relative_to(registry.REPO_ROOT).as_posix()
         assert models[name].stage == registry.REGIME_STAGE
+        record = regime_variants.DEFAULT_METRICS_PATH.relative_to(registry.REPO_ROOT)
+        assert models[name].record == record.as_posix()
     assert registry.REPORTING_SYSTEMS in stages[registry.REGIME_STAGE]["deps"]

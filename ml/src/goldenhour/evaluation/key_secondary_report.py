@@ -37,6 +37,7 @@ from goldenhour.evaluation.lightgbm_validation import StageError
 from goldenhour.evaluation.stability_report import DIFFERENCE_DECIMALS, _interval
 from goldenhour.evaluation.subgroups import ALERT_RATE
 from goldenhour.evaluation.subgroups import DEFAULT_METRICS_PATH as SUBGROUPS_METRICS_PATH
+from goldenhour.evaluation.validation import DECIMALS
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,8 @@ def _comparison(payload: Mapping[str, Any]) -> list[str]:
         "|---|---|---|---|---|---|",
         *(
             f"| {label} | {payload[key]['collisions']:,} | {payload[key]['ksi_rate']:.1%} | "
-            f"{_interval(payload[key][MODEL])} | {_interval(payload[key][BASELINE])} | "
+            f"{_interval(payload[key][MODEL], DECIMALS)} | "
+            f"{_interval(payload[key][BASELINE], DECIMALS)} | "
             f"{_interval(payload[key][DIFFERENCE], DIFFERENCE_DECIMALS)} |"
             for key, label in rows.items()
         ),
@@ -102,7 +104,7 @@ def _regimes(groups: Mapping[str, Any], budget: str) -> list[str]:
         "| KSI rate | " + " | ".join(f"{group['ksi_rate']:.1%}" for group in columns) + " |",
         *(
             f"| {label} | "
-            + " | ".join(_interval(group["metrics"][name]) for group in columns)
+            + " | ".join(_interval(group["metrics"][name], DECIMALS) for group in columns)
             + " |"
             for name, label in metrics.items()
         ),
@@ -138,8 +140,8 @@ def table_of(payload: Mapping[str, Any], subgroups: Mapping[str, Any]) -> str:
         "KSI. This is the protocol's **key secondary analysis** (issue #61, ADR-0025): the primary "
         f"comparison, LightGBM minus the rule heuristic in KSI recall at the {budget}% alert "
         "budget, among the collisions in injury-based periods only. There the recorded label is "
-        "DfT's adjusted one, so an advantage cannot come from telling the two kinds of recording "
-        "system apart.",
+        "almost exactly DfT's adjusted one, so an advantage cannot come from telling the two "
+        "kinds of recording system apart.",
         "",
         "## The comparison",
         "",
@@ -153,8 +155,8 @@ def table_of(payload: Mapping[str, Any], subgroups: Mapping[str, Any]) -> str:
         "## Beside it: the primary model in each reporting regime (S1)",
         "",
         "Copied from the subgroup analysis of issue #18 "
-        "(`reports/tables/lightgbm_subgroups.md`), whose resamples and cut-off are the whole "
-        "year's.",
+        "(`reports/tables/lightgbm_subgroups.md`), whose resamples, alert cut-off and ECE "
+        "bins are the whole year's.",
         "",
         *_regimes(groups, budget),
         "",
