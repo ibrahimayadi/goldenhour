@@ -258,7 +258,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "### Calibration curve",
         "",
         "Mean predicted risk / observed KSI rate, in equal-frequency bins of each model's "
-        "cross-fitted calibrated predictions, lowest risk first.",
+        "cross-fitted calibrated predictions, lowest risk first. Equal predictions share a bin, so "
+        "a model can have fewer bins (`none`).",
         "",
         *_calibration_curves(payload),
         "",

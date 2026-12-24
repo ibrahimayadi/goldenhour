@@ -65,8 +65,8 @@ Chosen: (a) for each, approved by the owner on 2026-12-24.
    model's. S4a has them already by the protocol. Both models are frozen for the test run and
    registered (ADR-0020). S2's model is not kept.
 5. **PR-AUC, ROC-AUC and KSI recall at 10, 20 and 30%** get a bootstrap interval, and a paired one for
-   the difference from the primary model. The other §6 metrics, the calibration curve and the
-   decision curve among them, are point estimates, as in #17.
+   the difference from the primary model, as in #17. The other §6 metrics are point estimates, the
+   calibration curve and the decision curve among them.
    Precision at a budget is recall times a factor that is the same for every model, so recall's
    comparison covers it.
 6. **S4b is written in #21,** with the test command, its only caller. Here a test checks that nothing
@@ -85,8 +85,10 @@ were already known:
 
 * the KSI rates by reporting regime and by police force, and the numbers of collisions that S4a
   changes (`eda.json`);
-* the primary model's and its five seeds' results, and the primary comparison over the whole year;
-* #17's analyses: the ablation, the run without 2020 and the model with the borderline tier;
+* the baselines' results, the primary model's and its five seeds', and the primary comparison over
+  the whole year;
+* #17's analyses: the ablation, the run without 2020, the learning curve, per-year stability and the
+  model with the borderline tier;
 * #18's: the subgroups with S1, the SHAP values (the regime feature's among them), the missed KSI and
   the decision curve.
 
