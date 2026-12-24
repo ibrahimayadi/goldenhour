@@ -1,0 +1,127 @@
+# Three invented emergency calls, explained by the frozen primary model: the local explanations of
+# issue #18 (spec §4; ADR-0024, "K7 amended" and "Set in part 5"). The triage simulator is to
+# start from them too (spec §6).
+#
+# They describe no real collision. They were written and committed before any was scored, without
+# reading a collision record, and are not changed afterwards, whatever the model says of them.
+# Everything the story does not mention takes its simplest value: fine weather, a dry surface, a
+# single carriageway, no pedestrian crossing nearby, a road that is not a trunk road. The place is a
+# real area, because the model needs one, with coordinates rounded to 0.1 degrees (about 10 km). All
+# three police forces used injury-based severity reporting all through 2023, so a difference in
+# reporting system does not separate the calls.
+#
+# Away from a junction, `junction_control` is "-1", DfT's code for missing data: DfT's instructions
+# say to leave it blank there (STATS20, September 2011, item 1.17, note A). 44% of the modelled
+# collisions of 2019 to 2023 have that code (reports/data_quality/features.json).
+#
+# Codes are DfT's (the data guide). `local_authority` is the ONS area code, checked on ons.gov.uk on
+# 2026-12-24. Every feature of the primary model is given; the stage refuses a missing or extra one.
+calls:
+  pedestrian_at_night:
+    title: Pedestrian hit on a city street at night
+    story: >-
+      Friday in November, between 22:00 and 23:00. A car hit a pedestrian, who is injured, on a
+      30 mph main road in Leeds, away from any junction. The street lights are on.
+    features:
+      hour_of_day: "22"
+      day_of_week: "6"
+      month: "11"
+      latitude: 53.8
+      longitude: -1.5
+      police_force: "13"
+      local_authority: E08000035
+      urban_or_rural_area: "1"
+      first_road_class: "3"
+      road_type: "6"
+      speed_limit: 30.0
+      junction_detail: "0"
+      junction_control: "-1"
+      second_road_class: "0"
+      pedestrian_crossing: "0"
+      trunk_road_flag: "2"
+      light_conditions: "4"
+      weather_conditions: "1"
+      road_surface_conditions: "1"
+      number_of_vehicles: 1.0
+      pedestrian_casualty: true
+      cyclist_involved: false
+      motorcycle_involved: false
+      hgv_involved: false
+      bus_or_coach_involved: false
+      reporting_regime: true
+  motorcycle_at_a_rural_junction:
+    title: Motorcycle and car at a rural junction by day
+    story: >-
+      Sunday in June, between 14:00 and 15:00. A motorcycle and a car collided where a side road
+      meets a 60 mph B road in rural Norfolk.
+    features:
+      hour_of_day: "14"
+      day_of_week: "1"
+      month: "6"
+      latitude: 52.7
+      longitude: 1.0
+      police_force: "36"
+      local_authority: E10000020
+      urban_or_rural_area: "2"
+      first_road_class: "4"
+      road_type: "6"
+      speed_limit: 60.0
+      junction_detail: "13"
+      junction_control: "4"
+      second_road_class: "6"
+      pedestrian_crossing: "0"
+      trunk_road_flag: "2"
+      light_conditions: "1"
+      weather_conditions: "1"
+      road_surface_conditions: "1"
+      number_of_vehicles: 2.0
+      pedestrian_casualty: false
+      cyclist_involved: false
+      motorcycle_involved: true
+      hgv_involved: false
+      bus_or_coach_involved: false
+      reporting_regime: true
+  shunt_in_town:
+    title: Two-car shunt in a town by day
+    story: >-
+      Tuesday in March, between 08:00 and 09:00. A car ran into the back of another at traffic
+      lights, at a crossroads on a 30 mph main road in a Suffolk town.
+    features:
+      hour_of_day: "8"
+      day_of_week: "3"
+      month: "3"
+      latitude: 52.1
+      longitude: 1.2
+      police_force: "37"
+      local_authority: E10000029
+      urban_or_rural_area: "1"
+      first_road_class: "3"
+      road_type: "6"
+      speed_limit: 30.0
+      junction_detail: "16"
+      junction_control: "2"
+      second_road_class: "6"
+      pedestrian_crossing: "0"
+      trunk_road_flag: "2"
+      light_conditions: "1"
+      weather_conditions: "1"
+      road_surface_conditions: "1"
+      number_of_vehicles: 2.0
+      pedestrian_casualty: false
+      cyclist_involved: false
+      motorcycle_involved: false
+      hgv_involved: false
+      bus_or_coach_involved: false
+      reporting_regime: true
+
+# How many of each call's features the figure shows one by one, the largest contributions first.
+# The others are added into one bar. The table gives them all.
+shown: 8
+
+# The words for values that DfT's data guide does not list, and for `junction_control`, whose "-1"
+# says "Data missing or out of range" there. The guide's own words are kept for its other codes.
+words:
+  hour_of_day: {"8": "08:00 to 08:59", "14": "14:00 to 14:59", "22": "22:00 to 22:59"}
+  month: {"3": March, "6": June, "11": November}
+  junction_control: {"-1": Not recorded (no junction), "2": Auto traffic signal, "4": Give way or uncontrolled}
+  local_authority: {E08000035: Leeds, E10000020: Norfolk, E10000029: Suffolk}

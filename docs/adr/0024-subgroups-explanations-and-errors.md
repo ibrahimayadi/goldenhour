@@ -81,7 +81,7 @@ Chosen: (a) for each, approved by the owner on 2026-12-23. K7 was amended the sa
 * **K8.** `ml-pipeline.yml`'s "Reproduce the pipeline" job gets 90 minutes. Its slowest run took
   38 min 48 s (2026-12-23), and #18's and #61's analyses add to it.
 
-**#18 comes in four pull requests:** this ADR with fairlearn, the gate's new call, the CI limit
+**#18 comes in four pull requests** (five in the end, see "K7 amended")**:** this ADR with fairlearn, the gate's new call, the CI limit
 and the rerun they force; the subgroups; SHAP; missed KSI and the decision curve. As in #17, each
 analysis runs on the real data once, in its pull request's last commit, after its tests pass on
 synthetic data.
@@ -182,6 +182,42 @@ by group and the comparison of contributions were not:
   benefit over the whole grid, compared after rounding to 9 decimals. It says that a threshold is
   not an alert budget.
 
+### Set in part 5, before its run
+
+The owner chose the three kinds of call on 2026-12-24, before any was scored: a pedestrian hit on a
+30 mph city street at night, a motorcycle and a car at a rural 60 mph junction by day, and a two-car
+shunt on a 30 mph town road by day. The results by subgroup, the SHAP summaries and the missed KSI
+were already known, so a contrast between the calls was to be expected. Claude Code set these details,
+also before any was scored:
+
+* **The inputs** are `ml/configs/invented_calls.yaml`. They are committed before the calls are scored
+  and not changed afterwards, whatever the model says of them. That limits the choice of flattering
+  examples; it does not make three calls representative.
+* **What a story does not mention has its simplest value:** fine weather, a dry surface, a single
+  carriageway, no pedestrian crossing, a road that is not a trunk road, no cyclist, lorry or bus.
+* **Away from a junction, the junction control is DfT's code for missing data,** -1. DfT's
+  instructions for the report form say to leave the field blank there
+  ([STATS20](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/995423/stats20-2011.pdf),
+  September 2011, item 1.17, note A), and 44% of the modelled collisions of 2019 to 2023 have that
+  code (`features.json`). The first version of the pedestrian's call had 0, "Not at junction", which
+  DfT's guide lists. The reviewer subagent found it before any call was scored. The model was trained
+  with -1 as a category of its own (ADR-0011).
+* **The place is a real area,** because the model needs one: Leeds, rural Norfolk and a town in
+  Suffolk, with coordinates rounded to 0.1 degrees. No date is given beyond the month, the weekday
+  and the hour. K7's reason against a place does not apply, because no real collision is described.
+* **The three forces used injury-based reporting all through 2023,** so a difference in reporting
+  system does not separate the calls. The stage checks this against DfT's table (ADR-0010). The place
+  can still carry part of how a force records severity.
+* **No collision data is read.** The stage reads the calls, the frozen model and the lookups that
+  name their codes. It stops on a code the model never saw in training, which LightGBM would treat
+  as missing without a word.
+* **The priority level** compares the calibrated risk with the cut-offs frozen in the model's file
+  (ADR-0021). A risk exactly at a cut-off stops the stage, because the rule for a single tied call is
+  left to M4.
+* **What is shown:** the 8 largest contributions in the figure and every one in the table, by group
+  first. An invented call describes nobody, though a real collision may resemble it by
+  chance.
+
 ### K7 amended: no real collision as an example
 
 The three examples were computed on 2026-12-23 and removed the same day, before the merge of #151.
@@ -242,7 +278,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Bad, because a sample of 20,000 adds a little sampling noise to the SHAP summaries.
 * Bad, because the patterns in missed KSI are found by looking at 2023. The reasons given for
   them are hypotheses.
-* Bad, because #18 has no local explanation until the invented calls are added.
+* Bad, because the only local explanations are of three invented calls. They show how the model
+  scores calls that Claude Code wrote, of kinds the owner chose, not a sample of real ones.
 * Bad, because fairlearn is one more package to audit and update.
 * Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
   not cover. No release is being prepared, so it is left to the owner (STATUS).
@@ -276,6 +313,11 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   exact number for a small group.
 * `ml/tests/test_decision_curve_report.py`: the strategies and the grid are §6's, the figure draws the
   published values, and ties and float noise do not change which strategy is highest.
+* `ml/tests/test_invented_calls.py`: the calls are the three kinds the owner chose, and each story
+  matches the codes the model is given; a missing, extra or never-seen value, another reporting
+  system or a risk at a cut-off stops the stage; the risk, the level and the contributions match a
+  separate call to the model; scoring the calls opens no file but the model's, its lock and the
+  output; and the committed results are the committed calls'.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.
@@ -357,3 +399,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   from 0 to 4 missed, and the one with 110 anywhere from about 78 to 101. A test repeats this check
   on the committed file. The results are in `reports/tables/lightgbm_missed_ksi.md` and
   `reports/tables/lightgbm_decision_curve.md`, and STATUS sums them up. They change no rule here.
+* 2026-12-24: the invented calls were pushed at `86dcab5` (02:10 CET), after two passes of the
+  reviewer subagent, and scored once, at `af74fde` (02:11 CET). Both commits stay in the pull
+  request, because the squash merge keeps only their sum. The base value and the cut-offs are the
+  published ones. The results are in `reports/tables/lightgbm_calls.md`, and STATUS sums them up.
+  They change no rule here, and no call was changed or replaced.

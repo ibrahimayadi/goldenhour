@@ -1,0 +1,522 @@
+{
+  "description": "Three invented emergency calls, scored by the frozen primary LightGBM (the first seed). None is a real collision, and no collision data was read. The risk is calibrated. The level is P1 above the first cut-off, P2 above the second, else P3: the cut-offs that flag 10% and 20% of the validation year. The contributions are SHAP values in log-odds, before calibration. They explain the model, not what causes a severe collision (ADR-0024).",
+  "seed": 0,
+  "shown": 8,
+  "base": -1.280878162827034,
+  "cutoffs": {
+    "P1": 0.46808696071276296,
+    "P2": 0.38395207650094104
+  },
+  "calls": {
+    "pedestrian_at_night": {
+      "title": "Pedestrian hit on a city street at night",
+      "story": "Friday in November, between 22:00 and 23:00. A car hit a pedestrian, who is injured, on a 30 mph main road in Leeds, away from any junction. The street lights are on.",
+      "level": "P1",
+      "risk": 0.49590914563096167,
+      "risk_before_calibration": 0.46894510658375,
+      "log_odds": -0.12437967526589166,
+      "groups": {
+        "temporal": {
+          "label": "Time",
+          "contribution": 0.21570963493640863
+        },
+        "location": {
+          "label": "Place",
+          "contribution": 0.28623347774053004
+        },
+        "area": {
+          "label": "Urban or rural",
+          "contribution": -0.03912695336940885
+        },
+        "road": {
+          "label": "Road and junction",
+          "contribution": 0.027644127704630036
+        },
+        "environment": {
+          "label": "Light and weather",
+          "contribution": 0.12069965853580382
+        },
+        "involvement": {
+          "label": "Vehicles and people involved",
+          "contribution": 0.4872062481967134
+        },
+        "reporting": {
+          "label": "Severity reporting system",
+          "contribution": 0.0581322938164654
+        }
+      },
+      "features": {
+        "hour_of_day": {
+          "label": "Hour of day",
+          "value": "22:00 to 22:59",
+          "contribution": 0.2148321051471742
+        },
+        "day_of_week": {
+          "label": "Day of week",
+          "value": "Friday",
+          "contribution": -0.0024603152313515536
+        },
+        "month": {
+          "label": "Month",
+          "value": "November",
+          "contribution": 0.0033378450205859634
+        },
+        "latitude": {
+          "label": "Latitude",
+          "value": "53.8",
+          "contribution": 0.030989854605086842
+        },
+        "longitude": {
+          "label": "Longitude",
+          "value": "-1.5",
+          "contribution": 0.0027214875335648844
+        },
+        "police_force": {
+          "label": "Police force",
+          "value": "West Yorkshire",
+          "contribution": 0.10761583204029282
+        },
+        "local_authority": {
+          "label": "Local authority",
+          "value": "Leeds",
+          "contribution": 0.14490630356158551
+        },
+        "urban_or_rural_area": {
+          "label": "Urban or rural area",
+          "value": "Urban",
+          "contribution": -0.03912695336940885
+        },
+        "first_road_class": {
+          "label": "Road class",
+          "value": "A",
+          "contribution": 0.0867128308318008
+        },
+        "road_type": {
+          "label": "Road type",
+          "value": "Single carriageway",
+          "contribution": 0.027866757943370846
+        },
+        "speed_limit": {
+          "label": "Speed limit",
+          "value": "30 mph",
+          "contribution": -0.08160953467399756
+        },
+        "junction_detail": {
+          "label": "Junction type",
+          "value": "Not at junction or within 20 metres",
+          "contribution": -0.026491031900150293
+        },
+        "junction_control": {
+          "label": "Junction control",
+          "value": "Not recorded (no junction)",
+          "contribution": 0.006586818740843953
+        },
+        "second_road_class": {
+          "label": "Class of the other road",
+          "value": "Not at junction or within 20 metres",
+          "contribution": 0.028153981037847747
+        },
+        "pedestrian_crossing": {
+          "label": "Pedestrian crossing",
+          "value": "No physical crossing facility within 50m",
+          "contribution": -0.01206136321533872
+        },
+        "trunk_road_flag": {
+          "label": "Trunk road",
+          "value": "Non-trunk",
+          "contribution": -0.0015143310597467352
+        },
+        "light_conditions": {
+          "label": "Lighting",
+          "value": "Darkness - lights lit",
+          "contribution": 0.12048859610147572
+        },
+        "weather_conditions": {
+          "label": "Weather",
+          "value": "Fine no high winds",
+          "contribution": 0.021320758684342214
+        },
+        "road_surface_conditions": {
+          "label": "Road surface",
+          "value": "Dry",
+          "contribution": -0.021109696250014114
+        },
+        "number_of_vehicles": {
+          "label": "Number of vehicles",
+          "value": "1",
+          "contribution": 0.23416683046221276
+        },
+        "pedestrian_casualty": {
+          "label": "Pedestrian injured",
+          "value": "Yes",
+          "contribution": 0.4515569566084229
+        },
+        "cyclist_involved": {
+          "label": "Cyclist involved",
+          "value": "No",
+          "contribution": -0.0658759992902647
+        },
+        "motorcycle_involved": {
+          "label": "Motorcycle involved",
+          "value": "No",
+          "contribution": -0.1144685391049743
+        },
+        "hgv_involved": {
+          "label": "Heavy goods vehicle involved",
+          "value": "No",
+          "contribution": -0.013263490040927119
+        },
+        "bus_or_coach_involved": {
+          "label": "Bus or coach involved",
+          "value": "No",
+          "contribution": -0.004909510437756117
+        },
+        "reporting_regime": {
+          "label": "Injury-based reporting system",
+          "value": "Yes",
+          "contribution": 0.0581322938164654
+        }
+      }
+    },
+    "motorcycle_at_a_rural_junction": {
+      "title": "Motorcycle and car at a rural junction by day",
+      "story": "Sunday in June, between 14:00 and 15:00. A motorcycle and a car collided where a side road meets a 60 mph B road in rural Norfolk.",
+      "level": "P1",
+      "risk": 0.6533656693048899,
+      "risk_before_calibration": 0.6344283782634309,
+      "log_odds": 0.5512621862690161,
+      "groups": {
+        "temporal": {
+          "label": "Time",
+          "contribution": 0.11321284218622624
+        },
+        "location": {
+          "label": "Place",
+          "contribution": 0.12714760464517014
+        },
+        "area": {
+          "label": "Urban or rural",
+          "contribution": 0.17413649969268216
+        },
+        "road": {
+          "label": "Road and junction",
+          "contribution": 0.5517518032920475
+        },
+        "environment": {
+          "label": "Light and weather",
+          "contribution": 0.02982763804589412
+        },
+        "involvement": {
+          "label": "Vehicles and people involved",
+          "contribution": 0.8093474500890856
+        },
+        "reporting": {
+          "label": "Severity reporting system",
+          "contribution": 0.0267165111449444
+        }
+      },
+      "features": {
+        "hour_of_day": {
+          "label": "Hour of day",
+          "value": "14:00 to 14:59",
+          "contribution": 0.007735592564878341
+        },
+        "day_of_week": {
+          "label": "Day of week",
+          "value": "Sunday",
+          "contribution": 0.08103553080570894
+        },
+        "month": {
+          "label": "Month",
+          "value": "June",
+          "contribution": 0.024441718815638953
+        },
+        "latitude": {
+          "label": "Latitude",
+          "value": "52.7",
+          "contribution": 0.008146858077937972
+        },
+        "longitude": {
+          "label": "Longitude",
+          "value": "1",
+          "contribution": -0.01827816264137372
+        },
+        "police_force": {
+          "label": "Police force",
+          "value": "Norfolk",
+          "contribution": 0.07443096235125841
+        },
+        "local_authority": {
+          "label": "Local authority",
+          "value": "Norfolk",
+          "contribution": 0.06284794685734747
+        },
+        "urban_or_rural_area": {
+          "label": "Urban or rural area",
+          "value": "Rural",
+          "contribution": 0.17413649969268216
+        },
+        "first_road_class": {
+          "label": "Road class",
+          "value": "B",
+          "contribution": 0.036788684653161756
+        },
+        "road_type": {
+          "label": "Road type",
+          "value": "Single carriageway",
+          "contribution": 0.06256030733572748
+        },
+        "speed_limit": {
+          "label": "Speed limit",
+          "value": "60 mph",
+          "contribution": 0.3834050179608492
+        },
+        "junction_detail": {
+          "label": "Junction type",
+          "value": "T or staggered junction",
+          "contribution": 0.06702413463069433
+        },
+        "junction_control": {
+          "label": "Junction control",
+          "value": "Give way or uncontrolled",
+          "contribution": -0.015433103504216924
+        },
+        "second_road_class": {
+          "label": "Class of the other road",
+          "value": "Unclassified",
+          "contribution": 0.012759589612966932
+        },
+        "pedestrian_crossing": {
+          "label": "Pedestrian crossing",
+          "value": "No physical crossing facility within 50m",
+          "contribution": 0.004221110908547821
+        },
+        "trunk_road_flag": {
+          "label": "Trunk road",
+          "value": "Non-trunk",
+          "contribution": 0.0004260616943169527
+        },
+        "light_conditions": {
+          "label": "Lighting",
+          "value": "Daylight",
+          "contribution": -0.01623390753699862
+        },
+        "weather_conditions": {
+          "label": "Weather",
+          "value": "Fine no high winds",
+          "contribution": 0.03230719569560097
+        },
+        "road_surface_conditions": {
+          "label": "Road surface",
+          "value": "Dry",
+          "contribution": 0.013754349887291772
+        },
+        "number_of_vehicles": {
+          "label": "Number of vehicles",
+          "value": "2",
+          "contribution": -0.10881140620735892
+        },
+        "pedestrian_casualty": {
+          "label": "Pedestrian injured",
+          "value": "No",
+          "contribution": -0.06712639002308261
+        },
+        "cyclist_involved": {
+          "label": "Cyclist involved",
+          "value": "No",
+          "contribution": -0.07153499883154615
+        },
+        "motorcycle_involved": {
+          "label": "Motorcycle involved",
+          "value": "Yes",
+          "contribution": 1.0711518585739348
+        },
+        "hgv_involved": {
+          "label": "Heavy goods vehicle involved",
+          "value": "No",
+          "contribution": -0.011081586166159424
+        },
+        "bus_or_coach_involved": {
+          "label": "Bus or coach involved",
+          "value": "No",
+          "contribution": -0.0032500272567020628
+        },
+        "reporting_regime": {
+          "label": "Injury-based reporting system",
+          "value": "Yes",
+          "contribution": 0.0267165111449444
+        }
+      }
+    },
+    "shunt_in_town": {
+      "title": "Two-car shunt in a town by day",
+      "story": "Tuesday in March, between 08:00 and 09:00. A car ran into the back of another at traffic lights, at a crossroads on a 30 mph main road in a Suffolk town.",
+      "level": "P3",
+      "risk": 0.11135183052963998,
+      "risk_before_calibration": 0.09401621836019854,
+      "log_odds": -2.265554101688714,
+      "groups": {
+        "temporal": {
+          "label": "Time",
+          "contribution": -0.28098586283447335
+        },
+        "location": {
+          "label": "Place",
+          "contribution": 0.011831999930922255
+        },
+        "area": {
+          "label": "Urban or rural",
+          "contribution": -0.07811297786410537
+        },
+        "road": {
+          "label": "Road and junction",
+          "contribution": -0.032735824224393924
+        },
+        "environment": {
+          "label": "Light and weather",
+          "contribution": -0.010652566028198175
+        },
+        "involvement": {
+          "label": "Vehicles and people involved",
+          "contribution": -0.656563255231342
+        },
+        "reporting": {
+          "label": "Severity reporting system",
+          "contribution": 0.06254254738991034
+        }
+      },
+      "features": {
+        "hour_of_day": {
+          "label": "Hour of day",
+          "value": "08:00 to 08:59",
+          "contribution": -0.2259724319274616
+        },
+        "day_of_week": {
+          "label": "Day of week",
+          "value": "Tuesday",
+          "contribution": -0.04146860008816868
+        },
+        "month": {
+          "label": "Month",
+          "value": "March",
+          "contribution": -0.013544830818843053
+        },
+        "latitude": {
+          "label": "Latitude",
+          "value": "52.1",
+          "contribution": -0.008305408947406674
+        },
+        "longitude": {
+          "label": "Longitude",
+          "value": "1.2",
+          "contribution": -0.044167097702863825
+        },
+        "police_force": {
+          "label": "Police force",
+          "value": "Suffolk",
+          "contribution": 0.04080892163739904
+        },
+        "local_authority": {
+          "label": "Local authority",
+          "value": "Suffolk",
+          "contribution": 0.023495584943793713
+        },
+        "urban_or_rural_area": {
+          "label": "Urban or rural area",
+          "value": "Urban",
+          "contribution": -0.07811297786410537
+        },
+        "first_road_class": {
+          "label": "Road class",
+          "value": "A",
+          "contribution": 0.014088746717572972
+        },
+        "road_type": {
+          "label": "Road type",
+          "value": "Single carriageway",
+          "contribution": 0.035726557151989864
+        },
+        "speed_limit": {
+          "label": "Speed limit",
+          "value": "30 mph",
+          "contribution": -0.13663284488199903
+        },
+        "junction_detail": {
+          "label": "Junction type",
+          "value": "Crossroads",
+          "contribution": 0.12111371164308643
+        },
+        "junction_control": {
+          "label": "Junction control",
+          "value": "Auto traffic signal",
+          "contribution": -0.062159532024077
+        },
+        "second_road_class": {
+          "label": "Class of the other road",
+          "value": "Unclassified",
+          "contribution": 0.00021496761685660292
+        },
+        "pedestrian_crossing": {
+          "label": "Pedestrian crossing",
+          "value": "No physical crossing facility within 50m",
+          "contribution": -0.002886572765122321
+        },
+        "trunk_road_flag": {
+          "label": "Trunk road",
+          "value": "Non-trunk",
+          "contribution": -0.002200857682701437
+        },
+        "light_conditions": {
+          "label": "Lighting",
+          "value": "Daylight",
+          "contribution": -0.025491473616893467
+        },
+        "weather_conditions": {
+          "label": "Weather",
+          "value": "Fine no high winds",
+          "contribution": 0.016740810800205393
+        },
+        "road_surface_conditions": {
+          "label": "Road surface",
+          "value": "Dry",
+          "contribution": -0.001901903211510101
+        },
+        "number_of_vehicles": {
+          "label": "Number of vehicles",
+          "value": "2",
+          "contribution": -0.16363395021106808
+        },
+        "pedestrian_casualty": {
+          "label": "Pedestrian injured",
+          "value": "No",
+          "contribution": -0.1334292448819081
+        },
+        "cyclist_involved": {
+          "label": "Cyclist involved",
+          "value": "No",
+          "contribution": -0.14749430923157722
+        },
+        "motorcycle_involved": {
+          "label": "Motorcycle involved",
+          "value": "No",
+          "contribution": -0.19430721171364965
+        },
+        "hgv_involved": {
+          "label": "Heavy goods vehicle involved",
+          "value": "No",
+          "contribution": -0.011783255978312623
+        },
+        "bus_or_coach_involved": {
+          "label": "Bus or coach involved",
+          "value": "No",
+          "contribution": -0.005915283214826315
+        },
+        "reporting_regime": {
+          "label": "Injury-based reporting system",
+          "value": "Yes",
+          "contribution": 0.06254254738991034
+        }
+      }
+    }
+  }
+}

@@ -1,9 +1,9 @@
 # Project status
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18's plan approved (ADR-0024),
-its part 1, the groundwork (#149), part 2, the subgroups (#150), and part 3, SHAP (#151), merged, and
-its part 4, missed KSI and the decision curve, in its pull request; two advisories accepted
-temporarily (#142); release preparation paused by the owner)_
+its part 1, the groundwork (#149), part 2, the subgroups (#150), part 3, SHAP (#151), and part 4,
+missed KSI and the decision curve (#152), merged, and its last part, three invented calls, in its
+pull request; two advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -658,7 +658,7 @@ M3, in the order of the readiness assessment:
          51213650659), Release (run 51213650517), Scorecard (run 51213650469) and the ML
          pipeline (run 51213650432; the job took 28 min 15 s), which reproduced every committed
          output.
-   - #18, in four pull requests (ADR-0024, accepted with K1 to K8):
+   - #18, in five pull requests (ADR-0024, accepted with K1 to K8):
      - Part 1, the groundwork (#149): ADR-0024; fairlearn 0.15.0, the only locked
        version added; `Boosting.predict_contributions` and `gate.explain_risk`; the bootstrap's
        rows and percentile interval made public for the subgroups; the 90-minute limit; and the
@@ -821,7 +821,7 @@ M3, in the order of the readiness assessment:
          outputs.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
-     - Part 4, missed KSI and the decision curve (this pull request): the stages
+     - Part 4, missed KSI and the decision curve (#152): the stages
        `missed_ksi_lightgbm`, `report_missed_ksi` and `report_decision_curve`, which add no input to
        an existing stage.
        - The reviewer subagent's pass on `c88f2a9`, before any real data, found the calculation
@@ -880,20 +880,54 @@ M3, in the order of the readiness assessment:
        - The reviewer subagent's pass on the results, at `5ec1fff`, confirmed the numbers, the
          figures and that no small group's missed number can be worked out. It asked for more
          careful wording here, above all on the reporting systems. No output changed.
-     - Then three invented calls, explained by the frozen model, for #18's "local" criterion
-       (ADR-0024, "K7 amended"). Their inputs are committed before they are scored, and no
-       collision data is read. #18 closes with that pull request.
+       - At its final head `05046f5`, every workflow passed: CI (run 51472625084), Security (run
+         51472625213) and the ML pipeline (run 51472625191; the job took 44 min). It ran 20 of the
+         26 stages and reproduced their outputs. `lightgbm_missed_ksi.json` came out byte for byte
+         the same, so DVC skipped `report_missed_ksi`: its two figures and its table were not
+         redrawn on CI. It also skipped the five stages that #151's run skipped. The bot's comment
+         shows totals, settings and means over many collisions, and nothing on a small group.
+       - The owner authorised the merge in advance on 2026-12-24, if every check passed, the
+         pipeline reproduced its results and the public comment showed only group summaries. It
+         merged as `3a601ef` (02:09 CET); the squash commit's tree is the head's.
+       - **The owner decided on 2026-12-24 to leave part 2's exact alert rates as they are.**
+         `lightgbm_subgroups.json` gives them for the urban and the rural collisions. Subtracted
+         from the year's 20%, they give the number of alerts among the 11 collisions whose area is
+         unallocated or unknown (4 of them KSI), but not which ones. With part 4's results, this
+         still leaves anywhere from 0 to 4 of the 4 KSI collisions missed. Claude Code judged the
+         risk low and recommended this. The published results stay unchanged.
+     - Part 5, three invented calls (this pull request), for #18's "local" criterion (ADR-0024,
+       "K7 amended"): the stages `explain_calls` and `report_calls`, which add no input to an
+       existing stage. #18 closes with it.
+       - The owner chose the three kinds of call on 2026-12-24, before any was scored: a pedestrian
+         hit on a city street at night, a motorcycle and a car at a rural junction by day, and a
+         two-car shunt in a town by day.
+       - The reviewer subagent's first pass held the scoring. The pedestrian's call gave the
+         junction control the code "Not at junction", which DfT's guide lists. DfT's form
+         instructions leave the field blank there, so the records appear to carry the code for
+         missing data instead. The call was corrected, and the tests now tie each story to its
+         codes. The second pass approved the run.
+       - The calls were pushed at `86dcab5`, then scored once, at `af74fde`, in 28 seconds with
+         their report. They were not changed afterwards. No collision data was read. The
+         contributions, the levels, the cut-offs, the base value and the calibration's slope were
+         then checked against the published files with separate code, and agree.
+       - The results (`reports/tables/lightgbm_calls.md`; figure of the same name), which are
+         examples and not evidence of how well the model works:
+         - **The motorcycle's call: P1, estimated risk 65.3%.** The motorcycle raises it most
+           (+1.071 in log-odds), then the 60 mph limit (+0.383) and the rural area (+0.174).
+         - **The pedestrian's call: P1, 49.6%,** only just above the cut-off of 46.8%. The injured
+           pedestrian raises it most (+0.452), then the single vehicle (+0.234) and the hour
+           (+0.215). In the same units, the call is 0.116 above the cut-off, less than each of
+           these, and less than the place's features together (+0.286), which may carry part of how
+           the police force records severity (protocol §3). A contribution is not what the risk
+           would be elsewhere or without the feature.
+         - **The shunt's call: P3, 11.1%.** The morning hour lowers it most (-0.226), then the
+           absence of a motorcycle (-0.194) and the two vehicles (-0.164).
+         - None of the three is P2. They were not chosen by their level, and none was replaced.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
-- **Alert rates in part 2's results.** `lightgbm_subgroups.json`, on `main` since #150, gives exact
-  alert rates for the urban and the rural collisions. Subtracted from the year's 20%, they give the
-  number of alerts among the 11 collisions whose area is unallocated or unknown (4 of them KSI),
-  but not which ones. With part 4's results, this still leaves anywhere from 0 to 4 of the 4 KSI
-  collisions missed. Rounding those rates, as part 4 does, would change published results. The owner
-  decides whether to.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.
