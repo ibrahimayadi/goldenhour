@@ -152,8 +152,8 @@ Claude Code set these details of the SHAP analysis on 2026-12-23, before it read
 ### Set in part 4, before its run
 
 Claude Code set these details of the missed-KSI analysis on 2026-12-24, before it ran. The year's
-recall and the results by subgroup and by SHAP value on 2023 were already known; the missed shares by
-group and the comparison of contributions were not:
+recall and the results by subgroup and by SHAP value on 2023 were already known. The missed shares
+by group and the comparison of contributions were not:
 
 * **Values.** Speed limits, road types and light conditions are given code by code, with the data
   guide's labels where it has them. Four or more vehicles are one group. Unknown, missing and unlisted codes are
@@ -162,10 +162,13 @@ group and the comparison of contributions were not:
   too few fatal ones. §8's minimum size applies to every group.
 * **A collision tied at the cut-off** counts as partly missed, in the shares and in the mean
   contributions. The numbers of missed collisions are therefore expected values.
-* **No group too small to report can be worked out.** Exact missed numbers of the other groups,
+* **No small group's missed number can be worked out exactly.** Exact missed numbers of the other groups,
   subtracted from the year's, would give its own, sometimes for a handful of collisions (K7, as
   amended). So a group's share is written to 3 decimals, without its missed number. Over the year's
-  22,964 KSI collisions, that leaves the subtraction uncertain by about 11 collisions either way.
+  22,964 KSI collisions, that leaves the subtraction uncertain by up to about 11 collisions either
+  way, less for the lighting codes, whose sum the "Darkness" group also gives. Rounding protects by
+  chance, not by guarantee, so what subtraction gives is checked on the real output before it is
+  committed. If it pins a small group to one number, work stops for the owner.
 * **The comparison** covers the KSI collisions of `explain_lightgbm`'s sample. A group of features has
   the sum of its features' means, so with the base value they add up to the model's mean log-odds.
   The missed collisions have the lower scores by definition, so only the split between features is

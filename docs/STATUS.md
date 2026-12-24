@@ -726,10 +726,11 @@ M3, in the order of the readiness assessment:
          pipeline (run 51431170422; the job took 52 min 35 s), which reproduced the outputs of
          every stage it ran.
        - **What "reproduced" covers.** This file said "every committed output" here, and still does
-         for earlier runs. That is too strong. DVC skips a stage whose inputs are byte for byte those
-         that `dvc.lock` records, and then compares nothing. In the run on `main` above, it skipped
-         four: the download, the search, and the reports of the ablation and the stability
-         analysis. The figures and tables of a skipped report are not redrawn on CI's machine.
+         for earlier runs. That can be too strong. DVC skips a stage whose inputs are byte for byte
+         those that `dvc.lock` records, so there is no fresh result to compare. In the run on `main`
+         above, it skipped four: the download, the search, and the reports of the ablation and the
+         stability analysis. The figures and tables of a skipped report are not redrawn on CI's
+         machine.
      - Part 3, SHAP (#151): the stages `explain_lightgbm` and `report_explanations`,
        which add no input to an existing stage. Two comments of part 2 now call float noise the
        likely cause, as the owner asked; `report_subgroups` reran for it, with byte-identical
@@ -805,7 +806,8 @@ M3, in the order of the readiness assessment:
            from the committed files.
        - At its final head `ba6b580`, every workflow passed: CI (run 51450790146), Security (run
          51450790189) and the ML pipeline (run 51450790112; the job took 41 min 12 s). It ran 18 of
-         the 23 stages and reproduced their outputs, `lightgbm_shap.json` byte for byte. It skipped
+         the 23 stages and reproduced their outputs. `lightgbm_shap.json` is not among the files its
+         rerun changed. It skipped
          `report_explanations` with the four above, so the three SHAP figures were not redrawn on
          CI. No metric of `main` changed. None of the examples' values are in the bot's comment, the
          log or the pull request's text. The files the run uploaded were not downloaded; the bot's

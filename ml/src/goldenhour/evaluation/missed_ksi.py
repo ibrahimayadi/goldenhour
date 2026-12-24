@@ -76,8 +76,8 @@ FATAL = "fatal"
 """The feature table's label for a fatal collision, which is also a KSI collision."""
 SHARE_DECIMALS = 3
 """The decimals written of a group's missed share. Over a year with about 23,000 KSI collisions,
-rounding leaves the groups' missed numbers uncertain by about 11 in all, so subtracting them from
-the year's says little about a handful of collisions (ADR-0024)."""
+rounding leaves the groups' missed numbers uncertain by up to about 11 in all, so subtracting them
+from the year's says little about a handful of collisions (ADR-0024)."""
 
 Array = npt.NDArray[np.float64]
 
@@ -419,7 +419,7 @@ def run(
             "level P3. A collision tied at the cut-off counts as partly missed. Intervals are "
             "percentile bootstrap intervals over resamples of the whole year. Groups' shares are "
             "rounded, so that the number missed in a group too small to report cannot be worked "
-            "out from the others. The contributions "
+            "out exactly from the others. The contributions "
             "are SHAP values in log-odds, before calibration, averaged over the missed and over "
             "the caught KSI collisions of explain_lightgbm's sample. They explain the model, not "
             "what causes a severe collision (ADR-0024)."

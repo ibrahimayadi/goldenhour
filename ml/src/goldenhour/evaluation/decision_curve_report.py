@@ -144,7 +144,7 @@ def table_of(curves: Mapping[str, Any]) -> str:
         "",
         "* The threshold says how many false alerts one caught KSI collision is worth: at 20%, "
         "four; at 50%, one. Net benefit is the share of collisions that are KSI and prioritised, "
-        "minus the share that are slight and prioritised divided by that number. A net benefit of "
+        "minus the share that are slight and prioritised, divided by that number. A net benefit of "
         "0.05 is worth 5 caught KSI collisions per 100 collisions, with no false alert.",
         "* The right threshold is a judgement for an ambulance service, not a result of this "
         "project. The curve only says which strategy is better for each choice.",

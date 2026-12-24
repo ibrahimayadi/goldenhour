@@ -99,7 +99,7 @@ def test_the_net_benefit_explained_is_the_one_computed() -> None:
     for threshold, number in ((0.2, 4.0), (0.5, 1.0)):
         expected = 1 / 5 - 2 / 5 / number
         assert metrics.net_benefit(y, treat, threshold) == pytest.approx(expected)
-    assert "slight and prioritised divided by that number" in report.table_of(CURVES)
+    assert "slight and prioritised, divided by that number" in report.table_of(CURVES)
 
 
 def test_the_table_quotes_the_curves_and_says_how_to_read_them() -> None:

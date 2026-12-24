@@ -276,8 +276,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "whole year's cut-off. A group the model rates low overall gets few alerts and tends to "
         "miss more: read the shares beside the alert rates in `lightgbm_subgroups.md`.",
         "* The groups' numbers of missed collisions are not given, and their shares are rounded, "
-        "so that the number missed in a group too small to report cannot be worked out from the "
-        "others.",
+        "so that the number missed in a group too small to report cannot be worked out exactly "
+        "from the others.",
         "* The missed collisions have the lower scores by definition, so their contributions add "
         "up to less. The comparison shows how that difference splits between the features, in this "
         "model. It does not say why the collisions were severe, and any reason given for a pattern "
