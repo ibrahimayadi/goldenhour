@@ -181,7 +181,7 @@ at least 500 collisions and 50 **fatal** collisions.
 * Good, because a negative answer would be about the question and not about borrowed settings.
 * Good, because the wording of the conclusion is fixed before the result.
 * Good, because no finished stage reruns and the leakage gate's exemptions stay as they are.
-* Bad, because the search takes about an hour on the development machine, twice, and CI cannot repeat
+* Bad, because the search took 28 minutes on the development machine, twice, and CI does not repeat
   it. CI checks that its inputs reproduce exactly. The Pillow upgrade of issue #154 changes `uv.lock`,
   so it will rerun this search once more, as it will the primary's.
 * Bad, because the fatal-only model has no result on 2024.
@@ -250,3 +250,6 @@ at least 500 collisions and 50 **fatal** collisions.
   first run, these were added: the wording against the baselines, the rule that the search is not
   revised, which numbers have intervals, the name "deviation" for the decision curve's range, and more
   of what was already known. The owner's six choices are unchanged.
+* 2026-12-24: the search ran. Its best trial is number 94 (188 rounds, PR-AUC 0.1149 on 2022). The ten
+  best sit near edges of the space, with learning rates of 0.020 to 0.042 and `cat_smooth` of 66 to 94.
+  As decided above, the space is not widened. Repeated once, the search wrote a byte-identical record.

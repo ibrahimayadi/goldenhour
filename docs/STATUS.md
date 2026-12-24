@@ -1,9 +1,9 @@
 # Project status
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61's analyses all run: S3 and S4a (#155) and S2 (#156) merged, the key secondary
-analysis in review (ADR-0025); two advisories accepted temporarily (#142); release preparation
-paused by the owner)_
+ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 in progress: the fatal-only model's rules and
+search in review (ADR-0026); two advisories accepted temporarily (#142); release preparation paused
+by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -394,6 +394,19 @@ The owner approved the plan for #61 as recommended (ADR-0025):
 
 #61 comes in three pull requests: S3 and S4a; S2; the key secondary analysis with S1 beside it, and
 the registration of the S3 and S4a models. S1 is #18's, reused.
+
+### Decided for #19 (2026-12-24)
+
+The owner approved the plan for #19 as recommended (ADR-0026):
+- the fatal-only model gets its own search of 100 trials, with the primary's method;
+- it is compared with the primary KSI model on fatal collisions, beside the baselines;
+- "useful" is defined before any result on 2023: at the 20% budget, the paired 95% interval of its
+  fatal recall minus the KSI model's is entirely above 0;
+- it is not scored on 2024 or 2025, not saved and not registered;
+- its decision curve covers risks from 0.3% to 3.5%, a deviation from §6 for this target only;
+- the pipeline's CI limit goes from 90 to 120 minutes with the evaluation.
+
+#19 comes in two pull requests: the search with ADR-0026; then the evaluation on 2023.
 
 ### Next
 
@@ -1057,12 +1070,36 @@ M3, in the order of the readiness assessment:
          stage depends on the registry or its file, and that only the tracking command imports it.
        - The reviewer subagent's last pass, at `2969438`, checked every number and approved opening
          the pull request.
+       - Merged on 2026-12-24 as `f01b930`, with the owner's approval, which closed #61. The full CI
+         (run 51636308341), Security (run 51636308432) and the ML pipeline (run 51636308343; the job
+         took 65 min 36 s) had passed at `e08d1ef`. The pipeline ran 28 of the 34 stages and
+         reproduced their outputs. `main`'s tree is the head's. All five
+         workflows then passed on `main`, the full CI (run 51658699191) and the ML pipeline (run
+         51658699372) among them. It ran the same 28 stages and reproduced their outputs, in 53 min
+         51 s.
      - What only the test run can do belongs to #21: S3 and S4a on 2024, S4b, and the key secondary
-       analysis on 2024. #21's criteria name them, but not three requirements of #61 for that
-       write-up: the key secondary analysis's own 20% budget and resamples, S4a's limitations and
-       wording, and the statement that recorded KSI reflects both severity and reporting practice.
-       Adding them to #21 before #61 closes needs the owner's agreement.
-   - Then #19 and #20; #94 alongside.
+       analysis on 2024. With the owner's agreement, #21 gained three requirements of #61 for that
+       write-up before the merge: the key secondary analysis's own 20% budget and resamples, S4a's
+       limitations and wording, and the statement that recorded KSI reflects both severity and
+       reporting practice.
+   - #19, the fatal-only secondary model, in two pull requests (ADR-0026, accepted with the plan):
+     - Part 1, the search: the stage `tune_fatal_lightgbm`, which adds no input to an existing stage.
+       It is the primary's search with only the label changed, on 2019 to 2022. The primary's
+       functions are reused as they are, so the leakage gate's exemptions do not change.
+       - ADR-0026 sets every rule of the evaluation before any fatal-only result, the wording of the
+         conclusion among them. The reviewer subagent read the code and the rules before the run. It
+         found no error in the code and cleared the run. Its findings on the rules were applied
+         first: what the conclusion says about the baselines, and that the search is not revised. The
+         tests caught each of 25 mistakes planted in the code and the pipeline.
+       - The search ran once, at `868fefe`: 100 trials in 28 min 14 s. The best is trial 94, with 188
+         rounds and a PR-AUC of 0.1149 on 2022, where 1.8% of the collisions are fatal. The ten best
+         score 0.1140 to 0.1149. As the primary's, they sit near edges of the space (a low learning
+         rate, a high `cat_smooth`), so a better optimum may lie outside it. The space is not
+         widened (ADR-0026). `dvc.lock` gained this stage only.
+       - Repeated once in 29 min 38 s, the search wrote a byte-identical record. Every test passes:
+         1,359, and 2 skipped (symbolic links, on Windows).
+     - Next: part 2, the evaluation on 2023.
+   - Then #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
@@ -1251,6 +1288,8 @@ After release-please creates a release:
 - ADR-0024: #18's subgroups, SHAP, missed KSI and decision curve (owner: K1 to K8, 2026-12-23).
 - ADR-0025: the label sensitivity analyses S1 to S4 and the key secondary analysis (owner: the plan
   for #61 and its seven choices, 2026-12-24).
+- ADR-0026: the fatal-only secondary model on 2023 (owner: the plan for #19 and its six choices,
+  2026-12-24).
 
 ## Test-set evaluation log
 
