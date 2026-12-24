@@ -32,14 +32,12 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
 from goldenhour.evaluation import figures
-from goldenhour.evaluation.lightgbm_validation import DEFAULT_CURVES_PATH, MODEL
+from goldenhour.evaluation.lightgbm_validation import DEFAULT_CURVES_PATH, MODEL, REPO_ROOT
 from goldenhour.evaluation.subgroup_report import DRAWN_DECIMALS
 from goldenhour.evaluation.validation import DECIMALS
-from goldenhour.params import DEFAULT_PARAMS_PATH
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = DEFAULT_PARAMS_PATH.parent
 DEFAULT_FIGURE_PATH = REPO_ROOT / "reports" / "figures" / "lightgbm_decision_curve.png"
 DEFAULT_TABLE_PATH = REPO_ROOT / "reports" / "tables" / "lightgbm_decision_curve.md"
 FIGURE_SIZE = (8.0, 5.0)
@@ -146,9 +144,8 @@ def table_of(curves: Mapping[str, Any]) -> str:
         "",
         "* The threshold says how many false alerts one caught KSI collision is worth: at 20%, "
         "four; at 50%, one. Net benefit is the share of collisions that are KSI and prioritised, "
-        "minus the share that are slight and prioritised, weighted by that exchange rate. A net "
-        "benefit of 0.05 is worth 5 caught KSI collisions per 100 collisions, with no false "
-        "alert.",
+        "minus the share that are slight and prioritised divided by that number. A net benefit of "
+        "0.05 is worth 5 caught KSI collisions per 100 collisions, with no false alert.",
         "* The right threshold is a judgement for an ambulance service, not a result of this "
         "project. The curve only says which strategy is better for each choice.",
         "* A threshold on the risk is not an alert budget: it does not limit how many collisions "

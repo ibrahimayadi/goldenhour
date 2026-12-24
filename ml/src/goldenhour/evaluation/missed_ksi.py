@@ -9,7 +9,9 @@ as partly missed. The results describe the frozen model and change no developmen
   apart, for each subgroup of protocol §8 and at each value listed in
   ``ml/configs/missed_ksi.yaml``. A group is reported only with the protocol's minimum size.
   Intervals are the project's percentile bootstrap over the same resamples of the whole year as
-  the primary model's, with the cut-off recomputed in each.
+  the primary model's, with the cut-off recomputed in each. Groups' shares are rounded, and their
+  numbers of missed collisions left out: exact ones, subtracted from the year's, would give the
+  number missed in a group too small to report.
 * **What sets them apart:** each feature's mean SHAP contribution over the missed and over the
   caught KSI collisions, on the sample that ``explain_lightgbm`` drew (K6), without intervals.
   Part of this holds by construction: the missed collisions are those with the lower scores. The
@@ -72,6 +74,10 @@ DEFAULT_CONFIG_PATH = REPO_ROOT / "ml" / "configs" / "missed_ksi.yaml"
 DEFAULT_METRICS_PATH = REPO_ROOT / "reports" / "metrics" / "lightgbm_missed_ksi.json"
 FATAL = "fatal"
 """The feature table's label for a fatal collision, which is also a KSI collision."""
+SHARE_DECIMALS = 3
+"""The decimals written of a group's missed share. Over a year with about 23,000 KSI collisions,
+rounding leaves the groups' missed numbers uncertain by about 11 in all, so subtracting them from
+the year's says little about a handful of collisions (ADR-0024)."""
 
 Array = npt.NDArray[np.float64]
 
@@ -205,7 +211,7 @@ def analyse(
     Returns:
         The year's own share, then per dimension its label and its groups: each one's label,
         numbers of collisions and KSI collisions, whether it is ``reported`` and, if so, its
-        expected number of missed KSI collisions and its missed share.
+        missed share to :data:`SHARE_DECIMALS`.
     """
     ksi = year.y == 1.0
     labels = {name: item.label for name, item in config.dimensions.items()}
@@ -230,8 +236,9 @@ def analyse(
             masks.append(mask)
     whole, *shares = missed_shares(year, masks, settings, budget=budget)
     for entry, share in zip(entries, shares, strict=True):
-        entry["missed"] = share.estimate * entry["ksi"]
-        entry["missed_share"] = asdict(share)
+        entry["missed_share"] = {
+            key: round(value, SHARE_DECIMALS) for key, value in asdict(share).items()
+        }
     return whole, dimensions
 
 
@@ -410,7 +417,9 @@ def run(
             "The KSI collisions that the primary LightGBM (the first seed) misses: those outside "
             "the primary budget's share of the year with the highest uncalibrated score, priority "
             "level P3. A collision tied at the cut-off counts as partly missed. Intervals are "
-            "percentile bootstrap intervals over resamples of the whole year. The contributions "
+            "percentile bootstrap intervals over resamples of the whole year. Groups' shares are "
+            "rounded, so that the number missed in a group too small to report cannot be worked "
+            "out from the others. The contributions "
             "are SHAP values in log-odds, before calibration, averaged over the missed and over "
             "the caught KSI collisions of explain_lightgbm's sample. They explain the model, not "
             "what causes a severe collision (ADR-0024)."

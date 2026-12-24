@@ -151,18 +151,25 @@ Claude Code set these details of the SHAP analysis on 2026-12-23, before it read
 
 ### Set in part 4, before its run
 
-Claude Code set these details of the missed-KSI analysis on 2026-12-24, before it read any real data:
+Claude Code set these details of the missed-KSI analysis on 2026-12-24, before it ran. The year's
+recall and the results by subgroup and by SHAP value on 2023 were already known; the missed shares by
+group and the comparison of contributions were not:
 
 * **Values.** Speed limits, road types and light conditions are given code by code, with the data
-  guide's labels. Four or more vehicles are one group. Unknown, missing and unlisted codes are
+  guide's labels where it has them. Four or more vehicles are one group. Unknown, missing and unlisted codes are
   "other or unknown". The list is in `ml/configs/missed_ksi.yaml`.
 * **Fatal and serious** collisions are shown apart for the whole year only, because most groups have
   too few fatal ones. §8's minimum size applies to every group.
 * **A collision tied at the cut-off** counts as partly missed, in the shares and in the mean
   contributions. The numbers of missed collisions are therefore expected values.
+* **No group too small to report can be worked out.** Exact missed numbers of the other groups,
+  subtracted from the year's, would give its own, sometimes for a handful of collisions (K7, as
+  amended). So a group's share is written to 3 decimals, without its missed number. Over the year's
+  22,964 KSI collisions, that leaves the subtraction uncertain by about 11 collisions either way.
 * **The comparison** covers the KSI collisions of `explain_lightgbm`'s sample. A group of features has
-  the sum of its features' means, so the values add up to the model's mean log-odds. The missed
-  collisions have the lower scores by definition, so only the split between features is informative.
+  the sum of its features' means, so with the base value they add up to the model's mean log-odds.
+  The missed collisions have the lower scores by definition, so only the split between features is
+  informative.
 * **What a perfect ranking would miss** is given beside the missed share: with more KSI collisions
   than alerts, no ranking can catch them all.
 * **The stage stops** unless the saved predictions give the published metrics; the year's missed share
@@ -262,7 +269,8 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * `ml/tests/test_missed_ksi.py`: each group's missed share, and the intervals checked, match a separate
   calculation from the definition, with ties at the cut-off; the year's is 1 minus its recall; the
   contributions add up to the model's scores; the stage stops on another model, sample, importance or
-  recall; only 2023 is read; the output has no key beyond the known summaries.
+  recall; only 2023 is read; the output has no key beyond the known summaries; and subtraction gives no
+  exact number for a small group.
 * `ml/tests/test_decision_curve_report.py`: the strategies and the grid are §6's, the figure draws the
   published values, and ties and float noise do not change which strategy is highest.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in

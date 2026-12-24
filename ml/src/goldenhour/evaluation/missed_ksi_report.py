@@ -67,7 +67,7 @@ def _share(value: Mapping[str, float]) -> str:
 
 
 def _gap(item: Mapping[str, Any]) -> float:
-    """How much lower the missed collisions' mean contribution is than the caught ones'."""
+    """The missed collisions' mean contribution minus the caught ones': below 0 if lower."""
     return float(item["missed"] - item["caught"])
 
 
@@ -170,7 +170,7 @@ def contributions_figure(payload: Mapping[str, Any]) -> Figure:
         axis.grid(axis="x", alpha=0.3)
     sizes = compared["collisions"]
     figure.suptitle(
-        "What holds the missed KSI collisions' risk down, in the primary LightGBM\n"
+        "What sets the missed KSI collisions apart, in the primary LightGBM\n"
         f"({sizes['missed']:,.0f} missed and {sizes['caught']:,.0f} caught, in a sample of "
         f"{compared['sample']['collisions']:,} collisions of {payload['year']})",
         fontsize="medium",
@@ -189,20 +189,16 @@ FIGURES: Mapping[str, Callable[[Mapping[str, Any]], Figure]] = {
 def _group_lines(payload: Mapping[str, Any]) -> list[str]:
     """One row for the year, then one per reported group, then the groups that are too small."""
     lines = [
-        "| Group | KSI collisions | Missed | Share missed |",
-        "|---|---|---|---|",
-        f"| All of {payload['year']} | {payload['ksi']:,} | {payload['missed']:,.0f} | "
-        f"{_share(payload['missed_share'])} |",
+        "| Group | KSI collisions | Share missed |",
+        "|---|---|---|",
+        f"| All of {payload['year']} | {payload['ksi']:,} | {_share(payload['missed_share'])} |",
     ]
     small = []
     for dimension in payload["dimensions"].values():
         for group in dimension["groups"].values():
             name = f"{dimension['label']}: {group['label']}"
             if group["reported"]:
-                lines.append(
-                    f"| {name} | {group['ksi']:,} | {group['missed']:,.0f} | "
-                    f"{_share(group['missed_share'])} |"
-                )
+                lines.append(f"| {name} | {group['ksi']:,} | {_share(group['missed_share'])} |")
             else:
                 small.append(f"{name} ({group['collisions']:,} collisions, {group['ksi']:,} KSI)")
     minimum = payload["minimum"]
@@ -216,7 +212,7 @@ def _group_lines(payload: Mapping[str, Any]) -> list[str]:
 
 def _contribution_lines(items: Items, header: str) -> list[str]:
     return [
-        f"| {header} | {KINDS['missed']} | {KINDS['caught']} | Difference |",
+        f"| {header} | {KINDS['missed']} | {KINDS['caught']} | Missed minus caught |",
         "|---|---|---|---|",
         *(
             f"| {item['label']} | {_number(item['missed'])} | {_number(item['caught'])} | "
@@ -232,7 +228,14 @@ def table_of(payload: Mapping[str, Any]) -> str:
     budget = suite.budget_name(payload["primary_alert_budget"])
     level = round(bootstrap["confidence"] * PERCENT)
     alerts = payload["primary_alert_budget"] * payload["collisions"]
-    best = max(0.0, 1.0 - alerts / payload["ksi"])
+    best = 1.0 - alerts / payload["ksi"]
+    perfect = (
+        f"Even a perfect ranking would miss {best:.1%} of the KSI collisions at this budget, "
+        f"because {year} has more KSI collisions ({payload['ksi']:,}) than the {budget}% budget "
+        f"has alerts ({alerts:,.0f})."
+        if best > 0.0
+        else "A perfect ranking would miss no KSI collision at this budget."
+    )
     sizes, odds = compared["collisions"], compared["log_odds"]
     lines = [
         f"# The KSI collisions LightGBM misses on {year}",
@@ -266,17 +269,19 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "",
         "How to read these results:",
         "",
-        f"* Even a perfect ranking would miss {best:.1%} of the KSI collisions at this budget, "
-        f"because {year} has more KSI collisions ({payload['ksi']:,}) than the {budget}% budget "
-        f"has alerts ({alerts:,.0f}). A random ranking would miss "
-        f"{1.0 - payload['primary_alert_budget']:.0%}.",
-        "* The share missed is 1 minus the recall. A group's share depends on how high the model "
-        "puts all of the group's collisions, not only its KSI collisions: a group that gets few "
-        "alerts tends to miss more. Read it beside the alert rates in `lightgbm_subgroups.md`.",
+        f"* {perfect} A random ranking would miss {1.0 - payload['primary_alert_budget']:.0%} on "
+        "average.",
+        f"* {payload['missed']:,.0f} KSI collisions were missed in all. The share missed is 1 "
+        "minus the recall. A group's share depends on where its KSI collisions fall against the "
+        "whole year's cut-off. A group the model rates low overall gets few alerts and tends to "
+        "miss more: read the shares beside the alert rates in `lightgbm_subgroups.md`.",
+        "* The groups' numbers of missed collisions are not given, and their shares are rounded, "
+        "so that the number missed in a group too small to report cannot be worked out from the "
+        "others.",
         "* The missed collisions have the lower scores by definition, so their contributions add "
-        "up to less. The comparison shows which features hold them down, in this model. It does "
-        "not say why the collisions were severe, and any reason given for a pattern is a "
-        "hypothesis.",
+        "up to less. The comparison shows how that difference splits between the features, in this "
+        "model. It does not say why the collisions were severe, and any reason given for a pattern "
+        "is a hypothesis.",
         "* Features that carry the same information share the credit, such as the police force, "
         "the local authority and the coordinates, so read the groups of features first. Their "
         "values are the sums of their features'.",
@@ -286,8 +291,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "* The groups under 'road users involved' overlap: a collision with a pedestrian and a "
         "motorcycle is in both. A pedestrian counts if injured; a cyclist or motorcycle counts if "
         "involved, whether or not its rider was injured.",
-        "* A collision tied at the cut-off counts as partly missed, so the numbers of missed "
-        "collisions are rounded expected values.",
+        "* A collision tied at the cut-off counts as partly missed, so the numbers of missed and "
+        "caught collisions are rounded expected values.",
         f"* These results are secondary and descriptive, without significance claims (protocol "
         f"§7), and change neither the model nor its thresholds. They are slightly optimistic: the "
         f"model's class weighting (ADR-0019) was chosen on {year}.",

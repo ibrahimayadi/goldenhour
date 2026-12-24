@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import math
@@ -149,6 +150,8 @@ def year(frame: pd.DataFrame, frozen: FrozenLightGBM) -> Year:
     model = frozen.primary
     risk = gate.predict_risk(model.model, select(frame, ALLOWLIST), ALLOWLIST)
     probability = gate.calibrate(model.calibrator, risk).values
+    # A cross-fitted probability ranks the year in another order than the score.
+    probability = np.where(np.arange(SIZE) % 2 == 0, probability, 0.8 * probability)
     bins = EVALUATION.calibration_bins
     return Year.of(outcomes(frame), risk.values, probability, budget=BUDGET, bins=bins)
 
@@ -404,9 +407,8 @@ def test_every_group_has_its_own_collisions_and_missed_share(
         severe = int((rows[key] & (year.y == 1.0)).sum())
         assert (group["collisions"], group["ksi"]) == (rows[key].sum(), severe), key
         if group["reported"]:
-            missed, share = _missed(year.y, year.score, rows[key])
-            assert group["missed"] == pytest.approx(missed, rel=1e-12), key
-            assert group["missed_share"]["estimate"] == pytest.approx(share, rel=1e-12), key
+            _, share = _missed(year.y, year.score, rows[key])
+            assert group["missed_share"]["estimate"] == round(share, 3), key
         else:
             assert group["collisions"] < 500 or severe < 50, key
             small.add(key)
@@ -424,8 +426,10 @@ def test_the_year_misses_what_its_recall_leaves(
         "lower": 1.0 - recall["upper"],
         "upper": 1.0 - recall["lower"],
     }
+    missed, share = _missed(year.y, year.score, np.ones(SIZE, dtype=np.bool_))
+    assert payload["missed"] == pytest.approx(missed, rel=1e-12)
+    assert payload["missed_share"]["estimate"] == pytest.approx(share, rel=1e-12)
     severity = payload["dimensions"][SEVERITY]["groups"].values()
-    assert sum(group["missed"] for group in severity) == pytest.approx(payload["missed"])
     assert sum(group["ksi"] for group in severity) == payload["ksi"] == year.y.sum()
 
 
@@ -440,9 +444,27 @@ def test_the_intervals_resample_the_whole_year_with_its_own_cut_off(
         draws = [_missed(year.y[r], year.score[r], rows[name, key][r])[1] for r in resamples]
         interval = payload["dimensions"][name]["groups"][key]["missed_share"]
         lower, upper = np.quantile(draws, [0.025, 0.975])
-        assert interval["lower"] == pytest.approx(lower, rel=1e-12), key
-        assert interval["upper"] == pytest.approx(upper, rel=1e-12), key
+        assert (interval["lower"], interval["upper"]) == (round(lower, 3), round(upper, 3)), key
         assert interval["lower"] < interval["upper"]
+
+
+def test_the_minimum_size_is_enough_and_one_less_is_not(frame: pd.DataFrame, year: Year) -> None:
+    fatal = int(frame["fatal"].sum())
+    for collisions, ksi, reported in (
+        (fatal, fatal, True),
+        (fatal + 1, 1, False),
+        (1, fatal + 1, False),
+    ):
+        _, dimensions = missed_ksi.analyse(
+            year,
+            missed_ksi.with_codes(frame, CONFIG),
+            CONFIG.beside(PROTOCOL),
+            SETTINGS,
+            budget=BUDGET,
+            min_collisions=collisions,
+            min_ksi=ksi,
+        )
+        assert dimensions[SEVERITY]["groups"]["fatal"]["reported"] is reported
 
 
 @pytest.mark.parametrize("end", ["estimate", "lower", "upper"])
@@ -551,9 +573,12 @@ def _check_only_summaries(payload: dict[str, Any]) -> None:
         for group in dimension["groups"].values():
             enough = group["collisions"] >= 500 and group["ksi"] >= 50
             assert group["reported"] is enough
-            summary = {"missed", "missed_share"} if enough else set()
+            summary = {"missed_share"} if enough else set()
             assert set(group) == {"label", "collisions", "ksi", "reported"} | summary
-            assert set(group.get("missed_share", interval)) == interval
+            share = group.get("missed_share", dict.fromkeys(interval, 0.0))
+            assert set(share) == interval
+            # Exact shares would give, by subtraction, the number missed in a small group.
+            assert all(round(value, 3) == value for value in share.values())
     compared = payload["contributions"]
     kinds = {"missed", "caught"}
     assert set(compared) == {"sample", "base", "collisions", "log_odds", "groups", "features"}
@@ -573,6 +598,7 @@ def _check_only_summaries(payload: dict[str, Any]) -> None:
         ("dimensions", SEVERITY),
         ("dimensions", SEVERITY, "groups", "fatal"),
         ("dimensions", "country", "groups", "wales"),
+        ("dimensions", "speed_limit", "groups", "30"),
         ("dimensions", "speed_limit", "groups", "30", "missed_share"),
         ("contributions",),
         ("contributions", "sample"),
@@ -589,6 +615,13 @@ def test_a_single_collisions_value_would_be_found_anywhere(
     for key in place:
         part = part[key]
     part["one"] = 0.5
+    with pytest.raises(AssertionError):
+        _check_only_summaries(payload)
+
+
+def test_an_exact_share_of_a_group_would_be_found(stage: tuple[dict[str, Any], Path]) -> None:
+    payload = deepcopy(stage[0])
+    payload["dimensions"]["area"]["groups"]["urban"]["missed_share"]["estimate"] += 1e-6
     with pytest.raises(AssertionError):
         _check_only_summaries(payload)
 
@@ -741,31 +774,41 @@ def test_the_command_runs_the_stage_with_the_projects_files(
 # --- the report ---
 
 
+def _percent(share: dict[str, float]) -> str:
+    estimate, lower, upper = (100 * share[end] for end in ("estimate", "lower", "upper"))
+    return f"{estimate:.1f}% ({lower:.1f} to {upper:.1f})"
+
+
 def test_the_table_quotes_the_metrics_file(stage: tuple[dict[str, Any], Path]) -> None:
     payload, _ = stage
     table = missed_ksi_report.table_of(payload)
+    whole = f"| All of {YEAR} | {payload['ksi']:,} | {_percent(payload['missed_share'])} |"
+    assert whole in table
+    assert f"* {payload['missed']:,.0f} KSI collisions were missed in all." in table
+    odds = payload["contributions"]["log_odds"]
+    assert odds["missed"] < 0.0 < odds["caught"]
+    assert (
+        f"mean log-odds of {odds['missed']:+.3f} for the missed collisions and "
+        f"{odds['caught']:+.3f} for the caught ones"
+    ) in table
     for dimension in payload["dimensions"].values():
         for group in dimension["groups"].values():
             name = f"{dimension['label']}: {group['label']}"
             if group["reported"]:
-                estimate, lower, upper = (100 * v for v in group["missed_share"].values())
-                assert (
-                    f"| {name} | {group['ksi']:,} | {group['missed']:,.0f} | "
-                    f"{estimate:.1f}% ({lower:.1f} to {upper:.1f}) |"
-                ) in table
+                assert f"| {name} | {group['ksi']:,} | {_percent(group['missed_share'])} |" in table
             else:
                 size = f"({group['collisions']:,} collisions, {group['ksi']:,} KSI)"
                 assert f"{name} {size}" in table
                 assert f"| {name} |" not in table
     for kind in ("groups", "features"):
         items = payload["contributions"][kind].values()
-        lines = [
-            f"| {item['label']} | {item['missed']:+.{DECIMALS}f} | {item['caught']:+.{DECIMALS}f} |"
-            for item in sorted(items, key=lambda item: -abs(item["missed"] - item["caught"]))
-        ]
-        places = [
-            table.index(line.replace(f"-{0:.{DECIMALS}f}", f"+{0:.{DECIMALS}f}")) for line in lines
-        ]
+        ordered = sorted(items, key=lambda item: -abs(item["missed"] - item["caught"]))
+        lines = []
+        for item in ordered:
+            values = (item["missed"], item["caught"], item["missed"] - item["caught"])
+            cells = [f"{round(value, DECIMALS) + 0.0:+.{DECIMALS}f}" for value in values]
+            lines.append(f"| {item['label']} | {' | '.join(cells)} |\n")
+        places = [table.index(line) for line in lines]
         assert places == sorted(places)
 
 
@@ -773,12 +816,13 @@ def test_the_table_says_what_no_ranking_could_catch(stage: tuple[dict[str, Any],
     """With more KSI collisions than alerts, a perfect ranking misses some too."""
     payload = deepcopy(stage[0])
     payload |= {"collisions": 1000, "ksi": 250}
-    assert "a perfect ranking would miss 20.0% of the KSI collisions" in (
-        missed_ksi_report.table_of(payload)
-    )
+    table = missed_ksi_report.table_of(payload)
+    assert "a perfect ranking would miss 20.0% of the KSI collisions" in table
+    assert "more KSI collisions (250) than the 20% budget has alerts (200)" in table
+    assert "A random ranking would miss 80% on average." in table
     table = missed_ksi_report.table_of(payload | {"ksi": 150})
-    assert "a perfect ranking would miss 0.0%" in table
-    assert "A random ranking would miss 80%." in table
+    assert "A perfect ranking would miss no KSI collision at this budget." in table
+    assert "more KSI collisions" not in table
 
 
 def test_the_table_says_what_the_numbers_are_not(stage: tuple[dict[str, Any], Path]) -> None:
@@ -939,6 +983,35 @@ def test_the_report_is_written_from_the_file_with_the_same_bytes(
     monkeypatch.setattr(missed_ksi_report, "run", lambda **kwargs: calls.append(kwargs))
     assert missed_ksi_report.main([]) == 0
     assert calls == [{"config": figures.load_config()}]
+
+
+def _own_code(module: str) -> set[str]:
+    """The file of ``module`` and those of the project's modules it imports itself."""
+    source = REPO_ROOT / "ml" / "src"
+    path = source.joinpath(*module.split(".")).with_suffix(".py")
+    files = {path}
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("goldenhour"):
+            package = source.joinpath(*str(node.module).split("."))
+            named = [package.with_suffix(".py"), *(package / f"{a.name}.py" for a in node.names)]
+            files |= {file for file in named if file.is_file()}
+    return {file.relative_to(REPO_ROOT).as_posix() for file in files}
+
+
+@pytest.mark.parametrize(
+    ("stage_name", "module"),
+    [
+        ("missed_ksi_lightgbm", "goldenhour.evaluation.missed_ksi"),
+        ("report_missed_ksi", "goldenhour.evaluation.missed_ksi_report"),
+        ("report_decision_curve", "goldenhour.evaluation.decision_curve_report"),
+    ],
+)
+def test_a_change_in_a_stages_code_reruns_it(stage_name: str, module: str) -> None:
+    stages = yaml.safe_load((REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
+    code = _own_code(module)
+    assert len(code) > 3
+    assert code <= set(stages[stage_name]["deps"])
+    assert "uv.lock" in stages[stage_name]["deps"]
 
 
 def test_the_stages_are_wired_to_their_inputs_and_outputs() -> None:

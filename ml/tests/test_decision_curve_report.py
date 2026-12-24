@@ -8,11 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 import yaml
 
 from goldenhour.evaluation import decision_curve_report as report
-from goldenhour.evaluation import figures
+from goldenhour.evaluation import figures, metrics
 from goldenhour.evaluation.validation import DECIMALS
 from goldenhour.params import load_params
 
@@ -90,6 +91,15 @@ def test_the_figure_draws_the_four_published_curves() -> None:
         points = axis.transData.transform(line.get_xydata())
         assert not any(box.contains(x, y) for x, y in points), line.get_label()
     plt.close(figure)
+
+
+def test_the_net_benefit_explained_is_the_one_computed() -> None:
+    """The table divides false alerts by "that number": four at 20%, one at 50%."""
+    y, treat = np.array([1.0, 1.0, 0.0, 0.0, 0.0]), np.array([1.0, 0.0, 1.0, 1.0, 0.0])
+    for threshold, number in ((0.2, 4.0), (0.5, 1.0)):
+        expected = 1 / 5 - 2 / 5 / number
+        assert metrics.net_benefit(y, treat, threshold) == pytest.approx(expected)
+    assert "slight and prioritised divided by that number" in report.table_of(CURVES)
 
 
 def test_the_table_quotes_the_curves_and_says_how_to_read_them() -> None:
