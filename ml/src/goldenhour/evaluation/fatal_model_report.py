@@ -100,11 +100,10 @@ def _interval(value: Mapping[str, float], decimals: int = DECIMALS) -> str:
     """An estimate and its interval, with more decimals if one would hide the sign of a bound.
 
     The conclusion depends on which side of 0 a bound is, so a bound that is not 0 is never shown
-    as 0.
+    as 0. A bound that is 0 to ``DRAWN_DECIMALS`` is floating-point noise, and is shown as 0.
     """
-    while decimals < DRAWN_DECIMALS and any(
-        value[end] != 0 and round(value[end], decimals) == 0 for end in ("lower", "upper")
-    ):
+    bounds = [bound for bound in (value["lower"], value["upper"]) if round(bound, DRAWN_DECIMALS)]
+    while decimals < DRAWN_DECIMALS and any(round(bound, decimals) == 0 for bound in bounds):
         decimals += 1
     return _plain(value, decimals)
 
@@ -557,7 +556,7 @@ def _draw_decisions(axis: Axes, payload: Mapping[str, Any]) -> None:
     axis.set(
         xlabel="Threshold probability (%)",
         ylabel="Net benefit",
-        title="Decision curve (range: a deviation from §6)",
+        title="Decision curve (deviates from §6)",
     )
 
 

@@ -626,6 +626,26 @@ def test_every_row_of_the_table_is_its_model_s(stage: Stage) -> None:
         assert f"\n{line}\n" in table
 
 
+def test_the_group_rows_and_the_seeds_show_their_own_numbers(stage: Stage) -> None:
+    payload = _distinct(stage[0])
+    dimension = next(iter(payload["dimensions"].values()))
+    group = next(item for item in dimension["groups"].values() if item["reported"])
+    for step, metric in enumerate(group["metrics"]):
+        group["metrics"][metric] = _interval(0.9 + 0.001 * step, 0.89, 0.95)
+    for step, metric in enumerate(payload["across_seeds"]["metrics"]):
+        payload["across_seeds"]["metrics"][metric] = {"mean": 0.7 + 0.01 * step, "sd": 0.002}
+    table = fatal_model_report.table_of(payload)
+
+    ranking, calibration = ("pr_auc", "roc_auc"), ("calibration_intercept", "calibration_slope")
+    ours, theirs = payload["models"][MODEL], group["metrics"]
+    whole = [_cells(ours, ranking, 3), "0.200 (the budget)", _cells(ours, calibration, 3)]
+    assert f"| 400 | 121 (30.2%) | {' | '.join([*whole, _cells(ours, ('ece',), 5)])} |" in table
+    own = [_cells(theirs, (*ranking, "alert_rate", *calibration), 3), _cells(theirs, ("ece",), 5)]
+    size = f"{group['collisions']:,} | {group['fatal']:,} ({group['fatal_rate']:.1%})"
+    assert f"| {dimension['label']}: {group['label']} | {size} | {' | '.join(own)} |" in table
+    assert "| … its 5 seeds, mean ± sd | 0.700 ± 0.0020 | 0.710 ± 0.0020 |" in table
+
+
 def test_the_conclusion_s_sentence_gives_each_model_its_own_numbers(stage: Stage) -> None:
     payload = deepcopy(stage[0])
     recall = "recall_at_20"
@@ -649,6 +669,7 @@ def test_rounding_never_hides_the_sign_that_decides(stage: Stage) -> None:
     assert "0.02000 (0.00003 to 0.04000)" in _verdict(stage[0], (0.02, 0.00003, 0.04))
     assert "-0.02000 (-0.04000 to -0.00002)" in _verdict(stage[0], (-0.02, -0.04, -0.00002))
     assert "0.0200 (0.0000 to 0.0400)" in _verdict(stage[0], (0.02, 0.0, 0.04))
+    assert "0.0200 (0.0000 to 0.0400)" in _verdict(stage[0], (0.02, 1e-17, 0.04))  # Noise.
     same = _verdict(stage[0], (0.02, 0.01, 0.04), ksi=(0.0, -0.01, 0.01))
     assert "or about the same number of the year's 1,000 KSI collisions" in same
 
