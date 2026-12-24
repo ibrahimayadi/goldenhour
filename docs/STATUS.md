@@ -815,6 +815,10 @@ M3, in the order of the readiness assessment:
        - The owner authorised the merge ("Merge #151") on 2026-12-24. The security audit was rerun
          that day and passed (ADR-0017). It merged as `56065d6` (00:22 CET); the squash commit's tree
          is the head's.
+       - On `main` at `56065d6`, every workflow passed: CI (run 51462671892), Security (run
+         51462671840), Release (run 51462671835), Scorecard (run 51462671859) and the ML pipeline
+         (run 51462671776; the job took 53 min), which ran the same 18 stages and reproduced their
+         outputs.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
      - Part 4, missed KSI and the decision curve (this pull request): the stages
@@ -839,32 +843,43 @@ M3, in the order of the readiness assessment:
          not test:
          - **Collisions without a pedestrian, cyclist or motorcycle: 85.5% missed.** They are 41% of
            the KSI collisions and about 55% of the missed ones. The model's features may say little
-           that separates a severe collision between motor vehicles from a slight one: speed on
-           impact, seat belts and the occupants' ages are not among them.
+           that separates a severe collision of cars or other motor vehicles, single-vehicle
+           crashes included, from a slight one: speed on impact, seat belts and the occupants'
+           ages are not among them.
          - **Collisions with a motorcycle: 30.6% missed**, the lowest share by road user. Cyclists'
            collisions are missed more (71.1%) than those with an injured pedestrian (54.7%), though
            a cyclist raises the model's risk (part 3). Their other features may lower it, for
            example the low speed limits of towns.
-         - **Low-speed settings:** 79.1% at 20 mph and 70.6% at 30 mph, against 45.2% at 60 mph;
-           87.7% on one-way streets and 81.1% at roundabouts. Low limits lower the model's risk
-           (part 3), so the severe collisions that do happen there tend to rank low. At 70 mph the
-           share rises again (68.7%), perhaps because many of those roads separate opposing traffic.
+         - **Low speed limits, one-way streets and roundabouts:** 79.1% at 20 mph and 70.6% at
+           30 mph, against 45.2% at 60 mph; 87.7% on one-way streets and 81.1% at roundabouts. All
+           of these lower the model's risk (part 3), so the severe collisions that do happen there
+           tend to rank low. At 70 mph the share rises again (68.7%), although that limit itself
+           raises the model's risk the most. Other features must lower it, perhaps the road type,
+           or few pedestrians, cyclists and motorcycles.
          - **Scotland 24.9%, England 68.2%.** One cut-off serves the whole year, and part 2 showed
            that Scotland's collisions get far more alerts (61.1% against 17.6%).
-         - **Forces without an injury-based system: 68.3% missed, against 63.2%.** This fits the
-           equity risk of ADR-0006, which the model card must state (issue #36). The data cannot
-           say how much of it is recording.
+         - **Forces without an injury-based system: 68.3% missed, against 63.2%.** Most of this
+           gap is Scotland, which has an injury-based system and few missed. Without it, the other
+           injury-based forces miss about 67.7%. The missed share counts only recorded KSI, so it
+           cannot show severe injuries that a force records as slight. The equity risk of ADR-0006
+           rests on the alert rates (part 2), and the model card must state it (issue #36). That
+           gap narrows without Scotland too: 15.9% against about 18.6%, not 21.6%.
        - **What sets the missed collisions apart**, on the SHAP sample (3,638 missed and 1,962
          caught): the vehicles and people involved make up half of the difference in mean log-odds
-         (0.62 of 1.23), a motorcycle alone a third (0.42), then the place (0.29) and the road and
-         junction (0.16). For the missed collisions every group of features averages close to 0:
-         nothing known at the first call marks them out. The place's part can again be how forces
-         record severity.
+         (0.62 of 1.23), the motorcycle feature alone a third (0.42), then the place (0.29) and the
+         road and junction (0.16). For the missed collisions every group of features averages close
+         to 0, so on average the model gives them about its base risk (log-odds -1.272 against
+         -1.281). Single contributions can still be large and cancel out. The place's part can
+         again be how forces record severity.
        - **Decision curve:** the calibrated model has the highest net benefit at every threshold
          from 6% to 50%, among itself, the rule, treating all and treating none. At 20% its net
          benefit is 0.122, against 0.098 for treating all and 0.096 for the rule. Up to about 10% it
-         is hardly better than treating all (0.199 against 0.198 at 10%), so the model helps only a
-         service for which false alerts have a real cost. The curve has no interval (ADR-0014).
+         is hardly better than treating all (0.199 against 0.198 at 10%). So where one caught KSI
+         collision is judged worth nine or more false alerts, the model adds little by this
+         measure, which ignores that ambulances are limited. The curve has no interval (ADR-0014).
+       - The reviewer subagent's pass on the results, at `5ec1fff`, confirmed the numbers, the
+         figures and that no small group's missed number can be worked out. It asked for more
+         careful wording here, above all on the reporting systems. No output changed.
      - Then three invented calls, explained by the frozen model, for #18's "local" criterion
        (ADR-0024, "K7 amended"). Their inputs are committed before they are scored, and no
        collision data is read. #18 closes with that pull request.
@@ -876,8 +891,9 @@ With the owner, none of them blocking M3:
 - **Alert rates in part 2's results.** `lightgbm_subgroups.json`, on `main` since #150, gives exact
   alert rates for the urban and the rural collisions. Subtracted from the year's 20%, they give the
   number of alerts among the 11 collisions whose area is unallocated or unknown (4 of them KSI),
-  but not which ones. Rounding those rates, as part 4 does, would change published results. The
-  owner decides whether to.
+  but not which ones. With part 4's results, this still leaves anywhere from 0 to 4 of the 4 KSI
+  collisions missed. Rounding those rates, as part 4 does, would change published results. The owner
+  decides whether to.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.

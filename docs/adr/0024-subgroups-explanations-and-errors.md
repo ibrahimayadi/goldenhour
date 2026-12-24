@@ -353,7 +353,7 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * 2026-12-24: `missed_ksi_lightgbm` ran once, at `6873655`, in 88 seconds, after two passes of the
   reviewer subagent on its code. Its first pass found that exact missed numbers would give a small
   group's by subtraction, hence the rounded shares. The scores, the recall and the sample were the
-  published ones. On the real output, subtraction leaves the group with 4 KSI collisions
-  anywhere from 0 to 4 missed, and the one with 110 anywhere from 79 to 101. The results are in
-  `reports/tables/lightgbm_missed_ksi.md` and `reports/tables/lightgbm_decision_curve.md`, and STATUS
-  sums them up. They change no rule here.
+  published ones. On the real output, subtraction leaves the group with 4 KSI collisions anywhere
+  from 0 to 4 missed, and the one with 110 anywhere from about 78 to 101. A test repeats this check
+  on the committed file. The results are in `reports/tables/lightgbm_missed_ksi.md` and
+  `reports/tables/lightgbm_decision_curve.md`, and STATUS sums them up. They change no rule here.
