@@ -81,7 +81,7 @@ Chosen: (a) for each, approved by the owner on 2026-12-23. K7 was amended the sa
 * **K8.** `ml-pipeline.yml`'s "Reproduce the pipeline" job gets 90 minutes. Its slowest run took
   38 min 48 s (2026-12-23), and #18's and #61's analyses add to it.
 
-**#18 comes in four pull requests:** this ADR with fairlearn, the gate's new call, the CI limit
+**#18 comes in four pull requests** (five in the end, see "K7 amended")**:** this ADR with fairlearn, the gate's new call, the CI limit
 and the rerun they force; the subgroups; SHAP; missed KSI and the decision curve. As in #17, each
 analysis runs on the real data once, in its pull request's last commit, after its tests pass on
 synthetic data.
@@ -279,7 +279,7 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * Bad, because the patterns in missed KSI are found by looking at 2023. The reasons given for
   them are hypotheses.
 * Bad, because the only local explanations are of three invented calls. They show how the model
-  reasons on calls that Claude Code wrote, not on a sample of real ones.
+  scores calls that Claude Code wrote, of kinds the owner chose, not a sample of real ones.
 * Bad, because fairlearn is one more package to audit and update.
 * Neutral: `release-assets.yml` runs the same pipeline with its own 60-minute limit, which K8 does
   not cover. No release is being prepared, so it is left to the owner (STATUS).
@@ -314,9 +314,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
 * `ml/tests/test_decision_curve_report.py`: the strategies and the grid are §6's, the figure draws the
   published values, and ties and float noise do not change which strategy is highest.
 * `ml/tests/test_invented_calls.py`: the calls are the three kinds the owner chose, and each story
-  matches the codes the model is given; a missing, extra or never-seen value, another reporting system or a risk at
-  a cut-off stops the stage; the risk, the level and the contributions match a separate call to the
-  model; and scoring the calls opens no file but the model's, its lock and the output.
+  matches the codes the model is given; a missing, extra or never-seen value, another reporting
+  system or a risk at a cut-off stops the stage; the risk, the level and the contributions match a
+  separate call to the model; scoring the calls opens no file but the model's, its lock and the
+  output; and the committed results are the committed calls'.
 * The rerun: `git status` shows `dvc.lock` and no other output, and the outputs' MD5s in
   `dvc.lock` are unchanged.
 * Each analysis adds its own tests in its pull request.

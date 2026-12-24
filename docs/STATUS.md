@@ -893,8 +893,8 @@ M3, in the order of the readiness assessment:
          `lightgbm_subgroups.json` gives them for the urban and the rural collisions. Subtracted
          from the year's 20%, they give the number of alerts among the 11 collisions whose area is
          unallocated or unknown (4 of them KSI), but not which ones. With part 4's results, this
-         still leaves anywhere from 0 to 4 of the 4 KSI collisions missed. The risk was judged low,
-         and the published results stay unchanged.
+         still leaves anywhere from 0 to 4 of the 4 KSI collisions missed. Claude Code judged the
+         risk low and recommended this. The published results stay unchanged.
      - Part 5, three invented calls (this pull request), for #18's "local" criterion (ADR-0024,
        "K7 amended"): the stages `explain_calls` and `report_calls`, which add no input to an
        existing stage. #18 closes with it.
@@ -903,9 +903,9 @@ M3, in the order of the readiness assessment:
          two-car shunt in a town by day.
        - The reviewer subagent's first pass held the scoring. The pedestrian's call gave the
          junction control the code "Not at junction", which DfT's guide lists. DfT's form
-         instructions leave the field blank there, so the records carry the code for missing data
-         instead. The call was corrected, and the tests now tie each story to its codes. The second
-         pass approved the run.
+         instructions leave the field blank there, so the records appear to carry the code for
+         missing data instead. The call was corrected, and the tests now tie each story to its
+         codes. The second pass approved the run.
        - The calls were pushed at `86dcab5`, then scored once, at `af74fde`, in 28 seconds with
          their report. They were not changed afterwards. No collision data was read. The
          contributions, the levels, the cut-offs, the base value and the calibration's slope were
@@ -916,8 +916,10 @@ M3, in the order of the readiness assessment:
            (+1.071 in log-odds), then the 60 mph limit (+0.383) and the rural area (+0.174).
          - **The pedestrian's call: P1, 49.6%,** only just above the cut-off of 46.8%. The injured
            pedestrian raises it most (+0.452), then the single vehicle (+0.234) and the hour
-           (+0.215). The place adds +0.286. It may carry part of how the police force records
-           severity (protocol §3), so where a call comes from can matter for its level.
+           (+0.215). In the same units, the call is 0.116 above the cut-off, less than each of
+           these, and less than the place's features together (+0.286), which may carry part of how
+           the police force records severity (protocol §3). A contribution is not what the risk
+           would be elsewhere or without the feature.
          - **The shunt's call: P3, 11.1%.** The morning hour lowers it most (-0.226), then the
            absence of a motorcycle (-0.194) and the two vehicles (-0.164).
          - None of the three is P2. They were not chosen by their level, and none was replaced.
