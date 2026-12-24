@@ -1,8 +1,8 @@
 """The fatal-only secondary model on the validation year: the ``validate_fatal_lightgbm`` stage.
 
-Issue #19, protocol §3 ("Secondary target"), ADR-0026. The question is whether a model trained only
-on fatal collisions finds more of them than the primary KSI model does. ADR-0026 fixed every choice
-below before any fatal-only result existed.
+Issue #19, protocol §3 ("Secondary target"), ADR-0026. The question is whether a model trained on
+the label fatal or not finds more fatal collisions than the primary KSI model does. ADR-0026 fixed
+every choice below before any fatal-only result existed.
 
 * The search's best trial (``tune_fatal_lightgbm``) is refitted on the training years with and
   without class weighting, and the weighting is kept only with a higher PR-AUC on the validation
@@ -348,8 +348,9 @@ def run(
     payload = {
         "description": (
             "The fatal-only secondary model on the validation year (issue #19, ADR-0026, protocol "
-            "section 3): LightGBM and the baselines trained on the label fatal or not, beside the "
-            "primary KSI model, which ranks by its risk of KSI. Every metric is on the fatal "
+            "section 3): LightGBM, the logistic regression and the prior rate trained on the label "
+            "fatal or not, beside the rule heuristic and the primary KSI model, which ranks by its "
+            "risk of KSI. Every metric is on the fatal "
             "label, except ksi_recall. The first seed is the fatal-only model compared. "
             "Descriptive, without a significance claim, and not scored on 2024 or 2025."
         ),

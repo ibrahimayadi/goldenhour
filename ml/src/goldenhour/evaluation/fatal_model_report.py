@@ -40,10 +40,11 @@ from goldenhour.evaluation.fatal_model import (
     MODEL,
 )
 from goldenhour.evaluation.lightgbm_validation import MODEL as LIGHTGBM
-from goldenhour.evaluation.stability_report import DIFFERENCE_DECIMALS, _interval, _number
+from goldenhour.evaluation.stability_report import DIFFERENCE_DECIMALS, _number
+from goldenhour.evaluation.stability_report import _interval as _plain
 from goldenhour.evaluation.subgroup_report import DRAWN_DECIMALS
 from goldenhour.evaluation.subgroups import ALERT_RATE
-from goldenhour.evaluation.validation import METHODS
+from goldenhour.evaluation.validation import DECIMALS, METHODS
 from goldenhour.models import refit
 from goldenhour.params import DEFAULT_PARAMS_PATH
 
@@ -93,6 +94,19 @@ PROBABILITY = {
     "ece": "ECE",
 }
 SMALL = ("brier", "log_loss", "ece")
+
+
+def _interval(value: Mapping[str, float], decimals: int = DECIMALS) -> str:
+    """An estimate and its interval, with more decimals if one would hide the sign of a bound.
+
+    The conclusion depends on which side of 0 a bound is, so a bound that is not 0 is never shown
+    as 0.
+    """
+    while decimals < DRAWN_DECIMALS and any(
+        value[end] != 0 and round(value[end], decimals) == 0 for end in ("lower", "upper")
+    ):
+        decimals += 1
+    return _plain(value, decimals)
 
 
 def _budgets(payload: Mapping[str, Any]) -> list[str]:
@@ -146,13 +160,14 @@ def conclusion(payload: Mapping[str, Any]) -> str:
     change = ksi[DIFFERENCE][recall]
     count = round(abs(change["estimate"]) * payload["ksi"])
     direction = "fewer" if change["estimate"] < 0 else "more"
+    lost = f"about {count:,} {direction}" if count else "about the same number"
     sentences = [
         f"{verdict}, its recall of fatal collisions is {_interval(ours)} against "
         f"{_interval(theirs)}, a difference of {_interval(difference, DIFFERENCE_DECIMALS)}, and "
         f"its KSI recall is {_interval(ksi[MODEL][recall])} against "
         f"{_interval(ksi[KSI_MODEL][recall])}, a difference of "
-        f"{_interval(change, DIFFERENCE_DECIMALS)}, or about {count:,} "
-        f"{direction} of the year's {payload['ksi']:,} KSI collisions.",
+        f"{_interval(change, DIFFERENCE_DECIMALS)}, or {lost} "
+        f"of the year's {payload['ksi']:,} KSI collisions.",
         *(
             _against(name, payload["comparisons"][f"{MODEL}_minus_{name}"][recall])
             for name in COMPARED
@@ -325,10 +340,19 @@ def _weighting(payload: Mapping[str, Any]) -> str:
     chosen = payload["refit"]
     scores = chosen["pr_auc"]
     kept = "kept" if chosen["chosen"] == refit.WEIGHTED else "not kept"
+    weighted, unweighted = scores[refit.WEIGHTED], scores[refit.UNWEIGHTED]
+    decimals = DIFFERENCE_DECIMALS
+    # The two scores decide the choice, so they are not shown as equal unless they are.
+    while (
+        weighted != unweighted
+        and decimals < DRAWN_DECIMALS
+        and round(weighted, decimals) == round(unweighted, decimals)
+    ):
+        decimals += 1
     return (
         f"Class weighting ({chosen['positive_weight']:.1f} to 1) was {kept}: its PR-AUC on "
-        f"{payload['year']} is {_number(scores[refit.WEIGHTED], 4)}, against "
-        f"{_number(scores[refit.UNWEIGHTED], 4)} without it"
+        f"{payload['year']} is {_number(weighted, decimals)}, against "
+        f"{_number(unweighted, decimals)} without it"
     )
 
 
@@ -342,9 +366,11 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         "* **Precision is low by construction.** Fatal collisions are "
         f"{payload['fatal_rate']:.1%} of the year, so at a {budget}% budget at most "
         f"{min(1.0, payload['fatal_rate'] / share):.1%} of the alerts can be fatal collisions.",
-        "* **Brier score, log loss and ECE are small for any model of a rare event.** Read them "
-        "against the prior rate's. ECE is a mean of absolute gaps, so sampling noise only adds to "
-        "it: the estimate and its interval are biased upward.",
+        "* **Brier score, log loss and ECE are small for any model of a rare event.** Read the "
+        "Brier score and the log loss against the prior rate's. ECE has no such reference: it is "
+        "undefined for a constant model (ADR-0013). It is a mean of absolute gaps, so sampling "
+        "noise only adds to it: the estimate and its interval are biased upward, and the interval "
+        "can lie above the estimate.",
         f"* **The calibration curve is noisy.** A tenth of the year holds about "
         f"{payload['fatal'] / payload['calibration_bins']:.0f} fatal collisions on average, and "
         "the lowest-risk tenths far fewer. Platt scaling fits an intercept and a slope, so with it "
@@ -369,7 +395,9 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         "compare it with that rate and not with another group's PR-AUC. The road user groups "
         "overlap. ECE uses the year's bins, and noise raises it more in a small group.",
         "* **Intervals** resample collisions only, hold the fitted models and calibrators fixed, "
-        "and ignore clustering by police force and over time, so they are likely too narrow.",
+        "and ignore clustering by police force and over time, so they are likely too narrow. The "
+        "calibration and decision curves have none (ADR-0014), so a small gap between two lines of "
+        "the decision curve may be noise.",
         "* **Not a proposal.** A dispatcher would need both risks weighed against each other, "
         "which this analysis does not do. The model is not saved, registered, or scored on 2024 or "
         "2025, and nothing here changes the primary model.",
@@ -386,6 +414,7 @@ def table_of(payload: Mapping[str, Any]) -> str:
         The table.
     """
     year, bootstrap, minimum = payload["year"], payload["bootstrap"], payload["minimum"]
+    budget, _ = _main_recall(payload)
     level = round(bootstrap["confidence"] * 100)
     recalls = {f"recall_at_{b}": f"Fatal recall at {b}%" for b in _budgets(payload)}
     first = payload["by_seed"][0]["calibration"]["method"]
@@ -393,13 +422,13 @@ def table_of(payload: Mapping[str, Any]) -> str:
     methods = [entry["calibration"]["method"] for entry in payload["by_seed"]]
     curve = payload["decision_curve"]
     lines = [
-        f"# A model trained only on fatal collisions, {year}",
+        f"# A model trained to predict fatal collisions only, evaluated on {year}",
         "",
         "Generated by `python -m goldenhour.evaluation.fatal_model_report` from "
         "`reports/metrics/lightgbm_fatal.json`; do not edit by hand.",
         "",
-        "Does a model trained only on fatal collisions find more of them than the primary KSI "
-        "model (issue #19, protocol §3, ADR-0026)? The year has "
+        "Does a model trained on the label fatal or not find more fatal collisions than the "
+        "primary KSI model (issue #19, protocol §3, ADR-0026)? The year has "
         f"{payload['collisions']:,} collisions, of which {payload['fatal']:,} fatal "
         f"({payload['fatal_rate']:.1%}) and {payload['ksi']:,} KSI ({payload['ksi_rate']:.1%}). "
         f"The fatal-only models are trained on {payload['train']['collisions']:,} collisions of "
@@ -411,9 +440,11 @@ def table_of(payload: Mapping[str, Any]) -> str:
         "",
         conclusion(payload),
         "",
-        "ADR-0026 fixed the rule and this wording before any fatal-only model existed: the model "
-        f"counts as useful only if the {level}% interval of the first difference is entirely above "
-        "0.",
+        "ADR-0026 fixed the rule, its verdicts and the sentences on the baselines before any "
+        "fatal-only model existed, and the rest of the text was fixed before any fatal-only result "
+        f"on {year}. The model counts as useful only if the {level}% interval of one difference is "
+        f"entirely above 0: its recall of fatal collisions at the {budget}% budget minus the KSI "
+        "model's.",
         "",
         "## Finding fatal collisions",
         "",
@@ -450,7 +481,8 @@ def table_of(payload: Mapping[str, Any]) -> str:
         *_decisions(payload),
         "",
         "**Highest net benefit**, over the "
-        f"{len(curve['thresholds'])} thresholds (LightGBM is the fatal-only model):",
+        f"{len(curve['thresholds'])} thresholds (LightGBM is the fatal-only model). The curve has "
+        "no interval, so a small gap may be noise:",
         "",
         *(
             f"* {f'{low:.1%} to {high:.1%}' if high > low else f'{low:.1%}'}: "
@@ -507,7 +539,7 @@ def _draw_calibration(axis: Axes, payload: Mapping[str, Any]) -> None:
     axis.set(
         xlabel="Mean predicted risk",
         ylabel="Observed fatal rate",
-        title=f"Calibration, in {payload['calibration_bins']} equal groups",
+        title="Calibration, by groups of predicted risk",
     )
 
 
@@ -522,7 +554,11 @@ def _draw_decisions(axis: Axes, payload: Mapping[str, Any]) -> None:
     percent = [round(threshold * 100, 1) for threshold in curve["thresholds"]]
     for name, (label, style) in lines.items():
         axis.plot(percent, _drawn(curve[name]), label=label, **style)
-    axis.set(xlabel="Threshold probability (%)", ylabel="Net benefit", title="Decision curve")
+    axis.set(
+        xlabel="Threshold probability (%)",
+        ylabel="Net benefit",
+        title="Decision curve (range: a deviation from §6)",
+    )
 
 
 def figure_of(payload: Mapping[str, Any]) -> Figure:
@@ -532,7 +568,9 @@ def figure_of(payload: Mapping[str, Any]) -> Figure:
         draw(axis, payload)
         axis.grid(alpha=0.3)
         axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize="small")
-    figure.suptitle(f"A model trained only on fatal collisions, on {payload['year']}")
+    figure.suptitle(
+        f"A model trained to predict fatal collisions only, evaluated on {payload['year']}"
+    )
     figure.tight_layout()
     return figure
 

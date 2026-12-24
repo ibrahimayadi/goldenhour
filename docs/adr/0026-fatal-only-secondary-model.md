@@ -151,8 +151,8 @@ at least 500 collisions and 50 **fatal** collisions.
 
 * precision is low by construction: at a 20% budget at most 9.2% of the alerts can be fatal
   collisions on 2023, against 100% for KSI;
-* Brier score, log loss and ECE are small for any model of a rare event, so they are read against the
-  prior rate's;
+* Brier score, log loss and ECE are small for any model of a rare event, so the first two are read
+  against the prior rate's (ECE is undefined for a constant model, ADR-0013);
 * a tenth of 2023 holds about 151 fatal collisions on average, and the lowest-risk tenths far fewer,
   so the calibration curve is noisy;
 * a search scored on 2022's 1,594 fatal collisions can pick settings that suit them by chance.
@@ -261,3 +261,5 @@ at least 500 collisions and 50 **fatal** collisions.
 * 2026-12-24: the search ran. Its best trial is number 94 (188 rounds, PR-AUC 0.1149 on 2022). The ten
   best sit near edges of the space, with learning rates of 0.020 to 0.042 and `cat_smooth` of 66 to 94.
   As decided above, the space is not widened. Repeated once, the search wrote a byte-identical record.
+* 2026-12-24: after the reviewer subagent read the evaluation's code, and before its run, one caveat
+  was corrected: ECE cannot be read against the prior rate's, which has none. No rule changed.

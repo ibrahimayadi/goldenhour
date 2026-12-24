@@ -59,7 +59,7 @@ TABLE = "reports/tables/lightgbm_fatal.md"
 PARAMS = FIXTURE_PARAMS.model_copy(
     update={
         "evaluation": FIXTURE_PARAMS.evaluation.model_copy(
-            update={"subgroup_min_collisions": 60, "subgroup_min_ksi": 12}
+            update={"subgroup_min_collisions": 60, "subgroup_min_ksi": 25}
         )
     }
 )
@@ -217,12 +217,12 @@ def test_the_subgroups_are_the_primary_stage_s_on_the_fatal_label(
             for name, group in dimension["groups"].items()
         }
     assert payload["dimensions"] == found
-    reported = {
-        group["reported"]
-        for dimension in payload["dimensions"].values()
-        for group in dimension["groups"].values()
-    }
-    assert reported == {True, False}
+    # A group needs both minimums. One group is left out for its few fatal collisions alone.
+    groups = [group for item in payload["dimensions"].values() for group in item["groups"].values()]
+    for group in groups:
+        assert group["reported"] is (group["collisions"] >= 60 and group["fatal"] >= 25)
+    assert any(group["reported"] for group in groups)
+    assert any(group["collisions"] >= 60 and not group["reported"] for group in groups)
 
 
 def test_the_ksi_model_is_ranked_on_fatal_collisions_with_its_saved_scores(stage: Stage) -> None:
@@ -547,6 +547,146 @@ def test_the_conclusion_says_when_ksi_collisions_are_gained(stage: Stage) -> Non
     )
 
 
+def _distinct(payload: dict[str, Any]) -> dict[str, Any]:
+    """The payload with a different value in every place that the report could confuse."""
+    changed = deepcopy(payload)
+    for index, name in enumerate(fatal_model_report.LABELS):
+        for step, metric in enumerate(changed["models"][name]):
+            base = 0.1 + 0.15 * index + 0.01 * step
+            changed["models"][name][metric] = _interval(base, base - 0.004, base + 0.004)
+    for index, values in enumerate(
+        (*changed["comparisons"].values(), *changed["ksi_recall"].values())
+    ):
+        for step, metric in enumerate(values):
+            base = 0.2 + 0.1 * index + 0.01 * step
+            values[metric] = _interval(base, base - 0.003, base + 0.003)
+    grid = changed["decision_curve"]["thresholds"]
+    # The heuristic is best up to 1%, the model from there to 2%, and treating none after it.
+    curves = {
+        "heuristic": [0.03 if threshold <= 0.01 else -0.01 for threshold in grid],
+        MODEL: [threshold if threshold <= 0.02 else -threshold for threshold in grid],
+        "treat_all": [-0.02 for _ in grid],
+        "treat_none": [0.0 for _ in grid],
+    }
+    changed["decision_curve"] = {"thresholds": grid, **curves}
+    changed["ksi"] = 1000
+    return changed
+
+
+def _cells(values: dict[str, dict[str, float]], metrics_: tuple[str, ...], decimals: int) -> str:
+    return " | ".join(
+        f"{values[m]['estimate']:.{decimals}f} "
+        f"({values[m]['lower']:.{decimals}f} to {values[m]['upper']:.{decimals}f})"
+        for m in metrics_
+    )
+
+
+def test_every_row_of_the_table_is_its_model_s(stage: Stage) -> None:
+    payload = _distinct(stage[0])
+    table = fatal_model_report.table_of(payload)
+    ranking = ("pr_auc", "roc_auc", *RECALLS)
+    for name, label in {
+        MODEL: "Fatal-only LightGBM",
+        KSI_MODEL: "KSI model (the primary LightGBM)",
+        "logistic_regression": "Logistic regression, fatal label",
+        "heuristic": "Rule heuristic",
+        "prior_rate": "Prior rate, fatal label",
+    }.items():
+        values = payload["models"][name]
+        assert f"| {label} | {_cells(values, ranking, 3)} |" in table, name
+        precisions = tuple(recall.replace("recall", "precision") for recall in RECALLS)
+        assert f"| {label} | {_cells(values, precisions, 3)} |" in table, name
+    for name in (MODEL, "logistic_regression"):
+        values = payload["models"][name]
+        small, plain = ("brier", "log_loss"), ("calibration_intercept", "calibration_slope")
+        cells = [_cells(values, small, 5), _cells(values, plain, 3), _cells(values, ("ece",), 5)]
+        assert f" | {' | '.join(cells)} |" in table, name
+    for name, label in {
+        "heuristic": "the rule heuristic",
+        "logistic_regression": "the logistic regression",
+        KSI_MODEL: "the KSI model",
+    }.items():
+        values = payload["comparisons"][f"{MODEL}_minus_{name}"]
+        assert f"| {label} | {_cells(values, ranking, 4)} |" in table, name
+    for name, (label, decimals) in {
+        MODEL: ("Fatal-only LightGBM", 3),
+        KSI_MODEL: ("KSI model (the primary LightGBM)", 3),
+        DIFFERENCE: ("Difference", 4),
+    }.items():
+        cells = _cells(payload["ksi_recall"][name], RECALLS, decimals)
+        assert f"| {label} | {cells} |" in table, name
+    assert "| 0.5% | 0.00500 | 0.03000 | -0.02000 | 0.00000 |" in table
+    assert "| 1.5% | 0.01500 | -0.01000 | -0.02000 | 0.00000 |" in table
+    assert "| 3.5% | -0.03500 | -0.01000 | -0.02000 | 0.00000 |" in table
+    for line in (
+        '* 0.3% to 1.0%: Rule heuristic ("score >= 1")',
+        "* 1.1% to 2.0%: LightGBM (calibrated)",
+        "* 2.1% to 3.5%: Treat none",
+    ):
+        assert f"\n{line}\n" in table
+
+
+def test_the_conclusion_s_sentence_gives_each_model_its_own_numbers(stage: Stage) -> None:
+    payload = deepcopy(stage[0])
+    recall = "recall_at_20"
+    payload["models"][MODEL][recall] = _interval(0.55, 0.52, 0.58)
+    payload["models"][KSI_MODEL][recall] = _interval(0.51, 0.48, 0.54)
+    payload["comparisons"][DIFFERENCE][recall] = _interval(0.04, 0.02, 0.06)
+    payload["ksi_recall"][MODEL][recall] = _interval(0.25, 0.24, 0.26)
+    payload["ksi_recall"][KSI_MODEL][recall] = _interval(0.35, 0.34, 0.36)
+    payload["ksi_recall"][DIFFERENCE][recall] = _interval(-0.1, -0.11, -0.09)
+    payload["ksi"] = 23000
+    assert conclusion(payload).startswith(
+        "**The fatal-only model finds more fatal collisions on 2023 than the KSI model**: at the "
+        "20% budget, its recall of fatal collisions is 0.550 (0.520 to 0.580) against 0.510 (0.480 "
+        "to 0.540), a difference of 0.0400 (0.0200 to 0.0600), and its KSI recall is 0.250 (0.240 "
+        "to 0.260) against 0.350 (0.340 to 0.360), a difference of -0.1000 (-0.1100 to -0.0900), "
+        "or about 2,300 fewer of the year's 23,000 KSI collisions. "
+    )
+
+
+def test_rounding_never_hides_the_sign_that_decides(stage: Stage) -> None:
+    assert "0.02000 (0.00003 to 0.04000)" in _verdict(stage[0], (0.02, 0.00003, 0.04))
+    assert "-0.02000 (-0.04000 to -0.00002)" in _verdict(stage[0], (-0.02, -0.04, -0.00002))
+    assert "0.0200 (0.0000 to 0.0400)" in _verdict(stage[0], (0.02, 0.0, 0.04))
+    same = _verdict(stage[0], (0.02, 0.01, 0.04), ksi=(0.0, -0.01, 0.01))
+    assert "or about the same number of the year's 1,000 KSI collisions" in same
+
+
+@pytest.mark.parametrize(
+    ("chosen", "weighted", "expected"),
+    [
+        ("weighted", 0.12, "was kept: its PR-AUC on 2023 is 0.1200, against 0.1100 without it"),
+        ("unweighted", 0.10, "was not kept: its PR-AUC on 2023 is 0.1000, against 0.1100"),
+        ("weighted", 0.110001, "was kept: its PR-AUC on 2023 is 0.110001, against 0.110000"),
+        ("unweighted", 0.11, "was not kept: its PR-AUC on 2023 is 0.1100, against 0.1100"),
+    ],
+)
+def test_the_table_says_which_refit_was_kept(
+    stage: Stage, chosen: str, weighted: float, expected: str
+) -> None:
+    payload = deepcopy(stage[0])
+    payload["refit"] |= {"chosen": chosen, "pr_auc": {"weighted": weighted, "unweighted": 0.11}}
+    assert expected in fatal_model_report.table_of(payload)
+
+
+def test_isotonic_calibration_and_its_unequal_groups_are_reported(stage: Stage) -> None:
+    payload = deepcopy(stage[0])
+    for entry in payload["by_seed"][:2]:
+        entry["calibration"]["method"] = "isotonic"
+    payload["calibration_curve"] = {
+        "count": [300, 60, 40],
+        "predicted": [0.1, 0.3, 0.7],
+        "observed": [0.0, 0.4, 0.6],
+    }
+    table = fatal_model_report.table_of(payload)
+    assert "is calibrated by isotonic regression (2 of 5 seeds)" in table
+    calibration = fatal_model_report.figure_of(payload).axes[1]
+    assert "equal" not in calibration.get_title()
+    points = {line.get_label(): line for line in calibration.lines}["Fatal-only LightGBM"]
+    assert np.allclose(np.asarray(points.get_ydata()), [0.0, 0.4, 0.6])
+
+
 def test_the_table_is_the_metrics_file_s(stage: Stage) -> None:
     payload, _ = stage
     table = fatal_model_report.table_of(payload)
@@ -571,7 +711,9 @@ def test_the_table_is_the_metrics_file_s(stage: Stage) -> None:
     assert "at most 9.0% of the alerts can be fatal collisions" in rare
     assert "| Highest possible | 0.180 | 0.090 | 0.060 |" in rare
     assert "deviation from protocol §6" in table
-    assert "undefined" in table  # The prior rate's calibration slope and ECE.
+    # The prior rate is constant, so its calibration slope and ECE are undefined.
+    assert table.count("| undefined | undefined |") == 1
+    assert "ECE has no such reference" in table
     assert " nan" not in table
 
 
