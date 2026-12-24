@@ -24,7 +24,7 @@ metrics, the alert budgets and the seeds. It leaves open:
 * what it is compared with, beside the baselines;
 * what "useful" means;
 * whether the single test run scores it;
-* the decision curve's range, which §6 sets from the KSI rate;
+* what to do with the decision curve, whose range §6 fixes from the KSI rate;
 * how the longer pipeline fits CI's time limit.
 
 ## Decision Drivers
@@ -69,13 +69,16 @@ Chosen: (a) for each, approved by the owner on 2026-12-24.
 4. **Not scored on 2024 or 2025.** §10's list of what the test run scores does not include it. The
    model is not saved or registered, and every write-up says that it is untested on 2024. The owner
    can change this until STOP 1, with a new version of the protocol.
-5. **The decision curve covers risks from 0.3% to 3.5%, in steps of 0.1%.** §6 sets 5% to 50% from a
-   fifth to twice the KSI rate (about 25%). The same rule applied to the fatal rate (1.7% in
-   2019–2023, `eda.json`) gives 0.34% to 3.4%, rounded outwards here. §6's range would start at nearly
-   three times the fatal rate.
+5. **The decision curve covers risks from 0.3% to 3.5%, in steps of 0.1%.** This is a **deviation**
+   from §6, for this target only, and is reported as one. §6 fixes 5% to 50%, from a fifth to twice
+   the KSI rate (about 25%), and would start at nearly three times the fatal rate. The same rule
+   applied to the fatal rate (1.7% in 2019–2023, `eda.json`) gives 0.34% to 3.4%, rounded outwards
+   here. The values go in a new file, `ml/configs/fatal.yaml`: `params.py` is an input of both
+   searches, so a new parameter there would rerun them.
 6. **`ml-pipeline.yml`'s limit goes from 90 to 120 minutes** in the pull request that adds the
-   evaluation. The evaluation should add 23 to 26 minutes, most of it for the subgroups. The last three
-   runs took 52, 53 and 66 minutes, so a slow machine could pass 90.
+   evaluation. The evaluation should add 23 to 26 minutes, most of it for the subgroups: that is what
+   the KSI model's same four stages took in the last three runs. Those runs took 52, 53 and 66
+   minutes in all, so a slow machine could pass 90.
 
 **#19 comes in two pull requests:** the search, with this ADR; then the evaluation on 2023. As in #17,
 #18 and #61, each analysis runs on the real data once, after its tests pass on synthetic data and the
@@ -89,8 +92,11 @@ existed. These results on 2023 were already known:
 
 * **the KSI model's half of the comparison:** at the 20% budget it misses 48.8% of 2023's fatal
   collisions (46.4 to 51.3; `lightgbm_missed_ksi.json`), so it finds 51.2%;
-* the fatal rate by year, police force, reporting regime and road condition (`eda.json`), whose
-  conditions include high speed limits and darkness, two of the rule heuristic's three criteria;
+* the fatal rate by year, police force, reporting regime, speed limit, light, area, road type, road
+  surface and weather (`eda.json`). It is higher at high speed limits and in unlit darkness, two of
+  the rule heuristic's three criteria;
+* 2025's national number of fatal collisions, which the data contracts publish (protocol §2). It
+  informs nothing here;
 * every published result of the KSI model and of the baselines against KSI.
 
 Not known: any result of the baselines against the fatal label, and any fatal-only model.
@@ -113,13 +119,30 @@ and no existing module changes.
 * **the KSI model:** the frozen primary model's saved scores for 2023, first seed. It is neither
   refitted nor recalibrated. Its probabilities are of KSI, so only its ranking is compared.
 
+**The search is not revised.** Neither its space nor its number of trials changes after the run,
+whatever the best trial or the result on 2023. The primary's search ended with its best trials at the
+edges of the space, and it was not widened either (ADR-0018).
+
 **The metrics** are §6's, on the fatal label: PR-AUC, ROC-AUC, recall and precision at 10, 20 and 30%,
-Brier score, log loss, calibration intercept, slope, curve and ECE. Calibrators are chosen and
-cross-fitted on 2023 as for every model (ADR-0014).
+Brier score, log loss, calibration intercept, slope, curve and ECE.
+* Calibrators are chosen and cross-fitted on 2023 as for every model (ADR-0013, ADR-0014).
+* Every number of the fatal-only model (first seed) and of the baselines has a bootstrap interval, as
+  the primary's have. The KSI model has them for its ranking metrics. The two curves and the spread
+  across seeds have none, as for the primary.
+* §6's fixed-threshold form is not reported. It applies 2023's cut-off to other years, and this model
+  is scored on no other year.
+* The decision curve shows what §6 lists: the model, the rule heuristic, treat-all and treat-none.
 
 **The paired differences:** the fatal-only model minus the rule heuristic, minus the logistic
 regression, and minus the KSI model, in PR-AUC, ROC-AUC and fatal recall at each budget. For the
 fatal-only model against the KSI model, KSI recall at each budget is given too.
+
+**The wording of the conclusion.** The rule in decision 3 decides between its two sentences. Whichever
+it is, the same paragraph gives:
+* the KSI recall lost or gained at the 20% budget against the KSI model, with its interval;
+* the differences in fatal recall at the 20% budget from the rule heuristic and from the logistic
+  regression, with their intervals. Where an interval is not entirely above 0, the text says that the
+  model is not shown to find more fatal collisions than that baseline.
 
 **The subgroups** are §8's groups with §8's metrics for the fatal-only model. A group is reported with
 at least 500 collisions and 50 **fatal** collisions.
@@ -139,8 +162,14 @@ at least 500 collisions and 50 **fatal** collisions.
 * **Selection on 2023.** The fatal-only model's weighting is chosen on the year it is evaluated on,
   as the KSI model's was. Its results are slightly optimistic, and there is no test-year result to
   correct them.
+* **The weighting comparison leans towards no weighting**, because the search tunes without it
+  (ADR-0019). With a weight of about 59, against the KSI model's smaller one, this may matter more
+  here.
 * **The label.** DfT does not adjust fatal collisions, so the difference between the two kinds of
-  recording system is not expected to affect this label as it affects KSI (ADR-0006). DfT counts a
+  recording system is not expected to affect this label as it affects KSI (ADR-0006). The recorded
+  fatal rate is still lower in injury-based periods in every year (1.34% against 1.89% in 2019, 1.75%
+  against 2.04% in 2023; `eda.json`). The two groups hold different forces, and this
+  analysis does not separate the causes. DfT counts a
   casualty as killed if the injuries caused death less than 30 days after the collision, confirmed
   suicides excluded, so the label is often settled only after the call. The KSI recalls beside it keep
   protocol §3's caveat.
@@ -153,7 +182,8 @@ at least 500 collisions and 50 **fatal** collisions.
 * Good, because the wording of the conclusion is fixed before the result.
 * Good, because no finished stage reruns and the leakage gate's exemptions stay as they are.
 * Bad, because the search takes about an hour on the development machine, twice, and CI cannot repeat
-  it. CI checks that its inputs reproduce exactly.
+  it. CI checks that its inputs reproduce exactly. The Pillow upgrade of issue #154 changes `uv.lock`,
+  so it will rerun this search once more, as it will the primary's.
 * Bad, because the fatal-only model has no result on 2024.
 * Bad, because the pipeline's CI run gets longer. Release builds run the same pipeline with a limit of
   60 minutes, which the owner still has to decide on before the first release.
@@ -208,11 +238,15 @@ at least 500 collisions and 50 **fatal** collisions.
 
 * `docs/EVALUATION_PROTOCOL.md` §3 to §8 and §10; `docs/PROJECT_SPEC.md` §4.
 * ADR-0006 (labels), ADR-0007 (the gate), ADR-0014 (metrics and calibration), ADR-0015 (reproduction),
-  ADR-0018 (the search), ADR-0019 (class weighting), ADR-0024 (subgroups and missed KSI).
+  ADR-0013 (calibration), ADR-0018 (the search), ADR-0019 (class weighting), ADR-0024 (subgroups and
+  missed KSI).
 * DfT, *Reported road casualties in Great Britain: notes, definitions, symbols and conventions*, the
   definition of "killed" (GOV.UK, read on 2026-12-24).
 * Issue #19; issue #21 (the test run).
 
 ## History
 
-* 2026-12-24: written and accepted, before the search's first run.
+* 2026-12-24: written and accepted. After the reviewer subagent's reading, and still before the search's
+  first run, these were added: the wording against the baselines, the rule that the search is not
+  revised, which numbers have intervals, the name "deviation" for the decision curve's range, and more
+  of what was already known. The owner's six choices are unchanged.

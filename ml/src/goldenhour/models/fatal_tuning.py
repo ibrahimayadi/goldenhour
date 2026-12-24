@@ -49,6 +49,10 @@ FATAL = "fatal"
 def fatal_rows(frame: pd.DataFrame) -> pd.DataFrame:
     """The same rows with ``fatal`` as the label the fitting code reads, and no other label.
 
+    For fitting and scoring only. The label column keeps its name, ``ksi``, and no longer holds KSI:
+    anything about KSI itself must come from the original rows, and an output that counts this
+    label must call it fatal.
+
     Args:
         frame: Rows of the feature table, with its labels.
 

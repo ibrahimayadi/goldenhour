@@ -25,8 +25,14 @@ STAGE = "tune_fatal_lightgbm"
 
 BASE = load_params()
 TRIALS = 3
+# A patience short enough to end these fits before their last round, so that it matters.
+PATIENCE = 5
 PARAMS = BASE.model_copy(
-    update={"tuning": BASE.tuning.model_copy(update={"optuna_trials": TRIALS})}
+    update={
+        "tuning": BASE.tuning.model_copy(
+            update={"optuna_trials": TRIALS, "early_stopping_rounds": PATIENCE}
+        )
+    }
 )
 CONFIG = load_config().model_copy(update={"max_rounds": 40})
 ALLOWLIST = load_allowlist()
