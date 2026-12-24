@@ -973,9 +973,11 @@ M3, in the order of the readiness assessment:
        - The results on 2023 (`reports/tables/lightgbm_regime_variants.md`), as differences from the
          primary model with 95% intervals. They are descriptive (protocol §7):
          - **S3, without the regime feature:** PR-AUC -0.0020 (-0.0027 to -0.0012), ROC-AUC -0.0014
-           (-0.0019 to -0.0009), recall at the 20% budget -0.0010 (-0.0027 to 0.0009). The feature adds
+           (-0.0019 to -0.0009), recall at the 20% budget -0.0010 (-0.0027 to 0.0009) and at the 30%
+           budget, the largest change in recall, -0.0027 (-0.0049 to -0.0006). On 2023 the feature adds
            little beside the police force, which stays in the model and tells it most of the regime.
-           So S3 does not show that the model is free of recording practice.
+           So S3 does not show that the model is free of recording practice. By DfT's dates, only one
+           force switched during 2023, and five switch in 2024, so the test run may differ.
          - **S4a, flag-derived switch months:** PR-AUC 0.0001 (-0.0002 to 0.0004), recall at the 20%
            budget 0.0002 (-0.0013 to 0.0017). The months change the regime of 2,793 of the 363,917
            training collisions and of 93 of 2023's, the numbers the EDA gives. The results on 2023
@@ -986,6 +988,8 @@ M3, in the order of the readiness assessment:
          model.
        - Tests check that no development stage depends on these results, and that nothing uses S4b's
          offsets before #21.
+       - The reviewer subagent's last pass, at `0b2311c`, checked every number and approved the merge,
+         given green CI. It asked for the limit to 2023 in S3's conclusion, now stated above.
      - Next: part 2, S2; then part 3, the key secondary analysis.
    - Then #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
