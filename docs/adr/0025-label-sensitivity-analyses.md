@@ -171,10 +171,10 @@ for a 2024 or 2025 row. Its findings were fixed or answered before the run, thes
   treat-none beside the model. They depend on the label, so the published ones do not serve for the
   adjusted label. The stage now computes them against both, from the heuristic's saved scores.
 * **2025 in the caveat**, as above.
-* **The training label's own effect.** Each model is favoured on the label it was trained on, before any
-  calibration. S2 can gain against the adjusted label by imitating DfT's model: where DfT adjusts a
-  label, that model's output is both what S2 learns and what it is compared with. The table says so. This limit was written down before
-  any result of S2 existed.
+* **The training label's own effect.** Each model is favoured on the label it was trained on, before
+  any calibration. S2 can gain against the adjusted label by imitating DfT's model: where DfT
+  adjusts a label, that model's output is both what S2 learns and what it is compared with. The
+  table says so. This limit was written down before any result of S2 existed.
 * **More rows.** LightGBM also counts rows where it splits categorical features, not only towards the
   minimum leaf size. The reviewer showed the effect on synthetic data; its size here is not known.
 
@@ -199,9 +199,9 @@ significance claim (§7).
   "flag-derived" around it.
 * Bad, because "Reproduce the pipeline" takes longer on CI, of its 90 minutes. The plan estimated 12 to
   15 minutes more for the three parts; S3 and S4a's stage took about 4. The release build runs the
-  same pipeline with a 60-minute limit, which it could exceed: the runs of #18 took up to 60 minutes,
-  and #155's, which skipped 6 of 30 stages, took 48. The owner decides on that limit before the first
-  release.
+  same pipeline with a 60-minute limit, which it can exceed: the first part's run took 48 minutes on
+  its pull request and 66 on `main`, for the same 24 of 30 stages. The owner decides on that limit
+  before the first release.
 
 ### Confirmation
 
