@@ -817,15 +817,67 @@ M3, in the order of the readiness assessment:
          is the head's.
        - `models/frozen_files.py` repeats most of the loader in `baseline_thresholds.py`. Merging
          the two would rerun `freeze_baseline_thresholds`, so it is left for later.
-     - Then missed KSI with the decision curve.
+     - Part 4, missed KSI and the decision curve (this pull request): the stages
+       `missed_ksi_lightgbm`, `report_missed_ksi` and `report_decision_curve`, which add no input to
+       an existing stage.
+       - The reviewer subagent's pass on `c88f2a9`, before any real data, found the calculation
+         right, but held the run. Exact missed numbers of the large groups, subtracted from the
+         year's, would have given the number missed in a group too small to report. Groups' shares
+         are now rounded, without their numbers (ADR-0024). Two wrong sentences in the tables and
+         several test gaps were fixed too. Its second pass, on `7f4e00b`, approved the run.
+       - The analysis ran once, on 2026-12-24 at `6873655`, in 88 seconds. The groups' sizes and
+         shares, the comparison's mean log-odds and the decision curve were then recomputed from the
+         saved scores with separate code, and agree. The results are in
+         `reports/tables/lightgbm_missed_ksi.md` and `reports/tables/lightgbm_decision_curve.md`, with
+         three figures. They are descriptive, without significance claims (protocol §7).
+       - **The model misses 64.5% of the KSI collisions (64.0 to 64.9) at the 20% budget.** A perfect
+         ranking would miss 28.2%, because there are more KSI collisions than alerts. A random one
+         would miss 80% on average.
+       - **Fatal collisions are missed less often than serious ones, but still nearly half of them:**
+         48.8% against 65.6%. The model is trained on KSI and never told which collisions are fatal.
+       - Where it misses most and least. The reasons given are hypotheses that this analysis does
+         not test:
+         - **Collisions without a pedestrian, cyclist or motorcycle: 85.5% missed.** They are 41% of
+           the KSI collisions and about 55% of the missed ones. The model's features may say little
+           that separates a severe collision between motor vehicles from a slight one: speed on
+           impact, seat belts and the occupants' ages are not among them.
+         - **Collisions with a motorcycle: 30.6% missed**, the lowest share by road user. Cyclists'
+           collisions are missed more (71.1%) than those with an injured pedestrian (54.7%), though
+           a cyclist raises the model's risk (part 3). Their other features may lower it, for
+           example the low speed limits of towns.
+         - **Low-speed settings:** 79.1% at 20 mph and 70.6% at 30 mph, against 45.2% at 60 mph;
+           87.7% on one-way streets and 81.1% at roundabouts. Low limits lower the model's risk
+           (part 3), so the severe collisions that do happen there tend to rank low. At 70 mph the
+           share rises again (68.7%), perhaps because many of those roads separate opposing traffic.
+         - **Scotland 24.9%, England 68.2%.** One cut-off serves the whole year, and part 2 showed
+           that Scotland's collisions get far more alerts (61.1% against 17.6%).
+         - **Forces without an injury-based system: 68.3% missed, against 63.2%.** This fits the
+           equity risk of ADR-0006, which the model card must state (issue #36). The data cannot
+           say how much of it is recording.
+       - **What sets the missed collisions apart**, on the SHAP sample (3,638 missed and 1,962
+         caught): the vehicles and people involved make up half of the difference in mean log-odds
+         (0.62 of 1.23), a motorcycle alone a third (0.42), then the place (0.29) and the road and
+         junction (0.16). For the missed collisions every group of features averages close to 0:
+         nothing known at the first call marks them out. The place's part can again be how forces
+         record severity.
+       - **Decision curve:** the calibrated model has the highest net benefit at every threshold
+         from 6% to 50%, among itself, the rule, treating all and treating none. At 20% its net
+         benefit is 0.122, against 0.098 for treating all and 0.096 for the rule. Up to about 10% it
+         is hardly better than treating all (0.199 against 0.198 at 10%), so the model helps only a
+         service for which false alerts have a real cost. The curve has no interval (ADR-0014).
      - Then three invented calls, explained by the frozen model, for #18's "local" criterion
        (ADR-0024, "K7 amended"). Their inputs are committed before they are scored, and no
-       collision data is read. #18 closes with the last of these two.
+       collision data is read. #18 closes with that pull request.
    - Then #61, #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
+- **Alert rates in part 2's results.** `lightgbm_subgroups.json`, on `main` since #150, gives exact
+  alert rates for the urban and the rural collisions. Subtracted from the year's 20%, they give the
+  number of alerts among the 11 collisions whose area is unallocated or unknown (4 of them KSI),
+  but not which ones. Rounding those rates, as part 4 does, would change published results. The
+  owner decides whether to.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.

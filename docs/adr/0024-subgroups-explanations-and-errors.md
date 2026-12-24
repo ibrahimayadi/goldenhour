@@ -350,3 +350,10 @@ byte identical. Otherwise work stops for the owner. The rule is in ADR-0021 ("Pr
   seconds with its report, after another pass of the reviewer subagent. All 334 values that stay in
   its output are exactly equal to the first run's, and the three figures that stay are byte for byte
   the same. The results change no other rule here.
+* 2026-12-24: `missed_ksi_lightgbm` ran once, at `6873655`, in 88 seconds, after two passes of the
+  reviewer subagent on its code. Its first pass found that exact missed numbers would give a small
+  group's by subtraction, hence the rounded shares. The scores, the recall and the sample were the
+  published ones. On the real output, subtraction leaves the group with 4 KSI collisions
+  anywhere from 0 to 4 missed, and the one with 110 anywhere from 79 to 101. The results are in
+  `reports/tables/lightgbm_missed_ksi.md` and `reports/tables/lightgbm_decision_curve.md`, and STATUS
+  sums them up. They change no rule here.
