@@ -635,10 +635,97 @@ def test_the_output_describes_no_single_collision(
         assert not any(index in text for index in frame["collision_index"])
 
 
+def _missed_ranges(payload: dict[str, Any]) -> dict[str, tuple[float, float, int]]:
+    """What subtraction leaves for the small groups of each dimension without overlaps.
+
+    Per dimension: the lowest and the highest number missed in its small groups together that agree
+    with the year's number and the other groups' rounded shares, and their KSI collisions.
+    """
+
+    def missed(groups: list[dict[str, Any]]) -> tuple[float, float]:
+        """The groups' missed number by their rounded shares, and how far off it can be."""
+        number = sum(group["missed_share"]["estimate"] * group["ksi"] for group in groups)
+        return number, 0.0005 * sum(group["ksi"] for group in groups)
+
+    dimensions, ranges = payload["dimensions"], {}
+    for name, dimension in dimensions.items():
+        groups = dimension["groups"]
+        ksi = sum(group["ksi"] for group in groups.values() if not group["reported"])
+        if name == "road_users" or not ksi:
+            continue
+        reported = {key: group for key, group in groups.items() if group["reported"]}
+        number, error = missed(list(reported.values()))
+        low, high = payload["missed"] - number - error, payload["missed"] - number + error
+        dark = dimensions["light"]["groups"]["night"]
+        if name == "lighting" and "daylight" in reported and dark["reported"]:
+            # The darkness codes also add up to the subgroup analysis's own "Darkness" group.
+            total, wider = missed([dark])
+            number, error = missed([g for key, g in reported.items() if key != "daylight"])
+            low = max(low, total - number - error - wider)
+            high = min(high, total - number + error + wider)
+        ranges[name] = (max(0.0, low), min(float(ksi), high), ksi)
+    return ranges
+
+
+def _check_nothing_pinned(payload: dict[str, Any]) -> None:
+    """More than one whole number stays possible for every dimension's small groups."""
+    for name, (low, high, _) in _missed_ranges(payload).items():
+        assert np.floor(high + 1e-9) - np.ceil(low - 1e-9) >= 1, name
+
+
+def _tiny_payload(ksi: int) -> dict[str, Any]:
+    """A year with one large group, one of 4 KSI collisions, and nothing else."""
+
+    def group(size: int, share: float | None) -> dict[str, Any]:
+        entry: dict[str, Any] = {"ksi": size, "reported": share is not None}
+        return entry if share is None else entry | {"missed_share": {"estimate": share}}
+
+    return {
+        "missed": 0.6 * ksi + 3.0,
+        "dimensions": {
+            "light": {"groups": {"night": group(ksi, 0.6)}},
+            "area": {"groups": {"urban": group(ksi, 0.6), "other": group(4, None)}},
+        },
+    }
+
+
+def test_a_small_groups_number_found_by_subtraction_would_be_noticed() -> None:
+    # Over 100 KSI collisions, rounding hides 0.05 of one: subtraction gives the 3 missed.
+    low, high, ksi = _missed_ranges(_tiny_payload(100))["area"]
+    assert (low, high, ksi) == (pytest.approx(2.95), pytest.approx(3.05), 4)
+    with pytest.raises(AssertionError, match="area"):
+        _check_nothing_pinned(_tiny_payload(100))
+    # Over 20,000, it hides 10: any number from 0 to 4 stays possible.
+    assert _missed_ranges(_tiny_payload(20_000))["area"] == (0.0, 4.0, 4)
+    _check_nothing_pinned(_tiny_payload(20_000))
+
+
+def test_the_darkness_group_narrows_what_a_lighting_code_could_be() -> None:
+    payload = _tiny_payload(20_000)
+    share = {"missed_share": {"estimate": 0.6}, "reported": True}
+    darkness = {"missed_share": {"estimate": 0.606}}
+    payload["dimensions"] = {
+        "light": {"groups": {"night": share | {"ksi": 104} | darkness}},
+        "lighting": {
+            "groups": {
+                "daylight": {"ksi": 19_900} | share,
+                "lit": {"ksi": 100} | share,
+                "unlit": {"ksi": 4, "reported": False},
+            }
+        },
+    }
+    low, high, _ = _missed_ranges(payload)["lighting"]
+    assert (low, high) == (pytest.approx(63.024 - 60 - 0.102), pytest.approx(63.024 - 60 + 0.102))
+    with pytest.raises(AssertionError, match="lighting"):
+        _check_nothing_pinned(payload)
+
+
 def test_the_committed_results_describe_no_single_collision() -> None:
     """The published file itself, not only the synthetic one, keeps to K7 as amended."""
     published = json.loads(missed_ksi.DEFAULT_METRICS_PATH.read_text(encoding="utf-8"))
     _check_only_summaries(published)
+    _check_nothing_pinned(published)
+    assert set(_missed_ranges(published)) == {"area", "road_type"}
     assert (published["year"], published["seed"]) == (2023, 0)
     drawn = missed_ksi_report.DEFAULT_FIGURES_DIR.glob("lightgbm_missed_*")
     assert {path.name for path in drawn} == set(missed_ksi_report.FIGURES)
