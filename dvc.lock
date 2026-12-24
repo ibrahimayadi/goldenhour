@@ -2473,3 +2473,196 @@ stages:
       hash: md5
       md5: 551bcac6bf7299fe9597a80fb8406f91
       size: 8780
+  adjusted_labels_lightgbm:
+    cmd: python -m goldenhour.evaluation.adjusted_labels
+    deps:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: data/predictions/baselines_validation.parquet
+      hash: md5
+      md5: 798c325c8f7727708f4cae6940440a3c
+      size: 2318887
+    - path: ml/configs/features_allowlist.yaml
+      hash: md5
+      md5: 178f6ba996e193aada269b56f08007b3
+      size: 17951
+    - path: ml/configs/lightgbm.yaml
+      hash: md5
+      md5: 40fe19b5ad8d34263185c3b2ae42ef90
+      size: 1855
+    - path: ml/src/goldenhour/evaluation/ablation.py
+      hash: md5
+      md5: d2ef5fb8b68fb6e3ab73eb08144d92cf
+      size: 18482
+    - path: ml/src/goldenhour/evaluation/adjusted_labels.py
+      hash: md5
+      md5: 40832e52c1429e8a182c849ca970816a
+      size: 21909
+    - path: ml/src/goldenhour/evaluation/bootstrap.py
+      hash: md5
+      md5: 6ccfee0d359fa9ef25469102308146d3
+      size: 4715
+    - path: ml/src/goldenhour/evaluation/calibration.py
+      hash: md5
+      md5: 72f7904786733b85013a8eefd1262109
+      size: 10281
+    - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
+      hash: md5
+      md5: b0bc36883535738d309f1de538241925
+      size: 31918
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/soft_labels.py
+      hash: md5
+      md5: c96e1369e7813d08be62d5617caf38e4
+      size: 16590
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: ml/src/goldenhour/evaluation/variants.py
+      hash: md5
+      md5: 96b08bf71e7826f195a5cff2864ed234
+      size: 9085
+    - path: ml/src/goldenhour/features/allowlist.py
+      hash: md5
+      md5: de2e1f0a9f4d3df6710b5eac2be3e7bf
+      size: 7071
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/models/baselines.py
+      hash: md5
+      md5: 0a2191ffb3c57a7a6c97b799d4d3cfdc
+      size: 7809
+    - path: ml/src/goldenhour/models/boosting.py
+      hash: md5
+      md5: 1d42fc59ed911a9e2ca0f2a5ce80483e
+      size: 12496
+    - path: ml/src/goldenhour/models/gate.py
+      hash: md5
+      md5: 95c092f5c96747a7608168ac4fb88241
+      size: 10838
+    - path: ml/src/goldenhour/models/refit.py
+      hash: md5
+      md5: 1cd82273bc233d7197083504a9228c1a
+      size: 9480
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: reports/metrics/lightgbm.json
+      hash: md5
+      md5: 99a237528d903938365aabe7e78623de
+      size: 1009
+    - path: reports/metrics/lightgbm_tuning.json
+      hash: md5
+      md5: 32bc2632b5ecf27768e6837d25a4a705
+      size: 46345
+    - path: reports/metrics/lightgbm_validation.json
+      hash: md5
+      md5: 150ca5ae47e6927b5e7ed4d4a7126f46
+      size: 12766
+    - path: uv.lock
+      hash: md5
+      md5: c0944e0591231b0b5485519ddafe583d
+      size: 359180
+    params:
+      params.yaml:
+        evaluation:
+          bootstrap_resamples: 2000
+          confidence_level: 0.95
+          alert_budgets:
+          - 0.1
+          - 0.2
+          - 0.3
+          primary_alert_budget: 0.2
+          calibration_bins: 10
+          decision_curve:
+            min_threshold: 0.05
+            max_threshold: 0.5
+            step: 0.01
+          subgroup_min_collisions: 500
+          subgroup_min_ksi: 50
+          calibration:
+            cv_folds: 5
+            probability_epsilon: 1e-06
+        seeds:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: reports/metrics/lightgbm_adjusted_labels.json
+      hash: md5
+      md5: ac69498a8e8674e5727d261405d5635a
+      size: 27142
+  report_adjusted_labels:
+    cmd: python -m goldenhour.evaluation.adjusted_labels_report
+    deps:
+    - path: ml/src/goldenhour/evaluation/ablation.py
+      hash: md5
+      md5: d2ef5fb8b68fb6e3ab73eb08144d92cf
+      size: 18482
+    - path: ml/src/goldenhour/evaluation/adjusted_labels.py
+      hash: md5
+      md5: 40832e52c1429e8a182c849ca970816a
+      size: 21909
+    - path: ml/src/goldenhour/evaluation/adjusted_labels_report.py
+      hash: md5
+      md5: e67c5ab5dfc664bdfb467291c4792e21
+      size: 15449
+    - path: ml/src/goldenhour/evaluation/borderline_report.py
+      hash: md5
+      md5: 8da795ff1601f80d0affe2e24c2f1806
+      size: 8792
+    - path: ml/src/goldenhour/evaluation/decision_curve_report.py
+      hash: md5
+      md5: 60ba761c844cce85c148723513090601
+      size: 8819
+    - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
+      hash: md5
+      md5: b0bc36883535738d309f1de538241925
+      size: 31918
+    - path: ml/src/goldenhour/evaluation/stability_report.py
+      hash: md5
+      md5: 1a9427496c7ac0c165f91252cc1cd307
+      size: 15363
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: reports/metrics/lightgbm_adjusted_labels.json
+      hash: md5
+      md5: ac69498a8e8674e5727d261405d5635a
+      size: 27142
+    - path: uv.lock
+      hash: md5
+      md5: c0944e0591231b0b5485519ddafe583d
+      size: 359180
+    outs:
+    - path: reports/tables/lightgbm_adjusted_labels.md
+      hash: md5
+      md5: 88f2c76423807b2dbe6c10389b5ae36b
+      size: 10250
