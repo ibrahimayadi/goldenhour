@@ -2,8 +2,8 @@
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 in progress: the fatal-only model's search
-merged (#158), its evaluation on 2023 in review (ADR-0026); two advisories accepted temporarily (#142);
-release preparation paused by the owner)_
+merged (#158), its evaluation on 2023 in review (ADR-0026); two advisories accepted temporarily
+(#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1083,9 +1083,9 @@ M3, in the order of the readiness assessment:
        limitations and wording, and the statement that recorded KSI reflects both severity and
        reporting practice.
    - #19, the fatal-only secondary model, in two pull requests (ADR-0026, accepted with the plan):
-     - Part 1, PR #158, the search: the stage `tune_fatal_lightgbm`, which adds no input to an existing stage.
-       It is the primary's search with only the label changed, on 2019 to 2022. The primary's
-       functions are reused as they are, so the leakage gate's exemptions do not change.
+     - Part 1, PR #158, the search: the stage `tune_fatal_lightgbm`, which adds no input to an
+       existing stage. It is the primary's search with only the label changed, on 2019 to 2022. The
+       primary's functions are reused as they are, so the leakage gate's exemptions do not change.
        - ADR-0026 sets every rule of the evaluation before any fatal-only result, the wording of the
          conclusion among them. The reviewer subagent read the code and the rules before the run. It
          found no error in the code and cleared the run. Its findings on the rules were applied
