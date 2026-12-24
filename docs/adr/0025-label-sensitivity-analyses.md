@@ -52,7 +52,9 @@ Chosen: (a) for each, approved by the owner on 2026-12-24.
 
 1. **S2 runs** (it confirms the owner's decision F2 of 2026-12-07). It reads no 2024 row. Its labels
    still carry some 2024 information, because DfT revises the adjustments of every year when it adds
-   one. Every S2 result says so, and S2 is never scored on 2024 or 2025.
+   one. Every S2 result says so, and S2 is never scored on 2024 or 2025. The same holds for 2025, the
+   drift year, whose data the published adjustments also used (ADR-0006). The protocol's caveat names
+   2024 only; S2's outputs name both years.
 2. **The rename waits for the Pillow upgrade** (issue #154, due about 2027-01-02). On 2026-12-12
    `params.py` was an input of six stages; it is now an input of 18, the search among them. The
    upgrade reruns 21 stages anyway, and the rename adds five. Until then the parameter keeps its
@@ -145,6 +147,37 @@ were already known:
 * The folds are the primary's, drawn over collisions and stratified on the recorded label. The
   resamples are the primary's too.
 
+These details of S2 were completed with its code, before its run. By then the results of S3 and S4a
+were known, and so were DfT's adjusted KSI rates by year, by regime and by force (`eda.json`).
+
+* **Calibration on one row per collision.** Fitting Platt scaling or isotonic regression to p, with one
+  row per collision, gives the same calibrator as the two weighted rows: the two objectives differ by
+  a constant at most. Tests compare them.
+* **ROC-AUC** is the weighted ROC-AUC of the two rows, ties counting one half. As usual, that includes a
+  collision's own pair, about one pair in 80,000 for each collision.
+* **Two checks of the years.** The reader loads 2019 to 2023 only. The stage then checks the rows it
+  received, and checks them again before S2's fit and before its predictions. A row of any other year
+  stops it.
+* **Checks on the primary model.** The stage stops unless the primary is frozen (its calibrator and
+  thresholds are published), and unless its refit gives every published metric exactly, before and
+  after calibration, and its published intervals. It also stops if the primary weights its positive
+  class, because S2 would then need that weight on the expected counts.
+* **Outputs:** one metrics file and one table. Neither the model nor its predictions are saved.
+
+The reviewer subagent read the code before the run. It found no error in the computation and no path
+for a 2024 or 2025 row. Its findings were fixed or answered before the run, these among them:
+
+* **The decision curve's reference strategies.** Protocol §6 asks for the rule heuristic, treat-all and
+  treat-none beside the model. They depend on the label, so the published ones do not serve for the
+  adjusted label. The stage now computes them against both, from the heuristic's saved scores.
+* **2025 in the caveat**, as above.
+* **The training label's own effect.** Each model is favoured on the label it was trained on, before
+  any calibration. S2 can gain against the adjusted label by imitating DfT's model: where DfT
+  adjusts a label, that model's output is both what S2 learns and what it is compared with. The
+  table says so. This limit was written down before any result of S2 existed.
+* **More rows.** LightGBM also counts rows where it splits categorical features, not only towards the
+  minimum leaf size. The reviewer showed the effect on synthetic data; its size here is not known.
+
 **The key secondary analysis** (protocol §3): the primary comparison, LightGBM minus the heuristic in KSI
 recall at the 20% budget (§7), on the 2023 collisions in injury-based periods by DfT's dates.
 
@@ -164,9 +197,11 @@ significance claim (§7).
 * Good, because no finished stage reruns.
 * Bad, because the parameter keeps the name "evidence" for a few more days, and the code has to say
   "flag-derived" around it.
-* Bad, because "Reproduce the pipeline" takes an estimated 12 to 15 minutes more on CI, of its 90. The
-  release build runs the same pipeline with a 60-minute limit, which it will then exceed: the
-  owner decides on that limit before the first release.
+* Bad, because "Reproduce the pipeline" takes longer on CI, of its 90 minutes. The plan estimated 12 to
+  15 minutes more for the three parts; S3 and S4a's stage took about 4. The release build runs the
+  same pipeline with a 60-minute limit, which it can exceed: the first part's run took 48 minutes on
+  its pull request and 66 on `main`, for the same 24 of 30 stages. The owner decides on that limit
+  before the first release.
 
 ### Confirmation
 
@@ -176,8 +211,13 @@ significance claim (§7).
   refitted primary that is not the published one stops it; no development stage depends on a
   sensitivity analysis, and no module but its table imports the stage; nothing in the package uses
   S4b's settings.
-* On the committed outputs: the changed collisions are those of `eda.json`, and the tables are generated
-  from the metrics files.
+* `ml/tests/test_soft_labels.py` and `ml/tests/test_adjusted_labels.py`, on synthetic data: with labels of
+  0 and 1, S2's model, calibrators and metrics are the primary's; otherwise they are those of two
+  explicit weighted rows; PR-AUC with ties is the mean over every order of the tied collisions; a
+  2024 or 2025 row stops the stage; it runs only after the primary is frozen; the caveat is in the
+  metrics file and opens the table; no other stage or module uses S2's outputs or code.
+* On the committed outputs: the changed collisions and the adjusted labels are those of `eda.json`, and
+  the tables are generated from the metrics files.
 * "Reproduce the pipeline" reruns each analysis on CI (ADR-0015).
 
 ## Pros and Cons of the Options
@@ -229,3 +269,5 @@ significance claim (§7).
 ### History
 
 * 2026-12-24: accepted with the owner's approval of the plan for #61.
+* 2026-12-24: S2's details completed before its run, and the CI time corrected with the first part's
+  measured time. Choice unchanged.

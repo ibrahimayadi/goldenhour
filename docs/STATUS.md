@@ -1,8 +1,8 @@
 # Project status
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61 in progress, S3 and S4a done (#155; ADR-0025); two advisories accepted temporarily
-(#142); release preparation paused by the owner)_
+ADR-0024); #61 in progress, S3 and S4a done (#155; ADR-0025), S2 run and in review; two
+advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -990,12 +990,52 @@ M3, in the order of the readiness assessment:
          offsets before #21.
        - The reviewer subagent's last pass, at `0b2311c`, checked every number and approved the merge,
          given green CI. It asked for the limit to 2023 in S3's conclusion, now stated above.
-     - Next: part 2, S2; then part 3, the key secondary analysis.
+       - Merged on 2026-12-24 as `c1c6d27`, with the owner's approval, after the full CI (run
+         51557578877), Security (run 51557578872) and the ML pipeline (run 51557578910; the job took
+         48 min 29 s) had passed at `bee7d2a`. The pipeline ran 24 of the 30 stages and reproduced
+         their outputs. `main`'s tree is the head's. All five workflows then passed on `main`, the
+         full CI (run 51606654340) and the ML pipeline (run 51606654310) among them. It ran the same
+         24 stages and reproduced their outputs, but the job took 65 min 51 s: every long stage was
+         slower, on another machine.
+     - Part 2, S2, training on DfT-adjusted severity: the stages `adjusted_labels_lightgbm` and
+       `report_adjusted_labels`, which add no input to an existing stage. **Caveat, for every S2
+       number:** DfT revises the adjustments of every year when it adds one, so the 2019-2023
+       adjusted labels carry some information from 2024, the sealed year, and from 2025. No row of
+       either year is read. S2 is never selected and never scored on them.
+       - S2's details were added to ADR-0025 before the run. Its two approved calls, and the second
+         `import lightgbm` they need, are on the gate test's list (ADR-0007, note of 2026-12-24).
+       - The reviewer subagent read the code before the run. It found no error in the computation
+         and no path for a sealed row, but asked for changes: 2025 in the caveat, the decision
+         curve's reference strategies against the adjusted label (§6), and the limit that each model
+         is favoured on the label it was trained on. All were made before the run, and a second pass
+         approved it. A last pass checked every published number. The tests caught each of 92
+         mistakes planted in the code, the table, the pipeline and the gate.
+       - The stage ran once, at `85d96c0`, in about 11 minutes, on 2019 to 2023 only. The refitted
+         primary model matched its published metrics and intervals exactly. Separate code then found
+         the primary's results against the adjusted label again, from its saved predictions.
+       - The results on 2023 (`reports/tables/lightgbm_adjusted_labels.md`), S2 minus the primary
+         model with 95% intervals. They are descriptive (protocol §7):
+         - **against the recorded label:** PR-AUC -0.0036 (-0.0050 to -0.0022), recall at the 20%
+           budget -0.0025 (-0.0051 to 0.0000);
+         - **against the adjusted label:** PR-AUC 0.0075 (0.0063 to 0.0087), recall at the 20% budget
+           0.0050 (0.0026 to 0.0073).
+         - In the ranking metrics, each model's estimates are better on the label it was trained on, as
+           expected. The one interval that includes 0 is recall at the 10% budget against the adjusted
+           label, 0.0009 (-0.0005 to 0.0026). So S2 does not show which model is closer to the true
+           severity: against the adjusted label it can gain by imitating DfT's own model.
+         - Before calibration, S2's risks are closer to 2023's recorded rate than the primary's (ECE
+           0.0107 against 0.0247). The primary's calibrator corrects its own gap.
+       - S2's model and predictions are not kept. Nothing in the primary model changed.
+     - Next: part 3, the key secondary analysis, with S1 beside it and the registration of the S3
+       and S4a models.
    - Then #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
 With the owner, none of them blocking M3:
+- The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
+  that DfT's published adjustments also used 2025 data. S2's outputs name both years; whether to
+  amend the protocol's wording is the owner's decision.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.
@@ -1013,9 +1053,9 @@ With the owner, none of them blocking M3:
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
-  its own. K8 raised only `ml-pipeline.yml`'s. With all of #18, two of the latest runs took 59 min
-  50 s and 59 min 57 s, and #61 adds to them, so a release build will exceed that limit. It needs a
-  decision before the first release.
+  its own. K8 raised only `ml-pipeline.yml`'s. The same 24 of 30 stages took 48 min 29 s on #155 and
+  65 min 51 s on `main` just after, so the machine decides, and a run like the second would fail a
+  release build. #61 adds stages too. It needs a decision before the first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
   Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
