@@ -1,0 +1,52 @@
+{
+  "description": "The key secondary analysis (issue #61, ADR-0025, protocol section 3): the primary comparison, LightGBM minus the rule heuristic in KSI recall at the primary alert budget, among the validation year's collisions in injury-based periods by DfT's dates. The budget and the bootstrap are recomputed within them. The whole year's comparison is the published one. Both models rank by their uncalibrated scores. Descriptive, without a significance claim. Recorded KSI reflects both injury severity and reporting practice.",
+  "year": 2023,
+  "seed": 0,
+  "bootstrap": {
+    "resamples": 2000,
+    "confidence": 0.95,
+    "seed": 0
+  },
+  "primary_alert_budget": 0.2,
+  "metric": "recall_at_20",
+  "injury_based": {
+    "collisions": 59551,
+    "ksi": 17406,
+    "ksi_rate": 0.2922872831690484,
+    "lightgbm": {
+      "estimate": 0.34884522578421234,
+      "lower": 0.34317466673989144,
+      "upper": 0.3544702463983918
+    },
+    "heuristic": {
+      "estimate": 0.2667973442912501,
+      "lower": 0.2635325210804574,
+      "upper": 0.27035939009042576
+    },
+    "lightgbm_minus_heuristic": {
+      "estimate": 0.08204788149296222,
+      "lower": 0.07687908466294116,
+      "upper": 0.08692224601109852
+    }
+  },
+  "whole_year": {
+    "collisions": 82468,
+    "ksi": 22964,
+    "ksi_rate": 0.2784595236940389,
+    "lightgbm": {
+      "estimate": 0.3554520118446264,
+      "lower": 0.35081646515779297,
+      "upper": 0.3602738924466624
+    },
+    "heuristic": {
+      "estimate": 0.2708959525068545,
+      "lower": 0.26776143702275296,
+      "upper": 0.2739108626850722
+    },
+    "lightgbm_minus_heuristic": {
+      "estimate": 0.08455605933777188,
+      "lower": 0.08005636433441805,
+      "upper": 0.08920109746388123
+    }
+  }
+}

@@ -2666,3 +2666,151 @@ stages:
       hash: md5
       md5: 88f2c76423807b2dbe6c10389b5ae36b
       size: 10250
+  key_secondary_lightgbm:
+    cmd: python -m goldenhour.evaluation.key_secondary
+    deps:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: data/predictions/baselines_validation.parquet
+      hash: md5
+      md5: 798c325c8f7727708f4cae6940440a3c
+      size: 2318887
+    - path: data/predictions/lightgbm_validation.parquet
+      hash: md5
+      md5: e3dcc8505325ce9891660834a3c9b431
+      size: 8882081
+    - path: ml/src/goldenhour/evaluation/bootstrap.py
+      hash: md5
+      md5: 6ccfee0d359fa9ef25469102308146d3
+      size: 4715
+    - path: ml/src/goldenhour/evaluation/key_secondary.py
+      hash: md5
+      md5: e609d793f892d284f652c70ad885a5e2
+      size: 10735
+    - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
+      hash: md5
+      md5: b0bc36883535738d309f1de538241925
+      size: 31918
+    - path: ml/src/goldenhour/evaluation/metrics.py
+      hash: md5
+      md5: fda72c849b7fc1a695e9d584d24fce4e
+      size: 15556
+    - path: ml/src/goldenhour/evaluation/subgroups.py
+      hash: md5
+      md5: 2f3cb705bf3c7e075a4348b3d613712c
+      size: 23943
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: ml/src/goldenhour/evaluation/variants.py
+      hash: md5
+      md5: 96b08bf71e7826f195a5cff2864ed234
+      size: 9085
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: reports/metrics/baselines.json
+      hash: md5
+      md5: b0fa348cae6a4fcb022f3135567c9426
+      size: 7408
+    - path: reports/metrics/lightgbm_validation.json
+      hash: md5
+      md5: 150ca5ae47e6927b5e7ed4d4a7126f46
+      size: 12766
+    - path: uv.lock
+      hash: md5
+      md5: c0944e0591231b0b5485519ddafe583d
+      size: 359180
+    params:
+      params.yaml:
+        evaluation:
+          bootstrap_resamples: 2000
+          confidence_level: 0.95
+          alert_budgets:
+          - 0.1
+          - 0.2
+          - 0.3
+          primary_alert_budget: 0.2
+          calibration_bins: 10
+          decision_curve:
+            min_threshold: 0.05
+            max_threshold: 0.5
+            step: 0.01
+          subgroup_min_collisions: 500
+          subgroup_min_ksi: 50
+          calibration:
+            cv_folds: 5
+            probability_epsilon: 1e-06
+        seeds:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: reports/metrics/lightgbm_key_secondary.json
+      hash: md5
+      md5: e8b9d00fe8e850d0751c68fa2441250f
+      size: 1749
+  report_key_secondary:
+    cmd: python -m goldenhour.evaluation.key_secondary_report
+    deps:
+    - path: ml/src/goldenhour/evaluation/key_secondary.py
+      hash: md5
+      md5: e609d793f892d284f652c70ad885a5e2
+      size: 10735
+    - path: ml/src/goldenhour/evaluation/key_secondary_report.py
+      hash: md5
+      md5: 8cee26d10246cb9d4868b15909baff5f
+      size: 9444
+    - path: ml/src/goldenhour/evaluation/lightgbm_validation.py
+      hash: md5
+      md5: b0bc36883535738d309f1de538241925
+      size: 31918
+    - path: ml/src/goldenhour/evaluation/stability_report.py
+      hash: md5
+      md5: 1a9427496c7ac0c165f91252cc1cd307
+      size: 15363
+    - path: ml/src/goldenhour/evaluation/subgroups.py
+      hash: md5
+      md5: 2f3cb705bf3c7e075a4348b3d613712c
+      size: 23943
+    - path: ml/src/goldenhour/evaluation/suite.py
+      hash: md5
+      md5: 9efef04c12e64282518c9db2449c3eec
+      size: 11934
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: reports/metrics/lightgbm_key_secondary.json
+      hash: md5
+      md5: e8b9d00fe8e850d0751c68fa2441250f
+      size: 1749
+    - path: reports/metrics/lightgbm_subgroups.json
+      hash: md5
+      md5: 22bc51a75fe496629f5d988b831fc463
+      size: 18729
+    - path: uv.lock
+      hash: md5
+      md5: c0944e0591231b0b5485519ddafe583d
+      size: 359180
+    outs:
+    - path: reports/tables/lightgbm_key_secondary.md
+      hash: md5
+      md5: d353218c4acc9912dbc252d6f34dfa64
+      size: 3459
