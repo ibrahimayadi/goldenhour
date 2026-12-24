@@ -1,8 +1,9 @@
 # Project status
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61 in progress, S3 and S4a done (#155; ADR-0025), S2 run and in review; two
-advisories accepted temporarily (#142); release preparation paused by the owner)_
+ADR-0024); #61's analyses all run: S3 and S4a (#155) and S2 (#156) merged, the key secondary
+analysis in review (ADR-0025); two advisories accepted temporarily (#142); release preparation
+paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1026,8 +1027,41 @@ M3, in the order of the readiness assessment:
          - Before calibration, S2's risks are closer to 2023's recorded rate than the primary's (ECE
            0.0107 against 0.0247). The primary's calibrator corrects its own gap.
        - S2's model and predictions are not kept. Nothing in the primary model changed.
-     - Next: part 3, the key secondary analysis, with S1 beside it and the registration of the S3
-       and S4a models.
+       - Merged on 2026-12-24 as `21c77cf`, with the owner's approval, after the full CI (run
+         51618129268), Security (run 51618129199) and the ML pipeline (run 51618129223; the job took
+         52 min 9 s) had passed at `84099c0`. The pipeline ran 26 of the 32 stages and reproduced
+         their outputs. `main`'s tree is the head's. All five workflows then passed on `main`, the
+         full CI (run 51627488455) and the ML pipeline (run 51627488567) among them. It ran the same
+         26 stages and reproduced their outputs, in 53 min 11 s.
+     - Part 3, the key secondary analysis: the stages `key_secondary_lightgbm` and
+       `report_key_secondary`, which add no input to an existing stage. The primary comparison (§7),
+       among 2023's collisions in injury-based periods by DfT's dates.
+       - Its details were added to ADR-0025 before the run. The reviewer subagent read the code first:
+         it found no error in the computation and no path for a sealed row, and cleared the single run.
+         Its findings were fixed before the run: a dependency missing from the table's stage, a gap in a
+         guard test, and wording. The tests caught each of 40 mistakes planted in the code, the table,
+         the pipeline and the registry.
+       - The stage ran once, at `f6ebf59`, in under two minutes, on 2023's saved predictions. No model
+         was loaded or fitted. It first gave the published comparison over the whole year again,
+         exactly. Separate code then found the injury-based estimates and intervals again.
+       - The result (`reports/tables/lightgbm_key_secondary.md`), descriptive (§7): at a 20% budget,
+         LightGBM finds 34.9% of the KSI collisions and the heuristic 26.7%, a difference of 0.0820
+         (0.0769 to 0.0869). Over the whole year it is 0.0846 (0.0801 to 0.0892). So on 2023 the model
+         keeps its advantage where the two kinds of recording system cannot explain it. The two
+         figures are not independent: most of the year's collisions (59,551 of 82,468) are in both.
+         They are not on quite the same scale, and the gap between them has no interval. Nor does this
+         show that the advantage is all about severity: forces with the same kind of system may still
+         record differently, and the police force stays in the model.
+       - S3's and S4a's frozen models are registered (ADR-0020), with the role `sensitivity`. The guard
+         test that lists which modules may name them now allows the registry too. It also checks that no
+         stage depends on the registry or its file, and that only the tracking command imports it.
+       - The reviewer subagent's last pass, at `2969438`, checked every number and approved opening
+         the pull request.
+     - What only the test run can do belongs to #21: S3 and S4a on 2024, S4b, and the key secondary
+       analysis on 2024. #21's criteria name them, but not three requirements of #61 for that
+       write-up: the key secondary analysis's own 20% budget and resamples, S4a's limitations and
+       wording, and the statement that recorded KSI reflects both severity and reporting practice.
+       Adding them to #21 before #61 closes needs the owner's agreement.
    - Then #19 and #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
