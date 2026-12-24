@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 in progress: the fatal-only model's search
-and its evaluation on 2023 in review (ADR-0026); two advisories accepted temporarily (#142);
+merged (#158), its evaluation on 2023 in review (ADR-0026); two advisories accepted temporarily (#142);
 release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
@@ -1083,7 +1083,7 @@ M3, in the order of the readiness assessment:
        limitations and wording, and the statement that recorded KSI reflects both severity and
        reporting practice.
    - #19, the fatal-only secondary model, in two pull requests (ADR-0026, accepted with the plan):
-     - Part 1, the search: the stage `tune_fatal_lightgbm`, which adds no input to an existing stage.
+     - Part 1, PR #158, the search: the stage `tune_fatal_lightgbm`, which adds no input to an existing stage.
        It is the primary's search with only the label changed, on 2019 to 2022. The primary's
        functions are reused as they are, so the leakage gate's exemptions do not change.
        - ADR-0026 sets every rule of the evaluation before any fatal-only result, the wording of the
@@ -1098,7 +1098,12 @@ M3, in the order of the readiness assessment:
          widened (ADR-0026). `dvc.lock` gained this stage only.
        - Repeated once in 29 min 38 s, the search wrote a byte-identical record. Every test passes:
          1,359, and 2 skipped (symbolic links, on Windows).
-     - Part 2, the evaluation on 2023: the stages `validate_fatal_lightgbm` and
+       - Merged on 2026-12-24 as `f408348`, with the owner's approval; `main`'s tree is the head's.
+         The full CI (run 51672993495), Security (run 51672993340) and the ML pipeline (run
+         51672993384; the job took 63 min 53 s) had passed at `8a30f26`. The pipeline ran 28 of the
+         35 stages and reproduced their outputs. The search is among the other seven, which were
+         skipped because their inputs are byte-identical.
+     - Part 2, PR #159, the evaluation on 2023: the stages `validate_fatal_lightgbm` and
        `report_fatal_lightgbm`. They add no input to an existing stage, call the primary's
        functions, and save no model and no prediction.
        - The reviewer subagent read the code before the run. It found no error in the computation
