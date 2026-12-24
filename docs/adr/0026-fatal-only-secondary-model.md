@@ -188,6 +188,30 @@ at least 500 collisions and 50 **fatal** collisions.
 * Bad, because the pipeline's CI run gets longer. Release builds run the same pipeline with a limit of
   60 minutes, which the owner still has to decide on before the first release.
 
+### Result on 2023
+
+By the rule of decision 3, the model counts as useful on 2023. The generated report has every
+number: `reports/tables/lightgbm_fatal.md`. At the 20% budget, with 95% intervals:
+
+* it finds 0.613 (0.587 to 0.637) of the fatal collisions, against 0.512 (0.487 to 0.536) for the
+  KSI model: a difference of 0.1005 (0.0732 to 0.1278);
+* its KSI recall is 0.0531 lower (0.0486 to 0.0580), or about 1,219 fewer of the year's 22,964 KSI
+  collisions;
+* it finds more fatal collisions than the logistic regression, by 0.0284 (0.0089 to 0.0460), and
+  than the rule heuristic, by 0.2157 (0.1912 to 0.2383). At the 10% budget, it is not shown to find
+  more than the logistic regression: 0.0172 (-0.0014 to 0.0366).
+
+The logistic regression on the fatal label finds 0.584, also above the KSI model's 0.512. That
+suggests that most of the gain comes from the label rather than from LightGBM. No interval was
+planned for that pair, so it stays a suggestion.
+
+The first seed was fixed in advance. It has the highest fatal recall at 20% of the five, which
+range from 0.605 to 0.613 with a mean of 0.609. The difference above uses the first seed, so it may be
+slightly flattering. Class weighting was not kept (PR-AUC 0.0906 with it, 0.0998 without).
+
+This is not a significance claim. The model is untested on 2024 and stays so by decision 4. The
+primary model does not change.
+
 ### Confirmation
 
 * `ml/tests/test_fatal_tuning.py`, on synthetic data:
@@ -196,7 +220,7 @@ at least 500 collisions and 50 **fatal** collisions.
     fatal one, and other trials on the real KSI label;
   * the stage reads only the inner split's years;
   * two runs write the same bytes;
-  * no stage and no module reads the search's record before the evaluation exists.
+  * no stage and no module but the evaluation reads the search's record.
 * `ml/tests/test_fatal_model.py`, on synthetic data, for the evaluation:
   * the refit, every seed, the baselines, their comparisons and the subgroups equal, number for
     number, the primary's own pipeline run on a table whose KSI label is the fatal one;
@@ -263,3 +287,5 @@ at least 500 collisions and 50 **fatal** collisions.
   As decided above, the space is not widened. Repeated once, the search wrote a byte-identical record.
 * 2026-12-24: after the reviewer subagent read the evaluation's code, and before its run, one caveat
   was corrected: ECE cannot be read against the prior rate's, which has none. No rule changed.
+* 2026-12-24: the evaluation ran once, and its result was added. No rule and no wording of the report
+  changed after it.
