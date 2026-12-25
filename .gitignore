@@ -11,6 +11,8 @@
 /data/reference/
 # Staging directories of an interrupted download (goldenhour.data.download)
 /data/.download-*/
+# The single test run's private files: the test year's rows and every prediction (ADR-0028)
+/data/test_run/
 /models/*
 !/models/registry.json
 *.parquet
