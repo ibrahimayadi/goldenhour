@@ -78,6 +78,23 @@ def test_only_the_guarded_stages_use_a_function_that_takes_any_year(helper: str)
     assert _using(rf"\b{helper}\b") == HELPERS[helper]
 
 
+def test_the_test_run_uses_those_functions_in_two_modules_only() -> None:
+    """The fetch and the preparation, whose own tests refuse every caller without a pass. Neither
+    can open an address: the function that does is given to the fetch by the command."""
+    found = {
+        path.name: {
+            *(h for h in HELPERS if re.search(rf"\b{h}\b", path.read_text(encoding="utf-8"))),
+            *(_imported(path.read_text(encoding="utf-8")) & NETWORK),
+        }
+        for path in (PACKAGE / "test_run").glob("*.py")
+    }
+    assert {name: used for name, used in found.items() if used} == {
+        "approval.py": {"subprocess"},  # it runs git
+        "fetch.py": {"download_table", "fetch_reference", "parse_reference"},
+        "prepare.py": {"build_year"},
+    }
+
+
 def test_only_the_modules_that_refuse_the_test_years_read_them() -> None:
     assert _using(r"\btest_years\b") == NAME_TEST_YEARS
 

@@ -127,8 +127,13 @@ def prepare(
     extend: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
 ) -> dict[str, Path]:
     """The synthetic table and every record the analyses read, made by the pipeline's code."""
-    paths = {key: directory / name for key, name in NAMES.items()}
-    write_table(paths["features"], extend)
+    write_table(directory / NAMES["features"], extend)
+    return freeze(directory, directory / NAMES["features"], allowlist=allowlist)
+
+
+def freeze(directory: Path, features: Path, *, allowlist: Allowlist) -> dict[str, Path]:
+    """Every record the analyses read, made by the pipeline's code from the table ``features``."""
+    paths = {key: directory / name for key, name in NAMES.items()} | {"features": features}
     search = {
         "config": CONFIG.model_dump(mode="json"),
         "seed": PARAMS.seeds[0],

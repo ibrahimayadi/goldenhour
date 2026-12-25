@@ -48,6 +48,23 @@ LABELS: Mapping[tuple[str, str, int], str] = {
 UNLABELLED: Mapping[tuple[str, str], Sequence[int]] = {
     ("vehicle", "driver_distance_banding"): (-1,)
 }
+# What the borderline features read, with every code of the real guide.
+BORDERLINE_LABELS: Mapping[tuple[str, str], Mapping[int, str]] = {
+    ("vehicle", "vehicle_manoeuvre"): {
+        **{code: f"label {code}" for code in [*range(1, 16), 19, 20]},
+        99: "unknown (self reported)",
+        -1: "Data missing or out of range",
+    },
+    ("vehicle", "vehicle_manoeuvre_historic"): {
+        **{code: f"label {code}" for code in range(1, 19)},
+        99: "unknown (self reported)",
+        -1: "Data missing or out of range",
+    },
+    ("vehicle", "hit_object_in_carriageway"): {
+        **{code: f"label {code}" for code in [0, 1, 2, *range(4, 13)]},
+        -1: "Data missing or out of range",
+    },
+}
 ALIASES = {
     "collision": {
         "enhanced_severity_collision": "enhanced_collision_severity",
