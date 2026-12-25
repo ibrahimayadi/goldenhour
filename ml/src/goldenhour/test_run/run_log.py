@@ -1,13 +1,13 @@
 """The test run's log: what was started, and how far it got (ADR-0028).
 
-The log has two copies. The private one is inside git's own directory, which ``git clean`` does not
-empty and which every worktree of the clone shares. It is written first, and it decides. The public
-one lies with the results and may lag behind after a crash; the next step completes it. No line is
-ever changed, and a public copy that holds anything else stops everything.
+The log has two copies. The private one is a folder inside git's own directory, which ``git clean``
+does not empty and which every worktree of the clone shares. Each step is a numbered file there. It
+is written first, and it decides. The public copy, one file with a line per step, lies with the
+results and may lag behind after a crash; the next step completes it. No step is ever changed, and a
+public copy that says anything else stops everything.
 
 A model scores the test year at most once because of two rules. Nothing can follow
-:attr:`Event.SCORING` but its own result. And before that step is written, a file is created that
-only one process can create, and that no code removes.
+:attr:`Event.SCORING` but its own result, and only one process can create a step's file.
 """
 
 from __future__ import annotations
@@ -18,14 +18,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from goldenhour.test_run.approval import PUBLIC_LOG, git
 
-PRIVATE_LOG = "goldenhour-test-run.jsonl"
-CLAIM = "goldenhour-test-run.scoring"
+PRIVATE_LOG = "goldenhour-test-run"
 
 
 class RunLogError(RuntimeError):
@@ -82,6 +81,10 @@ class Entry(BaseModel):
     commit: str
     details: Mapping[Name, Digest | Name | Count]
 
+    def line(self) -> bytes:
+        """The entry as it is written, in both copies."""
+        return (self.model_dump_json() + "\n").encode()
+
 
 def check_order(entries: Sequence[Entry]) -> None:
     """Check that every step may follow the one before.
@@ -127,36 +130,33 @@ class RunLog:
         common = repo / git(repo, "rev-parse", "--git-common-dir").strip()
         return cls(public=repo / PUBLIC_LOG, private=common / PRIVATE_LOG)
 
-    @property
-    def claim(self) -> Path:
-        """The file whose creation gives one process the right to score."""
-        return self.private.with_name(CLAIM)
-
     def entries(self) -> list[Entry]:
         """Every step recorded so far, or none if no run was ever started.
 
         Raises:
-            RunLogError: If the private copy is missing or cannot be read, the public one holds
-                anything else, a step is out of order, or scoring began without being recorded.
+            RunLogError: If a step is missing, cannot be read or is out of order, or the public
+                copy says anything else.
         """
         public = self.public.read_bytes() if self.public.exists() else b""
-        if not self.private.exists():
-            if self.public.exists() or self.claim.exists():
-                raise RunLogError("the log's private copy is missing: the owner decides")
+        steps = sorted(self.private.iterdir()) if self.private.exists() else []
+        if not steps and not self.public.exists():
             return []
-        text = self.private.read_bytes()
-        if not text.startswith(public):
-            raise RunLogError("the log's two copies differ: the owner decides")
+        if not steps or steps != [self._step(number) for number in range(len(steps))]:
+            raise RunLogError("a step is missing from the log's private copy: the owner decides")
+        text = [step.read_bytes() for step in steps]
         try:
-            found = [Entry.model_validate_json(line) for line in text.splitlines()]
+            found = [Entry.model_validate_json(line) for line in text]
         except ValidationError as error:
             raise RunLogError("the run's log cannot be read: the owner decides") from error
-        if not found:
-            raise RunLogError("the run's log is empty: the owner decides")
+        if text != [entry.line() for entry in found]:
+            raise RunLogError("the run's log was changed: the owner decides")
+        if not b"".join(text).startswith(public):
+            raise RunLogError("the log's two copies differ: the owner decides")
         check_order(found)
-        if self.claim.exists() and all(entry.event is not Event.SCORING for entry in found):
-            raise RunLogError("a model may have begun to score: the owner decides")
         return found
+
+    def _step(self, number: int) -> Path:
+        return self.private / f"{number:04d}.json"
 
     def add(self, event: Event, *, run_id: str, commit: str, **details: str | int) -> None:
         """Record a step in both copies, on the disk.
@@ -169,7 +169,7 @@ class RunLog:
 
         Raises:
             RunLogError: If the step may not follow the last one, or another process has just
-                started the run or begun to score.
+                recorded a step.
             ValueError: If a detail is not one that may be published.
         """
         found = self.entries()
@@ -181,21 +181,18 @@ class RunLog:
             details=details,
         )
         check_order([*found, entry])
-        line = (entry.model_dump_json() + "\n").encode()
+        self.private.mkdir(parents=True, exist_ok=True)
         try:
-            if event is Event.SCORING:
-                _append(self.claim, line, new=True)
-            _append(self.private, line, new=not found)
+            _write(self._step(len(found)), entry.line(), mode="xb")
         except FileExistsError as error:
-            raise RunLogError(f"another process has just {event} the run") from error
-        published = len(self.public.read_bytes()) if self.public.exists() else 0
-        _append(self.public, self.private.read_bytes()[published:], new=False)
+            raise RunLogError("another process has just recorded a step of the run") from error
+        self.public.parent.mkdir(parents=True, exist_ok=True)
+        _write(self.public, b"".join(step.line() for step in [*found, entry]), mode="wb")
 
 
-def _append(path: Path, text: bytes, *, new: bool) -> None:
-    """Add ``text`` to a file and wait until it is on the disk; ``new`` refuses an existing file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("xb" if new else "ab") as handle:
+def _write(path: Path, text: bytes, *, mode: Literal["xb", "wb"]) -> None:
+    """Write a file and wait until it is on the disk; ``xb`` refuses one that exists."""
+    with path.open(mode) as handle:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())

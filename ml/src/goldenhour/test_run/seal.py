@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 
-from goldenhour.test_run.approval import Approval, NotApprovedError, verify
+from goldenhour.test_run.approval import Approval, NotApprovedError, check_replacement, verify
 from goldenhour.test_run.run_log import BEFORE_SCORING, REPLACEABLE, Entry, Event, RunLog
 
 CI_VARIABLES = ("CI", "GITHUB_ACTIONS")
@@ -87,7 +87,7 @@ def sentence(run_id: str) -> str:
 
 
 def _first_step(
-    found: Sequence[Entry], approval: Approval, commit: str, *, continuing: bool
+    repo: Path, found: Sequence[Entry], approval: Approval, commit: str, *, continuing: bool
 ) -> Event:
     """How the approved run may begin, given the log.
 
@@ -107,6 +107,7 @@ def _first_step(
         return Event.CONTINUED
     if last.event not in REPLACEABLE or approval.replaces != last.run_id:
         raise NotApprovedError(f"a run was already started: its last step is {last.event}")
+    check_replacement(repo, approval, last.commit)
     return Event.STARTED
 
 
@@ -141,7 +142,7 @@ def open_seal(
     log = RunLog.of(repo)
     found = log.entries()
     approval, commit = verify(repo)
-    event = _first_step(found, approval, commit, continuing=continuing)
+    event = _first_step(repo, found, approval, commit, continuing=continuing)
     expected = sentence(approval.run_id)
     try:
         typed = ask(f"This run cannot be repeated. To go on, type: {expected}\n> ")

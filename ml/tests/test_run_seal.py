@@ -4,6 +4,7 @@ Everything here is invented. No test contacts a network: any attempt to do so fa
 """
 
 import copy
+import os
 import re
 import shutil
 import socket
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import lightgbm
+import numpy
 import pytest
 import sklearn
 import yaml
@@ -68,6 +70,16 @@ def approved(merged: RunRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     return _own(merged, tmp_path, monkeypatch)
 
 
+def private(log: RunLog) -> bytes:
+    """The private copy's steps, one after the other."""
+    return b"".join(step.read_bytes() for step in sorted(log.private.glob("*")))
+
+
+def written(log: RunLog) -> tuple[bytes | None, bytes]:
+    """Both copies of the log."""
+    return (log.public.read_bytes() if log.public.exists() else None, private(log))
+
+
 def refused(repo: RunRepo, match: str, **changes: Any) -> None:
     """The seal stays closed: no pass, no question to the owner, and nothing recorded."""
 
@@ -75,13 +87,11 @@ def refused(repo: RunRepo, match: str, **changes: Any) -> None:
         pytest.fail("the owner was asked although a check fails")
 
     log = RunLog(repo.path / approval.PUBLIC_LOG, repo.path / ".git" / run_log.PRIVATE_LOG)
-    kept = (log.public, log.private, log.claim)
-    before = [path.read_bytes() if path.exists() else None for path in kept]
+    before = written(log)
     given = len(seal._issued)
     with pytest.raises((NotApprovedError, RunLogError), match=match):
         repo.open(**{"ask": ask, **changes})
-    after = [path.read_bytes() if path.exists() else None for path in kept]
-    assert after == before
+    assert written(log) == before
     assert len(seal._issued) == given
 
 
@@ -102,7 +112,7 @@ def test_an_approved_run_records_its_start_and_gets_a_pass(repo: RunRepo) -> Non
     assert len(prompts) == 1
     assert RUN_ID in prompts[0]
     log = RunLog.of(repo.path)
-    assert log.public.read_bytes() == log.private.read_bytes()
+    assert log.public.read_bytes() == private(log)
     (entry,) = log.entries()
     assert (entry.event, entry.run_id, entry.commit) == (Event.STARTED, RUN_ID, head)
 
@@ -250,17 +260,39 @@ def test_another_python_closes_the_seal(repo: RunRepo) -> None:
 def test_a_package_that_is_not_the_locked_one_closes_the_seal(
     approved: RunRepo, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
-    other = {**PACKAGES, name: "0.0.1"}
+    other = [*((n, here) for n, here in PACKAGES if n != name), (name, "0.0.1")]
     monkeypatch.setattr(approval, "installed_packages", lambda: other)
     refused(approved, f"{name} 0.0.1")
 
 
-def test_this_projects_environment_is_the_locked_one(approved: RunRepo) -> None:
+def test_this_projects_environment_is_the_locked_one(frozen: RunRepo) -> None:
     """The real lock and the real environment: what the owner's machine is asked for."""
-    here = approval.installed_packages()
+    here = dict(approval.installed_packages())
     assert here["lightgbm"] == lightgbm.__version__
     assert here["scikit-learn"] == sklearn.__version__
-    approval.check_environment(REPO_ROOT, approval.read_approval(approved.path))
+    approval.check_environment(REPO_ROOT, approval.Approval.model_validate(frozen.content()))
+
+
+def test_a_package_installed_twice_closes_the_seal(
+    frozen: RunRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python imports the first one it finds, whichever version the other has."""
+    info = tmp_path / f"numpy-{numpy.__version__}.dist-info"
+    info.mkdir()
+    text = f"Metadata-Version: 2.1\nName: numpy\nVersion: {numpy.__version__}\n"
+    (info / "METADATA").write_text(text, encoding="utf-8")
+    monkeypatch.syspath_prepend(tmp_path)
+    with pytest.raises(NotApprovedError, match="numpy is installed twice"):
+        approval.check_environment(REPO_ROOT, approval.Approval.model_validate(frozen.content()))
+
+
+def test_a_changed_byte_that_git_overlooks_closes_the_seal(approved: RunRepo) -> None:
+    """Git trusts a file whose size and time did not change."""
+    path = approved.path / MODULE
+    times = path.stat()
+    path.write_bytes(path.read_bytes().replace(b"Invented", b"invented"))
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    refused(approved, f"the working copy is not the last commit: .*{re.escape(MODULE)}")
 
 
 @pytest.mark.parametrize(
@@ -425,7 +457,6 @@ def test_a_change_after_the_start_stops_the_scoring(approved: RunRepo, name: str
     with pytest.raises(NotApprovedError, match=re.escape(name)):
         given.record(Event.SCORING)
     assert given.log.entries()[-1].event is Event.FETCHED
-    assert not given.log.claim.exists()
 
 
 def test_a_new_approval_after_the_start_stops_the_scoring(approved: RunRepo) -> None:
@@ -549,6 +580,35 @@ def test_a_new_approval_must_name_the_run_it_replaces(approved: RunRepo) -> None
     refused(approved, "already started")
 
 
+@pytest.mark.parametrize("name", approval.KEPT)
+def test_a_run_that_replaces_another_keeps_its_models_and_settings(
+    approved: RunRepo, name: str
+) -> None:
+    """The first run may have fetched the test year, and its checks may have been read."""
+    reach(approved, Event.STARTED, Event.FETCHED, Event.STOPPED)
+    approved.write(name, "chosen after the test year was fetched\n")
+    if name in TRACKED:
+        approved.commit("feat: another choice", only=name)
+    approved.approve(run_id=OTHER_RUN, replaces=RUN_ID)
+    refused(approved, f"must keep {re.escape(name)}")
+
+
+def test_a_run_that_replaces_another_may_correct_the_rest(approved: RunRepo) -> None:
+    reach(approved, Event.STARTED, Event.STOPPED)
+    approved.write("ml/src/goldenhour/fetch.py", '"""Corrected."""\n')
+    approved.commit("fix: the fetch", only="ml/src/goldenhour/fetch.py")
+    for name in set(approval.FILES) - set(approval.KEPT) - {"uv.lock"}:
+        approved.write(name, "corrected\n")
+        if name in TRACKED:
+            approved.commit("fix: a rule", only=name)
+    assert replace(approved).log.entries()[-1].run_id == OTHER_RUN
+
+
+def test_the_models_the_run_scores_are_kept() -> None:
+    assert {name for name in approval.FILES if name.endswith(".pkl")} < set(approval.KEPT)
+    assert set(approval.KEPT) < set(approval.FILES)
+
+
 def test_an_approval_cannot_replace_a_run_that_never_started(repo: RunRepo) -> None:
     repo.approve(replaces="synthetic-run-0")
     refused(repo, "no run was started")
@@ -622,7 +682,7 @@ def test_cleaning_the_working_copy_does_not_forget_the_run(approved: RunRepo) ->
     shutil.rmtree(approved.path / approval.RESULTS_DIR)
     refused(approved, "already started")
     given = approved.open(continuing=True)  # nothing scored, so it may still continue
-    assert given.log.public.read_bytes() == given.log.private.read_bytes()
+    assert given.log.public.read_bytes() == private(given.log)
     given.record(Event.FETCHED)
     given.record(Event.SCORING)
     shutil.rmtree(approved.path / approval.RESULTS_DIR)

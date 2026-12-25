@@ -19,10 +19,10 @@ PACKAGES = approval.installed_packages()
 """What is installed, read once: reading it takes most of the time of a check."""
 
 
-def lock(packages: dict[str, str]) -> str:
-    """A ``uv.lock`` of these packages, and of the workspace's own, which has no version."""
-    entries = [f'[[package]]\nname = "{n}"\nversion = "{v}"\n' for n, v in packages.items()]
-    return "".join([*entries, '[[package]]\nname = "goldenhour-workspace"\n'])
+def lock(packages: list[tuple[str, str]]) -> str:
+    """A ``uv.lock`` of these packages. As in the real one, this project's has no version."""
+    versions = {name: f'version = "{here}"\n' for name, here in packages if name != "goldenhour"}
+    return "".join(f'[[package]]\nname = "{n}"\n{versions.get(n, "")}' for n, _ in packages)
 
 
 class RunRepo:

@@ -9,6 +9,7 @@ approved commit fixes the code, and ``uv.lock``, which is one of the files, fixe
 
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
 import re
@@ -33,7 +34,7 @@ RESULTS_DIR = "reports/test_run"
 PUBLIC_LOG = f"{RESULTS_DIR}/log.jsonl"
 """The published copy of the run's log: all that ``RESULTS_DIR`` may hold before scoring."""
 CODE = ("ml/src/", "ml/configs/")
-"""Where a file that git ignores could still change what runs."""
+"""The code and its settings: what decides how the run behaves."""
 MAIN = "refs/remotes/origin/main"
 
 FILES = (
@@ -60,6 +61,13 @@ FILES = (
     "data/features/borderline.parquet",
 )
 """Every file the approval must list, and no other."""
+KEPT = (
+    *(name for name in FILES if name.startswith("models/")),
+    "reports/metrics/baselines_thresholds.json",
+    "ml/configs/features_allowlist.yaml",
+    "params.yaml",
+)
+"""What a run that replaces another may not change: the test year may have been fetched by then."""
 
 RunId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{7,39}$")]
 """Names a run in its log, and is part of the sentence the owner types."""
@@ -122,21 +130,22 @@ def _canonical(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def installed_packages() -> dict[str, str]:
-    """Every installed package's version, by its canonical name."""
-    return {_canonical(found.metadata["Name"]): found.version for found in distributions()}
+def installed_packages() -> list[tuple[str, str]]:
+    """Every installed package's canonical name and version; twice if it is installed twice."""
+    return sorted((_canonical(d.metadata["Name"]), d.version) for d in distributions())
 
 
-def read_approval(repo: Path) -> Approval:
-    """The approval in the last commit, never the one in the working copy.
+def read_approval(repo: Path, commit: str = "HEAD") -> Approval:
+    """The approval in a commit, by default the last, and never the one in the working copy.
 
     Raises:
-        NotApprovedError: If the last commit has no approval, or not a complete one.
+        NotApprovedError: If the commit has no approval, or not a complete one.
     """
-    if not git(repo, "ls-tree", "--name-only", "HEAD", "--", APPROVAL_PATH).strip():
-        raise NotApprovedError(f"no approval: {APPROVAL_PATH} is not in the last commit")
+    if not git(repo, "ls-tree", "--name-only", commit, "--", APPROVAL_PATH).strip():
+        raise NotApprovedError(f"no approval: {APPROVAL_PATH} is not in the commit {commit}")
     try:
-        return Approval.model_validate(yaml.safe_load(git(repo, "show", f"HEAD:{APPROVAL_PATH}")))
+        text = git(repo, "show", f"{commit}:{APPROVAL_PATH}")
+        return Approval.model_validate(yaml.safe_load(text))
     except (ValidationError, yaml.YAMLError) as error:
         raise NotApprovedError(f"{APPROVAL_PATH} is not a complete approval: {error}") from error
 
@@ -175,7 +184,7 @@ def check_working_copy(repo: Path) -> None:
 
     Raises:
         NotApprovedError: If a tracked file is changed or hidden from git's checks, a new file is
-            there, git ignores a file that Python or the settings could read, or the running
+            there, git ignores a file among the code, a byte of the code differs, or the running
             package is not the one in ``repo``.
     """
     # Lower-case marks and S are files whose changes git was told not to report.
@@ -193,9 +202,19 @@ def check_working_copy(repo: Path) -> None:
     hidden = [e for e in ignored if e.startswith(CODE) and not e.endswith("/__pycache__/")]
     if hidden:
         raise NotApprovedError(f"git ignores files among the code: {sorted(hidden)}")
+    # Git compares sizes and times first, so the code's bytes are compared here.
+    for entry in git(repo, "ls-tree", "-r", "-z", "HEAD", "--", *CODE).split("\0")[:-1]:
+        description, name = entry.split("\t", 1)
+        if description.split()[2] != _blob((repo / name).read_bytes()):
+            raise NotApprovedError(f"the working copy is not the last commit: {name}")
     package = Path(goldenhour.__file__).resolve().parent
     if package != (repo / "ml" / "src" / "goldenhour").resolve():
         raise NotApprovedError(f"the code that runs is {package}, not this repository's")
+
+
+def _blob(content: bytes) -> str:
+    # Git's own name for a file's content.
+    return hashlib.sha1(b"blob %d\0" % len(content) + content, usedforsecurity=False).hexdigest()
 
 
 def check_files(repo: Path, approval: Approval) -> None:
@@ -219,18 +238,22 @@ def check_environment(repo: Path, approval: Approval) -> None:
     """Check Python's version, and every installed package's against ``uv.lock``.
 
     Raises:
-        NotApprovedError: Naming every package that is not in the lock, or has another version.
+        NotApprovedError: Naming every package that is not in the lock, has another version, or
+            is installed twice, since only one of the two would run.
     """
     if platform.python_version() != approval.python:
         raise NotApprovedError(f"Python {platform.python_version()}, approved {approval.python}")
     lock = tomllib.loads((repo / "uv.lock").read_text(encoding="utf-8"))
-    # The workspace's own packages have no version: the approved commit fixes them.
+    # This project's own package has no version there: the approved commit fixes it.
     locked = {_canonical(p["name"]): p.get("version") for p in lock["package"]}
+    installed = installed_packages()
+    names = [name for name, _ in installed]
     wrong = [
         f"{name} {here}, locked {locked.get(name, 'nowhere')}"
-        for name, here in sorted(installed_packages().items())
+        for name, here in installed
         if locked.get(name, "") not in (here, None)
     ]
+    wrong += [f"{name} is installed twice" for name in sorted(set(names)) if names.count(name) > 1]
     if wrong:
         raise NotApprovedError(f"not the approved environment: {'; '.join(wrong)}")
 
@@ -248,6 +271,23 @@ def check_no_results(repo: Path) -> None:
     # Without the full history, git leaves out results that were committed and then removed.
     if git(repo, "log", "--all", "--full-history", "--format=%H", "--", RESULTS_DIR).strip():
         raise NotApprovedError(f"a commit holds {RESULTS_DIR}: the test year was evaluated")
+
+
+def check_replacement(repo: Path, approval: Approval, replaced: str) -> None:
+    """Check that a run keeps what was frozen for the run it replaces.
+
+    Args:
+        repo: The repository.
+        approval: The new run's approval.
+        replaced: The commit of the run that is replaced.
+
+    Raises:
+        NotApprovedError: Naming every file of :data:`KEPT` that changed.
+    """
+    before = read_approval(repo, replaced)
+    changed = [name for name in KEPT if approval.files[name] != before.files[name]]
+    if changed:
+        raise NotApprovedError(f"a run that replaces another must keep {', '.join(changed)}")
 
 
 def verify(repo: Path) -> tuple[Approval, str]:

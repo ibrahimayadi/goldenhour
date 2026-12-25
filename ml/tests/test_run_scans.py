@@ -123,7 +123,9 @@ def test_no_code_holds_the_test_year_itself() -> None:
     assert numbers == []
     assert set(texts) == MENTION_THE_YEAR
     for year in TEST_YEARS:
-        looks_like_code = re.compile(rf"""^{year}$|{year}[-/_.]?\d|[=<>/_'"(\[]\s*{year}""")
+        looks_like_code = re.compile(
+            rf"""^{year}$|{year}[-/_]?\d|{year}\.\w|[=<>/_'"(\[]\s*{year}"""
+        )
         assert [t for found in texts.values() for t in found if looks_like_code.search(t)] == []
 
 

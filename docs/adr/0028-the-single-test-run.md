@@ -51,9 +51,7 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
 1. **The run is used up when scoring starts.** Until then no model has seen a row of 2024, so an
    approved run that was interrupted, by a dropped connection for example, may continue. From then on
    nothing is scored again. If scoring itself is cut short, the command refuses to go on and the owner
-   decides. Metrics may be computed again, from the saved predictions only (protocol §10). The protocol
-   also says that 2024 is *stored* once. This is read as one complete copy: a download that was cut
-   short is deleted and starts again, and a complete one is kept and used.
+   decides. Metrics may be computed again, from the saved predictions only (protocol §10).
 2. **The owner starts it.** The command needs a terminal and a typed sentence that contains the run's
    identifier. It refuses to run in CI. Claude Code does not type the sentence.
 3. **Outside DVC and CI.** A stage would run again on every pull request and every release build, so
@@ -88,11 +86,12 @@ approved, the SHA-256 of every file listed in `goldenhour.test_run.approval`, an
 * it is not in CI, and a person is at a terminal;
 * the approval is in the last commit of `main`, as GitHub had it at the last fetch;
 * the approval's own file is the only difference between that commit and the approved one;
-* no file in the working copy is changed or new, except the run's log, and git ignores nothing among
-  the code and its settings but Python's own `__pycache__` folders;
+* no file in the working copy is changed or new, except the run's log; the code and its settings are
+  the commit's, byte for byte; and git ignores nothing among them but Python's own `__pycache__`
+  folders;
 * every listed file has its approved hash, and none is missing from the list;
-* Python has the approved version, every installed package has its version in `uv.lock`, and the code
-  that runs is this repository's;
+* Python has the approved version, every installed package has its version in `uv.lock` and is
+  installed once, and the code that runs is this repository's;
 * no result exists in the working copy or in any commit git holds, and the log allows a start;
 * the owner types the sentence.
 
@@ -100,35 +99,38 @@ Only then does it record the start and hand out a pass. Every function of this p
 2024 asks for that pass, and for the step of the run it belongs to. The download takes about an hour, so
 the checks from the approval to the results are made again just before scoring.
 
-**The run's log** has two copies. The private one is inside git's own directory, which `git clean` does
-not empty and which every worktree of the clone shares. It is written first, and it decides. The public
-one lies with the results; after a crash it may lag behind, and the next step completes it. If it says
-anything else, the command refuses to go on. No line is ever changed, and a line holds only names,
-hashes and counts, because it is published. The start, and the start of scoring, are written before the
-work they name. The other steps are written once their work is done.
+**The run's log** has two copies. The private one is a folder inside git's own directory, which
+`git clean` does not empty and which every worktree of the clone shares. Each step is a numbered file
+there, which only one process can create, so two processes cannot both begin to score. It is written
+first, and it decides. The public one lies with the results; after a crash it may lag behind, and the
+next step completes it. If it says anything else, the command refuses to go on. No step is ever changed,
+and a step holds only names, hashes and counts, because it is published. The start, and the start of
+scoring, are written before the work they name. The other steps are written once their work is done.
 
-**Only one process can score.** Before the start of scoring is written, the command creates a file that
-only one process can create, and that no code removes.
+**"Stored once".** Protocol §10 says that 2024 is stored and evaluated once. The approved plan already
+lets an interrupted download start again. "Stored" is therefore read as one complete copy: what an
+interrupted download left is deleted, and a complete copy is kept and used. Only a run that replaces
+another because DfT has published a new release needs a second copy, and that is the owner's decision.
 
 **When a run cannot go on:**
 
 | What happened | What may follow |
 |---|---|
 | The download was cut short | The same approved run continues, and the owner types the sentence again. |
-| A contract fails, DfT has published a new release, or the code that fetches has an error | Nothing is scored, and the owner decides (protocol §10). To go on, a new approval names the run it replaces. The command accepts it only if no model had begun to score. Both runs stay in the log. |
+| A contract fails, DfT has published a new release, the code that fetches has an error, or `main` changed after the start | Nothing is scored, and the owner decides (protocol §10). To go on, a new approval names the run it replaces. The command accepts it only if no model had begun to score, and only with the same models, thresholds, features and `params.yaml`, because 2024 may have been fetched by then. Both runs stay in the log. |
 | Scoring was cut short, or may have begun | The run is used up. No approval can replace it. The owner decides what to report. |
 | The metrics were not computed, or one was wrong | They are computed from the saved predictions, by code that cannot reach 2024 or a model. Each time is logged. |
-| The log is damaged or missing | The command refuses, and the owner decides. |
+| A step of the private log is damaged or missing, or the whole folder is | The command refuses, and the owner decides. If the public copy is gone as well, the command cannot know of the run. |
 
 The log of a run that stopped is not committed on its own: a commit that holds it counts as a result.
 
 **What this cannot do.** DfT's data is public, so no code makes 2024 unobtainable. Another copy of the
 repository, on this computer or another, does not know of a run until its results are pushed and
-fetched. The functions of the download and build stages that take any year do not ask for the pass; a
-test fixes which modules may use them. Python could run a stale `__pycache__` file whose source has the
-same size and time, so the command will start Python without them (part 3). A program could type the
-sentence. These safeguards stop accidents and unapproved project code, not a person who sets out to go
-round them.
+fetched. Someone who deletes both copies of the log makes this copy forget the run. The functions of the
+download and build stages that take any year do not ask for the pass; a test fixes which modules may use
+them. Python could run a stale `__pycache__` file whose source has the same size and time, so the
+command will start Python without them (part 3). A program could type the sentence. These safeguards
+stop accidents and unapproved project code, not a person who sets out to go round them.
 
 ### Consequences
 

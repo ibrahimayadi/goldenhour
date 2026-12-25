@@ -24,6 +24,11 @@ def note(log: RunLog, event: Event, run_id: str = RUN_ID, commit: str = "c" * 40
     log.add(event, run_id=run_id, commit=commit)
 
 
+def private(log: RunLog) -> bytes:
+    """The private copy's steps, one after the other."""
+    return b"".join(step.read_bytes() for step in sorted(log.private.glob("*")))
+
+
 def reachable(event: Event) -> set[Event]:
     """Every step that can ever come after ``event``."""
     found: set[Event] = set()
@@ -57,7 +62,6 @@ def test_a_step_out_of_order_is_refused(log: RunLog) -> None:
         with pytest.raises(RunLogError, match="may not follow started"):
             note(log, event)
     assert [entry.event for entry in log.entries()] == [Event.STARTED]
-    assert not log.claim.exists()
 
 
 def test_a_step_is_added_and_no_line_changes(log: RunLog) -> None:
@@ -65,7 +69,7 @@ def test_a_step_is_added_and_no_line_changes(log: RunLog) -> None:
     for event in STEPS:
         note(log, event)
         now = log.public.read_bytes()
-        assert now == log.private.read_bytes()
+        assert now == private(log)
         assert now.startswith(before)
         assert len(now) > len(before)
         before = now
@@ -106,10 +110,13 @@ def test_a_corrected_metric_is_measured_again_and_both_stay(log: RunLog) -> None
         note(log, Event.SCORING, commit="d" * 40)
 
 
-def test_a_missing_private_copy_stops_everything(log: RunLog) -> None:
-    note(log, Event.STARTED)
-    log.private.unlink()
-    with pytest.raises(RunLogError, match="is missing"):
+@pytest.mark.parametrize("lost", [[0], [1], [0, 1, 2]])
+def test_a_missing_step_stops_everything(log: RunLog, lost: list[int]) -> None:
+    for event in STEPS[:3]:
+        note(log, event)
+    for number in lost:
+        (log.private / f"{number:04d}.json").unlink()
+    with pytest.raises(RunLogError, match="a step is missing"):
         log.entries()
 
 
@@ -121,25 +128,29 @@ def test_a_crash_between_the_copies_loses_nothing(log: RunLog, kept: int) -> Non
     log.public.write_bytes(whole[:kept])
     assert [entry.event for entry in log.entries()] == [Event.STARTED]
     note(log, Event.FETCHED)
-    assert log.public.read_bytes() == log.private.read_bytes()
+    assert log.public.read_bytes() == private(log)
     assert log.public.read_bytes().startswith(whole)
 
 
 def test_a_public_copy_that_says_anything_else_stops_everything(log: RunLog) -> None:
     note(log, Event.STARTED)
-    for text in (log.private.read_bytes() + b"\n", b"{" + log.private.read_bytes()):
+    for text in (private(log) + b"\n", b"{" + private(log)):
         log.public.write_bytes(text)
         with pytest.raises(RunLogError, match="differ"):
             log.entries()
 
 
-def test_a_line_that_was_not_finished_stops_everything(log: RunLog) -> None:
+@pytest.mark.parametrize("kept", [0, 20, -1])
+def test_a_step_that_was_not_finished_stops_everything(log: RunLog, kept: int) -> None:
+    """A crash while a step is written. With -1, only its line break is missing."""
     note(log, Event.STARTED)
     note(log, Event.FETCHED)
-    log.private.write_bytes(log.private.read_bytes()[:-20])
+    last = log.private / "0001.json"
+    last.write_bytes(last.read_bytes()[:kept])
     log.public.unlink()
-    with pytest.raises(RunLogError, match="cannot be read"):
-        log.entries()
+    for event in Event:
+        with pytest.raises(RunLogError, match=r"cannot be read|was changed"):
+            note(log, event)
 
 
 @pytest.mark.parametrize(
@@ -163,20 +174,28 @@ def test_only_names_hashes_and_counts_are_published(log: RunLog, details: dict[s
 
 
 def _both(log: RunLog, text: str) -> None:
-    for path in (log.public, log.private):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8", newline="\n")
+    log.private.mkdir(parents=True)
+    log.public.parent.mkdir(parents=True)
+    log.public.write_text(text, encoding="utf-8", newline="\n")
+    for number, line in enumerate(text.splitlines(keepends=True)):
+        path = log.private / f"{number:04d}.json"
+        path.write_text(line, encoding="utf-8", newline="\n")
 
 
 def _line(event: str, **changes: object) -> str:
     entry = {"event": event, "at": "2030-01-01T00:00:00Z", "run_id": RUN_ID, "commit": "c" * 40}
-    return json.dumps({**entry, "details": {}, **changes}) + "\n"
+    return json.dumps({**entry, "details": {}, **changes}, separators=(",", ":")) + "\n"
 
 
 @pytest.mark.parametrize(
     ("text", "match"),
     [
-        ("", "is empty"),
+        ("", "a step is missing"),
+        (_line("started").replace(":", ": "), "cannot be read|was changed"),
+        (
+            _line("started", at="2030-01-01T01:00:00+01:00").replace("+01:00", "+0100"),
+            "was changed",
+        ),
         ("not json\n", "cannot be read"),
         (_line("guessed"), "cannot be read"),
         (_line("started", extra=1), "cannot be read"),
@@ -237,25 +256,7 @@ def test_a_process_that_looked_too_early_is_refused(
     monkeypatch.setattr(RunLog, "entries", lambda self: seen)
     event = Event.SCORING if before else Event.STARTED
     note(log, event)
-    with pytest.raises(RunLogError, match="another process"):
-        note(log, event)
-    assert len(log.private.read_bytes().splitlines()) == len(before) + 1
-
-
-def test_a_crash_while_scoring_begins_uses_the_run_up(log: RunLog) -> None:
-    """The claim exists and the step was not written: nobody can tell whether a model scored."""
-    note(log, Event.STARTED)
-    note(log, Event.FETCHED)
-    log.claim.write_text("", encoding="utf-8")
-    for event in Event:
-        with pytest.raises(RunLogError, match="may have begun to score"):
-            note(log, event)
-
-
-def test_the_claim_outlives_the_log(log: RunLog) -> None:
-    for event in STEPS[:3]:
-        note(log, event)
-    log.private.unlink()
-    log.public.unlink()
-    with pytest.raises(RunLogError, match="is missing"):
-        note(log, Event.STARTED)
+    for late in (event, Event.CONTINUED) if before else (event,):
+        with pytest.raises(RunLogError, match="another process"):
+            note(log, late)
+    assert len(list(log.private.iterdir())) == len(before) + 1
