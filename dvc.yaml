@@ -1245,7 +1245,9 @@ stages:
       - splits.train_years
       - splits.validation_years
       - evaluation.confidence_level
-    metrics:
+    outs:
+      # Thousands of values, one group per authority. Not under `metrics`: the metrics comparison
+      # would not fit in the CI run's summary. The table and the figure show them.
       - reports/metrics/excess_by_authority.json:
           cache: false
   report_excess_by_authority:

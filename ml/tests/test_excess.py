@@ -573,6 +573,13 @@ def test_the_risk_per_collision_is_never_pushed() -> None:
     assert out == {"data/predictions/expected_risk.parquet": {"push": False}}
 
 
+def test_the_values_by_authority_stay_out_of_the_metrics_comparison() -> None:
+    """Their comparison is about 2 MB, and GitHub drops a run summary above 1 MiB."""
+    stage = _stages()["excess_by_authority"]
+    assert stage["outs"] == [{"reports/metrics/excess_by_authority.json": {"cache": False}}]
+    assert "metrics" not in stage
+
+
 # --- the pipeline -------------------------------------------------------------------------------
 
 
