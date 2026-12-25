@@ -616,6 +616,8 @@ NOT_RELEASED = {
     "data/raw": "DfT's files, which DfT publishes and data/manifest.json pins by hash",
     "data/reference/ras0101_unsealed.csv": "DfT's published table, rebuilt by its stage",
     "data/reference/reporting_systems.csv": "DfT's published adoption dates, rebuilt by its stage",
+    "data/predictions/expected_risk.parquet": "the spatial layer's risk per collision, rebuilt by"
+    " its stage; publishing collision-level scores is the owner's decision (ADR-0027)",
 }
 
 

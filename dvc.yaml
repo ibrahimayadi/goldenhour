@@ -1182,3 +1182,88 @@ stages:
           cache: false
       - reports/tables/lightgbm_fatal.md:
           cache: false
+  expected_risk_lightgbm:
+    desc: >-
+      Each collision's expected KSI risk given its conditions, for the spatial layer (issue #20,
+      ADR-0027, protocol section 9). The primary LightGBM's configuration without the location
+      feature group, fitted on the training years through the gate: once per fold of local
+      authorities, to score the authorities left out, and once on every row, to score the validation
+      year. One constant per year matches the expected KSI to the recorded KSI. Reads the training
+      and validation years only. No model is saved, and nothing in the KSI model's development
+      reads the outputs.
+    cmd: python -m goldenhour.spatial.expected_risk
+    deps:
+      - data/features/collisions.parquet
+      - reports/metrics/lightgbm.json
+      - reports/metrics/lightgbm_tuning.json
+      - ml/src/goldenhour/spatial/expected_risk.py
+      - ml/src/goldenhour/evaluation/variants.py
+      - ml/src/goldenhour/evaluation/lightgbm_validation.py
+      - ml/src/goldenhour/evaluation/suite.py
+      - ml/src/goldenhour/evaluation/bootstrap.py
+      - ml/src/goldenhour/evaluation/metrics.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/models/refit.py
+      - ml/src/goldenhour/models/boosting.py
+      - ml/src/goldenhour/models/gate.py
+      - ml/src/goldenhour/features/allowlist.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/features_allowlist.yaml
+      - ml/configs/lightgbm.yaml
+      - ml/configs/spatial.yaml
+      # A model's fit can change with a library version alone (#97).
+      - uv.lock
+    params:
+      - seeds
+      - splits.train_years
+      - splits.validation_years
+      - evaluation.calibration.probability_epsilon
+    outs:
+      - data/predictions/expected_risk.parquet
+    metrics:
+      - reports/metrics/lightgbm_expected_risk.json:
+          cache: false
+  excess_by_authority:
+    desc: >-
+      Observed, expected and excess KSI by local highway authority (issue #20, ADR-0027): the
+      funnel's limits, the empirical-Bayes shrinkage and the rule for more severe than expected.
+      Aggregates the saved expected risks; no model is fitted and no authority is ranked.
+    cmd: python -m goldenhour.spatial.excess
+    deps:
+      - data/predictions/expected_risk.parquet
+      - ml/src/goldenhour/spatial/excess.py
+      - ml/src/goldenhour/spatial/expected_risk.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/spatial.yaml
+      - uv.lock
+    params:
+      - splits.train_years
+      - splits.validation_years
+      - evaluation.confidence_level
+    metrics:
+      - reports/metrics/excess_by_authority.json:
+          cache: false
+  report_excess_by_authority:
+    desc: >-
+      The authorities' table and funnel plot (issue #20, ADR-0027), with the conclusion by the rule
+      and wording fixed before any severity by place was computed. Drawn from the metrics files of
+      expected_risk_lightgbm and excess_by_authority alone.
+    cmd: python -m goldenhour.spatial.authority_report
+    deps:
+      - reports/metrics/excess_by_authority.json
+      - reports/metrics/lightgbm_expected_risk.json
+      - ml/src/goldenhour/spatial/authority_report.py
+      - ml/src/goldenhour/spatial/excess.py
+      - ml/src/goldenhour/spatial/expected_risk.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/excess_by_authority.png:
+          cache: false
+      - reports/tables/excess_by_authority.md:
+          cache: false
