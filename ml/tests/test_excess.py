@@ -30,7 +30,7 @@ YEARS = [*PARAMS.splits.train_years, *PARAMS.splits.validation_years]
 STAGES = {"expected_risk_lightgbm", "excess_by_authority", "report_excess_by_authority"}
 RISK_METRICS = {
     "train_years": [2019, 2020, 2021, 2022],
-    "validation_year": 2023,
+    "folds": [{"authorities": 41, "collisions": 1000, "ksi": 224, "expected_ksi": 250.0}],
     "years": {
         "2019": {
             "collisions": 1000,
@@ -444,7 +444,12 @@ def test_the_table_reports_the_funnel_the_regimes_and_the_checks(payload: dict[s
     assert "no conclusion is drawn from it" in text
     assert "absorbs any genuine place effect that the forces without an" in text
     assert "| 2019 | 1,000 | 22.4% | 25.0% | -0.123 | 1.046 | 0.679 |" in text
-    assert "2019 to 2022 are cross-fitted by authority. 2023 is" in text
+    assert "| 1 | 41 | 1,000 | 22.4% | 25.0% |" in text
+    assert "trained on 2019 to 2022, without the authorities it scores" in text
+    words = " ".join(text.split())
+    assert "No authority is scored by a model that saw its outcomes" in words
+    assert "without its location and without the trunk road flag" in words
+    assert "can look more severe partly for that reason" in words
     assert "Too small" in text
 
 

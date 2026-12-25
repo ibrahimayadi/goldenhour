@@ -203,7 +203,7 @@ def analyse(places: pd.DataFrame, config: SpatialConfig, *, confidence: float) -
 
 
 def _by_regime(frame: pd.DataFrame) -> dict[str, dict[str, float | int]]:
-    """Both regimes' totals: a national excess in one would point to how severity is recorded."""
+    """Both regimes' totals, shown without a conclusion: recording and places are confounded."""
     counts = totals(frame, frame[REGIME].astype(bool).map(REGIMES))
     return {
         str(name): {
@@ -235,7 +235,8 @@ def run(
         The output written.
 
     Raises:
-        RuntimeError: If the predictions are not of exactly the training and validation years.
+        RuntimeError: If the predictions are not of exactly the training and validation years, or
+            a year's expected KSI is not its recorded KSI.
     """
     years = sorted([*params.splits.train_years, *params.splits.validation_years])
     frame = pd.read_parquet(predictions_path)

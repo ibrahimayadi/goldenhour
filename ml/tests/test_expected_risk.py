@@ -18,7 +18,13 @@ from goldenhour.features.allowlist import LeakageError
 from goldenhour.models import gate
 from goldenhour.params import load_params
 from goldenhour.spatial import authority_report, excess, expected_risk
-from goldenhour.spatial.expected_risk import AUTHORITY, assign_folds, matched
+from goldenhour.spatial.expected_risk import (
+    AUTHORITY,
+    LEFT_OUT,
+    assign_folds,
+    matched,
+    without_country,
+)
 from variant_fixtures import ALLOWLIST, CONFIG, FEATURES, PARAMS, READ, SPLITS, prepare
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +33,9 @@ EPSILON = PARAMS.evaluation.calibration.probability_epsilon
 LOCATION = {f.name for f in ALLOWLIST.features if f.group == "location"}
 WITH_PLACES = ALLOWLIST.model_copy(
     update={
-        "features": tuple(f for f in ALLOWLIST.features if f.name in {*FEATURES, *LOCATION}),
+        "features": tuple(
+            f for f in ALLOWLIST.features if f.name in {*FEATURES, *LOCATION, *LEFT_OUT}
+        ),
     }
 )
 CODES = [f"E{number:08d}" for number in range(1, 13)]
@@ -43,6 +51,12 @@ def _with_places(table: pd.DataFrame) -> pd.DataFrame:
         longitude=rng.normal(-1.5, 1.0, len(table)),
         police_force=pd.Series(rng.choice(["1", "20"], len(table)), dtype="string").to_numpy(),
         local_authority=pd.Series(codes, index=table.index, dtype="string"),
+        # As in the data: missing for the "country" of the last authorities.
+        trunk_road_flag=pd.Series(
+            np.where(np.isin(codes, CODES[8:]), "-1", rng.choice(["1", "2"], len(table))),
+            index=table.index,
+            dtype="string",
+        ),
     )
 
 
@@ -146,61 +160,94 @@ def test_no_authority_is_scored_by_a_model_that_saw_it(
     monkeypatch.setattr(variants, "fit", through_gate)
     _run(paths, tmp_path)
 
-    train = _table(paths).query("collision_year != @YEAR")
-    assert len(fits) == len(scores) == SPATIAL.folds + 1
-    for fitted, scored in zip(fits[:-1], scores[:-1], strict=True):
-        assert not set(fitted[AUTHORITY]) & set(scored[AUTHORITY])
-        assert len(fitted) + len(scored) == len(train)
-    # The last model learns from every training row and scores the validation year.
-    assert set(fits[-1]["collision_index"]) == set(train["collision_index"])
-    assert set(scores[-1]["collision_year"]) == {YEAR}
-    # No fit sees the validation year or a location feature; every fit sees the regime.
+    table = _table(paths)
+    assert len(fits) == len(scores) == SPATIAL.folds
+    for fitted, scored in zip(fits, scores, strict=True):
+        authorities = set(scored[AUTHORITY])
+        assert not set(fitted[AUTHORITY]) & authorities
+        # The fit has every other authority's training years; the score, all of its own years.
+        others = table[~table[AUTHORITY].isin(authorities) & (table["collision_year"] != YEAR)]
+        assert set(fitted["collision_index"]) == set(others["collision_index"])
+        assert set(scored["collision_year"]) == set(READ)
+    assert sum(len(scored) for scored in scores) == len(table)
+    # No fit sees the validation year, a location feature or the country; every fit sees the regime.
     assert all(set(fitted["collision_year"]) == set(SPLITS.train_years) for fitted in fits)
-    assert len(inputs) == SPATIAL.folds + 1
+    assert len(inputs) == SPATIAL.folds
     for columns in inputs:
-        assert not set(columns) & LOCATION
+        assert not set(columns) & {*LOCATION, *LEFT_OUT}
         assert "reporting_regime" in columns
 
 
-def test_an_authoritys_own_outcomes_do_not_change_its_training_year_risks(
+def test_an_authoritys_own_outcomes_do_not_change_its_risks(
     paths: dict[str, Path], stage: tuple[Any, pd.DataFrame], tmp_path: Path
 ) -> None:
     code = CODES[-1]
     table = pd.read_parquet(paths["features"])
-    changed = (table[AUTHORITY] == code) & table["collision_year"].isin(SPLITS.train_years)
+    changed = table[AUTHORITY] == code
     table.loc[changed, "ksi"] = ~table.loc[changed, "ksi"]
     table.to_parquet(tmp_path / "features.parquet", index=False)
     _, after = _run(paths, tmp_path, features_path=tmp_path / "features.parquet")
     before = stage[1]
-    own = ((before[AUTHORITY] == code) & (before["collision_year"] != YEAR)).to_numpy()
-    assert own.sum() > 100
+    own = (before[AUTHORITY] == code).to_numpy()
+    assert set(before.loc[own, "collision_year"]) == set(READ)
     np.testing.assert_array_equal(after["risk"][own], before["risk"][own])
     # The change does reach the other authorities' risks, so the check is not empty.
     assert not np.array_equal(after["risk"][~own], before["risk"][~own])
 
 
+def test_the_validation_years_outcomes_change_no_risk(
+    paths: dict[str, Path], stage: tuple[Any, pd.DataFrame], tmp_path: Path
+) -> None:
+    table = pd.read_parquet(paths["features"])
+    changed = table["collision_year"] == YEAR
+    table.loc[changed, "ksi"] = ~table.loc[changed, "ksi"]
+    table.to_parquet(tmp_path / "features.parquet", index=False)
+    _, after = _run(paths, tmp_path, features_path=tmp_path / "features.parquet")
+    np.testing.assert_array_equal(after["risk"], stage[1]["risk"])
+    # Only that year's matching constant follows them.
+    earlier = (after["collision_year"] != YEAR).to_numpy()
+    np.testing.assert_array_equal(after["expected"][earlier], stage[1]["expected"][earlier])
+    assert not np.array_equal(after["expected"][~earlier], stage[1]["expected"][~earlier])
+
+
 def test_each_risk_is_its_own_collisions_risk(
     paths: dict[str, Path], stage: tuple[Any, pd.DataFrame]
 ) -> None:
-    """A direct refit of one fold and of the validation year's model gives the same numbers."""
+    """A direct refit of one fold's model gives the same numbers."""
     table, (_, found) = _table(paths), stage
     pd.testing.assert_series_equal(found["collision_index"], table["collision_index"])
     primary = variants.load_primary(
         PARAMS, CONFIG, record_path=paths["record"], tuning_path=paths["tuning"]
     )
-    train = table["collision_year"] != YEAR
-    fold = pd.Series(assign_folds(table.loc[train, AUTHORITY], SPATIAL.folds))
-    fold = fold.reindex(table.index, fill_value=-1)
-    for fitted, scored in (
-        (train & (fold != 2), train & (fold == 2)),
-        (train, ~train),
-    ):
-        model = variants.fit_variant(
-            table[fitted].reset_index(drop=True), WITH_PLACES, primary, drop_groups=("location",)
-        )
-        rows = table[scored].reset_index(drop=True)
-        direct = variants.variant_risk(model, rows, WITH_PLACES, drop_groups=("location",))
-        np.testing.assert_array_equal(found.loc[scored, "risk"], direct.values)
+    scored = assign_folds(table[AUTHORITY], SPATIAL.folds) == 2
+    fitted = ~scored & (table["collision_year"] != YEAR).to_numpy()
+    permitted = without_country(WITH_PLACES)
+    model = variants.fit_variant(
+        table[fitted].reset_index(drop=True), permitted, primary, drop_groups=("location",)
+    )
+    rows = table[scored].reset_index(drop=True)
+    direct = variants.variant_risk(model, rows, permitted, drop_groups=("location",))
+    np.testing.assert_array_equal(found.loc[scored, "risk"], direct.values)
+
+
+def test_an_excess_shared_by_a_country_is_not_absorbed(
+    paths: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the flag, the model learns the country's level from its other authorities."""
+    table = pd.read_parquet(paths["features"])
+    country = table["trunk_road_flag"] == "-1"
+    rng = np.random.default_rng(6)
+    table["ksi"] = rng.random(len(table)) < np.where(country, 0.55, 0.25)
+    table.to_parquet(tmp_path / "features.parquet", index=False)
+
+    def shared_excess() -> float:
+        _, found = _run(paths, tmp_path, features_path=tmp_path / "features.parquet")
+        rows = found[found[AUTHORITY].isin(CODES[8:])]
+        return float((rows["ksi"] - rows["expected"]).mean())
+
+    assert shared_excess() > 0.10
+    monkeypatch.setattr(expected_risk, "without_country", lambda allowlist: allowlist)
+    assert abs(shared_excess()) < 0.05
 
 
 # --- the matching -------------------------------------------------------------------------------
@@ -240,7 +287,6 @@ def test_the_outputs_hold_the_training_and_validation_years_only(
     assert sorted(found["collision_year"].unique()) == sorted(READ)
     assert list(payload["years"]) == [str(year) for year in READ]
     assert payload["train_years"] == list(SPLITS.train_years)
-    assert payload["validation_year"] == YEAR
     assert list(found.columns) == [
         "collision_index",
         "collision_year",
@@ -330,10 +376,18 @@ def test_the_metrics_describe_the_run(
 ) -> None:
     payload, found = stage
     assert payload["dropped_groups"] == ["location"]
-    assert not set(payload["features"]) & LOCATION
+    assert payload["left_out"] == ["trunk_road_flag"]
+    assert not set(payload["features"]) & {*LOCATION, *LEFT_OUT}
     assert "reporting_regime" in payload["features"]
-    train = found[found["collision_year"] != YEAR]
-    assert sum(fold["collisions"] for fold in payload["folds"]) == len(train)
+    training = found["collision_year"] != YEAR
+    number = assign_folds(found[AUTHORITY], SPATIAL.folds)
+    for i, fold in enumerate(payload["folds"]):
+        rows = found[number == i]
+        assert fold["collisions"] == len(rows)
+        assert fold["authorities"] == rows[AUTHORITY].nunique()
+        assert fold["ksi"] == rows["ksi"].sum()
+        assert fold["expected_ksi"] == pytest.approx(rows["expected"].sum())
+        assert fold["train_collisions"] == (training & (number != i)).sum()
     # The collisions without an authority are a group of their own.
     assert sum(fold["authorities"] for fold in payload["folds"]) == len(CODES) + 1
     for year, rows in found.groupby("collision_year"):
@@ -360,29 +414,34 @@ def test_a_rerun_gives_the_same_files(
     assert b"\r" not in text
 
 
-def test_the_stage_refuses_another_configuration_and_a_second_validation_year(
-    paths: dict[str, Path], tmp_path: Path
-) -> None:
+def test_the_stage_refuses_another_configuration(paths: dict[str, Path], tmp_path: Path) -> None:
     other = CONFIG.model_copy(update={"max_rounds": CONFIG.max_rounds + 1})
     with pytest.raises((StageError, ValueError), match="config"):
         _run(paths, tmp_path, config=other)
-    splits = SPLITS.model_copy(update={"validation_years": (YEAR, YEAR + 2)})
-    with pytest.raises(ValueError, match="exactly one validation year"):
-        _run(paths, tmp_path, params=PARAMS.model_copy(update={"splits": splits}))
     assert not (tmp_path / "new").exists()
 
 
-def test_the_gate_refuses_a_location_feature(paths: dict[str, Path]) -> None:
-    """The run settings, and not only the selection, keep the location out."""
+@pytest.mark.parametrize("name", ["latitude", "trunk_road_flag"])
+def test_the_gate_refuses_the_place_and_the_country(paths: dict[str, Path], name: str) -> None:
+    """The run settings, and not only the selection, keep them out."""
     table = _table(paths)
-    with pytest.raises(LeakageError, match="latitude"):
+    with pytest.raises(LeakageError, match=name):
         gate.fit(
             variants.Boosting({"seed": 0}, 1),
-            table[["speed_limit", "latitude"]],
+            table[["speed_limit", name]],
             table["ksi"],
-            WITH_PLACES,
+            without_country(WITH_PLACES),
             drop_groups=expected_risk.DROPPED,
         )
+
+
+def test_leaving_out_the_country_keeps_every_other_feature() -> None:
+    kept = without_country(ALLOWLIST)
+    names = [feature.name for feature in ALLOWLIST.features]
+    assert [feature.name for feature in kept.features] == [n for n in names if n not in LEFT_OUT]
+    # A renamed feature cannot pass unnoticed.
+    with pytest.raises(ValueError, match="cannot be left out"):
+        without_country(kept)
 
 
 # --- the config ---------------------------------------------------------------------------------

@@ -2,12 +2,14 @@
 
 Issue #20, protocol §9, ADR-0027. The expected-risk model is the primary LightGBM's frozen
 configuration without the ``location`` feature group. It keeps ``reporting_regime``, so that an
-excess does not come from the recording system (ADR-0006).
+excess does not come from the recording system (ADR-0006). It also leaves out ``trunk_road_flag``,
+which is missing for every Scottish and Welsh collision and would tell the model the country
+(ADR-0007): :func:`without_country` takes it off the allowlist, so the gate refuses it.
 
-* **The training years, 2019 to 2022:** :func:`assign_folds` divides the local authorities into
-  folds. Each fold's collisions are scored by a model trained on the other folds' collisions, so no
-  place is scored by a model that saw its outcomes.
-* **The validation year, 2023:** scored by a model trained on all the training years.
+* **Cross-fitting:** :func:`assign_folds` divides the local authorities into folds. Each fold's
+  collisions, of every year, are scored by a model trained on the other folds' collisions of the
+  training years. So no authority is scored by a model that saw its outcomes, and no model is
+  trained on the validation year.
 * **Matching:** :func:`matched` adds one constant per year to the logit of the risks, so that each
   year's expected KSI equals its recorded KSI.
 
@@ -61,6 +63,8 @@ DEFAULT_METRICS_PATH = REPO_ROOT / "reports" / "metrics" / "lightgbm_expected_ri
 
 DROPPED: tuple[Group, ...] = ("location",)
 """What the expected-risk model leaves out: coordinates, police force and local authority."""
+LEFT_OUT = ("trunk_road_flag",)
+"""Also left out: missing for every Scottish and Welsh collision, it gives the country away."""
 AUTHORITY = "local_authority"
 REGIME = "reporting_regime"
 KEPT = ("collision_index", "collision_year", LABEL, AUTHORITY, REGIME)
@@ -68,6 +72,7 @@ KEPT = ("collision_index", "collision_year", LABEL, AUTHORITY, REGIME)
 
 type Array = npt.NDArray[np.float64]
 type Folds = npt.NDArray[np.int64]
+type Mask = npt.NDArray[np.bool_]
 
 
 class SpatialConfig(BaseModel):
@@ -92,6 +97,26 @@ def load_spatial_config(path: Path = DEFAULT_CONFIG_PATH) -> SpatialConfig:
     """Load and validate ``spatial.yaml``."""
     with path.open(encoding="utf-8") as handle:
         return SpatialConfig.model_validate(yaml.safe_load(handle))
+
+
+def without_country(allowlist: Allowlist) -> Allowlist:
+    """The allowlist without :data:`LEFT_OUT`, so that the gate refuses those features.
+
+    Args:
+        allowlist: The loaded allowlist.
+
+    Returns:
+        A copy that permits every other feature.
+
+    Raises:
+        ValueError: If a feature to leave out is not on the allowlist, so that a renamed feature
+            cannot pass unnoticed.
+    """
+    missing = sorted(set(LEFT_OUT) - {feature.name for feature in allowlist.features})
+    if missing:
+        raise ValueError(f"not on the allowlist, so it cannot be left out: {missing}")
+    kept = tuple(feature for feature in allowlist.features if feature.name not in LEFT_OUT)
+    return allowlist.model_copy(update={"features": kept})
 
 
 def assign_folds(authorities: pd.Series, folds: int) -> Folds:
@@ -126,25 +151,27 @@ def assign_folds(authorities: pd.Series, folds: int) -> Folds:
     return np.asarray(authorities.astype(str).map(fold_of), dtype=np.int64)
 
 
-def cross_fitted(train: pd.DataFrame, allowlist: Allowlist, primary: Primary, fold: Folds) -> Array:
-    """Each training collision's risk, from a model that saw no collision of its authority.
+def cross_fitted(
+    frame: pd.DataFrame, allowlist: Allowlist, primary: Primary, *, fold: Folds, trained: Mask
+) -> Array:
+    """Each collision's risk, from a model that saw no collision of its authority.
 
     Args:
-        train: The training years' rows.
+        frame: Every mapped year's rows.
         allowlist: The feature allowlist the gate checks.
         primary: The primary model's configuration.
         fold: Each row's fold, from :func:`assign_folds`.
+        trained: Which rows a model may be trained on: the training years'.
 
     Returns:
-        The uncalibrated risks, in ``train``'s order.
+        The uncalibrated risks, in ``frame``'s order.
     """
-    risks = np.full(len(train), np.nan)
+    risks = np.full(len(frame), np.nan)
     for held_out in sorted(set(fold.tolist())):
         scored = fold == held_out
-        model = fit_variant(
-            train.loc[~scored].reset_index(drop=True), allowlist, primary, drop_groups=DROPPED
-        )
-        rows = train.loc[scored].reset_index(drop=True)
+        train = frame.loc[trained & ~scored].reset_index(drop=True)
+        model = fit_variant(train, allowlist, primary, drop_groups=DROPPED)
+        rows = frame.loc[scored].reset_index(drop=True)
         risks[scored] = variant_risk(model, rows, allowlist, drop_groups=DROPPED).values
         logger.info("Fold %d: %d collisions scored", held_out, len(rows))
     return risks
@@ -210,50 +237,48 @@ def run(
         The metrics written.
 
     Raises:
-        ValueError: If there is not exactly one validation year, or an authority code is missing.
+        ValueError: If an authority code is missing.
     """
     splits = params.splits
-    if len(splits.validation_years) != 1:
-        raise ValueError("the stage scores exactly one validation year")
-    (year,) = splits.validation_years
+    years = [*splits.train_years, *splits.validation_years]
     epsilon = params.evaluation.calibration.probability_epsilon
     primary = load_primary(params, config, record_path=record_path, tuning_path=tuning_path)
+    permitted = without_country(allowlist)
 
-    frame = read_years(features_path, [*splits.train_years, year])
-    in_validation = (frame["collision_year"] == year).to_numpy()
-    train = frame.loc[~in_validation].reset_index(drop=True)
-    held_out = frame.loc[in_validation].reset_index(drop=True)
-    fold = assign_folds(train[AUTHORITY], spatial.folds)
-    risk = np.empty(len(frame))
-    risk[~in_validation] = cross_fitted(train, allowlist, primary, fold)
-    model = fit_variant(train, allowlist, primary, drop_groups=DROPPED)
-    risk[in_validation] = variant_risk(model, held_out, allowlist, drop_groups=DROPPED).values
+    frame = read_years(features_path, years)
+    fold = assign_folds(frame[AUTHORITY], spatial.folds)
+    trained = frame["collision_year"].isin(splits.train_years).to_numpy(dtype=np.bool_)
+    risk = cross_fitted(frame, permitted, primary, fold=fold, trained=trained)
 
     y = outcomes(frame)
     expected = np.empty(len(frame))
     per_year = {}
-    for one in (*splits.train_years, year):
-        rows = (frame["collision_year"] == one).to_numpy()
+    for year in years:
+        rows = (frame["collision_year"] == year).to_numpy()
         expected[rows], shift = matched(y[rows], risk[rows], epsilon)
-        per_year[str(one)] = _year(y[rows], risk[rows], shift, epsilon)
+        per_year[str(year)] = _year(y[rows], risk[rows], shift, epsilon)
     payload = {
         "description": (
             "The spatial layer's expected risks (issue #20, ADR-0027, protocol section 9): the "
-            "primary LightGBM's configuration without the location feature group. The training "
-            "years are cross-fitted by local authority and the validation year is scored by a "
-            "model of all training years. One constant per year, on the logit scale, matches the "
-            "expected KSI to the recorded KSI. The checks per year are of the risks before "
-            "matching. Not scored on 2024 or 2025, and no model is saved."
+            "primary LightGBM's configuration without the location feature group and the trunk "
+            "road flag. Every collision is scored by a model that saw no collision of its local "
+            "authority, trained on the training years only. One constant per year, on the logit "
+            "scale, matches the expected KSI to the recorded KSI. The checks per year are of the "
+            "risks before matching; those per fold are after it. Not scored on 2024 or 2025, and "
+            "no model is saved."
         ),
         "configuration": primary.describe(),
         "dropped_groups": list(DROPPED),
-        "features": list(allowlist.permitted(drop_groups=DROPPED)),
+        "left_out": list(LEFT_OUT),
+        "features": list(permitted.permitted(drop_groups=DROPPED)),
         "train_years": list(splits.train_years),
-        "validation_year": year,
         "folds": [
             {
-                "authorities": int(train.loc[fold == number, AUTHORITY].nunique()),
+                "authorities": int(frame.loc[fold == number, AUTHORITY].nunique()),
                 "collisions": int((fold == number).sum()),
+                "train_collisions": int((trained & (fold != number)).sum()),
+                "ksi": int(y[fold == number].sum()),
+                "expected_ksi": float(expected[fold == number].sum()),
             }
             for number in range(spatial.folds)
         ],

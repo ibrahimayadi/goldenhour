@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-25
-decision-makers: project owner (the plan for #20 and its seven choices, approved as recommended on 2026-12-25); Claude Code (proposed in #20; the details under "Set in #20" below)
+decision-makers: project owner (the plan for #20 and its seven choices, approved as recommended on 2026-12-25; decision 2 changed and the trunk road flag left out, approved the same day, after the review and before any result); Claude Code (proposed in #20; the details under "Set in #20" below)
 ---
 
 # Where collisions are more severe than expected: the spatial layer
@@ -38,8 +38,9 @@ It leaves open:
 ## Considered Options
 
 1. **Years mapped:** (a) **2019–2023**; (b) 2023 only.
-2. **Expected risk:** (a) **cross-fitted by authority for 2019–2022, and 2023 from a model trained on
-   2019–2022**; (b) one model that also scores the years it was trained on.
+2. **Expected risk:** (a) **every year cross-fitted by authority**; (b) 2019–2022 cross-fitted by
+   authority, and 2023 from a model trained on all of 2019–2022; (c) one model that also scores the
+   years it was trained on.
 3. **Hexagons:** (a) **H3 resolution 6, about 36 km²**; (b) resolution 5, about 253 km².
 4. **Minimum count:** (a) **30 collisions**; (b) 50.
 5. **What is shrunk:** (a) **the difference in KSI rate, observed minus expected**; (b) the ratio of
@@ -51,21 +52,25 @@ It leaves open:
 
 ## Decision Outcome
 
-Chosen: (a) for each, approved by the owner on 2026-12-25.
+Chosen: (a) for each, approved by the owner on 2026-12-25. For decision 2 the plan first had (b). The
+reviewer subagent showed its weakness before any result existed, and the owner approved (a) instead.
 
 1. **2019–2023.** A typical authority has about 1,560 collisions in the five years and about 280 in
    2023 alone. These are the training and validation years. The code takes them from the splits in
    `params.yaml`, which a test pins, and the layer's own configuration has no years.
 2. **Cross-fitted by authority.** A model that has seen a place's outcomes expects some of its excess,
    even without the place's name, because its roads and conditions identify it in part.
-   * **2019–2022:** the authorities are divided into five folds. Each fold's collisions are scored by a
-     model trained on the other folds' collisions of 2019–2022.
-   * **2023:** scored by a model trained on all of 2019–2022.
+   * The authorities are divided into five folds. Each fold's collisions, of all five years, are
+     scored by a model trained on the other folds' collisions of 2019–2022. No authority is scored by
+     a model that saw it.
+   * With option (b), 2023's model would have seen each authority's outcomes of 2019–2022. That could
+     hide part of the excess of 18% of the collisions, and the years would not be comparable.
    * **Totals are matched year by year,** so that the excess is relative to that year's national
      level. Recorded KSI rose from 22.4% to 27.8% between 2019 and 2023 (protocol §4). Without
      matching, that rise would look like an excess wherever 2023 weighs more.
 
-   Every fit uses 2019–2022 only, as protocol §4 requires.
+   Every fit uses 2019–2022 only, as protocol §4 requires. 2023's outcomes enter only by that year's
+   matching constant, and by the earlier choice of no class weighting (below).
 3. **Resolution 6**, for the second pull request. Hexagons with at least 30 collisions should hold about
    92% of the collisions, against about 99% at resolution 5, whose hexagons are seven times larger.
    Both shares are estimated from squares of the same area, by counting collisions only.
@@ -95,13 +100,27 @@ by regime (ADR-0024); and that leaving out the `location` group lowers 2023's PR
 **The expected-risk model** is the KSI model's frozen configuration (trial, rounds, weighting and first
 seed; ADR-0021) without the `location` group. Nothing is tuned. That configuration was chosen with
 the location in the model: its hyperparameters on 2019–2022, and no class weighting on 2023's PR-AUC
-(ADR-0019). That is a limit of this analysis, not a use of a sealed year. Every fit and every score goes through the leakage gate. The models are not saved: they
-exist only for this layer.
+(ADR-0019). That is a limit of this analysis, not a use of a sealed year. Every fit and every score
+goes through the leakage gate. The models are not saved: they exist only for this layer.
 
-**The folds.** Authorities are taken from the largest number of collisions to the smallest, with ties in
-the order of their codes. Each goes to the fold that holds the fewest collisions so far, the first such
-fold if several do. No random number is used. The collisions without an authority (90 of 446,385) form
-one group of their own: they are scored and count in the national totals, but are not mapped.
+**The trunk road flag is left out too,** with the owner's approval. ADR-0007 required RQ4 to recode
+or report it. Its value is missing for all 38,338 collisions of Scotland and Wales in 2019–2023 and
+for one of England's, so it gives the country away. The model could then learn what the Scottish and
+Welsh authorities have in common, and count it as expected. Recoding "missing" as "not a trunk road"
+would state something false about their trunk roads. The model keeps the road's class. The flag is
+taken off the allowlist that this model's gate uses, so the gate refuses it.
+
+A one-off check (not committed), on inputs only and without any severity, asked a model to tell Scotland and Wales
+from England for authorities it had not seen. On a sample of 150,000 collisions, its ROC-AUC is 1.00
+with the flag and 0.67 without it. The rest comes from the reporting regime, kept on purpose, and
+from real conditions such as the speed limit and the road's class. So the country is no longer given
+away, but it can still be guessed in part.
+
+**The folds.** Authorities are taken from the largest number of collisions in 2019–2023 to the smallest,
+with ties in the order of their codes. Each goes to the fold that holds the fewest collisions so far,
+the first such fold if several do. No random number is used. The collisions without an authority (90 of
+446,385) form one group of their own: they are scored and count in the national totals, but are not
+mapped.
 
 **The matching.** For each year, one constant is added to the logit of every expected risk, so that the
 year's expected KSI equals its recorded KSI. It is the maximum-likelihood intercept, the same function
@@ -124,9 +143,9 @@ authorities. There are 207 in the data, and all but one have at least 30 collisi
   exact for every place;
 * **the shrinkage:** the true excess of the places shown is taken as normal around 0 with variance *τ*²
   (Morris, 1983). The mean 0 is the national level, chosen as what small places are pulled towards. It
-  is not estimated: matching makes the average over collisions 0, not the average over places. *τ*² is the value at which the mean
-  of *d*²/(*s*² + *τ*²) over those places is 1, and 0 if no positive value does it: Paule and
-  Mandel's (1982) rule, with the known mean 0 in place of an estimated one;
+  is not estimated: matching makes the average over collisions 0, not the average over places. *τ*² is
+  the value at which the mean of *d*²/(*s*² + *τ*²) over those places is 1, and 0 if no positive value
+  does it: Paule and Mandel's (1982) rule, with the known mean 0 in place of an estimated one;
 * the shrunk excess is *B*·*d* with *B* = *τ*²/(*τ*² + *s*²), and its 95% interval is
   *B*·*d* ± 1.96·√(*B*·*s*²).
 
@@ -135,11 +154,14 @@ of the expected risks per year), `reports/metrics/excess_by_authority.json`, a t
 plot. The table gives each authority's share of collisions under injury-based reporting, so that the
 regime is visible beside the excess. The observed and expected totals per regime are given too, and
 per fold as a check. An excess in one regime can come from the recording or from the places that use
-it, and these data cannot tell which: no conclusion is drawn from it, whatever its size. Each collision's expected risk stays in `data/predictions/`, which is not committed. No release
+it, and these data cannot tell which: no conclusion is drawn from it, whatever its size.
+
+Each collision's expected risk stays in `data/predictions/`, which is not committed. No release
 publishes it either, and `dvc push` leaves it out: whether to publish scores per collision is a
 separate decision of the owner's, still open for the KSI model's own predictions too.
 
-**The hexagons,** fixed now because the authorities' results will be known before the second pull request:
+**The hexagons,** fixed now because the authorities' results will be known before the second pull
+request:
 
 * they use the same expected risk per collision, minimum, statistics, rule and wording, with their own
   *τ*²;
@@ -159,8 +181,8 @@ excess and the reviewer subagent has read the code. Whatever the result, no rule
 
 ### Consequences
 
-* Good, because every rule precedes the first result, and a place's own outcomes never train the model
-  that scores its 2019–2022 collisions.
+* Good, because every rule precedes the first result, and an authority's own outcomes never train the
+  model that scores it.
 * Good, because the shrinkage and the funnel plot use the same excess and the same variance.
 * Bad, because the layer measures **recorded severity once a collision has happened**. It has no traffic
   data, so it says nothing about how likely a collision is.
@@ -175,13 +197,17 @@ excess and the reviewer subagent has read the code. Whatever the result, no rule
   differ from it. Their excess would then be pulled too far.
 * Neutral: "local highway authority" means the area. It includes motorways and trunk roads that the
   authority does not manage.
+* Bad, because without the trunk road flag the model adjusts for trunk roads in England (7.5% of its
+  collisions) only through the road's class, the speed limit and similar conditions. An English
+  authority with many trunk roads can look more severe partly for that reason.
 * Bad, because the intervals take the expected risks and *τ*² as known, so they are somewhat too
   narrow. With about 206 places, *τ*² is estimated fairly well; the uncertainty of the expected-risk
   model is not quantified.
 * Bad, because about 200 intervals are read at once. Shrinkage reduces chance findings; it does not
   remove them.
-* Bad, because 2019–2022 and 2023 are scored by different models, and the normal approximation is
-  rough near 30 collisions.
+* Bad, because 2023 is scored by models of earlier years, and each fold by another model. A fold with
+  more severe collisions than the others can be expected slightly too low, or the reverse.
+* Bad, because the normal approximation is rough near 30 collisions.
 * Neutral: it changes nothing in the KSI model. A test checks that no stage of the model's
   development, validation or analyses reads this layer's outputs.
 
@@ -189,11 +215,12 @@ excess and the reviewer subagent has read the code. Whatever the result, no rule
 
 `ml/tests/test_expected_risk.py` and `ml/tests/test_excess.py`, on synthetic data:
 
-* no authority is scored for 2019–2022 by a model that saw it, and no fit sees 2023;
-* no `location` feature reaches the model, and the regime does;
+* no authority is scored by a model that saw it, in any year, and no fit sees 2023;
+* no `location` feature and no trunk road flag reaches the model, and the regime does;
 * each year's expected KSI equals its recorded KSI;
 * no 2024 or 2025 row is read;
-* a known excess is recovered, and no excess gives about the share of flagged places that chance does;
+* a known excess is recovered. Without any excess, the funnel flags about the share of places that
+  chance does, and the rule almost none;
 * the statistics agree with a direct calculation, and the rule's wording follows the interval;
 * nothing outside this layer depends on its outputs.
 
@@ -210,3 +237,5 @@ excess and the reviewer subagent has read the code. Whatever the result, no rule
 
 * **2026-12-25 (#20).** First version, before any excess, and any severity by authority or by hexagon,
   was computed.
+  Changed the same day, with the owner's approval, after the reviewer subagent's first reading and
+  still before any result: decision 2 from (b) to (a), and the trunk road flag left out.
