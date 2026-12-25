@@ -103,9 +103,10 @@ the checks from the approval to the results are made again just before scoring.
 `git clean` does not empty and which every worktree of the clone shares. Each step is a numbered file
 there, which only one process can create, so two processes cannot both begin to score. It is written
 first, and it decides. The public one lies with the results; after a crash, or while another program
-holds it, it may lag behind, and the next step completes it. If it says anything else, the command refuses to go on. No step is ever changed,
-and a step holds only names, hashes and counts, because it is published. The start, and the start of
-scoring, are written before the work they name. The other steps are written once their work is done.
+holds it, it may lag behind, and the next step completes it. If it says anything else, the command
+refuses to go on. No step is ever changed, and a step holds only names, hashes and counts, because it is
+published. The start, and the start of scoring, are written before the work they name. The other steps
+are written once their work is done.
 
 **"Stored once".** Protocol §10 says that 2024 is stored and evaluated once. The approved plan already
 lets an interrupted download start again. "Stored" is therefore read as one complete copy: what an
@@ -133,6 +134,48 @@ them. Python could run a stale `__pycache__` file whose source has the same size
 command will start Python without them (part 3). A program could type the sentence. These safeguards
 stop accidents and unapproved project code, not a person who sets out to go round them.
 
+### Set in part 2 of issue #21
+
+Claude Code set these details on 2026-12-25, with the code that fetches, checks and scores. That code
+has run on invented files only.
+
+**The private folder** is `data/test_run`, which git ignores. It holds the rows, the features, the
+outcomes and the predictions of the test year, and the predictions of 2025. A first run refuses to start
+if the folder exists: then something was stored, although the log is gone.
+
+**The fetch** asks for DfT's published totals (RAS0101) first. The file is small, so a change there is
+found before a row of 2024 is stored. Then it streams the three tables and writes the test year's rows
+only, with the download stage's own functions. Each file's SHA-256 must be the one in
+`data/manifest.json`, the training data's release. The record of what is stored is written last: a copy
+without it is not complete, and is deleted unread. The log gets the record's hash. A complete copy that
+differs from the log, or belongs to another release, is neither used nor deleted, and a run whose copy is
+gone does not fetch another. A run that replaces another uses the copy that is there. If that copy came
+from faulty code, the owner removes it first.
+
+**A complete file with other content stops the run**, whatever the reason. The code cannot tell a new
+release from a web page that a network sent in its place, for example a hotel's sign-in page. The cost is
+that such a page needs a new approval. A connection that fails or is cut short does not stop the run.
+
+**The contracts** are the pipeline's own, with DfT's totals for the year. A failure's message and log
+entry name the table, the column, the check and the number of rows. Its examples can be collision
+identifiers, so they stay in the private folder, for the owner's decision.
+
+**The features** come from the functions that build the training data. The outcomes go to a file of their
+own, which the scoring never opens. For 2025, the scoring reads the pipeline's tables by column name,
+and never an outcome's column.
+
+**The scoring** does everything that can fail without a model first: it loads the five frozen files,
+each only if `dvc.lock` records its bytes; reads each input only if it has its hash; selects each model's
+columns; and compares the two years' columns and types. An error there does not use the run up. Then it
+records the start of scoring, and scores 2024 before 2025. It scores the prior rate, the heuristic, the
+logistic regression, LightGBM's five seeds, the borderline model and S3 on both years, and S4a on every
+year but 2025. Each model's two values are saved: the score, which ranks the collisions (ADR-0014), and
+the calibrated risk, which its frozen thresholds are on. S4b's scores come with part 3.
+
+**The rehearsal's way in.** The functions that build one year's inputs and score one year need the pass
+for every year but the validation year. So the rehearsal can use the run's own code on 2023, and no
+other year can be scored without the owner's approval, 2025 included.
+
 ### Consequences
 
 * Good, because a single changed byte in a model, a threshold, a setting or the code stops the run
@@ -150,6 +193,10 @@ stop accidents and unapproved project code, not a person who sets out to go roun
 * `ml/tests/test_run_seal.py` and `ml/tests/test_run_log.py`: each refusal above, on an invented
   repository, before any network request.
 * `ml/tests/test_run_scans.py`: the package's own source, `dvc.yaml`, the workflows and the Makefile.
+* `ml/tests/test_run_fetch.py`, `test_run_prepare.py` and `test_run_score.py`: each step on an invented
+  release, whose models the pipeline's own stages made. On the invented validation year, the run's
+  features and scores equal the ones the pipeline saved. Turning every outcome round changes no
+  prediction. The log and the messages are searched for collision identifiers.
 * `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
   approval's list is now one of them, and no stage may depend on it.
 
