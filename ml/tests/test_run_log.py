@@ -110,13 +110,35 @@ def test_a_corrected_metric_is_measured_again_and_both_stay(log: RunLog) -> None
         note(log, Event.SCORING, commit="d" * 40)
 
 
-@pytest.mark.parametrize("lost", [[0], [1], [2], [0, 1, 2]])
+@pytest.mark.parametrize("lost", [[0], [1], [0, 1]])
 def test_a_missing_step_stops_everything(log: RunLog, lost: list[int]) -> None:
+    """Even when the public copy is gone and cannot show the difference."""
     for event in STEPS[:3]:
         note(log, event)
     for number in lost:
         (log.private / f"{number:04d}.json").unlink()
-    with pytest.raises(RunLogError, match=r"a step is missing|differ"):
+    log.public.unlink()
+    with pytest.raises(RunLogError, match="a step is missing"):
+        log.entries()
+
+
+@pytest.mark.parametrize(("left", "match"), [(2, "differ"), (0, "a step is missing")])
+def test_the_public_copy_shows_that_the_last_steps_are_gone(
+    log: RunLog, left: int, match: str
+) -> None:
+    for event in STEPS[:3]:
+        note(log, event)
+    for number in range(left, 3):
+        (log.private / f"{number:04d}.json").unlink()
+    with pytest.raises(RunLogError, match=match):
+        log.entries()
+
+
+def test_a_step_under_another_name_stops_everything(log: RunLog) -> None:
+    for event in STEPS[:3]:
+        note(log, event)
+    (log.private / "0001.json").rename(log.private / "0001.txt")
+    with pytest.raises(RunLogError, match="another file is there"):
         log.entries()
 
 

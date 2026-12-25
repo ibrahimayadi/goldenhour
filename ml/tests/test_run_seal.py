@@ -287,12 +287,15 @@ def test_a_package_installed_twice_closes_the_seal(
 
 
 def test_a_changed_byte_that_git_overlooks_closes_the_seal(approved: RunRepo) -> None:
-    """Git trusts a file whose size and time did not change."""
+    """Git trusts a file whose size and time are those it noted."""
     path = approved.path / MODULE
-    times = path.stat()
+    long_ago = 1_000_000_000
+    os.utime(path, (long_ago, long_ago))
+    approved.git("update-index", "--refresh")
     path.write_bytes(path.read_bytes().replace(b"Invented", b"invented"))
-    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
-    refused(approved, f"the working copy is not the last commit: .*{re.escape(MODULE)}")
+    os.utime(path, (long_ago, long_ago))
+    assert approved.git("status", "--porcelain") == ""  # git sees nothing
+    refused(approved, f"the working copy is not the last commit: {re.escape(MODULE)}")
 
 
 @pytest.mark.parametrize(
