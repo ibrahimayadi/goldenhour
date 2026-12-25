@@ -1,19 +1,22 @@
 """What the owner approved at STOP 1, and whether this checkout is exactly that (ADR-0028).
 
 The approval is a file added to ``main`` after STOP 1, by a pull request that changes nothing else.
-It names the approved commit, the SHA-256 of every file in :data:`FILES` and the versions of
-:data:`PACKAGES`. The code needs no hash of its own: the approved commit fixes it.
+It names the approved commit, the SHA-256 of every file in :data:`FILES` and Python's version. The
+approved commit fixes the code, and ``uv.lock``, which is one of the files, fixes the libraries.
 
-Every check here is offline and reads no data of the test year.
+:func:`verify` makes every check. All are offline, and none reads data of the test year.
 """
 
 from __future__ import annotations
 
+import os
 import platform
+import re
 import subprocess
+import tomllib
 from collections.abc import Mapping
 from datetime import date
-from importlib.metadata import version
+from importlib.metadata import distributions
 from pathlib import Path
 from typing import Annotated, Self
 
@@ -27,6 +30,10 @@ APPROVAL_PATH = "docs/milestones/M3-stop1-approval.yaml"
 """The approval, relative to the repository. It exists only once STOP 1 is approved."""
 RESULTS_DIR = "reports/test_run"
 """Everything the run publishes, relative to the repository."""
+PUBLIC_LOG = f"{RESULTS_DIR}/log.jsonl"
+"""The published copy of the run's log: all that ``RESULTS_DIR`` may hold before scoring."""
+CODE = ("ml/src/", "ml/configs/")
+"""Where a file that git ignores could still change what runs."""
 MAIN = "refs/remotes/origin/main"
 
 FILES = (
@@ -53,9 +60,9 @@ FILES = (
     "data/features/borderline.parquet",
 )
 """Every file the approval must list, and no other."""
-PACKAGES = ("lightgbm", "numpy", "pandas", "pyarrow", "scikit-learn", "scipy")
-"""The libraries that produce the run's numbers. Python's own version is checked too."""
 
+RunId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{7,39}$")]
+"""Names a run in its log, and is part of the sentence the owner types."""
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -68,37 +75,40 @@ class Approval(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    run_id: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{7,39}$")]
-    """Names the run in its log, and is part of the sentence the owner types."""
+    run_id: RunId
+    replaces: RunId | None = None
+    """The earlier run that this one replaces, by the owner's decision. It is accepted only if no
+    model had begun to score in that run."""
     approved_on: date
     statement: Annotated[str, Field(min_length=1)]
     """The owner's words at STOP 1."""
     commit: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
     """The commit of ``main`` that was approved."""
     files: Mapping[str, Sha256]
-    versions: Mapping[str, str]
+    python: str
 
     @model_validator(mode="after")
     def _complete(self) -> Self:
         if set(self.files) != set(FILES):
             wrong = sorted(set(self.files) ^ set(FILES))
             raise ValueError(f"the approval must list exactly the run's files; check {wrong}")
-        if set(self.versions) != {"python", *PACKAGES}:
-            raise ValueError("the approval must give the version of Python and of every library")
+        if self.replaces == self.run_id:
+            raise ValueError("a run that replaces another needs a new identifier")
         return self
 
 
 def git(repo: Path, *args: str) -> str:
-    """The output of a git command on ``repo``.
+    """The output of a git command on ``repo``, whatever the ``GIT_`` variables point to.
 
     Raises:
         NotApprovedError: If git fails, so a check that cannot be made is never passed.
     """
     # A fixed git command, on this repository.
     command = ["git", "-C", str(repo), *args]
+    environ = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     try:
         result = subprocess.run(  # noqa: S603
-            command, check=True, capture_output=True, text=True, encoding="utf-8"
+            command, check=True, capture_output=True, text=True, encoding="utf-8", env=environ
         )
     except (OSError, subprocess.CalledProcessError) as error:
         raise NotApprovedError(
@@ -107,9 +117,14 @@ def git(repo: Path, *args: str) -> str:
     return result.stdout
 
 
-def installed_versions() -> dict[str, str]:
-    """This environment's versions, in the form the approval lists them."""
-    return {"python": platform.python_version(), **{name: version(name) for name in PACKAGES}}
+def _canonical(name: str) -> str:
+    # One spelling per package, as packaging's rules give it.
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def installed_packages() -> dict[str, str]:
+    """Every installed package's version, by its canonical name."""
+    return {_canonical(found.metadata["Name"]): found.version for found in distributions()}
 
 
 def read_approval(repo: Path) -> Approval:
@@ -156,22 +171,28 @@ def check_commit(repo: Path, approval: Approval) -> str:
 def check_working_copy(repo: Path) -> None:
     """Check that no file differs from the last commit, and that this repository's code runs.
 
-    New files under :data:`RESULTS_DIR` are accepted, because a run that continues has some. A new
-    run has none: :func:`check_no_results` refuses them.
+    The log's published copy is accepted: a run that continues has one.
 
     Raises:
         NotApprovedError: If a tracked file is changed or hidden from git's checks, a new file is
-            there, or the running package is not the one in ``repo``.
+            there, git ignores a file that Python or the settings could read, or the running
+            package is not the one in ``repo``.
     """
     # Lower-case marks and S are files whose changes git was told not to report.
     marks = [line[0] for line in git(repo, "ls-files", "-v").splitlines()]
     if any(mark.islower() or mark == "S" for mark in marks):
         raise NotApprovedError("git was told to ignore changes to a tracked file")
-    entries = git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0")
-    changed = [e for e in entries if e and not e.startswith(f"?? {RESULTS_DIR}/")]
+    status = git(
+        repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching"
+    )
+    entries = [entry for entry in status.split("\0") if entry]
+    changed = [e[3:] for e in entries if not e.startswith("!! ") and e != f"?? {PUBLIC_LOG}"]
     if changed:
-        names = sorted(e[3:] for e in changed)
-        raise NotApprovedError(f"the working copy is not the last commit: {names}")
+        raise NotApprovedError(f"the working copy is not the last commit: {sorted(changed)}")
+    ignored = [e[3:] for e in entries if e.startswith("!! ")]
+    hidden = [e for e in ignored if e.startswith(CODE) and not e.endswith("/__pycache__/")]
+    if hidden:
+        raise NotApprovedError(f"git ignores files among the code: {sorted(hidden)}")
     package = Path(goldenhour.__file__).resolve().parent
     if package != (repo / "ml" / "src" / "goldenhour").resolve():
         raise NotApprovedError(f"the code that runs is {package}, not this repository's")
@@ -194,29 +215,54 @@ def check_files(repo: Path, approval: Approval) -> None:
         raise NotApprovedError(f"not the approved files: {'; '.join(wrong)}")
 
 
-def check_versions(approval: Approval) -> None:
-    """Check the installed versions.
+def check_environment(repo: Path, approval: Approval) -> None:
+    """Check Python's version, and every installed package's against ``uv.lock``.
 
     Raises:
-        NotApprovedError: Naming every version that is not the approved one.
+        NotApprovedError: Naming every package that is not in the lock, or has another version.
     """
-    here = installed_versions()
+    if platform.python_version() != approval.python:
+        raise NotApprovedError(f"Python {platform.python_version()}, approved {approval.python}")
+    lock = tomllib.loads((repo / "uv.lock").read_text(encoding="utf-8"))
+    # The workspace's own packages have no version: the approved commit fixes them.
+    locked = {_canonical(p["name"]): p.get("version") for p in lock["package"]}
     wrong = [
-        f"{name} {here[name]}, approved {expected}"
-        for name, expected in approval.versions.items()
-        if here[name] != expected
+        f"{name} {here}, locked {locked.get(name, 'nowhere')}"
+        for name, here in sorted(installed_packages().items())
+        if locked.get(name, "") not in (here, None)
     ]
     if wrong:
         raise NotApprovedError(f"not the approved environment: {'; '.join(wrong)}")
 
 
 def check_no_results(repo: Path) -> None:
-    """Check that no result of a run exists, in the working copy or in any commit.
+    """Check that no result of a run exists, in the working copy or in any commit git holds.
 
     Raises:
-        NotApprovedError: If one does.
+        NotApprovedError: If one does. A committed log counts: it is committed with the results.
     """
-    if (repo / RESULTS_DIR).exists():
-        raise NotApprovedError(f"{RESULTS_DIR} exists: the test year may have been evaluated")
-    if git(repo, "log", "--all", "--format=%H", "--", RESULTS_DIR).strip():
+    results = repo / RESULTS_DIR
+    found = {path.relative_to(repo).as_posix() for path in results.rglob("*") if path.is_file()}
+    if found - {PUBLIC_LOG}:
+        raise NotApprovedError(f"the test year may have been evaluated: {sorted(found)}")
+    # Without the full history, git leaves out results that were committed and then removed.
+    if git(repo, "log", "--all", "--full-history", "--format=%H", "--", RESULTS_DIR).strip():
         raise NotApprovedError(f"a commit holds {RESULTS_DIR}: the test year was evaluated")
+
+
+def verify(repo: Path) -> tuple[Approval, str]:
+    """Make every check of this module.
+
+    Returns:
+        The approval, and the commit that runs.
+
+    Raises:
+        NotApprovedError: If any check fails.
+    """
+    approval = read_approval(repo)
+    commit = check_commit(repo, approval)
+    check_no_results(repo)
+    check_working_copy(repo)
+    check_files(repo, approval)
+    check_environment(repo, approval)
+    return approval, commit

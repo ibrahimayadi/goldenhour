@@ -1,9 +1,12 @@
-"""The test run's log: two equal copies, and no order of steps that scores twice (ADR-0028)."""
+"""The test run's log: two copies, and no order of steps that scores twice (ADR-0028)."""
 
 import json
+import threading
 from pathlib import Path
+from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from goldenhour.test_run import run_log
 from goldenhour.test_run.run_log import Event, RunLog, RunLogError
@@ -17,8 +20,8 @@ def log(tmp_path: Path) -> RunLog:
     return RunLog(public=tmp_path / "results" / "log.jsonl", private=tmp_path / "git" / "log")
 
 
-def note(log: RunLog, event: Event, run_id: str = RUN_ID) -> None:
-    log.add(event, run_id=run_id, commit="c" * 40)
+def note(log: RunLog, event: Event, run_id: str = RUN_ID, commit: str = "c" * 40) -> None:
+    log.add(event, run_id=run_id, commit=commit)
 
 
 def reachable(event: Event) -> set[Event]:
@@ -34,8 +37,11 @@ def reachable(event: Event) -> set[Event]:
 def test_no_order_of_steps_scores_twice() -> None:
     assert reachable(Event.SCORING) == {Event.SCORED, Event.MEASURED}
     assert all(Event.STARTED not in reachable(event) for event in Event)
-    assert reachable(Event.STOPPED) == reachable(Event.MEASURED) == set()
+    assert reachable(Event.STOPPED) == set()
+    assert reachable(Event.MEASURED) == {Event.MEASURED}
     assert {e for e in Event if Event.SCORING in reachable(e)} == run_log.BEFORE_SCORING
+    # Another run may replace this one only from the steps before scoring.
+    assert set(Event) - {Event.SCORING} - reachable(Event.SCORING) == run_log.REPLACEABLE
 
 
 @pytest.mark.parametrize("event", [e for e in Event if e is not Event.STARTED])
@@ -50,7 +56,8 @@ def test_a_step_out_of_order_is_refused(log: RunLog) -> None:
     for event in (Event.STARTED, Event.SCORING, Event.SCORED, Event.MEASURED):
         with pytest.raises(RunLogError, match="may not follow started"):
             note(log, event)
-    assert log.last() is Event.STARTED
+    assert [entry.event for entry in log.entries()] == [Event.STARTED]
+    assert not log.claim.exists()
 
 
 def test_a_step_is_added_and_no_line_changes(log: RunLog) -> None:
@@ -65,27 +72,94 @@ def test_a_step_is_added_and_no_line_changes(log: RunLog) -> None:
     assert [entry.event for entry in log.entries()] == STEPS
 
 
-def test_a_step_of_another_run_is_refused(log: RunLog) -> None:
+def test_a_step_of_another_run_or_commit_is_refused(log: RunLog) -> None:
     note(log, Event.STARTED)
-    with pytest.raises(RunLogError, match="the log is of the run"):
-        note(log, Event.FETCHED, run_id="another-run")
+    for other in ({"run_id": "another-run"}, {"commit": "d" * 40}):
+        with pytest.raises(RunLogError, match="may not follow started"):
+            note(log, Event.FETCHED, **other)
 
 
-@pytest.mark.parametrize("copy_name", ["public", "private"])
-def test_a_missing_copy_stops_everything(log: RunLog, copy_name: str) -> None:
+@pytest.mark.parametrize("steps", [1, 2])
+def test_another_run_may_follow_until_a_model_scores(log: RunLog, steps: int) -> None:
+    for event in STEPS[:steps]:
+        note(log, event)
+    note(log, Event.STARTED, run_id="another-run", commit="d" * 40)
+    with pytest.raises(RunLogError, match="may not follow started of another-run"):
+        note(log, Event.STARTED)  # the first run does not come back
+
+
+@pytest.mark.parametrize("steps", [3, 4, 5])
+def test_no_run_follows_one_in_which_a_model_scored(log: RunLog, steps: int) -> None:
+    for event in STEPS[:steps]:
+        note(log, event)
+    with pytest.raises(RunLogError, match="started of another-run may not follow"):
+        note(log, Event.STARTED, run_id="another-run")
+
+
+def test_a_corrected_metric_is_measured_again_and_both_stay(log: RunLog) -> None:
+    """The protocol asks for both results in the log (section 10). The models do not run again."""
+    for event in STEPS:
+        note(log, event)
+    note(log, Event.MEASURED, commit="d" * 40)
+    assert [entry.event for entry in log.entries()] == [*STEPS, Event.MEASURED]
+    with pytest.raises(RunLogError, match="scoring of synthetic-run-1 may not follow measured"):
+        note(log, Event.SCORING, commit="d" * 40)
+
+
+def test_a_missing_private_copy_stops_everything(log: RunLog) -> None:
     note(log, Event.STARTED)
-    getattr(log, copy_name).unlink()
+    log.private.unlink()
     with pytest.raises(RunLogError, match="is missing"):
         log.entries()
 
 
-@pytest.mark.parametrize("copy_name", ["public", "private"])
-def test_copies_that_differ_stop_everything(log: RunLog, copy_name: str) -> None:
+@pytest.mark.parametrize("kept", [0, 1, 7])
+def test_a_crash_between_the_copies_loses_nothing(log: RunLog, kept: int) -> None:
+    """The private copy is written first. The next step completes the public one."""
     note(log, Event.STARTED)
-    with getattr(log, copy_name).open("ab") as handle:
-        handle.write(b"\n")
-    with pytest.raises(RunLogError, match="differ"):
+    whole = log.public.read_bytes()
+    log.public.write_bytes(whole[:kept])
+    assert [entry.event for entry in log.entries()] == [Event.STARTED]
+    note(log, Event.FETCHED)
+    assert log.public.read_bytes() == log.private.read_bytes()
+    assert log.public.read_bytes().startswith(whole)
+
+
+def test_a_public_copy_that_says_anything_else_stops_everything(log: RunLog) -> None:
+    note(log, Event.STARTED)
+    for text in (log.private.read_bytes() + b"\n", b"{" + log.private.read_bytes()):
+        log.public.write_bytes(text)
+        with pytest.raises(RunLogError, match="differ"):
+            log.entries()
+
+
+def test_a_line_that_was_not_finished_stops_everything(log: RunLog) -> None:
+    note(log, Event.STARTED)
+    note(log, Event.FETCHED)
+    log.private.write_bytes(log.private.read_bytes()[:-20])
+    log.public.unlink()
+    with pytest.raises(RunLogError, match="cannot be read"):
         log.entries()
+
+
+@pytest.mark.parametrize(
+    "details",
+    [
+        {"error": "Collision 20XX010000001 has no severity"},
+        {"path": "C:/Users/somebody/run"},
+        {"rows": -1},
+        {"rows": 2_030_010_000_001},
+        {"rows": 0.5},
+        {"rows": True},
+        {"Rows of the year": 1},
+    ],
+)
+def test_only_names_hashes_and_counts_are_published(log: RunLog, details: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        log.add(Event.STARTED, run_id=RUN_ID, commit="c" * 40, **details)
+    assert not log.public.exists()
+    assert not log.private.exists()
+    log.add(Event.STARTED, run_id=RUN_ID, commit="c" * 40, table="a" * 64, rows=7, why="contracts")
 
 
 def _both(log: RunLog, text: str) -> None:
@@ -107,9 +181,11 @@ def _line(event: str, **changes: object) -> str:
         (_line("guessed"), "cannot be read"),
         (_line("started", extra=1), "cannot be read"),
         (_line("started", at="2030-01-01T00:00:00"), "cannot be read"),
-        (_line("scored"), "scored after None"),
-        (_line("started") + _line("scoring"), "scoring after started"),
-        (_line("started") + _line("fetched", run_id="another-run"), "several runs"),
+        (_line("started", details={"why": "A sentence."}), "cannot be read"),
+        (_line("scored"), "scored of synthetic-run-1 may not follow nothing"),
+        (_line("started") + _line("scoring"), "scoring of synthetic-run-1 may not follow started"),
+        (_line("started") + _line("fetched", run_id="another-run"), "fetched of another-run"),
+        (_line("started") + _line("fetched", commit="d" * 40), "may not follow started"),
     ],
 )
 def test_a_log_that_was_tampered_with_stops_everything(log: RunLog, text: str, match: str) -> None:
@@ -118,10 +194,68 @@ def test_a_log_that_was_tampered_with_stops_everything(log: RunLog, text: str, m
         log.entries()
 
 
-def test_two_processes_cannot_both_start(log: RunLog, monkeypatch: pytest.MonkeyPatch) -> None:
+def _together(log: RunLog, event: Event) -> list[str]:
+    """What two processes hear when they take the same step at the same moment."""
+    ready = threading.Barrier(2)
+    heard: list[str] = []
+
+    def take() -> None:
+        ready.wait()
+        try:
+            note(log, event)
+        except RunLogError as error:
+            heard.append(str(error))
+        else:
+            heard.append("done")
+
+    threads = [threading.Thread(target=take) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return heard
+
+
+@pytest.mark.parametrize("before", [[], [Event.STARTED, Event.FETCHED]])
+def test_two_processes_cannot_take_the_same_step(tmp_path: Path, before: list[Event]) -> None:
+    for attempt in range(30):
+        folder = tmp_path / str(attempt)
+        log = RunLog(public=folder / "log.jsonl", private=folder / "git" / "log")
+        for step in before:
+            note(log, step)
+        assert _together(log, Event.SCORING if before else Event.STARTED).count("done") == 1
+
+
+@pytest.mark.parametrize("before", [[], [Event.STARTED, Event.FETCHED]])
+def test_a_process_that_looked_too_early_is_refused(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch, before: list[Event]
+) -> None:
     """The second one looked before the first one wrote."""
-    monkeypatch.setattr(RunLog, "entries", lambda self: [])
-    note(log, Event.STARTED)
+    for step in before:
+        note(log, step)
+    seen = log.entries()
+    monkeypatch.setattr(RunLog, "entries", lambda self: seen)
+    event = Event.SCORING if before else Event.STARTED
+    note(log, event)
     with pytest.raises(RunLogError, match="another process"):
+        note(log, event)
+    assert len(log.private.read_bytes().splitlines()) == len(before) + 1
+
+
+def test_a_crash_while_scoring_begins_uses_the_run_up(log: RunLog) -> None:
+    """The claim exists and the step was not written: nobody can tell whether a model scored."""
+    note(log, Event.STARTED)
+    note(log, Event.FETCHED)
+    log.claim.write_text("", encoding="utf-8")
+    for event in Event:
+        with pytest.raises(RunLogError, match="may have begun to score"):
+            note(log, event)
+
+
+def test_the_claim_outlives_the_log(log: RunLog) -> None:
+    for event in STEPS[:3]:
+        note(log, event)
+    log.private.unlink()
+    log.public.unlink()
+    with pytest.raises(RunLogError, match="is missing"):
         note(log, Event.STARTED)
-    assert len(log.private.read_bytes().splitlines()) == 1

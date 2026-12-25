@@ -1,6 +1,7 @@
 """An invented repository to try the test run's safeguards on (ADR-0028). No real data."""
 
 import hashlib
+import platform
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,14 @@ MODULE = "ml/src/goldenhour/__init__.py"
 IGNORED = [name for name in approval.FILES if name.startswith(("models/", "data/"))]
 """The approved files that git does not hold. The invented repository ignores the manifest too."""
 TRACKED = [name for name in approval.FILES if name not in IGNORED]
+PACKAGES = approval.installed_packages()
+"""What is installed, read once: reading it takes most of the time of a check."""
+
+
+def lock(packages: dict[str, str]) -> str:
+    """A ``uv.lock`` of these packages, and of the workspace's own, which has no version."""
+    entries = [f'[[package]]\nname = "{n}"\nversion = "{v}"\n' for n, v in packages.items()]
+    return "".join([*entries, '[[package]]\nname = "goldenhour-workspace"\n'])
 
 
 class RunRepo:
@@ -28,10 +37,12 @@ class RunRepo:
         path.mkdir(parents=True)
         made = cls(path)
         made.git("init", "-q", "-b", "main", "--template=")
+        made.git("config", "core.autocrlf", "false")  # whatever the machine's own setting
         made.write(".gitignore", "/data/\n/models/\n")
         made.write(MODULE, '"""Invented."""\n')
         for name in approval.FILES:
             made.write(name, f"invented {name}\n")
+        made.write("uv.lock", lock(PACKAGES))
         made.commit("feat: everything frozen (#1)")
         return made
 
@@ -48,9 +59,9 @@ class RunRepo:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8", newline="\n")
 
-    def commit(self, subject: str, *, merged: bool = True) -> str:
-        """Commit everything; ``merged`` makes it GitHub's ``main`` as well."""
-        self.git("add", "-A")
+    def commit(self, subject: str, *, only: str | None = None, merged: bool = True) -> str:
+        """Commit everything, or ``only`` one file; ``merged`` makes it GitHub's ``main`` too."""
+        self.git("add", *([only] if only else ["-A"]))
         self.git("commit", "-q", "--allow-empty", "-m", subject)
         if merged:
             self.git("update-ref", approval.MAIN, "HEAD")
@@ -72,14 +83,14 @@ class RunRepo:
             "statement": "Invented for a test.",
             "commit": self.head(),
             "files": files,
-            "versions": approval.installed_versions(),
+            "python": platform.python_version(),
             **changes,
         }
 
     def approve(self, *, merged: bool = True, **changes: Any) -> str:
         """Commit an approval of the last commit, and nothing else."""
         self.write(approval.APPROVAL_PATH, yaml.safe_dump(self.content(**changes)))
-        return self.commit("docs: approve the run (#2)", merged=merged)
+        return self.commit("docs: approve the run (#2)", only=approval.APPROVAL_PATH, merged=merged)
 
     def open(self, **changes: Any) -> seal.Pass:
         """Ask for the pass as the owner would, unless ``changes`` says otherwise."""

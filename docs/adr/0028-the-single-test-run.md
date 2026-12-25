@@ -51,7 +51,9 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
 1. **The run is used up when scoring starts.** Until then no model has seen a row of 2024, so an
    approved run that was interrupted, by a dropped connection for example, may continue. From then on
    nothing is scored again. If scoring itself is cut short, the command refuses to go on and the owner
-   decides. Metrics may be computed again, from the saved predictions only (protocol §10).
+   decides. Metrics may be computed again, from the saved predictions only (protocol §10). The protocol
+   also says that 2024 is *stored* once. This is read as one complete copy: a download that was cut
+   short is deleted and starts again, and a complete one is kept and used.
 2. **The owner starts it.** The command needs a terminal and a typed sentence that contains the run's
    identifier. It refuses to run in CI. Claude Code does not type the sentence.
 3. **Outside DVC and CI.** A stage would run again on every pull request and every release build, so
@@ -78,30 +80,53 @@ Claude Code set these details on 2026-12-25, before any code that can fetch 2024
 
 **The approval** is `docs/milestones/M3-stop1-approval.yaml`. It is added after STOP 1, by a pull request
 that changes nothing else. It holds the run's identifier, the owner's words and their date, the commit
-approved, the SHA-256 of every file listed in `goldenhour.test_run.approval`, and the versions of the
-libraries that produce the numbers.
+approved, the SHA-256 of every file listed in `goldenhour.test_run.approval`, and Python's version.
+`uv.lock` is one of these files, so the approval covers every library.
 
 **Before any request to DfT, the command refuses unless:**
 
 * it is not in CI, and a person is at a terminal;
 * the approval is in the last commit of `main`, as GitHub had it at the last fetch;
-* the approval's own file is the only difference between that commit and the approved one, and
-  nothing in the working copy is changed or added;
+* the approval's own file is the only difference between that commit and the approved one;
+* no file in the working copy is changed or new, except the run's log, and git ignores nothing among
+  the code and its settings but Python's own `__pycache__` folders;
 * every listed file has its approved hash, and none is missing from the list;
-* the installed versions are the approved ones, and the code that runs is this repository's;
-* no earlier run is recorded, no result exists, and none was ever committed;
+* Python has the approved version, every installed package has its version in `uv.lock`, and the code
+  that runs is this repository's;
+* no result exists in the working copy or in any commit git holds, and the log allows a start;
 * the owner types the sentence.
 
-Only then does it record the start and hand out a pass. Every function that can reach 2024 asks for that
-pass.
+Only then does it record the start and hand out a pass. Every function of this package that can reach
+2024 asks for that pass, and for the step of the run it belongs to. The download takes about an hour, so
+the checks from the approval to the results are made again just before scoring.
 
-**The run's log** has two copies: one with the results, and one inside git's own directory, which
-`git clean` does not empty and which every worktree of the clone shares. Each step is added to both
-before it begins, and no line is ever changed. If the copies differ, or one is missing, the command
-refuses to go on.
+**The run's log** has two copies. The private one is inside git's own directory, which `git clean` does
+not empty and which every worktree of the clone shares. It is written first, and it decides. The public
+one lies with the results; after a crash it may lag behind, and the next step completes it. If it says
+anything else, the command refuses to go on. No line is ever changed, and a line holds only names,
+hashes and counts, because it is published. The start, and the start of scoring, are written before the
+work they name. The other steps are written once their work is done.
 
-**What this cannot do.** DfT's data is public, so no code makes 2024 unobtainable. A second clone on
-another computer does not know of a run whose results are not pushed yet. A program could type the
+**Only one process can score.** Before the start of scoring is written, the command creates a file that
+only one process can create, and that no code removes.
+
+**When a run cannot go on:**
+
+| What happened | What may follow |
+|---|---|
+| The download was cut short | The same approved run continues, and the owner types the sentence again. |
+| A contract fails, DfT has published a new release, or the code that fetches has an error | Nothing is scored, and the owner decides (protocol §10). To go on, a new approval names the run it replaces. The command accepts it only if no model had begun to score. Both runs stay in the log. |
+| Scoring was cut short, or may have begun | The run is used up. No approval can replace it. The owner decides what to report. |
+| The metrics were not computed, or one was wrong | They are computed from the saved predictions, by code that cannot reach 2024 or a model. Each time is logged. |
+| The log is damaged or missing | The command refuses, and the owner decides. |
+
+The log of a run that stopped is not committed on its own: a commit that holds it counts as a result.
+
+**What this cannot do.** DfT's data is public, so no code makes 2024 unobtainable. Another copy of the
+repository, on this computer or another, does not know of a run until its results are pushed and
+fetched. The functions of the download and build stages that take any year do not ask for the pass; a
+test fixes which modules may use them. Python could run a stale `__pycache__` file whose source has the
+same size and time, so the command will start Python without them (part 3). A program could type the
 sentence. These safeguards stop accidents and unapproved project code, not a person who sets out to go
 round them.
 
@@ -109,10 +134,12 @@ round them.
 
 * Good, because a single changed byte in a model, a threshold, a setting or the code stops the run
   before 2024 is requested.
-* Good, because the existing refusals stay as they are. New tests also check that no other module names
-  the test year or reaches the functions that could fetch it.
+* Good, because the existing refusals stay as they are. New tests also fix which modules may use the
+  network, the functions that take any year, and the split's test years, and which texts may mention
+  the year. They catch a mistake, not code written to avoid them.
 * Bad, because anything merged to `main` between STOP 1 and the run makes the approval invalid, and the
   owner has to approve again.
+* Bad, because any package installed besides the locked ones stops the run as well.
 * Bad, because CI cannot reproduce the test result.
 
 ### Confirmation
@@ -120,6 +147,8 @@ round them.
 * `ml/tests/test_run_seal.py` and `ml/tests/test_run_log.py`: each refusal above, on an invented
   repository, before any network request.
 * `ml/tests/test_run_scans.py`: the package's own source, `dvc.yaml`, the workflows and the Makefile.
+* `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
+  approval's list is now one of them, and no stage may depend on it.
 
 ## Pros and Cons of the Options
 

@@ -4,7 +4,7 @@ Everything here is invented. No test contacts a network: any attempt to do so fa
 """
 
 import copy
-import platform
+import re
 import shutil
 import socket
 import urllib.request
@@ -21,7 +21,7 @@ import goldenhour
 from goldenhour.test_run import approval, run_log, seal
 from goldenhour.test_run.approval import NotApprovedError
 from goldenhour.test_run.run_log import Event, RunLog, RunLogError
-from run_repo import IGNORED, MODULE, RUN_ID, TRACKED, RunRepo
+from run_repo import IGNORED, MODULE, PACKAGES, RUN_ID, TRACKED, RunRepo
 
 REPO_ROOT = Path(__file__).parents[2]
 
@@ -50,8 +50,9 @@ def merged(frozen: RunRepo, tmp_path_factory: pytest.TempPathFactory) -> RunRepo
 
 def _own(template: RunRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunRepo:
     """A copy for one test, whose package is the one that runs."""
-    made = RunRepo(Path(shutil.copytree(template.path, tmp_path / "repo")))
+    made = RunRepo(Path(shutil.copytree(template.path, tmp_path / template.path.parent.name)))
     monkeypatch.setattr(goldenhour, "__file__", str(made.path / MODULE))
+    monkeypatch.setattr(approval, "installed_packages", lambda: PACKAGES)
     return made
 
 
@@ -73,12 +74,13 @@ def refused(repo: RunRepo, match: str, **changes: Any) -> None:
     def ask(prompt: str) -> str:
         pytest.fail("the owner was asked although a check fails")
 
-    log = RunLog(repo.path / run_log.PUBLIC_LOG, repo.path / ".git" / run_log.PRIVATE_LOG)
-    before = [path.read_bytes() if path.exists() else None for path in (log.public, log.private)]
+    log = RunLog(repo.path / approval.PUBLIC_LOG, repo.path / ".git" / run_log.PRIVATE_LOG)
+    kept = (log.public, log.private, log.claim)
+    before = [path.read_bytes() if path.exists() else None for path in kept]
     given = len(seal._issued)
     with pytest.raises((NotApprovedError, RunLogError), match=match):
         repo.open(**{"ask": ask, **changes})
-    after = [path.read_bytes() if path.exists() else None for path in (log.public, log.private)]
+    after = [path.read_bytes() if path.exists() else None for path in kept]
     assert after == before
     assert len(seal._issued) == given
 
@@ -95,7 +97,7 @@ def test_an_approved_run_records_its_start_and_gets_a_pass(repo: RunRepo) -> Non
         return seal.sentence(RUN_ID)
 
     given = repo.open(ask=ask)
-    assert seal.require_pass(given) is given
+    assert seal.require_pass(given, at={Event.STARTED}) is given
     assert (given.approval.run_id, given.commit) == (RUN_ID, head)
     assert len(prompts) == 1
     assert RUN_ID in prompts[0]
@@ -151,8 +153,10 @@ def test_an_approval_of_its_own_commit_does_not_count(approved: RunRepo) -> None
         {"files": {name: "0" * 64 for name in approval.FILES[1:]}},
         {"files": {name: "0" * 64 for name in (*approval.FILES, "README.md")}},
         {"files": {name: "0" * 63 for name in approval.FILES}},
+        {"python": None},
         {"versions": {}},
-        {"versions": {name: "1" for name in approval.PACKAGES}},
+        {"replaces": "short"},
+        {"replaces": RUN_ID},
         {"commit": "main"},
         {"commit": "0" * 39},
         {"run_id": "short"},
@@ -237,20 +241,79 @@ def test_code_from_elsewhere_closes_the_seal(
     refused(approved, "not this repository's")
 
 
-@pytest.mark.parametrize("name", ["python", *approval.PACKAGES])
-def test_another_version_closes_the_seal(
+def test_another_python_closes_the_seal(repo: RunRepo) -> None:
+    repo.approve(python="3.0.1")
+    refused(repo, "approved 3.0.1")
+
+
+@pytest.mark.parametrize("name", ["lightgbm", "scikit-learn", "pandera", "not-in-the-lock"])
+def test_a_package_that_is_not_the_locked_one_closes_the_seal(
     approved: RunRepo, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
-    other = {**approval.installed_versions(), name: "0.0.1"}
-    monkeypatch.setattr(approval, "installed_versions", lambda: other)
+    other = {**PACKAGES, name: "0.0.1"}
+    monkeypatch.setattr(approval, "installed_packages", lambda: other)
     refused(approved, f"{name} 0.0.1")
 
 
-def test_the_versions_are_this_environments() -> None:
-    here = approval.installed_versions()
-    assert here["python"] == platform.python_version()
+def test_this_projects_environment_is_the_locked_one(approved: RunRepo) -> None:
+    """The real lock and the real environment: what the owner's machine is asked for."""
+    here = approval.installed_packages()
     assert here["lightgbm"] == lightgbm.__version__
     assert here["scikit-learn"] == sklearn.__version__
+    approval.check_environment(REPO_ROOT, approval.read_approval(approved.path))
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("ml/src/goldenhour/data/build/__init__.py", ""),  # a package hides a module of its name
+        ("ml/src/goldenhour/table.cp312-win_amd64.pyd", ""),  # and so does a compiled one
+        ("ml/src/goldenhour/extra/.gitignore", "*\n"),
+        ("ml/configs/borderline.csv", ""),
+    ],
+)
+def test_a_file_that_git_ignores_among_the_code_closes_the_seal(
+    approved: RunRepo, name: str, text: str
+) -> None:
+    exclude = approved.path / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text("build/\n*.pyd\n*.csv\n__pycache__/\n", encoding="utf-8")
+    approved.write("ml/src/goldenhour/__pycache__/eda.cpython-312.pyc", "")  # Python's own
+    approved.write(name, text)
+    refused(approved, "git ignores files among the code")
+
+
+def test_bytecode_folders_are_accepted(approved: RunRepo) -> None:
+    exclude = approved.path / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text("__pycache__/\n", encoding="utf-8")
+    approved.write("ml/src/goldenhour/__pycache__/eda.cpython-312.pyc", "")
+    assert approved.open()
+
+
+def test_a_file_renamed_into_the_approval_closes_the_seal(approved: RunRepo) -> None:
+    """Git would show only the new name of a renamed file, and so hide that one was removed."""
+    content = approved.content()
+    old = approval.APPROVAL_PATH
+    approved.git("rm", "-q", old)
+    approved.write("docs/notes.yaml", yaml.safe_dump({**content, "commit": "0" * 40}))
+    base = approved.commit("docs: notes")
+    approved.git("rm", "-q", "docs/notes.yaml")
+    approved.write(
+        old, yaml.safe_dump({**approved.content(files=content["files"]), "commit": base})
+    )
+    approved.commit("docs: approve, and remove a file")
+    assert "R" in approved.git("diff", "--name-status", "-M", base, "HEAD")
+    refused(approved, r"main changed after the approved commit: \['docs/notes.yaml'\]")
+
+
+def test_git_variables_do_not_redirect_the_checks(
+    repo: RunRepo, approved: RunRepo, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    other = tmp_path / "other"
+    shutil.copytree(repo.path, other)
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    assert RunLog.of(approved.path).private.parent == approved.path / ".git"
 
 
 def test_an_approved_commit_from_another_history_closes_the_seal(repo: RunRepo) -> None:
@@ -265,7 +328,7 @@ def test_a_shallow_clone_closes_the_seal(approved: RunRepo, tmp_path: Path) -> N
 
 
 def test_a_check_that_git_cannot_make_is_not_passed(tmp_path: Path) -> None:
-    with pytest.raises(NotApprovedError, match="git ls-tree failed"):
+    with pytest.raises(NotApprovedError, match="git rev-parse failed"):
         RunRepo(tmp_path).open()
 
 
@@ -298,23 +361,20 @@ def test_an_input_that_ends_closes_the_seal(approved: RunRepo) -> None:
 # The pass.
 
 
-def _copied(given: seal.Pass) -> object:
-    return copy.copy(given)
-
-
 def _built(given: seal.Pass) -> object:
     forged = object.__new__(seal.Pass)
-    forged.approval, forged.commit, forged.log = given.approval, given.commit, given.log
+    for name in seal.Pass.__slots__:
+        object.__setattr__(forged, name, getattr(given, name))
     return forged
 
 
 @pytest.mark.parametrize(
-    "forge", [_copied, _built, lambda given: given.approval, lambda given: None, lambda given: True]
+    "forge", [_built, lambda given: given.approval, lambda given: None, lambda given: True]
 )
 def test_a_forged_pass_is_refused(approved: RunRepo, forge: Callable[[seal.Pass], object]) -> None:
     given = approved.open()
     with pytest.raises(NotApprovedError, match="not a pass"):
-        seal.require_pass(forge(given))
+        seal.require_pass(forge(given), at=set(Event))
 
 
 def test_a_pass_cannot_be_made_or_subclassed() -> None:
@@ -322,6 +382,62 @@ def test_a_pass_cannot_be_made_or_subclassed() -> None:
         seal.Pass()
     with pytest.raises(TypeError, match="cannot be subclassed"):
         type("Mine", (seal.Pass,), {})
+
+
+def test_a_pass_cannot_be_changed_or_copied(approved: RunRepo) -> None:
+    given = approved.open()
+    for copied in (copy.copy, copy.deepcopy):
+        with pytest.raises(AttributeError, match="cannot be changed"):
+            copied(given)
+    for name in (*seal.Pass.__slots__, "other"):
+        with pytest.raises(AttributeError, match="cannot be changed"):
+            setattr(given, name, None)
+
+
+def test_a_pass_is_good_for_one_step_only(approved: RunRepo) -> None:
+    given = approved.open()
+    seal.require_pass(given, at={Event.STARTED, Event.CONTINUED})
+    for event in (Event.FETCHED, Event.SCORING, Event.SCORED):
+        given.record(event)
+        seal.require_pass(given, at={event})
+        with pytest.raises(NotApprovedError, match=f"not at this step of the run: {event}"):
+            seal.require_pass(given, at={Event.STARTED, Event.CONTINUED})
+
+
+def test_a_pass_ends_when_another_run_replaces_its_own(approved: RunRepo) -> None:
+    given = approved.open()
+    approved.approve(run_id="synthetic-run-2", replaces=RUN_ID)
+    approved.open(ask=lambda prompt: seal.sentence("synthetic-run-2"))
+    with pytest.raises(NotApprovedError, match="not at this step"):
+        seal.require_pass(given, at=set(Event))
+
+
+@pytest.mark.parametrize("name", [IGNORED[0], "params.yaml", "ml/src/goldenhour/extra.py"])
+def test_a_change_after_the_start_stops_the_scoring(approved: RunRepo, name: str) -> None:
+    """The fetch takes about an hour, and so does a sentence left waiting."""
+
+    def ask(prompt: str) -> str:
+        approved.write(name, "changed while the prompt waited\n")
+        return seal.sentence(RUN_ID)
+
+    given = approved.open(ask=ask)
+    given.record(Event.FETCHED)
+    with pytest.raises(NotApprovedError, match=re.escape(name)):
+        given.record(Event.SCORING)
+    assert given.log.entries()[-1].event is Event.FETCHED
+    assert not given.log.claim.exists()
+
+
+def test_a_new_approval_after_the_start_stops_the_scoring(approved: RunRepo) -> None:
+    given = approved.open()
+    given.record(Event.FETCHED)
+    approved.git("reset", "-q", "--soft", "HEAD~1")
+    approved.write(approval.APPROVAL_PATH, yaml.safe_dump(approved.content(statement="Other.")))
+    approved.git("add", approval.APPROVAL_PATH)
+    approved.git("commit", "-q", "-m", "docs: approve otherwise")
+    approved.git("update-ref", approval.MAIN, "HEAD")
+    with pytest.raises(NotApprovedError, match="the approval changed"):
+        given.record(Event.SCORING)
 
 
 def test_no_pass_without_a_recorded_start(
@@ -340,13 +456,20 @@ def test_no_pass_without_a_recorded_start(
 # Once.
 
 STEPS = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED, Event.MEASURED]
+OTHER_RUN = "synthetic-run-2"
 
 
-def reach(approved: RunRepo, *events: Event) -> None:
+def reach(repo: RunRepo, *events: Event) -> None:
     """Start the run and record ``events``, the first of which is the start itself."""
-    given = approved.open()
+    given = repo.open()
     for event in events[1:]:
         given.record(event)
+
+
+def replace(repo: RunRepo, **changes: Any) -> seal.Pass:
+    """Approve and start another run in place of the first."""
+    repo.approve(run_id=OTHER_RUN, **{"replaces": RUN_ID, **changes})
+    return repo.open(ask=lambda prompt: seal.sentence(OTHER_RUN))
 
 
 @pytest.mark.parametrize("steps", range(1, len(STEPS) + 1))
@@ -359,61 +482,149 @@ def test_a_run_that_started_never_starts_again(approved: RunRepo, steps: int) ->
 def test_an_interrupted_run_continues_until_a_model_scores(approved: RunRepo, steps: int) -> None:
     reach(approved, *STEPS[:steps])
     given = approved.open(continuing=True)
-    assert given.log.last() is Event.CONTINUED
-    seal.require_pass(approved.open(continuing=True))  # and again, if the connection drops again
+    assert given.log.entries()[-1].event is Event.CONTINUED
+    assert approved.open(continuing=True)  # and again, if the connection drops again
 
 
 @pytest.mark.parametrize("steps", [3, 4, 5])
 def test_nothing_continues_once_a_model_has_scored(approved: RunRepo, steps: int) -> None:
     reach(approved, *STEPS[:steps])
-    refused(approved, "no run to continue", continuing=True)
+    refused(approved, "cannot continue", continuing=True)
 
 
-def test_a_run_that_a_check_stopped_waits_for_the_owner(approved: RunRepo) -> None:
+def test_a_run_that_a_check_stopped_does_not_continue(approved: RunRepo) -> None:
     reach(approved, Event.STARTED, Event.STOPPED)
-    refused(approved, "no run to continue", continuing=True)
+    refused(approved, "cannot continue", continuing=True)
     refused(approved, "already started")
 
 
 def test_there_is_nothing_to_continue_before_a_start(approved: RunRepo) -> None:
-    refused(approved, "no run to continue", continuing=True)
+    refused(approved, "no run was started", continuing=True)
 
 
-def test_a_run_continues_only_as_it_was_approved(repo: RunRepo) -> None:
-    repo.approve()
-    reach(repo, Event.STARTED)
-    shutil.copytree(repo.path / approval.RESULTS_DIR, repo.path.parent / "aside")
-    shutil.rmtree(repo.path / approval.RESULTS_DIR)
-    repo.approve(statement="Approved again, after a change.")
-    shutil.copytree(repo.path.parent / "aside", repo.path / approval.RESULTS_DIR)
-    refused(repo, "not the approved one", continuing=True)
-
-
-def test_a_continued_run_accepts_no_new_file_but_its_results(approved: RunRepo) -> None:
+def test_a_run_continues_only_as_it_was_approved(approved: RunRepo) -> None:
     reach(approved, Event.STARTED)
-    approved.write("ml/src/goldenhour/extra.py", "")
-    refused(approved, "extra.py", continuing=True)
+    approved.git("reset", "-q", "--soft", "HEAD~1")
+    approved.write(approval.APPROVAL_PATH, yaml.safe_dump(approved.content(statement="Other.")))
+    approved.git("add", approval.APPROVAL_PATH)
+    approved.git("commit", "-q", "-m", "docs: approve otherwise")
+    approved.git("update-ref", approval.MAIN, "HEAD")
+    refused(approved, "not the approved one", continuing=True)
 
 
-def test_a_result_without_a_log_closes_the_seal(approved: RunRepo) -> None:
+@pytest.mark.parametrize("name", ["ml/src/goldenhour/extra.py", "reports/other.json"])
+def test_a_continued_run_accepts_no_new_file_but_its_log(approved: RunRepo, name: str) -> None:
+    reach(approved, Event.STARTED)
+    approved.write(name, "")
+    refused(approved, name, continuing=True)
+
+
+# A run that cannot go on, by the owner's decision.
+
+
+@pytest.mark.parametrize("steps", [[], [Event.FETCHED], [Event.STOPPED]])
+def test_a_new_approval_may_replace_a_run_in_which_nothing_scored(
+    approved: RunRepo, steps: list[Event]
+) -> None:
+    reach(approved, Event.STARTED, *steps)
+    given = replace(approved)
+    last = given.log.entries()[-1]
+    assert (last.event, last.run_id) == (Event.STARTED, OTHER_RUN)
+    assert given.log.entries()[0].run_id == RUN_ID  # the first run stays in the log
+
+
+@pytest.mark.parametrize("steps", [3, 4, 5])
+def test_no_approval_replaces_a_run_in_which_a_model_scored(approved: RunRepo, steps: int) -> None:
+    reach(approved, *STEPS[:steps])
+    approved.approve(run_id=OTHER_RUN, replaces=RUN_ID)
+    refused(approved, "already started")
+    refused(approved, "cannot continue", continuing=True)
+
+
+def test_a_new_approval_must_name_the_run_it_replaces(approved: RunRepo) -> None:
+    reach(approved, Event.STARTED, Event.STOPPED)
+    approved.approve(run_id=OTHER_RUN)
+    refused(approved, "already started")
+    approved.approve(run_id=OTHER_RUN, replaces="synthetic-run-9")
+    refused(approved, "already started")
+
+
+def test_an_approval_cannot_replace_a_run_that_never_started(repo: RunRepo) -> None:
+    repo.approve(replaces="synthetic-run-0")
+    refused(repo, "no run was started")
+
+
+def test_an_identifier_is_used_once(approved: RunRepo) -> None:
+    reach(approved, Event.STARTED, Event.STOPPED)
+    replace(approved).record(Event.STOPPED)
+    approved.approve(run_id=RUN_ID, replaces=OTHER_RUN)
+    with pytest.raises(RunLogError, match="may not follow"):
+        approved.open()
+
+
+# Results that exist already.
+
+
+@pytest.mark.parametrize("continuing", [False, True])
+def test_a_result_in_the_working_copy_closes_the_seal(approved: RunRepo, continuing: bool) -> None:
+    if continuing:
+        reach(approved, Event.STARTED)
     approved.write(f"{approval.RESULTS_DIR}/metrics.json", "{}")
-    refused(approved, "may have been evaluated")
+    refused(approved, "may have been evaluated", continuing=continuing)
 
 
-def test_a_result_ever_committed_closes_the_seal(approved: RunRepo) -> None:
-    """Even on a branch that was never merged, and deleted since from the working copy."""
-    approved.git("switch", "-q", "-c", "results")
-    approved.write(f"{approval.RESULTS_DIR}/metrics.json", "{}")
-    approved.commit("docs: results", merged=False)
-    approved.git("switch", "-q", "main")
-    refused(approved, "the test year was evaluated")
+@pytest.mark.parametrize("continuing", [False, True])
+def test_a_result_that_another_clone_pushed_closes_the_seal(
+    approved: RunRepo, tmp_path: Path, continuing: bool
+) -> None:
+    """The run was interrupted here, and finished there."""
+    if continuing:
+        reach(approved, Event.STARTED)
+    other = RunRepo(tmp_path / "clone")
+    approved.git("clone", "-q", approved.path.as_uri(), str(other.path))
+    other.git("switch", "-q", "-c", "results")
+    other.write(f"{approval.RESULTS_DIR}/metrics.json", "{}")
+    other.commit("feat: results", merged=False)
+    approved.git("fetch", "-q", other.path.as_uri(), "results:refs/remotes/origin/results")
+    refused(approved, "the test year was evaluated", continuing=continuing)
+
+
+def test_results_committed_and_removed_since_close_the_seal(repo: RunRepo) -> None:
+    """A merge can hide them: git's plain log follows only the parent without them."""
+    repo.git("switch", "-q", "-c", "results")
+    repo.write(f"{approval.RESULTS_DIR}/metrics.json", "{}")
+    repo.commit("feat: results", merged=False)
+    repo.git("rm", "-rq", approval.RESULTS_DIR)
+    repo.commit("revert: results", merged=False)
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--no-ff", "-m", "chore: merge", "results")
+    repo.git("branch", "-q", "-D", "results")
+    repo.git("update-ref", approval.MAIN, "HEAD")
+    assert repo.git("log", "--all", "--format=%H", "--", approval.RESULTS_DIR) == ""
+    repo.approve()
+    refused(repo, "the test year was evaluated")
 
 
 def test_another_worktree_knows_of_the_run(approved: RunRepo, tmp_path: Path) -> None:
+    reach(approved, *STEPS[:3])
+    other = RunRepo(tmp_path / "other")
+    approved.git("worktree", "add", "-q", "--detach", str(other.path))
+    assert RunLog.of(other.path).private.samefile(RunLog.of(approved.path).private)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(goldenhour, "__file__", str(other.path / MODULE))
+        for name in IGNORED:
+            other.write(name, (approved.path / name).read_text(encoding="utf-8"))
+        refused(other, "already started")
+
+
+def test_cleaning_the_working_copy_does_not_forget_the_run(approved: RunRepo) -> None:
     reach(approved, Event.STARTED)
-    other = tmp_path / "other"
-    approved.git("worktree", "add", "-q", "--detach", str(other))
-    assert RunLog.of(other).private.samefile(RunLog.of(approved.path).private)
-    refused(RunRepo(other), "one copy of the run's log is missing")
-    approved.git("clean", "-fdxq")  # the private copy is not in the working copy
-    refused(approved, "one copy of the run's log is missing")
+    shutil.rmtree(approved.path / approval.RESULTS_DIR)
+    refused(approved, "already started")
+    given = approved.open(continuing=True)  # nothing scored, so it may still continue
+    assert given.log.public.read_bytes() == given.log.private.read_bytes()
+    given.record(Event.FETCHED)
+    given.record(Event.SCORING)
+    shutil.rmtree(approved.path / approval.RESULTS_DIR)
+    refused(approved, "already started")
+    refused(approved, "cannot continue", continuing=True)

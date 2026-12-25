@@ -1199,9 +1199,12 @@ M3, in the order of the readiness assessment:
    - Part 1, the approval checks: what STOP 1 approves, the run's log, and the pass that every function
      reaching 2024 will ask for. It contains no code that can fetch 2024, and nothing runs it yet. The
      tests try to get in without an approval, with a changed byte, twice, or from CI, on an invented
-     repository. They catch each of 65 planted mistakes.
+     repository. The independent review found six gaps, all closed before the pull request: among
+     them, a run finished in another copy of the repository could have been continued here.
    - Part 2, not started: the fetch, the contracts, the features and the scoring without labels.
-   - Part 3, not started: the metrics, S4b, the reports and the full rehearsal on synthetic data.
+   - Part 3, not started: the metrics, S4b, the reports and the full rehearsal on synthetic data. The
+     command must start Python without cached bytecode, and measuring again needs its own way in,
+     without a pass (ADR-0028).
 
 With the owner, none of them blocking M3:
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records

@@ -1,7 +1,8 @@
 """No project code but the test run's own may reach the sealed test year (ADR-0028, issue #21).
 
 The refusals of the download, reference and build stages are in their main functions. The helpers
-below them take any year, so these scans fix who may use the helpers and who may name the year.
+below them take any year, so these scans fix who may use those helpers, who may use the network, and
+who may name the year. They catch a mistake in review. They cannot stop code written to avoid them.
 """
 
 import ast
@@ -19,10 +20,39 @@ TEST_YEARS = yaml.safe_load((REPO_ROOT / "params.yaml").read_text(encoding="utf-
 # Each function that would fetch, read or build a year it is given, and the modules that may name
 # it. Another module needs a reason in review.
 HELPERS = {
+    "load_sources": {"data/download.py", "data/reference.py", "data/reporting_systems.py"},
+    "make_fetch": {"data/download.py", "data/reference.py", "data/reporting_systems.py"},
+    "fetch_reference": {"data/reference.py"},
+    "read_shard": {"data/build.py", "data/contracts.py"},
     "filter_rows_by_year": {"data/download.py"},
     "download_table": {"data/download.py"},
     "parse_reference": {"data/reference.py"},
     "build_year": {"data/build.py"},
+}
+# Whatever could request a file, itself or through another program, and the modules that import it.
+NETWORK = {
+    *("aiohttp", "asyncio", "fsspec", "ftplib", "http", "httpx", "requests", "socket", "urllib"),
+    *("urllib3", "subprocess"),
+}
+USE_THE_NETWORK_OR_A_PROGRAM = {
+    "data/download.py": {"http", "urllib"},
+    "models/registry.py": {"subprocess"},  # these three run git
+    "release_assets.py": {"subprocess"},
+    "reproduction.py": {"subprocess"},
+}
+# The modules with a text that mentions the year: what a report says, or DfT's name for its format.
+MENTION_THE_YEAR = {
+    "data/codebook.py",
+    "evaluation/adjusted_labels.py",
+    "evaluation/borderline_report.py",
+    "evaluation/fatal_model.py",
+    "evaluation/fatal_model_report.py",
+    "evaluation/key_secondary_report.py",
+    "evaluation/regime_variants_report.py",
+    "evaluation/stability_report.py",
+    "features/borderline.py",
+    "features/table.py",
+    "spatial/expected_risk.py",
 }
 # The modules that read the split's test years, each to refuse them: the definition of the
 # splits, the download's second check, and the check on a release's files.
@@ -52,18 +82,49 @@ def test_only_the_modules_that_refuse_the_test_years_read_them() -> None:
     assert _using(r"\btest_years\b") == NAME_TEST_YEARS
 
 
+def _imported(text: str) -> set[str]:
+    """The top-level name of every module that ``text`` imports."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Import):
+            found |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found.add(node.module.split(".")[0])
+    return found
+
+
+def test_only_the_download_uses_the_network() -> None:
+    found = {name: _imported(text) & NETWORK for name, text in _sources().items()}
+    assert {name: used for name, used in found.items() if used} == USE_THE_NETWORK_OR_A_PROGRAM
+
+
+def test_no_code_reads_a_file_by_its_address() -> None:
+    """pandas opens a web address like a path."""
+    assert _using(r"https?://") == {"data/download.py"}
+
+
+def _constants(text: str) -> list[ast.Constant]:
+    """Every constant of a module but its docstrings and the texts that describe a constant."""
+    tree = ast.parse(text)
+    described = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and id(n) not in described]
+
+
 def test_no_code_holds_the_test_year_itself() -> None:
-    """Not as a number or a string that is the year; texts that mention it are not a year."""
-    years = {*TEST_YEARS, *map(str, TEST_YEARS)}
-    found = [
-        f"{name}:{node.lineno}"
-        for name, text in _sources().items()
-        for node in ast.walk(ast.parse(text))
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, int | str)
-        and node.value in years
-    ]
-    assert found == []
+    """Not as a number, and not in a text that could be a date, a path or a condition."""
+    numbers: list[str] = []
+    texts: dict[str, list[str]] = {}
+    for name, text in _sources().items():
+        for node in _constants(text):
+            if isinstance(node.value, str) and any(str(year) in node.value for year in TEST_YEARS):
+                texts.setdefault(name, []).append(node.value)
+            elif node.value in TEST_YEARS:
+                numbers.append(f"{name}:{node.lineno}")
+    assert numbers == []
+    assert set(texts) == MENTION_THE_YEAR
+    for year in TEST_YEARS:
+        looks_like_code = re.compile(rf"""^{year}$|{year}[-/_.]?\d|[=<>/_'"(\[]\s*{year}""")
+        assert [t for found in texts.values() for t in found if looks_like_code.search(t)] == []
 
 
 def test_nothing_runs_the_test_run_but_a_person() -> None:
