@@ -1190,6 +1190,9 @@ M3, in the order of the readiness assessment:
          #20 stays open for part 2. The full CI (run 51704909796), Security (run 51704909806) and the
          ML pipeline (run 51704909937; the job took 104 min 45 s of 120, on a slower machine) had
          passed at `480df5e`. The pipeline ran 33 of the 40 stages and reproduced their outputs.
+         After the merge, all five workflows passed on `main`: CI (run 51771252853), Security (run
+         51771252906), Scorecard (run 51771252892), Release (run 51771252895) and the ML pipeline (run
+         51771252943; 97 min).
      - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
        Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
    - #94 alongside.

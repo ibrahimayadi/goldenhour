@@ -135,17 +135,16 @@ def installed_packages() -> list[tuple[str, str]]:
     return sorted((_canonical(d.metadata["Name"]), d.version) for d in distributions())
 
 
-def read_approval(repo: Path, commit: str = "HEAD") -> Approval:
-    """The approval in a commit, by default the last, and never the one in the working copy.
+def read_approval(repo: Path) -> Approval:
+    """The approval in the last commit, never the one in the working copy.
 
     Raises:
-        NotApprovedError: If the commit has no approval, or not a complete one.
+        NotApprovedError: If the last commit has no approval, or not a complete one.
     """
-    if not git(repo, "ls-tree", "--name-only", commit, "--", APPROVAL_PATH).strip():
-        raise NotApprovedError(f"no approval: {APPROVAL_PATH} is not in the commit {commit}")
+    if not git(repo, "ls-tree", "--name-only", "HEAD", "--", APPROVAL_PATH).strip():
+        raise NotApprovedError(f"no approval: {APPROVAL_PATH} is not in the last commit")
     try:
-        text = git(repo, "show", f"{commit}:{APPROVAL_PATH}")
-        return Approval.model_validate(yaml.safe_load(text))
+        return Approval.model_validate(yaml.safe_load(git(repo, "show", f"HEAD:{APPROVAL_PATH}")))
     except (ValidationError, yaml.YAMLError) as error:
         raise NotApprovedError(f"{APPROVAL_PATH} is not a complete approval: {error}") from error
 
@@ -284,8 +283,9 @@ def check_replacement(repo: Path, approval: Approval, replaced: str) -> None:
     Raises:
         NotApprovedError: Naming every file of :data:`KEPT` that changed.
     """
-    before = read_approval(repo, replaced)
-    changed = [name for name in KEPT if approval.files[name] != before.files[name]]
+    # It was complete by the rules of its own commit, which may have listed other files.
+    before = yaml.safe_load(git(repo, "show", f"{replaced}:{APPROVAL_PATH}"))["files"]
+    changed = [name for name in KEPT if approval.files[name] != before.get(name)]
     if changed:
         raise NotApprovedError(f"a run that replaces another must keep {', '.join(changed)}")
 

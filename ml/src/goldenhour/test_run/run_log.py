@@ -12,6 +12,7 @@ A model scores the test year at most once because of two rules. Nothing can foll
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -23,6 +24,8 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from goldenhour.test_run.approval import PUBLIC_LOG, git
+
+LOGGER = logging.getLogger(__name__)
 
 PRIVATE_LOG = "goldenhour-test-run"
 
@@ -142,7 +145,10 @@ class RunLog:
         if not steps and not self.public.exists():
             return []
         if not steps or steps != [self._step(number) for number in range(len(steps))]:
-            raise RunLogError("a step is missing from the log's private copy: the owner decides")
+            raise RunLogError(
+                "a step is missing from the log's private copy, or another file is there: "
+                "the owner decides"
+            )
         text = [step.read_bytes() for step in steps]
         try:
             found = [Entry.model_validate_json(line) for line in text]
@@ -160,6 +166,8 @@ class RunLog:
 
     def add(self, event: Event, *, run_id: str, commit: str, **details: str | int) -> None:
         """Record a step in both copies, on the disk.
+
+        If the public copy cannot be written, it lags behind: the step is recorded all the same.
 
         Args:
             event: The step.
@@ -186,8 +194,11 @@ class RunLog:
             _write(self._step(len(found)), entry.line(), mode="xb")
         except FileExistsError as error:
             raise RunLogError("another process has just recorded a step of the run") from error
-        self.public.parent.mkdir(parents=True, exist_ok=True)
-        _write(self.public, b"".join(step.line() for step in [*found, entry]), mode="wb")
+        try:
+            self.public.parent.mkdir(parents=True, exist_ok=True)
+            _write(self.public, b"".join(step.line() for step in [*found, entry]), mode="wb")
+        except OSError:
+            LOGGER.warning("%s could not be written; the next step completes it", self.public)
 
 
 def _write(path: Path, text: bytes, *, mode: Literal["xb", "wb"]) -> None:

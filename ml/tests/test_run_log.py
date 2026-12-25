@@ -110,14 +110,44 @@ def test_a_corrected_metric_is_measured_again_and_both_stay(log: RunLog) -> None
         note(log, Event.SCORING, commit="d" * 40)
 
 
-@pytest.mark.parametrize("lost", [[0], [1], [0, 1, 2]])
+@pytest.mark.parametrize("lost", [[0], [1], [2], [0, 1, 2]])
 def test_a_missing_step_stops_everything(log: RunLog, lost: list[int]) -> None:
     for event in STEPS[:3]:
         note(log, event)
     for number in lost:
         (log.private / f"{number:04d}.json").unlink()
-    with pytest.raises(RunLogError, match="a step is missing"):
+    with pytest.raises(RunLogError, match=r"a step is missing|differ"):
         log.entries()
+
+
+def test_another_file_among_the_steps_stops_everything(log: RunLog) -> None:
+    note(log, Event.STARTED)
+    (log.private / "notes.txt").write_text("", encoding="utf-8")
+    with pytest.raises(RunLogError, match="another file is there"):
+        log.entries()
+
+
+def test_a_public_copy_that_cannot_be_written_lags_behind(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Another program may hold the file. The run must not be used up with nothing scored."""
+    write = run_log._write
+
+    def refuse(path: Path, text: bytes, *, mode: Any) -> None:
+        if path == log.public:
+            raise PermissionError(path)
+        write(path, text, mode=mode)
+
+    note(log, Event.STARTED)
+    with monkeypatch.context() as patch:
+        patch.setattr(run_log, "_write", refuse)
+        note(log, Event.FETCHED)
+        note(log, Event.SCORING)
+    assert "could not be written" in caplog.text
+    assert [entry.event for entry in log.entries()] == STEPS[:3]
+    assert len(log.public.read_bytes().splitlines()) == 1
+    note(log, Event.SCORED)
+    assert log.public.read_bytes() == private(log)
 
 
 @pytest.mark.parametrize("kept", [0, 1, 7])

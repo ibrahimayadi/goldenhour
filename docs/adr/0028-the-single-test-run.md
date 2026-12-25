@@ -102,25 +102,26 @@ the checks from the approval to the results are made again just before scoring.
 **The run's log** has two copies. The private one is a folder inside git's own directory, which
 `git clean` does not empty and which every worktree of the clone shares. Each step is a numbered file
 there, which only one process can create, so two processes cannot both begin to score. It is written
-first, and it decides. The public one lies with the results; after a crash it may lag behind, and the
-next step completes it. If it says anything else, the command refuses to go on. No step is ever changed,
+first, and it decides. The public one lies with the results; after a crash, or while another program
+holds it, it may lag behind, and the next step completes it. If it says anything else, the command refuses to go on. No step is ever changed,
 and a step holds only names, hashes and counts, because it is published. The start, and the start of
 scoring, are written before the work they name. The other steps are written once their work is done.
 
 **"Stored once".** Protocol §10 says that 2024 is stored and evaluated once. The approved plan already
 lets an interrupted download start again. "Stored" is therefore read as one complete copy: what an
-interrupted download left is deleted, and a complete copy is kept and used. Only a run that replaces
-another because DfT has published a new release needs a second copy, and that is the owner's decision.
+interrupted download left is deleted, and a complete copy is kept and used. A second copy is needed
+only if the owner approves a run that replaces another, and DfT has published a new release or the
+first copy was fetched by faulty code.
 
 **When a run cannot go on:**
 
 | What happened | What may follow |
 |---|---|
 | The download was cut short | The same approved run continues, and the owner types the sentence again. |
-| A contract fails, DfT has published a new release, the code that fetches has an error, or `main` changed after the start | Nothing is scored, and the owner decides (protocol §10). To go on, a new approval names the run it replaces. The command accepts it only if no model had begun to score, and only with the same models, thresholds, features and `params.yaml`, because 2024 may have been fetched by then. Both runs stay in the log. |
+| A contract fails, DfT has published a new release, the code that fetches has an error, or `main` changed after the start | Nothing is scored, and the owner decides (protocol §10). To go on, a new approval names the run it replaces. The command accepts it only if no model had begun to score, and only with the same models, thresholds, features and `params.yaml`, because 2024 may have been fetched by then. The rest may change, the protocol's text and the code that computes the metrics included, so its pull request must say what changed and why. Both runs stay in the log. |
 | Scoring was cut short, or may have begun | The run is used up. No approval can replace it. The owner decides what to report. |
 | The metrics were not computed, or one was wrong | They are computed from the saved predictions, by code that cannot reach 2024 or a model. Each time is logged. |
-| A step of the private log is damaged or missing, or the whole folder is | The command refuses, and the owner decides. If the public copy is gone as well, the command cannot know of the run. |
+| A step of the private log is damaged or missing, or the whole folder is | The command refuses, and the owner decides. If the public copy is gone or lags behind as well, the command cannot tell. |
 
 The log of a run that stopped is not committed on its own: a commit that holds it counts as a result.
 

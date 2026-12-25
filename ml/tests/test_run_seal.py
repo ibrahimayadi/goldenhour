@@ -604,6 +604,15 @@ def test_a_run_that_replaces_another_may_correct_the_rest(approved: RunRepo) -> 
     assert replace(approved).log.entries()[-1].run_id == OTHER_RUN
 
 
+def test_a_corrected_version_may_list_another_file(
+    approved: RunRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reach(approved, Event.STARTED, Event.STOPPED)
+    monkeypatch.setattr(approval, "FILES", (*approval.FILES, "data/extra.csv"))
+    approved.write("data/extra.csv", "a file the correction reads\n")
+    assert replace(approved).log.entries()[-1].run_id == OTHER_RUN
+
+
 def test_the_models_the_run_scores_are_kept() -> None:
     assert {name for name in approval.FILES if name.endswith(".pkl")} < set(approval.KEPT)
     assert set(approval.KEPT) < set(approval.FILES)
