@@ -271,19 +271,19 @@ def test_the_stage_is_the_primary_search_s_plus_its_own_module() -> None:
     assert ours["outs"] == [{output: {"cache": False}}]
 
 
-def test_nothing_else_reads_the_search_s_record_yet() -> None:
-    """Part 2's evaluation will. The primary model's development never may (ADR-0026)."""
+def test_only_the_fatal_only_evaluation_reads_the_search_s_record() -> None:
+    """The primary model's development never may (ADR-0026)."""
     output = fatal_tuning.DEFAULT_TUNING_PATH
     readers = {
         name
         for name, stage in _stages().items()
         if output.relative_to(ROOT).as_posix() in stage["deps"]
     }
-    assert readers == set()
+    assert readers == {"validate_fatal_lightgbm"}
     sources = sorted((ROOT / "ml" / "src").rglob("*.py"))
     named = {path.name for path in sources if output.stem in path.read_text(encoding="utf-8")}
-    assert named == {"fatal_tuning.py"}
-    assert [path.name for path in sources if MODULE in _imports(path)] == []
+    assert named == {"fatal_tuning.py", "fatal_model.py"}
+    assert [path.name for path in sources if MODULE in _imports(path)] == ["fatal_model.py"]
 
 
 def test_the_committed_record_is_the_committed_search() -> None:

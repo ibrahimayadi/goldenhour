@@ -1,9 +1,9 @@
 # Project status
 
 _Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 in progress: the fatal-only model's rules and
-search in review (ADR-0026); two advisories accepted temporarily (#142); release preparation paused
-by the owner)_
+ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 in progress: the fatal-only model's search
+merged (#158), its evaluation on 2023 in review (ADR-0026); two advisories accepted temporarily
+(#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1083,9 +1083,9 @@ M3, in the order of the readiness assessment:
        limitations and wording, and the statement that recorded KSI reflects both severity and
        reporting practice.
    - #19, the fatal-only secondary model, in two pull requests (ADR-0026, accepted with the plan):
-     - Part 1, the search: the stage `tune_fatal_lightgbm`, which adds no input to an existing stage.
-       It is the primary's search with only the label changed, on 2019 to 2022. The primary's
-       functions are reused as they are, so the leakage gate's exemptions do not change.
+     - Part 1, PR #158, the search: the stage `tune_fatal_lightgbm`, which adds no input to an
+       existing stage. It is the primary's search with only the label changed, on 2019 to 2022. The
+       primary's functions are reused as they are, so the leakage gate's exemptions do not change.
        - ADR-0026 sets every rule of the evaluation before any fatal-only result, the wording of the
          conclusion among them. The reviewer subagent read the code and the rules before the run. It
          found no error in the code and cleared the run. Its findings on the rules were applied
@@ -1098,7 +1098,34 @@ M3, in the order of the readiness assessment:
          widened (ADR-0026). `dvc.lock` gained this stage only.
        - Repeated once in 29 min 38 s, the search wrote a byte-identical record. Every test passes:
          1,359, and 2 skipped (symbolic links, on Windows).
-     - Next: part 2, the evaluation on 2023.
+       - Merged on 2026-12-24 as `f408348`, with the owner's approval; `main`'s tree is the head's.
+         The full CI (run 51672993495), Security (run 51672993340) and the ML pipeline (run
+         51672993384; the job took 63 min 53 s) had passed at `8a30f26`. The pipeline ran 28 of the
+         35 stages and reproduced their outputs. The search is among the other seven, which were
+         skipped because their inputs are byte-identical.
+     - Part 2, PR #159, the evaluation on 2023: the stages `validate_fatal_lightgbm` and
+       `report_fatal_lightgbm`. They add no input to an existing stage, call the primary's
+       functions, and save no model and no prediction.
+       - The reviewer subagent read the code before the run. It found no error in the computation
+         and no path for a 2024 or 2025 row. It asked for corrections to the report's fixed text
+         (ECE compared with an undefined value, for example) and for tests of its rows. They were
+         made before the run, and a second reading cleared it. Three small changes followed, still
+         before the run: the display of floating-point noise, a panel's title and more tests. A last
+         reading, after the run, approved them. The tests catch each of 50 planted mistakes; some
+         were missed at first, and tests were added for them.
+       - The stages ran once, at `256f589`, in 19 min 39 s. By the rule fixed in advance, the model
+         counts as useful on 2023: at the 20% budget it finds 0.613 of the fatal collisions,
+         against 0.512 for the KSI model, a difference of 0.1005 (0.0732 to 0.1278). Its KSI recall
+         is 0.0531 lower (0.0486 to 0.0580), about 1,219 fewer of the year's 22,964 KSI collisions.
+       - It also finds more fatal collisions than the logistic regression, by 0.0284 (0.0089 to
+         0.0460), and than the rule heuristic, by 0.2157 (0.1912 to 0.2383). At the 10% budget, the
+         advantage over the logistic regression is not shown.
+       - A separate script, with none of the project's code, refitted the model and recomputed the
+         main results from the feature table and the saved scores: 26 checks, all in agreement. It does
+         not cover the logistic regression or the subgroups.
+       - Every test passes: 1,402, and 2 skipped (symbolic links, on Windows).
+       - The model is untested on 2024, and is not scored on it (ADR-0026, decision 4). The
+         pipeline's CI limit goes from 90 to 120 minutes (ADR-0015's amendment).
    - Then #20; #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
