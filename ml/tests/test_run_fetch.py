@@ -116,7 +116,10 @@ def test_a_pass_at_a_later_step_makes_no_request(here: World) -> None:
 
 
 def cut_off(release: Release, name: str) -> tuple[download.Fetch, list[str]]:
-    """A connection that says how long ``name``'s file is, and sends half of it."""
+    """A connection that says how long ``name``'s file is, and sends half of it.
+
+    The small table of totals is not tried here: Python's own HTTP client notices that it is short.
+    """
     asked: list[str] = []
 
     @contextlib.contextmanager
@@ -199,6 +202,26 @@ def test_a_republished_file_stops_the_run_and_nothing_is_kept(here: World, name:
         here.repo.open(continuing=True)
 
 
+def test_a_republished_file_that_is_held_open_still_stops_the_run(
+    here: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The rows cannot be deleted then. The next start deletes them, and never reads them."""
+    given = here.start()
+    body = here.release.bodies[here.release.address("casualty")]
+    with monkeypatch.context() as patch:
+        patch.setattr(fetch.shutil, "rmtree", lambda path, ignore_errors: None)
+        with pytest.raises(fetch.ReleaseError):
+            run(given, here.release.with_file("casualty", body + b"\n"))
+    assert events(given)[-1] is Event.STOPPED
+    assert "is still there" in caplog.text
+    assert set(stored_files(here)) == {f"raw/{name}/{TEST_YEAR}.csv" for name in TABLES}
+
+    here.repo.approve(run_id="synthetic-run-2", replaces=given.approval.run_id)
+    answer = seal.sentence("synthetic-run-2")
+    run(here.repo.open(ask=lambda prompt: answer), here.release)
+    assert len(stored_files(here)) == 1 + len(TABLES)
+
+
 @pytest.mark.parametrize(
     "body",
     [b"<html>Sorry, this page has moved</html>", b"collision_year\n\xff\xfe\n", b""],
@@ -240,10 +263,21 @@ def test_a_complete_copy_is_never_fetched_twice(here: World) -> None:
     assert fetched[0] == fetched[1]
 
 
+@pytest.mark.parametrize("replacing", [False, True])
 def test_a_copy_completed_just_before_a_crash_is_used(
-    here: World, monkeypatch: pytest.MonkeyPatch
+    here: World, monkeypatch: pytest.MonkeyPatch, replacing: bool
 ) -> None:
+    """Also when the log holds the copy of an earlier run, which the owner has removed."""
     given = here.start()
+    ask = {}
+    if replacing:
+        run(given, here.release)
+        given.record(Event.STOPPED, reason="faulty_code")
+        shutil.rmtree(here.path / STORE)
+        here.repo.approve(run_id="synthetic-run-2", replaces=given.approval.run_id)
+        answer = seal.sentence("synthetic-run-2")
+        ask = {"ask": lambda prompt: answer}
+        given = here.repo.open(**ask)
     with monkeypatch.context() as patch:
 
         def crash(self: seal.Pass, event: Event, **details: object) -> None:
@@ -252,10 +286,12 @@ def test_a_copy_completed_just_before_a_crash_is_used(
         patch.setattr(seal.Pass, "record", crash)
         with pytest.raises(KeyboardInterrupt):
             run(given, here.release)
-    assert events(given) == [Event.STARTED]
+    assert events(given)[-1] is Event.STARTED
+    before = stored_files(here)
     here.release.requests.clear()
-    run(here.repo.open(continuing=True), here.release)
+    run(here.repo.open(continuing=True, **ask), here.release)
     assert here.release.requests == []
+    assert stored_files(here) == before
 
 
 def test_a_run_that_replaces_a_stopped_one_uses_its_copy(here: World) -> None:
@@ -356,9 +392,19 @@ def test_an_unreadable_record_that_the_log_never_saw_is_refused(here: World) -> 
     assert here.release.requests == []
 
 
-@pytest.mark.parametrize("other", ["table", "totals", "year"])
-def test_a_copy_of_another_release_or_year_is_refused(here: World, other: str) -> None:
-    """The log cannot vouch for it, so what it says of itself decides."""
+@pytest.mark.parametrize(
+    ("other", "message"),
+    [
+        ("table", "another release"),
+        ("totals", "another release"),
+        ("year", "another release"),
+        ("run", "not the one the run recorded"),
+    ],
+)
+def test_a_copy_of_another_release_year_or_run_is_refused(
+    here: World, other: str, message: str
+) -> None:
+    """The log does not vouch for it, so what it says of itself decides."""
     given = here.start()
     raw = here.path / fetch.RAW
     kept = (TEST_YEAR - 1,) if other == "year" else (TEST_YEAR,)
@@ -390,9 +436,11 @@ def test_a_copy_of_another_release_or_year_is_refused(here: World, other: str) -
         published={},
         published_sha256="0" * 64 if other == "totals" else here.release.published.sha256,
     )
-    (here.path / fetch.RECORD).write_text(stored.model_dump_json(), encoding="utf-8")
+    run_id = "never-started" if other == "run" else given.approval.run_id
+    record = fetch.Record(run_id=run_id, stored=stored)
+    (here.path / fetch.RECORD).write_text(record.model_dump_json(), encoding="utf-8")
     here.release.requests.clear()
-    with pytest.raises(StoreError, match="another release"):
+    with pytest.raises(StoreError, match=message):
         run(given, here.release)
     assert here.release.requests == []
 

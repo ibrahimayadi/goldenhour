@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, BinaryIO, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
@@ -178,6 +178,7 @@ class RunLog:
         Raises:
             RunLogError: If the step may not follow the last one, or another process has just
                 recorded a step.
+            OSError: If the private copy cannot be written. Nothing is recorded then.
             ValueError: If a detail is not one that may be published.
         """
         found = self.entries()
@@ -191,19 +192,34 @@ class RunLog:
         check_order([*found, entry])
         self.private.mkdir(parents=True, exist_ok=True)
         try:
-            _write(self._step(len(found)), entry.line(), mode="xb")
+            _create(self._step(len(found)), entry.line())
         except FileExistsError as error:
             raise RunLogError("another process has just recorded a step of the run") from error
         try:
             self.public.parent.mkdir(parents=True, exist_ok=True)
-            _write(self.public, b"".join(step.line() for step in [*found, entry]), mode="wb")
+            with self.public.open("wb") as handle:
+                _write(handle, b"".join(step.line() for step in [*found, entry]))
         except OSError:
             LOGGER.warning("%s could not be written; the next step completes it", self.public)
 
 
-def _write(path: Path, text: bytes, *, mode: Literal["xb", "wb"]) -> None:
-    """Write a file and wait until it is on the disk; ``xb`` refuses one that exists."""
-    with path.open(mode) as handle:
-        handle.write(text)
-        handle.flush()
-        os.fsync(handle.fileno())
+def _create(path: Path, text: bytes) -> None:
+    """Write a file that must not exist yet, or leave none: half a step would damage the log.
+
+    Raises:
+        FileExistsError: If the file exists. It is another process's, and stays as it is.
+    """
+    handle = path.open("xb")
+    try:
+        with handle:
+            _write(handle, text)
+    except BaseException:
+        path.unlink()
+        raise
+
+
+def _write(handle: BinaryIO, text: bytes) -> None:
+    """Write, and wait until the bytes are on the disk."""
+    handle.write(text)
+    handle.flush()
+    os.fsync(handle.fileno())

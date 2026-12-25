@@ -43,7 +43,7 @@ from goldenhour.data.reference import (
 from goldenhour.params import load_params
 from goldenhour.test_run.approval import STORE
 from goldenhour.test_run.run_log import Entry, Event, RunLog
-from goldenhour.test_run.seal import require_pass
+from goldenhour.test_run.seal import Pass, require_pass
 from goldenhour.test_run.store import StoreError, save
 
 LOGGER = logging.getLogger(__name__)
@@ -76,6 +76,15 @@ class Stored(BaseModel):
     """The hash of the RAS0101 file they come from."""
 
 
+class Record(BaseModel):
+    """What ``RECORD`` holds: a copy, and the run that stored it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    run_id: str
+    stored: Stored
+
+
 def fetch(
     given: object,
     *,
@@ -106,7 +115,7 @@ def fetch(
     (year,) = load_params().splits.test_years
     release = {t.name: t.sha256 for t in read_manifest(passed.repo / TRAINING_MANIFEST).tables}
     if (passed.repo / RECORD).exists():
-        stored, digest = _read(passed.repo, passed.log)
+        stored, digest = _read(passed)
         _check_release(stored, year, release, published)
         LOGGER.info("The test year is already stored, so nothing is requested")
     elif any(entry.run_id == passed.approval.run_id for entry in _fetches(passed.log)):
@@ -127,7 +136,8 @@ def fetch(
             raise ReleaseError(
                 f"DfT's files are not the training data's release: {error}"
             ) from error
-        digest = save(passed.repo / RECORD, stored.model_dump_json(indent=2).encode())
+        record = Record(run_id=passed.approval.run_id, stored=stored)
+        digest = save(passed.repo / RECORD, record.model_dump_json(indent=2).encode())
     passed.record(Event.FETCHED, record=digest, collisions=_rows(stored, "collision"))
     return stored
 
@@ -140,7 +150,7 @@ def stored_rows(given: object) -> Stored:
         StoreError: If anything differs from what was fetched.
     """
     passed = require_pass(given, at={Event.FETCHED})
-    stored, _ = _read(passed.repo, passed.log)
+    stored, _ = _read(passed)
     return stored
 
 
@@ -149,22 +159,25 @@ def _fetches(log: RunLog) -> list[Entry]:
     return [entry for entry in log.entries() if entry.event is Event.FETCHED]
 
 
-def _read(repo: Path, log: RunLog) -> tuple[Stored, str]:
-    """The complete copy and its record's hash, which the log's last fetch must give."""
-    content = (repo / RECORD).read_bytes()
+def _read(passed: Pass) -> tuple[Stored, str]:
+    """The complete copy and its record's hash, if the log vouches for them.
+
+    The log must hold that hash for the run that stored the copy. There is one exception: this run
+    stored it, and its process ended before it could write that step.
+    """
+    content = (passed.repo / RECORD).read_bytes()
     digest = hashlib.sha256(content).hexdigest()
-    fetched = _fetches(log)
-    # Without one, the last process ended between the record and the log.
-    if fetched and fetched[-1].details["record"] != digest:
-        raise StoreError(f"{RECORD} is not the one the run recorded: the owner decides")
     try:
-        stored = Stored.model_validate_json(content)
+        record = Record.model_validate_json(content)
     except ValidationError as error:
         raise StoreError(f"{RECORD} cannot be read: the owner decides") from error
-    problems = verify_raw(stored.manifest, repo / RAW)
+    logged = {e.details["record"] for e in _fetches(passed.log) if e.run_id == record.run_id}
+    if logged != {digest} and (logged or record.run_id != passed.approval.run_id):
+        raise StoreError(f"{RECORD} is not the one the run recorded: the owner decides")
+    problems = verify_raw(record.stored.manifest, passed.repo / RAW)
     if problems:
         raise StoreError(f"the stored rows are not the ones fetched: {'; '.join(problems)}")
-    return stored, digest
+    return record.stored, digest
 
 
 def _check_release(
@@ -186,7 +199,10 @@ def _download(
     opener: Fetch,
     sleep: Callable[[float], None],
 ) -> Stored:
-    """Fetch DfT's totals, then the year's rows of every table. Leave nothing behind on a failure.
+    """Fetch DfT's totals, then the year's rows of every table.
+
+    On a failure the rows are deleted. If another program holds one of the files, the next start
+    deletes it.
 
     Raises:
         ReleaseError: If a table's file is not the training data's, or the tables differ.
@@ -227,7 +243,9 @@ def _download(
                 raise ReleaseError(f"{name} has SHA-256 {table.sha256}, not {release[name]}")
             tables.append(table)
     except BaseException:
-        _clear(raw)
+        shutil.rmtree(raw, ignore_errors=True)
+        if raw.exists():
+            LOGGER.warning("%s is still there, because another program holds a file in it", RAW)
         raise
     return Stored(
         year=year,

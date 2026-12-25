@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from goldenhour.test_run.approval import STORE, git
+
 REPO_ROOT = Path(__file__).parents[2]
 PACKAGE = REPO_ROOT / "ml" / "src" / "goldenhour"
 TEST_YEARS = yaml.safe_load((REPO_ROOT / "params.yaml").read_text(encoding="utf-8"))["splits"][
@@ -28,6 +30,7 @@ HELPERS = {
     "download_table": {"data/download.py"},
     "parse_reference": {"data/reference.py"},
     "build_year": {"data/build.py"},
+    "read_rows": {"features/borderline.py"},
 }
 # Whatever could request a file, itself or through another program, and the modules that import it.
 NETWORK = {
@@ -91,8 +94,15 @@ def test_the_test_run_uses_those_functions_in_two_modules_only() -> None:
     assert {name: used for name, used in found.items() if used} == {
         "approval.py": {"subprocess"},  # it runs git
         "fetch.py": {"download_table", "fetch_reference", "parse_reference"},
-        "prepare.py": {"build_year"},
+        "prepare.py": {"build_year", "read_rows"},
     }
+
+
+@pytest.mark.parametrize("name", ["fetched.json", "contract_failures.json", "raw/collision/a.csv"])
+def test_git_ignores_everything_the_run_keeps_private(name: str) -> None:
+    """In this repository. The invented ones of the other tests ignore all of ``data``."""
+    path = f"{STORE}/{name}"
+    assert git(REPO_ROOT, "check-ignore", path).strip() == path
 
 
 def test_only_the_modules_that_refuse_the_test_years_read_them() -> None:

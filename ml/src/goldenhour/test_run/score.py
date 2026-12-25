@@ -1,19 +1,22 @@
 """Step 3 of the run: score the test year and the drift year, without their outcomes (protocol §10).
 
-Every model, calibrator and threshold is frozen from the validation year. Everything that can fail
-without a model is done first: the models are loaded, the inputs are read by their approved hash,
-and each model's columns are selected. Only then is the start of scoring recorded, which uses the
-run up. The predictions are saved year by year, the test year first, and only their hashes are
-published.
+Every model, calibrator and threshold is frozen from the validation year. What can be checked
+without asking a model is checked first: the models are loaded, every file is compared with its
+hash, each model's columns are selected, and the disk is tried. Only then is the start of scoring
+recorded, which uses the run up. The predictions are saved year by year, the test year first, and
+only their hashes are published. From the start of scoring on, a write that fails is tried again
+until it succeeds, because nothing may be scored a second time.
 
 * :func:`load_models` loads the five frozen files, each only if ``dvc.lock`` records its bytes.
-* :func:`score_year` scores one year. It refuses a frame that holds an outcome.
+* :func:`score_year` scores one year for whoever holds the pass. A frame with an outcome is refused.
 * S4b's shifted dates are not here yet: they come with the metrics (part 3 of issue #21).
 """
 
 from __future__ import annotations
 
+import functools
 import logging
+import os
 import time
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
@@ -37,10 +40,10 @@ from goldenhour.models.gate import calibrate
 from goldenhour.params import Params, Splits, load_params
 from goldenhour.test_run.approval import MODEL_STAGES, STORE
 from goldenhour.test_run.fetch import stored_rows
-from goldenhour.test_run.prepare import FEATURES, Prepared
+from goldenhour.test_run.prepare import FEATURES, OUTCOMES, Prepared
 from goldenhour.test_run.run_log import Event
 from goldenhour.test_run.seal import Pass, allow, require_pass
-from goldenhour.test_run.store import read_table, save, table_bytes
+from goldenhour.test_run.store import read, read_table, save, table_bytes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -64,7 +67,9 @@ VARIANT_SETTINGS: Mapping[str, tuple[bool, tuple[Group, ...]]] = {
 the groups it leaves out. No module but their own table may import S3's and S4a's stage (ADR-0025),
 so the names are written here, and a test compares them with the committed results."""
 RETRY_SECONDS = 5.0
-"""The wait before the log is tried again while another program holds it."""
+"""The wait before a write that failed is tried again."""
+BYTES_PER_COLLISION = 512
+"""More than a collision's predictions take: its keys, and a score and a risk for each model."""
 
 Array = npt.NDArray[np.float64]
 
@@ -124,11 +129,16 @@ def load_models(repo: Path, seeds: Collection[int]) -> Models:
 
 
 def scored_variants(models: Models, year: int, splits: Splits) -> list[FrozenVariant]:
-    """The variants that the protocol has scored on ``year``: S4a not on the drift year (§3)."""
+    """The variants that the protocol has scored on ``year``: S4a on the test year only (§3, §10).
+
+    On the test year, S4a's switch months give the same regime as DfT's dates, so its inputs are
+    the ones built here. On the validation year they are not, and this frame would give it a score
+    that nothing published.
+    """
     return [
         variant
         for name, variant in models.variants.items()
-        if name != FLAG_MONTHS or year not in splits.drift_years
+        if name != FLAG_MONTHS or year in splits.test_years
     ]
 
 
@@ -138,7 +148,6 @@ def score_year(
     allowlist: Allowlist,
     *,
     year: int,
-    splits: Splits,
     given: object,
 ) -> pd.DataFrame:
     """Every frozen model's predictions for one year.
@@ -148,7 +157,6 @@ def score_year(
         models: The frozen models.
         allowlist: The feature allowlist, which the gate checks at every call.
         year: The year.
-        splits: The split definition.
         given: The pass, needed for every year but the validation year.
 
     Returns:
@@ -161,8 +169,15 @@ def score_year(
         LeakageError: If the frame holds an outcome, or a column a model may not see.
         ScoringError: If it holds another year.
     """
-    allow(year, given, splits=splits, at={Event.SCORING})
+    allow(year, given, at={Event.SCORING})
     _check_frame(frame, year)
+    return _predict(frame, models, allowlist, year, load_params().splits)
+
+
+def _predict(
+    frame: pd.DataFrame, models: Models, allowlist: Allowlist, year: int, splits: Splits
+) -> pd.DataFrame:
+    """One year's predictions, once the caller has checked the pass and the frame."""
     columns: dict[str, Array] = {}
     scored = baseline_thresholds.score(models.baselines, select(frame, allowlist), allowlist)
     for name, item in scored.items():
@@ -222,7 +237,7 @@ def score(
     Args:
         given: The pass.
         prepared: What :func:`goldenhour.test_run.prepare.prepare` wrote.
-        sleep: Waits before the log is tried again.
+        sleep: Waits before a write is tried again.
 
     Returns:
         The SHA-256 of each year's predictions, by year.
@@ -230,7 +245,9 @@ def score(
     Raises:
         NotApprovedError: If ``given`` is not a pass for this step, or anything changed since the
             run started.
-        ScoringError: If the models or their inputs are not as the protocol says, before any model
+        ScoringError: If the models or their inputs are not as the protocol says.
+        StoreError: If a file is not the one the run wrote or the owner approved.
+        OSError: If the disk has no room for the predictions. All of these come before any model
             sees the test year.
     """
     passed = require_pass(given, at={Event.FETCHED})
@@ -245,6 +262,9 @@ def score(
     if (passed.repo / PREDICTIONS).exists():
         raise ScoringError(f"{PREDICTIONS} exists already: the owner decides")
     stored_rows(passed)  # The rows are still the ones fetched.
+    # The outcomes are needed once the models have scored. Their bytes are hashed, and not parsed.
+    read(passed.repo / OUTCOMES, prepared.outcomes)
+    _check_room(passed.repo / STORE, sum(len(frame) for frame in frames.values()))
     # From here on the run is used up, whatever happens.
     passed.record(
         Event.SCORING,
@@ -255,12 +275,17 @@ def score(
     )
     hashes = {}
     for year, frame in frames.items():
-        predictions = score_year(
-            frame, models, allowlist, year=year, splits=params.splits, given=passed
-        )
+        content = table_bytes(_predict(frame, models, allowlist, year, params.splits))
         path = passed.repo / PREDICTIONS / f"{year}.parquet"
-        hashes[year] = save(path, table_bytes(predictions))
-    _record_scored(passed, sleep, test_predictions=hashes[test], drift_predictions=hashes[drift])
+        hashes[year] = _until_written(functools.partial(save, path, content), path.name, sleep)
+        LOGGER.info("The predictions of %d are saved, with SHA-256 %s", year, hashes[year])
+    recorded = functools.partial(
+        passed.record,
+        Event.SCORED,
+        test_predictions=hashes[test],
+        drift_predictions=hashes[drift],
+    )
+    _until_written(recorded, "the log", sleep)
     return hashes
 
 
@@ -303,16 +328,27 @@ def _check_inputs(
         raise ScoringError("the two years' features differ in name or type")
 
 
-def _record_scored(passed: Pass, sleep: Callable[[float], None], **hashes: str) -> None:
-    """Record that every prediction is saved, however long another program holds the log.
+def _check_room(folder: Path, collisions: int) -> None:
+    """Write as many bytes as the predictions can take, and delete them."""
+    path = folder / "room"
+    save(path, os.urandom(collisions * BYTES_PER_COLLISION))
+    path.unlink()
 
-    Ending here instead would leave a run that is used up and has no recorded result.
+
+def _until_written[T](write: Callable[[], T], what: str, sleep: Callable[[float], None]) -> T:
+    """Repeat a write until it succeeds, while its content is still in memory.
+
+    Another program may hold the file for a moment, or the disk may be full. Ending here instead
+    would leave a run that is used up without its result.
     """
     while True:
         try:
-            passed.record(Event.SCORED, **hashes)
+            return write()
         except OSError as error:
-            LOGGER.warning("The log cannot be written yet (%s). Do not close this window.", error)
+            LOGGER.warning(
+                "%s cannot be written yet (%s). Free the disk or close what holds the file. "
+                "Do not close this window.",
+                what,
+                error,
+            )
             sleep(RETRY_SECONDS)
-        else:
-            return

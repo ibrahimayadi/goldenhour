@@ -122,7 +122,7 @@ def build_inputs(stored: Stored, raw_dir: Path, *, repo: Path, given: object) ->
         FeatureBuildError: If a feature cannot be built as specified.
     """
     params = load_params()
-    allow(stored.year, given, splits=params.splits, at={Event.FETCHED})
+    allow(stored.year, given, at={Event.FETCHED})
     allowlist = load_allowlist()
     codebook = read_codebook(repo / GUIDE)
     columns = contracts.load_raw_columns()
@@ -146,7 +146,9 @@ def build_inputs(stored: Stored, raw_dir: Path, *, repo: Path, given: object) ->
         raise ContractsFailedError(failures)
     LOGGER.info("Every data contract holds, and the counts are the ones DfT published")
 
-    # As in the pipeline, the features are built from the processed table as Parquet gives it back.
+    # The pipeline's stages build the features from the processed table as Parquet gives it back, so
+    # this does too. What follows is what they do, in the same order. They also check the grouped
+    # codes against the data guide. Both files are the approved ones here, so that is not repeated.
     processed = pd.read_parquet(io.BytesIO(table_bytes(processed)))
     self_reported = self_report_codes(codebook, columns)
     forces = load_forces(codebook, reporting_systems.DEFAULT_CONFIG_PATH, repo / SYSTEMS)

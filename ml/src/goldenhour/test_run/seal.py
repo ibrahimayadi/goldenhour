@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 
-from goldenhour.params import Splits
+from goldenhour.params import load_params
 from goldenhour.test_run.approval import (
     STORE,
     Approval,
@@ -88,7 +88,7 @@ def require_pass(given: object, *, at: Collection[Event]) -> Pass:
     raise NotApprovedError("the test year is sealed: this is not a pass from open_seal")
 
 
-def allow(year: int, given: object, *, splits: Splits, at: Collection[Event]) -> None:
+def allow(year: int, given: object, *, at: Collection[Event]) -> None:
     """Refuse every year but the validation year, unless ``given`` is a pass at the right step.
 
     The run's own code scores the validation year once before STOP 1, to compare the scores with the
@@ -98,14 +98,13 @@ def allow(year: int, given: object, *, splits: Splits, at: Collection[Event]) ->
     Args:
         year: The year that the calling function was asked for.
         given: What the caller holds.
-        splits: The split definition.
         at: The steps after which the calling function may run.
 
     Raises:
         NotApprovedError: As :func:`require_pass`, for any other year.
         RunLogError: If the log cannot be trusted.
     """
-    if year not in splits.validation_years:
+    if year not in load_params().splits.validation_years:
         require_pass(given, at=at)
 
 

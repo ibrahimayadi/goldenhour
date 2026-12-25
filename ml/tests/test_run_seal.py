@@ -528,16 +528,16 @@ def test_only_the_validation_year_is_open_without_a_pass(approved: RunRepo) -> N
     splits = load_params().splits
     at = {Event.STARTED}
     for year in splits.validation_years:
-        seal.allow(year, None, splits=splits, at=at)
+        seal.allow(year, None, at=at)
     others = [*splits.train_years, *splits.test_years, *splits.drift_years, 2018, 2026]
     for year in others:
         with pytest.raises(NotApprovedError, match="sealed"):
-            seal.allow(year, None, splits=splits, at=at)
+            seal.allow(year, None, at=at)
     given = approved.open()
     for year in others:
-        seal.allow(year, given, splits=splits, at=at)
+        seal.allow(year, given, at=at)
         with pytest.raises(NotApprovedError, match="not at this step"):
-            seal.allow(year, given, splits=splits, at={Event.SCORING})
+            seal.allow(year, given, at={Event.SCORING})
 
 
 def test_there_is_nothing_to_continue_before_a_start(approved: RunRepo) -> None:

@@ -39,6 +39,20 @@ def save(path: Path, content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def read(path: Path, sha256: str) -> bytes:
+    """A file's bytes, only if they have the hash given.
+
+    Raises:
+        StoreError: If the file is missing or has another hash.
+    """
+    if not path.is_file():
+        raise StoreError(f"{path.name} is missing")
+    content = path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != sha256:
+        raise StoreError(f"{path.name} is not the file that was approved or written by this run")
+    return content
+
+
 def table_bytes(table: pd.DataFrame) -> bytes:
     """``table`` as the pipeline writes one: a Parquet file without the index."""
     buffer = io.BytesIO()
@@ -66,11 +80,9 @@ def read_table(
         validation year.
 
     Raises:
-        StoreError: If the file is not the one with that hash.
+        StoreError: If the file is missing or has another hash.
     """
-    content = path.read_bytes()
-    if hashlib.sha256(content).hexdigest() != sha256:
-        raise StoreError(f"{path.name} is not the file that was approved or written by this run")
+    content = read(path, sha256)
     filters = None if years is None else [("collision_year", "in", sorted(years))]
     names = None if columns is None else list(columns)
     table = pd.read_parquet(io.BytesIO(content), columns=names, filters=filters)
