@@ -61,7 +61,7 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
 4. **One rehearsal on 2023.** The frozen models score 2023 again through the run's own code, and every
    score must equal the saved one. It produces no new number. It goes beyond the "synthetic data only"
    of issue #21, so it runs only after its pull request is merged and the owner says so. S4b is left
-   out of it (protocol §3).
+   out of it (protocol §3). Part 2 found limits to this comparison: see "The rehearsal's way in" below.
 5. **The predictions stay private,** on the owner's computer, with a private backup that the owner
    makes. Their SHA-256 is published, so that a later copy can be checked.
 6. **S4b's intervals** follow the rule of S3 and S4a (ADR-0025, choice 5).
@@ -95,8 +95,8 @@ approved, the SHA-256 of every file listed in `goldenhour.test_run.approval`, an
 * no result exists in the working copy or in any commit git holds, and the log allows a start;
 * the owner types the sentence.
 
-Only then does it record the start and hand out a pass. Every function of this package that can reach
-2024 asks for that pass, and for the step of the run it belongs to. The download takes about an hour, so
+Only then does it record the start and hand out a pass. Every public function that can reach 2024 asks
+for that pass, and for the step of the run it belongs to. The download takes about an hour, so
 the checks from the approval to the results are made again just before scoring.
 
 **The run's log** has two copies. The private one is a folder inside git's own directory, which
@@ -150,8 +150,8 @@ only, with the download stage's own functions. Each file's SHA-256 must be the o
 without it is not complete, and is deleted unread. The record names the run that stored the copy, and
 the log gets the record's hash. A complete copy that differs from the log, or belongs to another
 release, is neither used nor deleted, and a run whose copy is gone does not fetch another. A run that
-replaces another uses the copy that is there. If that copy came from faulty code, the owner removes it
-first.
+replaces another uses the copy that is there, if the log holds its hash. If that copy came from faulty
+code, the owner removes it first. Once the new run has logged its own copy, the old one is refused.
 
 **A complete file with other content stops the run**, whatever the reason. The code cannot tell a new
 release from a web page that a network sent in its place, for example a hotel's sign-in page. The cost is
@@ -178,16 +178,19 @@ on. S4b's scores come with part 3.
 
 **After the start of scoring, a write that fails is tried again until it succeeds**, because the
 predictions are still in memory and nothing may be scored twice. Another program may hold the file for a
-moment, or the disk may have filled up. The console shows each file's hash as soon as it is saved.
+moment, or the disk may have filled up. Each file's hash is logged as soon as it is saved; part 3's
+command must show these messages.
 
-**The rehearsal's way in.** The functions that build one year's inputs and score one year need the pass
-for every year but the validation year. So the rehearsal can use the run's own code on 2023, and no
-other year can be scored without the owner's approval, 2025 included. These functions leave S4a out on
-2023. Its switch months precede 2024, so in 2024 its inputs are the primary model's (protocol §3), but
-one of them changes the regime of some 2023 collisions. On 2023 these functions would give S4a inputs
-that are not its own, and a number that was never published. So the rehearsal does not cover S4a. The
-pipeline kept the scores of the baselines and the five seeds only, so the rehearsal can compare the
-borderline model and S3 by their published metrics (part 3).
+**The rehearsal's way in.** Two functions let the rehearsal use the run's own code on 2023. The one that
+builds a year's inputs needs the pass for every other year. The one that scores a year refuses every
+other year, even with the pass: after a scoring that was cut short, it could score 2024 again. So only
+the run's own step scores 2024 and 2025.
+
+The rehearsal does not cover S4a. S4a's switch months precede 2024, so in 2024 its inputs are the
+primary model's (protocol §3), but one of them changes the regime of some 2023 collisions. On 2023, this
+code would give S4a inputs that are not its own, and a number that was never published. The pipeline
+kept the scores of the baselines and the five seeds only, so the rehearsal can compare the borderline
+model and S3 by their published metrics (part 3).
 
 ### Consequences
 
@@ -209,8 +212,9 @@ borderline model and S3 by their published metrics (part 3).
 * `ml/tests/test_run_fetch.py`, `test_run_prepare.py` and `test_run_score.py`: each step on an invented
   release, whose models the pipeline's own stages made. On the invented validation year, the run's
   features equal the pipeline's, the baselines' and the five seeds' scores equal the ones it saved, and
-  each LightGBM model's frozen thresholds flag exactly their budgets. Turning every outcome of both years
-  round changes no prediction. The log and the messages are searched for collision identifiers.
+  the frozen thresholds of each LightGBM model scored on that year flag exactly their budgets. Turning
+  every outcome of both years round changes no prediction. The log and the messages are searched for
+  collision identifiers.
 * `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
   approval's list is now one of them, and no stage may depend on it.
 
