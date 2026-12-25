@@ -1,0 +1,14 @@
+# The spatial excess-severity layer (issue #20, ADR-0027, protocol section 9).
+# Fixed with the owner's approval on 2026-12-25, before any excess, and any severity by authority or
+# by hexagon, was computed. The years mapped are not set here: they are the training and validation
+# years of params.yaml.
+
+# The authorities are divided into this many folds. Each fold's collisions are scored by a model
+# trained on the other folds' authorities.
+folds: 5
+
+# A place with fewer collisions is listed as too small, without a rate.
+min_collisions: 30
+
+# The funnel plot's two pairs of limits.
+funnel_levels: [0.95, 0.998]

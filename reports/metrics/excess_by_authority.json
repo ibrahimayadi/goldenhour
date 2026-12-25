@@ -1,0 +1,3969 @@
+{
+  "description": "Observed, expected and excess KSI by local highway authority (issue #20, ADR-0027, protocol section 9). The excess is the observed minus the expected KSI rate. The shrunk excess is the empirical-Bayes estimate. More severe than expected means that its interval is entirely above 0. Ordered by area code, not ranked. It measures recorded severity once a collision has happened, not how likely one is.",
+  "years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "collisions": 446385,
+  "ksi": 111164,
+  "without_authority": 90,
+  "min_collisions": 30,
+  "confidence": 0.95,
+  "funnel_levels": [
+    0.95,
+    0.998
+  ],
+  "by_regime": {
+    "injury_based": {
+      "collisions": 304540,
+      "observed_rate": 0.2606619820056479,
+      "expected_rate": 0.2597645931812923,
+      "excess": 0.0008973888243555579
+    },
+    "severity_based": {
+      "collisions": 141845,
+      "observed_rate": 0.22406147555430223,
+      "expected_rate": 0.2259881616734956,
+      "excess": -0.0019266861191933932
+    }
+  },
+  "between_sd": 0.06624628752646422,
+  "mean_variance": 0.17080686167477538,
+  "counts": {
+    "places": 207,
+    "shown": 206,
+    "too_small": 1,
+    "more_severe": 87,
+    "entirely_below_0": 73,
+    "outside_funnel": {
+      "0.95": 160,
+      "0.998": 129
+    },
+    "outside_funnel_by_chance": {
+      "0.95": 10.30000000000001,
+      "0.998": 0.41200000000000037
+    }
+  },
+  "places": {
+    "E06000001": {
+      "collisions": 533,
+      "injury_based_share": 0.0,
+      "observed": 125,
+      "expected": 110.95122736689659,
+      "observed_rate": 0.23452157598499063,
+      "expected_rate": 0.20816365359642888,
+      "excess": 0.026357922388561744,
+      "standard_error": 0.01690679184509034,
+      "z": 1.5590138347989404,
+      "effective_collisions": 597.5619032647363,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.024746138674275907,
+        "lower": -0.007361430762841188,
+        "upper": 0.056853708111393
+      },
+      "more_severe": false
+    },
+    "E06000002": {
+      "collisions": 922,
+      "injury_based_share": 0.0,
+      "observed": 195,
+      "expected": 181.15230469082115,
+      "observed_rate": 0.21149674620390455,
+      "expected_rate": 0.19647755389459995,
+      "excess": 0.015019192309304596,
+      "standard_error": 0.012599582367451853,
+      "z": 1.192038900281588,
+      "effective_collisions": 1075.9522875726805,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.014494863944244488,
+        "lower": -0.009764981155859883,
+        "upper": 0.038754709044348856
+      },
+      "more_severe": false
+    },
+    "E06000003": {
+      "collisions": 638,
+      "injury_based_share": 0.0,
+      "observed": 197,
+      "expected": 148.2902325190664,
+      "observed_rate": 0.30877742946708464,
+      "expected_rate": 0.23242983153458682,
+      "excess": 0.07634759793249782,
+      "standard_error": 0.015882947095299565,
+      "z": 4.806891156559496,
+      "effective_collisions": 677.0849095625999,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07219747377213648,
+        "lower": 0.04192537775060541,
+        "upper": 0.10246956979366754
+      },
+      "more_severe": true
+    },
+    "E06000004": {
+      "collisions": 1036,
+      "injury_based_share": 0.0,
+      "observed": 242,
+      "expected": 211.56887294072683,
+      "observed_rate": 0.2335907335907336,
+      "expected_rate": 0.2042170588230954,
+      "excess": 0.02937367476763819,
+      "standard_error": 0.012039920797395782,
+      "z": 2.439690033010157,
+      "effective_collisions": 1178.3059026037292,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.028434451119495077,
+        "lower": 0.005216975150632373,
+        "upper": 0.05165192708835778
+      },
+      "more_severe": true
+    },
+    "E06000005": {
+      "collisions": 465,
+      "injury_based_share": 1.0,
+      "observed": 171,
+      "expected": 122.89757913783629,
+      "observed_rate": 0.36774193548387096,
+      "expected_rate": 0.2642958691136264,
+      "excess": 0.10344606637024456,
+      "standard_error": 0.01958237547210438,
+      "z": 5.282610708675578,
+      "effective_collisions": 445.4249770629263,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09513339428810035,
+        "lower": 0.05832702576184157,
+        "upper": 0.13193976281435912
+      },
+      "more_severe": true
+    },
+    "E06000006": {
+      "collisions": 802,
+      "injury_based_share": 0.0,
+      "observed": 129,
+      "expected": 161.9260229998533,
+      "observed_rate": 0.16084788029925187,
+      "expected_rate": 0.20190277182026597,
+      "excess": -0.0410548915210141,
+      "standard_error": 0.01349567081680572,
+      "z": -3.0420786101191637,
+      "effective_collisions": 937.8132409445137,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.03941893864602115,
+        "lower": -0.06533760054119418,
+        "upper": -0.013500276750848115
+      },
+      "more_severe": false
+    },
+    "E06000007": {
+      "collisions": 1576,
+      "injury_based_share": 0.0,
+      "observed": 260,
+      "expected": 319.56952444087284,
+      "observed_rate": 0.1649746192893401,
+      "expected_rate": 0.2027725408888787,
+      "excess": -0.0377979215995386,
+      "standard_error": 0.009703408875552027,
+      "z": -3.8953240128601996,
+      "effective_collisions": 1814.0808955223333,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03700400603512173,
+        "lower": -0.05582154545157539,
+        "upper": -0.01818646661866807
+      },
+      "more_severe": false
+    },
+    "E06000008": {
+      "collisions": 1480,
+      "injury_based_share": 1.0,
+      "observed": 433,
+      "expected": 338.1946333933566,
+      "observed_rate": 0.2925675675675676,
+      "expected_rate": 0.22850988742794365,
+      "excess": 0.06405768013962393,
+      "standard_error": 0.01048070181311688,
+      "z": 6.111964759788703,
+      "effective_collisions": 1554.9791966554324,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.062493479899228994,
+        "lower": 0.04220403304643905,
+        "upper": 0.08278292675201894
+      },
+      "more_severe": true
+    },
+    "E06000009": {
+      "collisions": 1497,
+      "injury_based_share": 1.0,
+      "observed": 450,
+      "expected": 333.3748189992179,
+      "observed_rate": 0.30060120240480964,
+      "expected_rate": 0.22269526987255706,
+      "excess": 0.07790593253225259,
+      "standard_error": 0.010400882714249483,
+      "z": 7.490319300064735,
+      "effective_collisions": 1578.937411547761,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07603174827962232,
+        "lower": 0.055893090900308556,
+        "upper": 0.09617040565893609
+      },
+      "more_severe": true
+    },
+    "E06000010": {
+      "collisions": 3103,
+      "injury_based_share": 1.0,
+      "observed": 628,
+      "expected": 756.3760776059946,
+      "observed_rate": 0.20238478891395423,
+      "expected_rate": 0.2437563898182387,
+      "excess": -0.04137160090428446,
+      "standard_error": 0.007469621710587712,
+      "z": -5.538647405081151,
+      "effective_collisions": 3061.3155469138096,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.040852215501232254,
+        "lower": -0.055400217194381915,
+        "upper": -0.026304213808082594
+      },
+      "more_severe": false
+    },
+    "E06000011": {
+      "collisions": 2809,
+      "injury_based_share": 1.0,
+      "observed": 725,
+      "expected": 846.561055067476,
+      "observed_rate": 0.2580989676041296,
+      "expected_rate": 0.30137453010590104,
+      "excess": -0.04327556250177145,
+      "standard_error": 0.008238319835800569,
+      "z": -5.2529597495975455,
+      "effective_collisions": 2516.680106403759,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04261649195505786,
+        "lower": -0.05863987546382216,
+        "upper": -0.026593108446293555
+      },
+      "more_severe": false
+    },
+    "E06000012": {
+      "collisions": 1628,
+      "injury_based_share": 1.0,
+      "observed": 355,
+      "expected": 400.07269924259543,
+      "observed_rate": 0.21805896805896807,
+      "expected_rate": 0.2457449012546655,
+      "excess": -0.027685933195697426,
+      "standard_error": 0.010329498333942684,
+      "z": -2.6802785866881433,
+      "effective_collisions": 1600.8360409503396,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.027028787107537023,
+        "lower": -0.04703251859906967,
+        "upper": -0.007025055616004375
+      },
+      "more_severe": false
+    },
+    "E06000013": {
+      "collisions": 1696,
+      "injury_based_share": 1.0,
+      "observed": 415,
+      "expected": 443.44420115796055,
+      "observed_rate": 0.2446933962264151,
+      "expected_rate": 0.2614647412487975,
+      "excess": -0.016771345022382395,
+      "standard_error": 0.010221380266582423,
+      "z": -1.6408102022399358,
+      "effective_collisions": 1634.8812832785661,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.016381361730091124,
+        "lower": -0.03618060948738622,
+        "upper": 0.0034178860272039736
+      },
+      "more_severe": false
+    },
+    "E06000014": {
+      "collisions": 1425,
+      "injury_based_share": 0.0,
+      "observed": 210,
+      "expected": 332.22657821829205,
+      "observed_rate": 0.14736842105263157,
+      "expected_rate": 0.23314145839880143,
+      "excess": -0.08577303734616987,
+      "standard_error": 0.010736191077254674,
+      "z": -7.989149664808563,
+      "effective_collisions": 1481.852061781312,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.08357786488218662,
+        "lower": -0.1043493985903177,
+        "upper": -0.06280633117405554
+      },
+      "more_severe": false
+    },
+    "E06000015": {
+      "collisions": 2399,
+      "injury_based_share": 0.0,
+      "observed": 382,
+      "expected": 435.8650205362828,
+      "observed_rate": 0.15923301375573157,
+      "expected_rate": 0.18168612777669146,
+      "excess": -0.022453114020959897,
+      "standard_error": 0.007574443027733274,
+      "z": -2.9643254215193706,
+      "effective_collisions": 2977.1718679255055,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.02216337024357509,
+        "lower": -0.03691290780500652,
+        "upper": -0.007413832682143658
+      },
+      "more_severe": false
+    },
+    "E06000016": {
+      "collisions": 2219,
+      "injury_based_share": 0.0,
+      "observed": 459,
+      "expected": 426.81352570209816,
+      "observed_rate": 0.20684993240198288,
+      "expected_rate": 0.19234498679679954,
+      "excess": 0.01450494560518334,
+      "standard_error": 0.008059641823339243,
+      "z": 1.7997010193653618,
+      "effective_collisions": 2629.503962031751,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.014293380831170419,
+        "lower": -0.0013876014181936382,
+        "upper": 0.029974363080534475
+      },
+      "more_severe": false
+    },
+    "E06000017": {
+      "collisions": 172,
+      "injury_based_share": 0.0,
+      "observed": 73,
+      "expected": 49.07373562213155,
+      "observed_rate": 0.42441860465116277,
+      "expected_rate": 0.2853124164077416,
+      "excess": 0.1391061882434212,
+      "standard_error": 0.032551362757458624,
+      "z": 4.273436700021023,
+      "effective_collisions": 161.20071483709515,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.1120519817079796,
+        "lower": 0.05479165631517607,
+        "upper": 0.16931230710078313
+      },
+      "more_severe": true
+    },
+    "E06000018": {
+      "collisions": 3187,
+      "injury_based_share": 0.5453404455600879,
+      "observed": 614,
+      "expected": 676.0218473885103,
+      "observed_rate": 0.1926576717916536,
+      "expected_rate": 0.21211855895466278,
+      "excess": -0.019460887163009172,
+      "standard_error": 0.0069460382119606295,
+      "z": -2.801724748576646,
+      "effective_collisions": 3540.225915664929,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.019249262952449542,
+        "lower": -0.03278902383102468,
+        "upper": -0.005709502073874407
+      },
+      "more_severe": false
+    },
+    "E06000019": {
+      "collisions": 1443,
+      "injury_based_share": 1.0,
+      "observed": 426,
+      "expected": 469.87666952043975,
+      "observed_rate": 0.29521829521829523,
+      "expected_rate": 0.32562485760252236,
+      "excess": -0.03040656238422712,
+      "standard_error": 0.011786847966051787,
+      "z": -2.5797026034274317,
+      "effective_collisions": 1229.4473910380984,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.029473513945935777,
+        "lower": -0.052218101693860805,
+        "upper": -0.00672892619801075
+      },
+      "more_severe": false
+    },
+    "E06000020": {
+      "collisions": 701,
+      "injury_based_share": 1.0,
+      "observed": 203,
+      "expected": 186.58907414096407,
+      "observed_rate": 0.289586305278174,
+      "expected_rate": 0.2661755693879659,
+      "excess": 0.023410735890208145,
+      "standard_error": 0.01599952453967551,
+      "z": 1.4632144744148092,
+      "effective_collisions": 667.2539594258765,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.022120452602894528,
+        "lower": -0.00836163027211792,
+        "upper": 0.05260253547790698
+      },
+      "more_severe": false
+    },
+    "E06000021": {
+      "collisions": 1012,
+      "injury_based_share": 1.0,
+      "observed": 214,
+      "expected": 228.09872115239895,
+      "observed_rate": 0.21146245059288538,
+      "expected_rate": 0.2253939932335958,
+      "excess": -0.01393154264071042,
+      "standard_error": 0.012617027177438164,
+      "z": -1.1041858311617874,
+      "effective_collisions": 1072.9790345205784,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.013443884195711329,
+        "lower": -0.03773614341174496,
+        "upper": 0.0108483750203223
+      },
+      "more_severe": false
+    },
+    "E06000022": {
+      "collisions": 835,
+      "injury_based_share": 0.0,
+      "observed": 103,
+      "expected": 168.31508303044453,
+      "observed_rate": 0.12335329341317365,
+      "expected_rate": 0.2015749497370593,
+      "excess": -0.07822165632388565,
+      "standard_error": 0.013286916893983513,
+      "z": -5.887118655743638,
+      "effective_collisions": 967.5131489551361,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.07519666638388181,
+        "lower": -0.10073003409786417,
+        "upper": -0.04966329866989945
+      },
+      "more_severe": false
+    },
+    "E06000023": {
+      "collisions": 3734,
+      "injury_based_share": 0.0,
+      "observed": 397,
+      "expected": 724.5671563351854,
+      "observed_rate": 0.10632029994643813,
+      "expected_rate": 0.19404583726169936,
+      "excess": -0.08772553731526123,
+      "standard_error": 0.006267331316052149,
+      "z": -13.997271388952255,
+      "effective_collisions": 4348.50531825359,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.08694732439061001,
+        "lower": -0.09917646215449338,
+        "upper": -0.07471818662672663
+      },
+      "more_severe": false
+    },
+    "E06000024": {
+      "collisions": 1188,
+      "injury_based_share": 0.0,
+      "observed": 166,
+      "expected": 252.87492741815703,
+      "observed_rate": 0.13973063973063973,
+      "expected_rate": 0.21285768301191668,
+      "excess": -0.07312704328127695,
+      "standard_error": 0.011313526611107856,
+      "z": -6.4636824391679335,
+      "effective_collisions": 1334.471514469547,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.07105468132526621,
+        "lower": -0.0929123296760883,
+        "upper": -0.049197032974444124
+      },
+      "more_severe": false
+    },
+    "E06000025": {
+      "collisions": 1557,
+      "injury_based_share": 0.0,
+      "observed": 225,
+      "expected": 316.3048647540743,
+      "observed_rate": 0.14450867052023122,
+      "expected_rate": 0.2031502021541903,
+      "excess": -0.058641531633959076,
+      "standard_error": 0.009738623898626585,
+      "z": -6.021541877413415,
+      "effective_collisions": 1800.9851233777767,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05740104553940071,
+        "lower": -0.0762854343674534,
+        "upper": -0.03851665671134802
+      },
+      "more_severe": false
+    },
+    "E06000026": {
+      "collisions": 1937,
+      "injury_based_share": 1.0,
+      "observed": 367,
+      "expected": 467.36112835920574,
+      "observed_rate": 0.18946824987093444,
+      "expected_rate": 0.24128091293712223,
+      "excess": -0.051812663066187786,
+      "standard_error": 0.009354116941772808,
+      "z": -5.539022377922952,
+      "effective_collisions": 1952.0894900452467,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05079981425226847,
+        "lower": -0.06895346562171303,
+        "upper": -0.03264616288282391
+      },
+      "more_severe": false
+    },
+    "E06000027": {
+      "collisions": 969,
+      "injury_based_share": 1.0,
+      "observed": 223,
+      "expected": 246.16321616110545,
+      "observed_rate": 0.2301341589267286,
+      "expected_rate": 0.25403840677100664,
+      "excess": -0.023904247844278054,
+      "standard_error": 0.01350089625403481,
+      "z": -1.7705674789652686,
+      "effective_collisions": 937.0874319641125,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.0229510044451274,
+        "lower": -0.04887930176142589,
+        "upper": 0.002977292871171086
+      },
+      "more_severe": false
+    },
+    "E06000030": {
+      "collisions": 1808,
+      "injury_based_share": 0.0,
+      "observed": 242,
+      "expected": 350.8819992744405,
+      "observed_rate": 0.1338495575221239,
+      "expected_rate": 0.19407190225356222,
+      "excess": -0.06022234473143831,
+      "standard_error": 0.008858698390752848,
+      "z": -6.798103070570886,
+      "effective_collisions": 2176.5341312988917,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05916436595519709,
+        "lower": -0.0763739068134491,
+        "upper": -0.04195482509694507
+      },
+      "more_severe": false
+    },
+    "E06000031": {
+      "collisions": 1528,
+      "injury_based_share": 1.0,
+      "observed": 380,
+      "expected": 368.4598572300572,
+      "observed_rate": 0.2486910994764398,
+      "expected_rate": 0.24113865001967094,
+      "excess": 0.007552449456768862,
+      "standard_error": 0.010488011931617015,
+      "z": 0.7201030572821292,
+      "effective_collisions": 1552.8123187279984,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.007367777995215971,
+        "lower": -0.012935474501369924,
+        "upper": 0.027671030491801866
+      },
+      "more_severe": false
+    },
+    "E06000032": {
+      "collisions": 1641,
+      "injury_based_share": 1.0,
+      "observed": 294,
+      "expected": 339.4609631038892,
+      "observed_rate": 0.17915904936014626,
+      "expected_rate": 0.20686225661419208,
+      "excess": -0.02770320725404582,
+      "standard_error": 0.00965889665919852,
+      "z": -2.8681544312479046,
+      "effective_collisions": 1830.8395018335812,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.027126538620774673,
+        "lower": -0.04585955769975339,
+        "upper": -0.00839351954179596
+      },
+      "more_severe": false
+    },
+    "E06000033": {
+      "collisions": 972,
+      "injury_based_share": 1.0,
+      "observed": 276,
+      "expected": 236.6662688291032,
+      "observed_rate": 0.2839506172839506,
+      "expected_rate": 0.24348381566780164,
+      "excess": 0.04046680161614896,
+      "standard_error": 0.013285255639334075,
+      "z": 3.0459934467755088,
+      "effective_collisions": 967.7551294261552,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.03890224457720969,
+        "lower": 0.013371945848612624,
+        "upper": 0.06443254330580676
+      },
+      "more_severe": true
+    },
+    "E06000034": {
+      "collisions": 1117,
+      "injury_based_share": 1.0,
+      "observed": 289,
+      "expected": 275.61359204955124,
+      "observed_rate": 0.25872873769024174,
+      "expected_rate": 0.24674448706316138,
+      "excess": 0.011984250627080362,
+      "standard_error": 0.012306296905470852,
+      "z": 0.9738307729072161,
+      "effective_collisions": 1127.8479010155977,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.011584482358095014,
+        "lower": -0.012129710890556868,
+        "upper": 0.0352986756067469
+      },
+      "more_severe": false
+    },
+    "E06000035": {
+      "collisions": 2184,
+      "injury_based_share": 1.0,
+      "observed": 456,
+      "expected": 522.0876939427792,
+      "observed_rate": 0.2087912087912088,
+      "expected_rate": 0.23905114191519194,
+      "excess": -0.030259933123983146,
+      "standard_error": 0.008751432198630157,
+      "z": -3.457712113534933,
+      "effective_collisions": 2230.2166219667524,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.029740906805241482,
+        "lower": -0.04674566045347468,
+        "upper": -0.012736153157008281
+      },
+      "more_severe": false
+    },
+    "E06000036": {
+      "collisions": 409,
+      "injury_based_share": 0.0024449877750611247,
+      "observed": 98,
+      "expected": 91.5388519030478,
+      "observed_rate": 0.2396088019559902,
+      "expected_rate": 0.22381137384608263,
+      "excess": 0.015797428109907585,
+      "standard_error": 0.019521428286785467,
+      "z": 0.8092352607519631,
+      "effective_collisions": 448.2106110039338,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.014535244783199158,
+        "lower": -0.022165735283594796,
+        "upper": 0.051236224849993114
+      },
+      "more_severe": false
+    },
+    "E06000037": {
+      "collisions": 753,
+      "injury_based_share": 0.0,
+      "observed": 193,
+      "expected": 200.49633118541172,
+      "observed_rate": 0.25630810092961487,
+      "expected_rate": 0.26626338802843524,
+      "excess": -0.009955287098820376,
+      "standard_error": 0.01525988691626756,
+      "z": -0.6523827570575048,
+      "effective_collisions": 733.5043313035976,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.00945366161326747,
+        "lower": -0.03859923060800087,
+        "upper": 0.019691907381465926
+      },
+      "more_severe": false
+    },
+    "E06000038": {
+      "collisions": 741,
+      "injury_based_share": 0.0,
+      "observed": 168,
+      "expected": 169.80303372455882,
+      "observed_rate": 0.22672064777327935,
+      "expected_rate": 0.22915389166607128,
+      "excess": -0.0024332438927919253,
+      "standard_error": 0.014892689875376926,
+      "z": -0.1633851180111505,
+      "effective_collisions": 770.1210982431154,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.002316187043820727,
+        "lower": -0.03079456370927869,
+        "upper": 0.026162189621637237
+      },
+      "more_severe": false
+    },
+    "E06000039": {
+      "collisions": 726,
+      "injury_based_share": 0.0,
+      "observed": 163,
+      "expected": 155.40661965878712,
+      "observed_rate": 0.22451790633608815,
+      "expected_rate": 0.21405870476416958,
+      "excess": 0.01045920157191857,
+      "standard_error": 0.014525749614843481,
+      "z": 0.7200455638606483,
+      "effective_collisions": 809.5211607272915,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.009979403392796763,
+        "lower": -0.017829871655527553,
+        "upper": 0.037788678441121076
+      },
+      "more_severe": false
+    },
+    "E06000040": {
+      "collisions": 642,
+      "injury_based_share": 0.0,
+      "observed": 167,
+      "expected": 162.5230249363932,
+      "observed_rate": 0.2601246105919003,
+      "expected_rate": 0.25315112918441307,
+      "excess": 0.006973481407487214,
+      "standard_error": 0.016323620930841304,
+      "z": 0.42720187126569154,
+      "effective_collisions": 641.0210796134332,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.006574309423966894,
+        "lower": -0.024490224252717137,
+        "upper": 0.03763884310065092
+      },
+      "more_severe": false
+    },
+    "E06000041": {
+      "collisions": 637,
+      "injury_based_share": 0.0,
+      "observed": 136,
+      "expected": 152.98186197942763,
+      "observed_rate": 0.21350078492935637,
+      "expected_rate": 0.24015990891589895,
+      "excess": -0.026659123986542577,
+      "standard_error": 0.016138594296712633,
+      "z": -1.6518863722829276,
+      "effective_collisions": 655.8037639883859,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.0251655889455464,
+        "lower": -0.055897842467588166,
+        "upper": 0.005566664576495368
+      },
+      "more_severe": false
+    },
+    "E06000042": {
+      "collisions": 1186,
+      "injury_based_share": 0.0016863406408094434,
+      "observed": 263,
+      "expected": 263.4360657284116,
+      "observed_rate": 0.22175379426644182,
+      "expected_rate": 0.22212147194638415,
+      "excess": -0.00036767767994233536,
+      "standard_error": 0.011374048271532728,
+      "z": -0.03232601718972557,
+      "effective_collisions": 1320.30776996796,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.0003571494107277462,
+        "lower": -0.02232838565023799,
+        "upper": 0.021614086828782502
+      },
+      "more_severe": false
+    },
+    "E06000043": {
+      "collisions": 2890,
+      "injury_based_share": 0.9432525951557094,
+      "observed": 777,
+      "expected": 706.6506762844746,
+      "observed_rate": 0.2688581314878893,
+      "expected_rate": 0.24451580494272476,
+      "excess": 0.024342326545164522,
+      "standard_error": 0.007750368885313621,
+      "z": 3.140795864735089,
+      "effective_collisions": 2843.5480153134417,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.02401364169788089,
+        "lower": 0.008926101654073901,
+        "upper": 0.039101181741687877
+      },
+      "more_severe": true
+    },
+    "E06000044": {
+      "collisions": 2215,
+      "injury_based_share": 0.0,
+      "observed": 517,
+      "expected": 473.4785637660395,
+      "observed_rate": 0.23340857787810385,
+      "expected_rate": 0.21376007393500654,
+      "excess": 0.019648503943097306,
+      "standard_error": 0.008358726236331125,
+      "z": 2.3506576705066937,
+      "effective_collisions": 2444.6973974952184,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.01934059176161701,
+        "lower": 0.003086663921077537,
+        "upper": 0.03559451960215648
+      },
+      "more_severe": true
+    },
+    "E06000045": {
+      "collisions": 2198,
+      "injury_based_share": 0.0,
+      "observed": 503,
+      "expected": 459.65761707136943,
+      "observed_rate": 0.22884440400363967,
+      "expected_rate": 0.2091253944819697,
+      "excess": 0.019719009521669967,
+      "standard_error": 0.00834486368358351,
+      "z": 2.3630115804602445,
+      "effective_collisions": 2452.826444743142,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.019411000579259475,
+        "lower": 0.0031836077104306013,
+        "upper": 0.03563839344808835
+      },
+      "more_severe": true
+    },
+    "E06000046": {
+      "collisions": 1250,
+      "injury_based_share": 0.0,
+      "observed": 360,
+      "expected": 329.26116282491336,
+      "observed_rate": 0.288,
+      "expected_rate": 0.2634089302599307,
+      "excess": 0.024591069740069305,
+      "standard_error": 0.011784267400948444,
+      "z": 2.086771192759095,
+      "effective_collisions": 1229.9859084202155,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.023836794352611382,
+        "lower": 0.0010970334588509094,
+        "upper": 0.04657655524637186
+      },
+      "more_severe": true
+    },
+    "E06000047": {
+      "collisions": 2175,
+      "injury_based_share": 1.0,
+      "observed": 812,
+      "expected": 630.3194684874711,
+      "observed_rate": 0.37333333333333335,
+      "expected_rate": 0.2898020544769982,
+      "excess": 0.08353127885633516,
+      "standard_error": 0.009228361473630566,
+      "z": 9.051582894213698,
+      "effective_collisions": 2005.654481956184,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08194116494030464,
+        "lower": 0.06402689186021054,
+        "upper": 0.09985543802039873
+      },
+      "more_severe": true
+    },
+    "E06000049": {
+      "collisions": 2945,
+      "injury_based_share": 0.0,
+      "observed": 559,
+      "expected": 696.3698613938325,
+      "observed_rate": 0.1898132427843803,
+      "expected_rate": 0.23645835700979032,
+      "excess": -0.04664511422541001,
+      "standard_error": 0.00743197911899806,
+      "z": -6.276270893465382,
+      "effective_collisions": 3092.4048922511656,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.046065338354981736,
+        "lower": -0.060540940028271734,
+        "upper": -0.03158973668169174
+      },
+      "more_severe": false
+    },
+    "E06000050": {
+      "collisions": 2578,
+      "injury_based_share": 0.0,
+      "observed": 455,
+      "expected": 598.3558417042885,
+      "observed_rate": 0.1764934057408844,
+      "expected_rate": 0.2321007919721833,
+      "excess": -0.055607386231298905,
+      "standard_error": 0.007858074915741602,
+      "z": -7.076464252065607,
+      "effective_collisions": 2766.1325263333906,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05483581935241489,
+        "lower": -0.07013013973387455,
+        "upper": -0.03954149897095522
+      },
+      "more_severe": false
+    },
+    "E06000051": {
+      "collisions": 1747,
+      "injury_based_share": 1.0,
+      "observed": 571,
+      "expected": 570.8989543046396,
+      "observed_rate": 0.3268460217515741,
+      "expected_rate": 0.32678818220070954,
+      "excess": 5.783955086458015e-05,
+      "standard_error": 0.010655412502654723,
+      "z": 0.00542818505150972,
+      "effective_collisions": 1504.4050369432323,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 5.638090623894423e-05,
+        "lower": -0.020562824658366976,
+        "upper": 0.020675586470844862
+      },
+      "more_severe": false
+    },
+    "E06000052": {
+      "collisions": 4831,
+      "injury_based_share": 1.0,
+      "observed": 1215,
+      "expected": 1493.840531181268,
+      "observed_rate": 0.25150072448768374,
+      "expected_rate": 0.30921973321905777,
+      "excess": -0.05771900873137403,
+      "standard_error": 0.006362648910181701,
+      "z": -9.071537585393145,
+      "effective_collisions": 4219.19302045113,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05719143420662883,
+        "lower": -0.06960487315075997,
+        "upper": -0.044777995262497684
+      },
+      "more_severe": false
+    },
+    "E06000054": {
+      "collisions": 4188,
+      "injury_based_share": 0.0,
+      "observed": 794,
+      "expected": 1060.5047908185231,
+      "observed_rate": 0.18958930276981853,
+      "expected_rate": 0.2532246396414812,
+      "excess": -0.06363533687166265,
+      "standard_error": 0.0063780047307435295,
+      "z": -9.977311017805441,
+      "effective_collisions": 4198.901038938724,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.06305089964485172,
+        "lower": -0.0754940227598844,
+        "upper": -0.05060777652981904
+      },
+      "more_severe": false
+    },
+    "E06000055": {
+      "collisions": 1362,
+      "injury_based_share": 1.0,
+      "observed": 319,
+      "expected": 352.51691097922867,
+      "observed_rate": 0.2342143906020558,
+      "expected_rate": 0.25882298897153355,
+      "excess": -0.024608598369477763,
+      "standard_error": 0.011403846105981948,
+      "z": -2.157920945335205,
+      "effective_collisions": 1313.416952261043,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.02390035271970218,
+        "lower": -0.04592749489128122,
+        "upper": -0.0018732105481231373
+      },
+      "more_severe": false
+    },
+    "E06000056": {
+      "collisions": 2252,
+      "injury_based_share": 1.0,
+      "observed": 555,
+      "expected": 588.52474899092,
+      "observed_rate": 0.2464476021314387,
+      "expected_rate": 0.26133425798886323,
+      "excess": -0.014886655857424519,
+      "standard_error": 0.008847310036864153,
+      "z": -1.6826194397388787,
+      "effective_collisions": 2182.141054527233,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.014625789118036869,
+        "lower": -0.03181359407851503,
+        "upper": 0.0025620158424412946
+      },
+      "more_severe": false
+    },
+    "E06000057": {
+      "collisions": 2081,
+      "injury_based_share": 1.0,
+      "observed": 684,
+      "expected": 612.6709925274441,
+      "observed_rate": 0.32868813070639114,
+      "expected_rate": 0.29441181764894,
+      "excess": 0.03427631305745116,
+      "standard_error": 0.009490592956068057,
+      "z": 3.611609223587627,
+      "effective_collisions": 1896.3505359030742,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.0335869715174475,
+        "lower": 0.015173748601259345,
+        "upper": 0.052000194433635655
+      },
+      "more_severe": true
+    },
+    "E06000058": {
+      "collisions": 3375,
+      "injury_based_share": 0.0,
+      "observed": 621,
+      "expected": 713.8046540402744,
+      "observed_rate": 0.184,
+      "expected_rate": 0.2114976752711924,
+      "excess": -0.0274976752711924,
+      "standard_error": 0.006769581835109572,
+      "z": -4.061945913494866,
+      "effective_collisions": 3727.1908214591517,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.0272135008335242,
+        "lower": -0.04041289965765686,
+        "upper": -0.014014102009391538
+      },
+      "more_severe": false
+    },
+    "E06000059": {
+      "collisions": 3191,
+      "injury_based_share": 0.0,
+      "observed": 785,
+      "expected": 856.1972330337669,
+      "observed_rate": 0.24600438733939203,
+      "expected_rate": 0.2683162748460567,
+      "excess": -0.022311887506664657,
+      "standard_error": 0.00745362819512375,
+      "z": -2.9934264122888976,
+      "effective_collisions": 3074.467189348646,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.022032963893169118,
+        "lower": -0.03655020607327013,
+        "upper": -0.007515721713068104
+      },
+      "more_severe": false
+    },
+    "E06000060": {
+      "collisions": 2371,
+      "injury_based_share": 0.0,
+      "observed": 688,
+      "expected": 575.785399179408,
+      "observed_rate": 0.2901729228173766,
+      "expected_rate": 0.24284495958642263,
+      "excess": 0.04732796323095398,
+      "standard_error": 0.00836493865366106,
+      "z": 5.657897229197261,
+      "effective_collisions": 2441.0675225042737,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.04658520000367836,
+        "lower": 0.030319381350698796,
+        "upper": 0.06285101865665793
+      },
+      "more_severe": true
+    },
+    "E06000061": {
+      "collisions": 1924,
+      "injury_based_share": 0.0,
+      "observed": 585,
+      "expected": 451.8429934744251,
+      "observed_rate": 0.30405405405405406,
+      "expected_rate": 0.23484563070396314,
+      "excess": 0.06920842335009092,
+      "standard_error": 0.009175091660785827,
+      "z": 7.543077051304724,
+      "effective_collisions": 2029.0114133793156,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.06790584195400094,
+        "lower": 0.05009302545419976,
+        "upper": 0.08571865845380212
+      },
+      "more_severe": true
+    },
+    "E06000062": {
+      "collisions": 2736,
+      "injury_based_share": 0.0,
+      "observed": 742,
+      "expected": 599.1862817172503,
+      "observed_rate": 0.2711988304093567,
+      "expected_rate": 0.21900083396098327,
+      "excess": 0.052197996448373446,
+      "standard_error": 0.007486663082892958,
+      "z": 6.972131091039208,
+      "effective_collisions": 3047.394887457966,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.05153973911801551,
+        "lower": 0.03695896535173872,
+        "upper": 0.0661205128842923
+      },
+      "more_severe": true
+    },
+    "E06000063": {
+      "collisions": 2107,
+      "injury_based_share": 1.0,
+      "observed": 619,
+      "expected": 596.0245386974622,
+      "observed_rate": 0.29378262933080207,
+      "expected_rate": 0.28287828129922266,
+      "excess": 0.010904348031579414,
+      "standard_error": 0.009310288418756559,
+      "z": 1.1712148476100326,
+      "effective_collisions": 1970.5118153499,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.010693140952209915,
+        "lower": -0.007377103163797406,
+        "upper": 0.028763385068217236
+      },
+      "more_severe": false
+    },
+    "E06000064": {
+      "collisions": 1999,
+      "injury_based_share": 1.0,
+      "observed": 656,
+      "expected": 625.2597973616981,
+      "observed_rate": 0.3281640820410205,
+      "expected_rate": 0.31278629182676243,
+      "excess": 0.015377790214258058,
+      "standard_error": 0.00980569590142607,
+      "z": 1.5682507767777727,
+      "effective_collisions": 1776.4315266109772,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.015048093044818566,
+        "lower": -0.003963577492567696,
+        "upper": 0.034059763582204826
+      },
+      "more_severe": false
+    },
+    "E06000065": {
+      "collisions": 4757,
+      "injury_based_share": 0.0,
+      "observed": 1280,
+      "expected": 1410.1985495884644,
+      "observed_rate": 0.26907714946394784,
+      "expected_rate": 0.29644703586051385,
+      "excess": -0.027369886396566012,
+      "standard_error": 0.006225864080633559,
+      "z": -4.396158676464518,
+      "effective_collisions": 4406.6244810931175,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.027130262472801536,
+        "lower": -0.039279197976997575,
+        "upper": -0.014981326968605498
+      },
+      "more_severe": false
+    },
+    "E06000066": {
+      "collisions": 3735,
+      "injury_based_share": 0.0,
+      "observed": 657,
+      "expected": 875.9969930293373,
+      "observed_rate": 0.17590361445783131,
+      "expected_rate": 0.23453734753128175,
+      "excess": -0.058633733073450434,
+      "standard_error": 0.006608940334781492,
+      "z": -8.871881134237688,
+      "effective_collisions": 3910.584288140333,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.0580559203694896,
+        "lower": -0.07094522257923411,
+        "upper": -0.0451666181597451
+      },
+      "more_severe": false
+    },
+    "E08000001": {
+      "collisions": 1331,
+      "injury_based_share": 0.48159278737791134,
+      "observed": 336,
+      "expected": 275.1532298337201,
+      "observed_rate": 0.25244177310293014,
+      "expected_rate": 0.20672669408994748,
+      "excess": 0.04571507901298266,
+      "standard_error": 0.01065263236176643,
+      "z": 4.291434967478981,
+      "effective_collisions": 1505.1903834352463,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.044562785498836736,
+        "lower": 0.023948824142037074,
+        "upper": 0.0651767468556364
+      },
+      "more_severe": true
+    },
+    "E08000002": {
+      "collisions": 821,
+      "injury_based_share": 0.4762484774665043,
+      "observed": 208,
+      "expected": 171.20263533628636,
+      "observed_rate": 0.25334957369062117,
+      "expected_rate": 0.2085293974863415,
+      "excess": 0.044820176204279666,
+      "standard_error": 0.013571629991712846,
+      "z": 3.3024902853708737,
+      "effective_collisions": 927.3449080045156,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.04301483540652123,
+        "lower": 0.01695615288800939,
+        "upper": 0.06907351792503306
+      },
+      "more_severe": true
+    },
+    "E08000003": {
+      "collisions": 2668,
+      "injury_based_share": 0.4434032983508246,
+      "observed": 624,
+      "expected": 547.2178310793724,
+      "observed_rate": 0.23388305847076463,
+      "expected_rate": 0.20510413458747093,
+      "excess": 0.0287789238832937,
+      "standard_error": 0.007483859367625294,
+      "z": 3.845465617351058,
+      "effective_collisions": 3049.678636416478,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.028416267622318612,
+        "lower": 0.013840885455828162,
+        "upper": 0.04299164978880906
+      },
+      "more_severe": true
+    },
+    "E08000004": {
+      "collisions": 931,
+      "injury_based_share": 0.4339419978517723,
+      "observed": 263,
+      "expected": 192.73709609902699,
+      "observed_rate": 0.2824919441460795,
+      "expected_rate": 0.20702158549841781,
+      "excess": 0.07547035864766166,
+      "standard_error": 0.01267592161119748,
+      "z": 5.95383601780826,
+      "effective_collisions": 1063.031719728388,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07280475399397657,
+        "lower": 0.04840309811299118,
+        "upper": 0.09720640987496196
+      },
+      "more_severe": true
+    },
+    "E08000005": {
+      "collisions": 865,
+      "injury_based_share": 0.45433526011560693,
+      "observed": 229,
+      "expected": 181.714965499631,
+      "observed_rate": 0.26473988439306356,
+      "expected_rate": 0.21007510462385087,
+      "excess": 0.05466477976921269,
+      "standard_error": 0.013202381073834275,
+      "z": 4.1405243087212895,
+      "effective_collisions": 979.9429325299432,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.05257657201329635,
+        "lower": 0.027199431341794537,
+        "upper": 0.07795371268479817
+      },
+      "more_severe": true
+    },
+    "E08000006": {
+      "collisions": 1226,
+      "injury_based_share": 0.4551386623164764,
+      "observed": 289,
+      "expected": 255.99062915650546,
+      "observed_rate": 0.23572593800978792,
+      "expected_rate": 0.2088014919710485,
+      "excess": 0.02692444603873942,
+      "standard_error": 0.011121143486554744,
+      "z": 2.4210141764010666,
+      "effective_collisions": 1381.0405325851737,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.026186452654607298,
+        "lower": 0.004690213646109848,
+        "upper": 0.04768269166310475
+      },
+      "more_severe": true
+    },
+    "E08000007": {
+      "collisions": 921,
+      "injury_based_share": 0.44408251900108575,
+      "observed": 235,
+      "expected": 190.96216001839048,
+      "observed_rate": 0.255157437567861,
+      "expected_rate": 0.2073421932881547,
+      "excess": 0.04781524427970632,
+      "standard_error": 0.012818962934273193,
+      "z": 3.730039982553186,
+      "effective_collisions": 1039.4402494440292,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.04608946841029756,
+        "lower": 0.021422337258323768,
+        "upper": 0.07075659956227136
+      },
+      "more_severe": true
+    },
+    "E08000008": {
+      "collisions": 818,
+      "injury_based_share": 0.49755501222493886,
+      "observed": 244,
+      "expected": 173.57260936372563,
+      "observed_rate": 0.2982885085574572,
+      "expected_rate": 0.21219145398988465,
+      "excess": 0.08609705456757255,
+      "standard_error": 0.01364386728391645,
+      "z": 6.3103116422910945,
+      "effective_collisions": 917.5512699139114,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08259358616105071,
+        "lower": 0.05640183163100154,
+        "upper": 0.10878534069109988
+      },
+      "more_severe": true
+    },
+    "E08000009": {
+      "collisions": 803,
+      "injury_based_share": 0.4383561643835616,
+      "observed": 231,
+      "expected": 171.01410529647788,
+      "observed_rate": 0.2876712328767123,
+      "expected_rate": 0.21296899787855278,
+      "excess": 0.07470223499815953,
+      "standard_error": 0.01385934148498865,
+      "z": 5.390027735377696,
+      "effective_collisions": 889.2423177900741,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07156973202463497,
+        "lower": 0.04498155360618209,
+        "upper": 0.09815791044308786
+      },
+      "more_severe": true
+    },
+    "E08000010": {
+      "collisions": 996,
+      "injury_based_share": 0.44477911646586343,
+      "observed": 318,
+      "expected": 224.83439808565814,
+      "observed_rate": 0.3192771084337349,
+      "expected_rate": 0.22573734747556037,
+      "excess": 0.09353976095817454,
+      "standard_error": 0.012692626362443428,
+      "z": 7.36961431677781,
+      "effective_collisions": 1060.2354513271505,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09022754208223815,
+        "lower": 0.06579486684666094,
+        "upper": 0.11466021731781537
+      },
+      "more_severe": true
+    },
+    "E08000011": {
+      "collisions": 860,
+      "injury_based_share": 0.0,
+      "observed": 168,
+      "expected": 175.9641538533767,
+      "observed_rate": 0.19534883720930232,
+      "expected_rate": 0.20460948122485662,
+      "excess": -0.009260644015554292,
+      "standard_error": 0.013220857033369993,
+      "z": -0.7004571634183806,
+      "effective_collisions": 977.2059337236678,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.008905932312504337,
+        "lower": -0.034317227430332053,
+        "upper": 0.01650536280532338
+      },
+      "more_severe": false
+    },
+    "E08000012": {
+      "collisions": 4094,
+      "injury_based_share": 0.0,
+      "observed": 826,
+      "expected": 834.121345136464,
+      "observed_rate": 0.20175867122618465,
+      "expected_rate": 0.20374239011638104,
+      "excess": -0.0019837188901963843,
+      "standard_error": 0.006064916169048742,
+      "z": -0.3270810073715368,
+      "effective_collisions": 4643.60968830849,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.001967230367966056,
+        "lower": -0.013804742546515,
+        "upper": 0.009870281810582889
+      },
+      "more_severe": false
+    },
+    "E08000013": {
+      "collisions": 1013,
+      "injury_based_share": 0.0,
+      "observed": 254,
+      "expected": 216.5271909139643,
+      "observed_rate": 0.25074037512339586,
+      "expected_rate": 0.21374846092197858,
+      "excess": 0.036991914201417286,
+      "standard_error": 0.012374423784624354,
+      "z": 2.989384786334941,
+      "effective_collisions": 1115.4634460799182,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.03574470696803132,
+        "lower": 0.011903647876552608,
+        "upper": 0.059585766059510034
+      },
+      "more_severe": true
+    },
+    "E08000014": {
+      "collisions": 1662,
+      "injury_based_share": 0.0,
+      "observed": 348,
+      "expected": 323.64908677593286,
+      "observed_rate": 0.20938628158844766,
+      "expected_rate": 0.1947347092514638,
+      "excess": 0.014651572336983859,
+      "standard_error": 0.009346439679349606,
+      "z": 1.567610003342302,
+      "effective_collisions": 1955.2977402281444,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.014365619968697337,
+        "lower": -0.0037734229473219243,
+        "upper": 0.032504662884716595
+      },
+      "more_severe": false
+    },
+    "E08000015": {
+      "collisions": 1933,
+      "injury_based_share": 0.0,
+      "observed": 449,
+      "expected": 392.5545410044712,
+      "observed_rate": 0.2322814278323849,
+      "expected_rate": 0.2030804661171605,
+      "excess": 0.029200961715224405,
+      "standard_error": 0.008814403229735127,
+      "z": 3.3128688300435165,
+      "effective_collisions": 2198.4646403681218,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.02869299113299034,
+        "lower": 0.011568000611267632,
+        "upper": 0.04581798165471304
+      },
+      "more_severe": true
+    },
+    "E08000017": {
+      "collisions": 2872,
+      "injury_based_share": 1.0,
+      "observed": 896,
+      "expected": 702.0136919659026,
+      "observed_rate": 0.31197771587743733,
+      "expected_rate": 0.24443373675692986,
+      "excess": 0.06754397912050747,
+      "standard_error": 0.007703009223675179,
+      "z": 8.768518530772521,
+      "effective_collisions": 2878.620921378223,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.06664292311958342,
+        "lower": 0.05164634386922095,
+        "upper": 0.08163950236994588
+      },
+      "more_severe": true
+    },
+    "E08000018": {
+      "collisions": 2018,
+      "injury_based_share": 1.0,
+      "observed": 669,
+      "expected": 504.07593240753977,
+      "observed_rate": 0.3315163528245788,
+      "expected_rate": 0.24978985748639235,
+      "excess": 0.08172649533818646,
+      "standard_error": 0.009252633882058752,
+      "z": 8.832781711665646,
+      "effective_collisions": 1995.1454287266185,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08016269969037447,
+        "lower": 0.06220220896409932,
+        "upper": 0.09812319041664962
+      },
+      "more_severe": true
+    },
+    "E08000021": {
+      "collisions": 2047,
+      "injury_based_share": 1.0,
+      "observed": 401,
+      "expected": 479.8272240511647,
+      "observed_rate": 0.19589643380556912,
+      "expected_rate": 0.23440509235523435,
+      "excess": -0.03850865854966523,
+      "standard_error": 0.009009109107905445,
+      "z": -4.274413606099419,
+      "effective_collisions": 2104.4645771179535,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03780939588455026,
+        "lower": -0.055305872944075685,
+        "upper": -0.020312918825024843
+      },
+      "more_severe": false
+    },
+    "E08000022": {
+      "collisions": 1033,
+      "injury_based_share": 1.0,
+      "observed": 232,
+      "expected": 242.95198074032274,
+      "observed_rate": 0.2245885769603098,
+      "expected_rate": 0.23519068803516238,
+      "excess": -0.010602111074852594,
+      "standard_error": 0.012746206430096496,
+      "z": -0.8317856087611104,
+      "effective_collisions": 1051.3405555336685,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.010223630201345755,
+        "lower": -0.034755769948874846,
+        "upper": 0.014308509546183333
+      },
+      "more_severe": false
+    },
+    "E08000023": {
+      "collisions": 738,
+      "injury_based_share": 1.0,
+      "observed": 160,
+      "expected": 173.57213181998847,
+      "observed_rate": 0.21680216802168023,
+      "expected_rate": 0.2351925905419898,
+      "excess": -0.018390422520309563,
+      "standard_error": 0.015057079992735,
+      "z": -1.2213804090290343,
+      "effective_collisions": 753.3968463015188,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.01748703397668998,
+        "lower": -0.04626440207298842,
+        "upper": 0.011290334119608458
+      },
+      "more_severe": false
+    },
+    "E08000024": {
+      "collisions": 1602,
+      "injury_based_share": 1.0,
+      "observed": 383,
+      "expected": 380.3412373255735,
+      "observed_rate": 0.2390761548064919,
+      "expected_rate": 0.2374165027001083,
+      "excess": 0.00165965210638358,
+      "standard_error": 0.010228348002758701,
+      "z": 0.16226003514310944,
+      "effective_collisions": 1632.6546203928506,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.001621008887313298,
+        "lower": -0.01819142151694476,
+        "upper": 0.02143343929157136
+      },
+      "more_severe": false
+    },
+    "E08000025": {
+      "collisions": 10499,
+      "injury_based_share": 1.0,
+      "observed": 1777,
+      "expected": 2165.0802371273667,
+      "observed_rate": 0.16925421468711305,
+      "expected_rate": 0.20621775760809283,
+      "excess": -0.03696354292097978,
+      "standard_error": 0.003820529298274367,
+      "z": -9.674979573556795,
+      "effective_collisions": 11701.950165571921,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03684100923512897,
+        "lower": -0.044316687279590775,
+        "upper": -0.029365331190667168
+      },
+      "more_severe": false
+    },
+    "E08000026": {
+      "collisions": 2066,
+      "injury_based_share": 1.0,
+      "observed": 376,
+      "expected": 445.9571418694954,
+      "observed_rate": 0.1819941916747338,
+      "expected_rate": 0.21585534456413136,
+      "excess": -0.03386115288939756,
+      "standard_error": 0.008751791519495108,
+      "z": -3.869053874737525,
+      "effective_collisions": 2230.0334944520882,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03328031062756447,
+        "lower": -0.05028575048957301,
+        "upper": -0.01627487076555594
+      },
+      "more_severe": false
+    },
+    "E08000027": {
+      "collisions": 1791,
+      "injury_based_share": 1.0,
+      "observed": 378,
+      "expected": 392.1068010275329,
+      "observed_rate": 0.21105527638190955,
+      "expected_rate": 0.21893177053463592,
+      "excess": -0.007876494152726371,
+      "standard_error": 0.009425670051407873,
+      "z": -0.8356428890219737,
+      "effective_collisions": 1922.5641823889434,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.007720204516221772,
+        "lower": -0.026009974735748745,
+        "upper": 0.010569565703305202
+      },
+      "more_severe": false
+    },
+    "E08000028": {
+      "collisions": 2675,
+      "injury_based_share": 1.0,
+      "observed": 479,
+      "expected": 563.7780975772756,
+      "observed_rate": 0.17906542056074767,
+      "expected_rate": 0.21075816731860772,
+      "excess": -0.031692746757860046,
+      "standard_error": 0.007590588004641817,
+      "z": -4.17526899608821,
+      "effective_collisions": 2964.5206074195657,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03128204843132924,
+        "lower": -0.0460626177534971,
+        "upper": -0.016501479109161388
+      },
+      "more_severe": false
+    },
+    "E08000029": {
+      "collisions": 1163,
+      "injury_based_share": 1.0,
+      "observed": 226,
+      "expected": 250.6451140820563,
+      "observed_rate": 0.1943250214961307,
+      "expected_rate": 0.21551600522962708,
+      "excess": -0.02119098373349637,
+      "standard_error": 0.011660553097757504,
+      "z": -1.8173223479057532,
+      "effective_collisions": 1256.2237834630773,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.020554166110493714,
+        "lower": -0.04306241007950938,
+        "upper": 0.001954077858521957
+      },
+      "more_severe": false
+    },
+    "E08000030": {
+      "collisions": 1977,
+      "injury_based_share": 1.0,
+      "observed": 361,
+      "expected": 418.54261862256413,
+      "observed_rate": 0.18259989883662114,
+      "expected_rate": 0.21170592747727068,
+      "excess": -0.02910602864064954,
+      "standard_error": 0.008906759595227078,
+      "z": -3.2678583416854288,
+      "effective_collisions": 2153.1081884312302,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.02858923296172488,
+        "lower": -0.04589048755412422,
+        "upper": -0.01128797836932554
+      },
+      "more_severe": false
+    },
+    "E08000031": {
+      "collisions": 2116,
+      "injury_based_share": 1.0,
+      "observed": 351,
+      "expected": 439.99468625224097,
+      "observed_rate": 0.16587901701323252,
+      "expected_rate": 0.20793699728366774,
+      "excess": -0.042057980270435225,
+      "standard_error": 0.008546944700673593,
+      "z": -4.920820450273955,
+      "effective_collisions": 2338.2100622929474,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04136936359134508,
+        "lower": -0.05798336330234401,
+        "upper": -0.024755363880346156
+      },
+      "more_severe": false
+    },
+    "E08000032": {
+      "collisions": 4706,
+      "injury_based_share": 0.6410964725881853,
+      "observed": 1156,
+      "expected": 1037.6826229033388,
+      "observed_rate": 0.2456438589035274,
+      "expected_rate": 0.2205020448158391,
+      "excess": 0.025141814087688313,
+      "standard_error": 0.005822246969522653,
+      "z": 4.318232156639279,
+      "effective_collisions": 5038.764561472615,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.024949100186299034,
+        "lower": 0.01358152454622152,
+        "upper": 0.03631667582637654
+      },
+      "more_severe": true
+    },
+    "E08000033": {
+      "collisions": 1557,
+      "injury_based_share": 0.6647398843930635,
+      "observed": 434,
+      "expected": 365.71674686959005,
+      "observed_rate": 0.27874116891457934,
+      "expected_rate": 0.23488551500937063,
+      "excess": 0.04385565390520871,
+      "standard_error": 0.010322887906852913,
+      "z": 4.248390014590283,
+      "effective_collisions": 1602.8869395498305,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.042816007864295694,
+        "lower": 0.02282477431721933,
+        "upper": 0.06280724141137206
+      },
+      "more_severe": true
+    },
+    "E08000034": {
+      "collisions": 3128,
+      "injury_based_share": 0.6390664961636828,
+      "observed": 784,
+      "expected": 717.4105493642674,
+      "observed_rate": 0.2506393861892583,
+      "expected_rate": 0.22935119864586553,
+      "excess": 0.02128818754339276,
+      "standard_error": 0.007212515185894803,
+      "z": 2.9515622490508067,
+      "effective_collisions": 3283.4607721980205,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.021038801930303597,
+        "lower": 0.006985577232165854,
+        "upper": 0.03509202662844134
+      },
+      "more_severe": true
+    },
+    "E08000035": {
+      "collisions": 6897,
+      "injury_based_share": 0.6180948238364506,
+      "observed": 1846,
+      "expected": 1570.3001033012442,
+      "observed_rate": 0.26765260258083223,
+      "expected_rate": 0.22767871586214938,
+      "excess": 0.03997388671868285,
+      "standard_error": 0.004851343035251722,
+      "z": 8.239756790690173,
+      "effective_collisions": 7257.404747169144,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.039760653729716135,
+        "lower": 0.030277590531332912,
+        "upper": 0.049243716928099354
+      },
+      "more_severe": true
+    },
+    "E08000036": {
+      "collisions": 2616,
+      "injury_based_share": 0.6429663608562691,
+      "observed": 698,
+      "expected": 621.7986141832014,
+      "observed_rate": 0.2668195718654434,
+      "expected_rate": 0.2376906017519883,
+      "excess": 0.02912897011345511,
+      "standard_error": 0.00800677275461877,
+      "z": 3.638041319038539,
+      "effective_collisions": 2664.3440669281563,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.028709579461561524,
+        "lower": 0.013129974400152565,
+        "upper": 0.04428918452297048
+      },
+      "more_severe": true
+    },
+    "E08000037": {
+      "collisions": 1346,
+      "injury_based_share": 1.0,
+      "observed": 283,
+      "expected": 311.2079793714337,
+      "observed_rate": 0.21025260029717682,
+      "expected_rate": 0.2312094943324173,
+      "excess": -0.02095689403524048,
+      "standard_error": 0.011026895697008503,
+      "z": -1.900525280285901,
+      "effective_collisions": 1404.749156531393,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.020391903452514234,
+        "lower": -0.04171090111793625,
+        "upper": 0.000927094212907785
+      },
+      "more_severe": false
+    },
+    "E08000038": {
+      "collisions": 1760,
+      "injury_based_share": 1.0,
+      "observed": 592,
+      "expected": 446.5571240251688,
+      "observed_rate": 0.33636363636363636,
+      "expected_rate": 0.25372563865066405,
+      "excess": 0.08263799771297231,
+      "standard_error": 0.009973899132652788,
+      "z": 8.28542545035673,
+      "effective_collisions": 1717.020062032308,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.0808063071282822,
+        "lower": 0.061475686404598676,
+        "upper": 0.10013692785196572
+      },
+      "more_severe": true
+    },
+    "E08000039": {
+      "collisions": 4030,
+      "injury_based_share": 1.0,
+      "observed": 1303,
+      "expected": 956.0106070129141,
+      "observed_rate": 0.32332506203473943,
+      "expected_rate": 0.23722347568558663,
+      "excess": 0.0861015863491528,
+      "standard_error": 0.006448144108747357,
+      "z": 13.35292525989765,
+      "effective_collisions": 4108.051159579901,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.0852934916226265,
+        "lower": 0.07271480793904705,
+        "upper": 0.09787217530620596
+      },
+      "more_severe": true
+    },
+    "E09000001": {
+      "collisions": 698,
+      "injury_based_share": 1.0,
+      "observed": 199,
+      "expected": 188.50449881031057,
+      "observed_rate": 0.2851002865329513,
+      "expected_rate": 0.27006375187723575,
+      "excess": 0.015036534655715528,
+      "standard_error": 0.016474693732724394,
+      "z": 0.9127049582626117,
+      "effective_collisions": 629.3186665382275,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.014160748988071879,
+        "lower": -0.017174609912190896,
+        "upper": 0.04549610788833465
+      },
+      "more_severe": false
+    },
+    "E09000002": {
+      "collisions": 1561,
+      "injury_based_share": 1.0,
+      "observed": 274,
+      "expected": 354.22097398122975,
+      "observed_rate": 0.1755285073670724,
+      "expected_rate": 0.2269192658431965,
+      "excess": -0.05139075847612409,
+      "standard_error": 0.010235016904432407,
+      "z": -5.0210721639227245,
+      "effective_collisions": 1630.527713120952,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05019265532672087,
+        "lower": -0.07001770240886337,
+        "upper": -0.03036760824457836
+      },
+      "more_severe": false
+    },
+    "E09000003": {
+      "collisions": 2473,
+      "injury_based_share": 1.0,
+      "observed": 539,
+      "expected": 605.2111730072309,
+      "observed_rate": 0.21795390214314597,
+      "expected_rate": 0.24472752648897325,
+      "excess": -0.02677362434582728,
+      "standard_error": 0.00835837528508605,
+      "z": -3.2032091683655053,
+      "effective_collisions": 2444.9026975872625,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.026354088909346204,
+        "lower": -0.04260734500292271,
+        "upper": -0.010100832815769699
+      },
+      "more_severe": false
+    },
+    "E09000004": {
+      "collisions": 1462,
+      "injury_based_share": 1.0,
+      "observed": 297,
+      "expected": 331.1321899263771,
+      "observed_rate": 0.20314637482900136,
+      "expected_rate": 0.2264926059687942,
+      "excess": -0.02334623113979284,
+      "standard_error": 0.01058817333846706,
+      "z": -2.20493473175165,
+      "effective_collisions": 1523.5728615210126,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.02276468961888435,
+        "lower": -0.04325703230109585,
+        "upper": -0.002272346936672852
+      },
+      "more_severe": false
+    },
+    "E09000005": {
+      "collisions": 2482,
+      "injury_based_share": 1.0,
+      "observed": 442,
+      "expected": 626.9629820096678,
+      "observed_rate": 0.1780821917808219,
+      "expected_rate": 0.2526039411803658,
+      "excess": -0.07452174939954387,
+      "standard_error": 0.008451678753845303,
+      "z": -8.817390197851324,
+      "effective_collisions": 2391.218988206303,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.07332821758307606,
+        "lower": -0.0897600166600448,
+        "upper": -0.05689641850610732
+      },
+      "more_severe": false
+    },
+    "E09000006": {
+      "collisions": 2212,
+      "injury_based_share": 1.0,
+      "observed": 442,
+      "expected": 514.1173519227544,
+      "observed_rate": 0.19981916817359854,
+      "expected_rate": 0.23242194933216748,
+      "excess": -0.03260278115856893,
+      "standard_error": 0.008717220367787439,
+      "z": -3.7400432457856985,
+      "effective_collisions": 2247.756506166108,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03204785910847806,
+        "lower": -0.04898727000834157,
+        "upper": -0.015108448208614546
+      },
+      "more_severe": false
+    },
+    "E09000007": {
+      "collisions": 2195,
+      "injury_based_share": 1.0,
+      "observed": 436,
+      "expected": 549.6786709973433,
+      "observed_rate": 0.19863325740318907,
+      "expected_rate": 0.25042308473683067,
+      "excess": -0.0517898273336416,
+      "standard_error": 0.009051997393563592,
+      "z": -5.721370111138859,
+      "effective_collisions": 2084.569949253853,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05084058673619643,
+        "lower": -0.06841883349514982,
+        "upper": -0.03326233997724304
+      },
+      "more_severe": false
+    },
+    "E09000008": {
+      "collisions": 2779,
+      "injury_based_share": 1.0,
+      "observed": 663,
+      "expected": 668.2942631950892,
+      "observed_rate": 0.23857502698812522,
+      "expected_rate": 0.24048012349589393,
+      "excess": -0.001905096507768711,
+      "standard_error": 0.007879972703716405,
+      "z": -0.24176435368490765,
+      "effective_collisions": 2750.780183547687,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.0018785173300095025,
+        "lower": -0.01721486398754253,
+        "upper": 0.013457829327523527
+      },
+      "more_severe": false
+    },
+    "E09000009": {
+      "collisions": 2818,
+      "injury_based_share": 1.0,
+      "observed": 501,
+      "expected": 636.5234078248626,
+      "observed_rate": 0.17778566359119943,
+      "expected_rate": 0.2258777174680137,
+      "excess": -0.048092053876814256,
+      "standard_error": 0.0076632014520737245,
+      "z": -6.2757131177597,
+      "effective_collisions": 2908.605547809885,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04745701860837254,
+        "lower": -0.062377124196609596,
+        "upper": -0.03253691302013549
+      },
+      "more_severe": false
+    },
+    "E09000010": {
+      "collisions": 2572,
+      "injury_based_share": 1.0,
+      "observed": 439,
+      "expected": 623.85455027185,
+      "observed_rate": 0.17068429237947122,
+      "expected_rate": 0.24255620150538493,
+      "excess": -0.07187190912591371,
+      "standard_error": 0.008157686994002367,
+      "z": -8.810329346879186,
+      "effective_collisions": 2566.6771123575763,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.07079833014666487,
+        "lower": -0.08666723825801079,
+        "upper": -0.05492942203531894
+      },
+      "more_severe": false
+    },
+    "E09000011": {
+      "collisions": 2098,
+      "injury_based_share": 1.0,
+      "observed": 396,
+      "expected": 489.4677842486731,
+      "observed_rate": 0.18875119161105816,
+      "expected_rate": 0.23330208972768024,
+      "excess": -0.04455089811662208,
+      "standard_error": 0.008935107873940208,
+      "z": -4.98605039191049,
+      "effective_collisions": 2139.4675952895227,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.043754915903307705,
+        "lower": -0.061110254303437764,
+        "upper": -0.02639957750317765
+      },
+      "more_severe": false
+    },
+    "E09000012": {
+      "collisions": 2369,
+      "injury_based_share": 1.0,
+      "observed": 511,
+      "expected": 571.7639174662365,
+      "observed_rate": 0.2157028281975517,
+      "expected_rate": 0.24135243455729696,
+      "excess": -0.025649606359745253,
+      "standard_error": 0.008605455301569934,
+      "z": -2.9806216476501683,
+      "effective_collisions": 2306.522029908574,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.025223970639186275,
+        "lower": -0.04194982527571242,
+        "upper": -0.008498116002660133
+      },
+      "more_severe": false
+    },
+    "E09000013": {
+      "collisions": 1819,
+      "injury_based_share": 1.0,
+      "observed": 368,
+      "expected": 449.5590016107992,
+      "observed_rate": 0.2023089609675646,
+      "expected_rate": 0.2471462350801535,
+      "excess": -0.04483727411258889,
+      "standard_error": 0.009901470214925913,
+      "z": -4.52834509818544,
+      "effective_collisions": 1742.231824255522,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04385751281661133,
+        "lower": -0.06305083594977189,
+        "upper": -0.024664189683450775
+      },
+      "more_severe": false
+    },
+    "E09000014": {
+      "collisions": 2351,
+      "injury_based_share": 1.0,
+      "observed": 406,
+      "expected": 570.9552885146383,
+      "observed_rate": 0.17269247128881327,
+      "expected_rate": 0.24285635411086273,
+      "excess": -0.07016388282204947,
+      "standard_error": 0.008622881377657477,
+      "z": -8.136941672866946,
+      "effective_collisions": 2297.2088983093513,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.06899492489824956,
+        "lower": -0.08575408572160546,
+        "upper": -0.05223576407489365
+      },
+      "more_severe": false
+    },
+    "E09000015": {
+      "collisions": 1364,
+      "injury_based_share": 1.0,
+      "observed": 250,
+      "expected": 313.7643613131062,
+      "observed_rate": 0.18328445747800587,
+      "expected_rate": 0.23003252295682272,
+      "excess": -0.04674806547881685,
+      "standard_error": 0.011058170678303086,
+      "z": -4.227468253003172,
+      "effective_collisions": 1396.814502965168,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04548078870720136,
+        "lower": -0.0668586153863227,
+        "upper": -0.02410296202808001
+      },
+      "more_severe": false
+    },
+    "E09000016": {
+      "collisions": 1780,
+      "injury_based_share": 1.0,
+      "observed": 345,
+      "expected": 405.2607844115881,
+      "observed_rate": 0.19382022471910113,
+      "expected_rate": 0.22767459798403825,
+      "excess": -0.03385437326493712,
+      "standard_error": 0.00958402931214727,
+      "z": -3.5323737190607734,
+      "effective_collisions": 1859.5550797179146,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.033160321428376514,
+        "lower": -0.05175112666129332,
+        "upper": -0.014569516195459709
+      },
+      "more_severe": false
+    },
+    "E09000017": {
+      "collisions": 2258,
+      "injury_based_share": 1.0,
+      "observed": 461,
+      "expected": 535.0813454950562,
+      "observed_rate": 0.204162976085031,
+      "expected_rate": 0.23697136647256697,
+      "excess": -0.03280839038753597,
+      "standard_error": 0.008588449758486305,
+      "z": -3.8200596510584206,
+      "effective_collisions": 2315.665121670717,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03226607416469538,
+        "lower": -0.048959423135297456,
+        "upper": -0.015572725194093303
+      },
+      "more_severe": false
+    },
+    "E09000018": {
+      "collisions": 2344,
+      "injury_based_share": 1.0,
+      "observed": 496,
+      "expected": 556.8366403946173,
+      "observed_rate": 0.21160409556313994,
+      "expected_rate": 0.23755829368371048,
+      "excess": -0.025954198120570537,
+      "standard_error": 0.00851432503026638,
+      "z": -3.048297783830145,
+      "effective_collisions": 2356.160456579282,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.02553243405139543,
+        "lower": -0.04208405827415807,
+        "upper": -0.008980809828632787
+      },
+      "more_severe": false
+    },
+    "E09000019": {
+      "collisions": 1788,
+      "injury_based_share": 1.0,
+      "observed": 396,
+      "expected": 427.49531037265655,
+      "observed_rate": 0.2214765100671141,
+      "expected_rate": 0.23909133689745893,
+      "excess": -0.01761482683034482,
+      "standard_error": 0.009898795308943255,
+      "z": -1.7794919766075343,
+      "effective_collisions": 1743.1735420809737,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.017230119998071263,
+        "lower": -0.03641837126659385,
+        "upper": 0.0019581312704513194
+      },
+      "more_severe": false
+    },
+    "E09000020": {
+      "collisions": 1788,
+      "injury_based_share": 1.0,
+      "observed": 403,
+      "expected": 458.95592714335487,
+      "observed_rate": 0.22539149888143176,
+      "expected_rate": 0.2566867601472902,
+      "excess": -0.03129526126585844,
+      "standard_error": 0.010107412072369612,
+      "z": -3.0962684653383765,
+      "effective_collisions": 1671.958021835825,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.030583324299955698,
+        "lower": -0.05016686059143397,
+        "upper": -0.010999788008477424
+      },
+      "more_severe": false
+    },
+    "E09000021": {
+      "collisions": 999,
+      "injury_based_share": 1.0,
+      "observed": 226,
+      "expected": 235.64368279782852,
+      "observed_rate": 0.22622622622622623,
+      "expected_rate": 0.2358795623601887,
+      "excess": -0.009653336133962465,
+      "standard_error": 0.013060290920451386,
+      "z": -0.7391363785661238,
+      "effective_collisions": 1001.3816092601401,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.009292175813304228,
+        "lower": -0.03440646766237452,
+        "upper": 0.015822116035766068
+      },
+      "more_severe": false
+    },
+    "E09000022": {
+      "collisions": 3276,
+      "injury_based_share": 1.0,
+      "observed": 761,
+      "expected": 827.5506206247101,
+      "observed_rate": 0.2322954822954823,
+      "expected_rate": 0.2526100795557723,
+      "excess": -0.02031459726029,
+      "standard_error": 0.0074215887373361945,
+      "z": -2.7372302588113295,
+      "effective_collisions": 3101.0698184412954,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.020062793574206806,
+        "lower": -0.034518408456850044,
+        "upper": -0.005607178691563571
+      },
+      "more_severe": false
+    },
+    "E09000023": {
+      "collisions": 2293,
+      "injury_based_share": 1.0,
+      "observed": 459,
+      "expected": 550.5576735805523,
+      "observed_rate": 0.20017444395987788,
+      "expected_rate": 0.24010365180137475,
+      "excess": -0.039929207841496867,
+      "standard_error": 0.008698999370921686,
+      "z": -4.5900920483991525,
+      "effective_collisions": 2257.1827071065286,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.0392523749629741,
+        "lower": -0.05615697939556567,
+        "upper": -0.022347770530382536
+      },
+      "more_severe": false
+    },
+    "E09000024": {
+      "collisions": 1417,
+      "injury_based_share": 1.0,
+      "observed": 346,
+      "expected": 327.4680056265353,
+      "observed_rate": 0.24417784050811575,
+      "expected_rate": 0.23109950996932624,
+      "excess": 0.013078330538789512,
+      "standard_error": 0.0109227018495066,
+      "z": 1.1973530651100108,
+      "effective_collisions": 1431.6773524681616,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.012732199533355752,
+        "lower": -0.008390709730758918,
+        "upper": 0.03385510879747042
+      },
+      "more_severe": false
+    },
+    "E09000025": {
+      "collisions": 2365,
+      "injury_based_share": 1.0,
+      "observed": 471,
+      "expected": 583.4542564701854,
+      "observed_rate": 0.19915433403805496,
+      "expected_rate": 0.2467037025243913,
+      "excess": -0.04754936848633634,
+      "standard_error": 0.008565950766189332,
+      "z": -5.550973824647519,
+      "effective_collisions": 2327.845568476008,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04676743181868448,
+        "lower": -0.06341776962989731,
+        "upper": -0.030117094007471642
+      },
+      "more_severe": false
+    },
+    "E09000026": {
+      "collisions": 1857,
+      "injury_based_share": 1.0,
+      "observed": 362,
+      "expected": 442.0761662397286,
+      "observed_rate": 0.19493807215939687,
+      "expected_rate": 0.2380593248463805,
+      "excess": -0.043121252686983635,
+      "standard_error": 0.00950979390623856,
+      "z": -4.534404542531198,
+      "effective_collisions": 1888.700533481142,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04225058614021572,
+        "lower": -0.060700310446694716,
+        "upper": -0.02380086183373672
+      },
+      "more_severe": false
+    },
+    "E09000027": {
+      "collisions": 1230,
+      "injury_based_share": 1.0,
+      "observed": 338,
+      "expected": 333.19111401868935,
+      "observed_rate": 0.27479674796747966,
+      "expected_rate": 0.2708870845680401,
+      "excess": 0.003909663399439545,
+      "standard_error": 0.012211139657583468,
+      "z": 0.3201718683981746,
+      "effective_collisions": 1145.4942584744429,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.003781188686535706,
+        "lower": -0.01975568517353096,
+        "upper": 0.027318062546602368
+      },
+      "more_severe": false
+    },
+    "E09000028": {
+      "collisions": 3005,
+      "injury_based_share": 1.0,
+      "observed": 640,
+      "expected": 725.6726901238612,
+      "observed_rate": 0.2129783693843594,
+      "expected_rate": 0.24148841601459609,
+      "excess": -0.02851004663023668,
+      "standard_error": 0.007633762916283004,
+      "z": -3.734730426252045,
+      "effective_collisions": 2931.082061694882,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.02813643251419141,
+        "lower": -0.04299997437904765,
+        "upper": -0.013272890649335168
+      },
+      "more_severe": false
+    },
+    "E09000029": {
+      "collisions": 1254,
+      "injury_based_share": 1.0,
+      "observed": 276,
+      "expected": 291.1841915359316,
+      "observed_rate": 0.22009569377990432,
+      "expected_rate": 0.23220429947043986,
+      "excess": -0.01210860569053554,
+      "standard_error": 0.011531758689264952,
+      "z": -1.0500224655071548,
+      "effective_collisions": 1284.4411818253573,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.011752484602028357,
+        "lower": -0.034019469464280756,
+        "upper": 0.010514500260224045
+      },
+      "more_severe": false
+    },
+    "E09000030": {
+      "collisions": 2827,
+      "injury_based_share": 1.0,
+      "observed": 596,
+      "expected": 696.4251969457439,
+      "observed_rate": 0.21082419525999294,
+      "expected_rate": 0.24634778809541702,
+      "excess": -0.035523592835424084,
+      "standard_error": 0.007905672521580703,
+      "z": -4.493430854674626,
+      "effective_collisions": 2732.924740552681,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.035024788667079254,
+        "lower": -0.05041045222820369,
+        "upper": -0.019639125105954825
+      },
+      "more_severe": false
+    },
+    "E09000031": {
+      "collisions": 1767,
+      "injury_based_share": 1.0,
+      "observed": 310,
+      "expected": 404.783861851506,
+      "observed_rate": 0.17543859649122806,
+      "expected_rate": 0.22907971808234634,
+      "excess": -0.05364112159111828,
+      "standard_error": 0.009745578577823356,
+      "z": -5.5041495138299785,
+      "effective_collisions": 1798.415587971951,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05250482582951767,
+        "lower": -0.07140241505772775,
+        "upper": -0.033607236601307586
+      },
+      "more_severe": false
+    },
+    "E09000032": {
+      "collisions": 2874,
+      "injury_based_share": 1.0,
+      "observed": 648,
+      "expected": 736.4761116516381,
+      "observed_rate": 0.2254697286012526,
+      "expected_rate": 0.2562547361348776,
+      "excess": -0.03078500753362498,
+      "standard_error": 0.007973231445430782,
+      "z": -3.8610452668180026,
+      "effective_collisions": 2686.807620790411,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.03034542654861414,
+        "lower": -0.04586070067099167,
+        "upper": -0.014830152426236611
+      },
+      "more_severe": false
+    },
+    "E09000033": {
+      "collisions": 3985,
+      "injury_based_share": 1.0,
+      "observed": 904,
+      "expected": 1025.55863038864,
+      "observed_rate": 0.22685069008782935,
+      "expected_rate": 0.2573547378641506,
+      "excess": -0.030504047776321236,
+      "standard_error": 0.006766667832519381,
+      "z": -4.50798657940978,
+      "effective_collisions": 3730.401672820706,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.030189072549973547,
+        "lower": -0.04338284830300128,
+        "upper": -0.01699529679694582
+      },
+      "more_severe": false
+    },
+    "E10000003": {
+      "collisions": 4656,
+      "injury_based_share": 1.0,
+      "observed": 1393,
+      "expected": 1377.3225657779794,
+      "observed_rate": 0.29918384879725085,
+      "expected_rate": 0.2958167022719028,
+      "excess": 0.0033671465253480304,
+      "standard_error": 0.006412079386195699,
+      "z": 0.525125520528804,
+      "effective_collisions": 4154.392562136191,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.003335893870467737,
+        "lower": -0.009173091553987654,
+        "upper": 0.015844879294923127
+      },
+      "more_severe": false
+    },
+    "E10000007": {
+      "collisions": 6293,
+      "injury_based_share": 0.0,
+      "observed": 1426,
+      "expected": 1482.262740237075,
+      "observed_rate": 0.22660098522167488,
+      "expected_rate": 0.2355415128296639,
+      "excess": -0.008940527607989024,
+      "standard_error": 0.005045723693450986,
+      "z": -1.7719019413594197,
+      "effective_collisions": 6709.0091467100165,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.008888960259246542,
+        "lower": -0.018749835487860807,
+        "upper": 0.0009719149693677206
+      },
+      "more_severe": false
+    },
+    "E10000008": {
+      "collisions": 6170,
+      "injury_based_share": 1.0,
+      "observed": 1495,
+      "expected": 1902.1002912716817,
+      "observed_rate": 0.24230145867098865,
+      "expected_rate": 0.30828205693220123,
+      "excess": -0.06598059826121258,
+      "standard_error": 0.005610893722313591,
+      "z": -11.759374090230708,
+      "effective_collisions": 5425.518240214899,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.0655106469311263,
+        "lower": -0.07646856258578669,
+        "upper": -0.05455273127646593
+      },
+      "more_severe": false
+    },
+    "E10000011": {
+      "collisions": 5496,
+      "injury_based_share": 0.9437772925764192,
+      "observed": 1607,
+      "expected": 1590.9531034144927,
+      "observed_rate": 0.29239446870451236,
+      "expected_rate": 0.2894747276955045,
+      "excess": 0.0029197410090078812,
+      "standard_error": 0.005818393450041719,
+      "z": 0.5018122328917007,
+      "effective_collisions": 5045.441114886246,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.0028973903623889367,
+        "lower": -0.008462719133574858,
+        "upper": 0.01425749985835273
+      },
+      "more_severe": false
+    },
+    "E10000012": {
+      "collisions": 9808,
+      "injury_based_share": 1.0,
+      "observed": 2953,
+      "expected": 2700.866297615815,
+      "observed_rate": 0.30108075040783033,
+      "expected_rate": 0.2753738068531622,
+      "excess": 0.025706943554668127,
+      "standard_error": 0.004306724579479851,
+      "z": 5.969024273610018,
+      "effective_collisions": 9208.971211431379,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.0255987528585836,
+        "lower": 0.01717550904331173,
+        "upper": 0.03402199667385547
+      },
+      "more_severe": true
+    },
+    "E10000013": {
+      "collisions": 4067,
+      "injury_based_share": 1.0,
+      "observed": 1479,
+      "expected": 1187.6669330445525,
+      "observed_rate": 0.36365871649864767,
+      "expected_rate": 0.2920253093298629,
+      "excess": 0.07163340716878475,
+      "standard_error": 0.006808966170186178,
+      "z": 10.5204527939116,
+      "effective_collisions": 3684.197982415027,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07088456389339265,
+        "lower": 0.05760917356865079,
+        "upper": 0.0841599542181345
+      },
+      "more_severe": true
+    },
+    "E10000014": {
+      "collisions": 10899,
+      "injury_based_share": 0.0,
+      "observed": 2861,
+      "expected": 2585.57288515466,
+      "observed_rate": 0.2625011468942105,
+      "expected_rate": 0.23723028582022754,
+      "excess": 0.025270861073982964,
+      "standard_error": 0.003853869173334094,
+      "z": 6.557270093348916,
+      "effective_collisions": 11500.358477309155,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.02518562497264705,
+        "lower": 0.017644929460413197,
+        "upper": 0.0327263204848809
+      },
+      "more_severe": true
+    },
+    "E10000015": {
+      "collisions": 7388,
+      "injury_based_share": 1.0,
+      "observed": 1690,
+      "expected": 1853.7862617876726,
+      "observed_rate": 0.22874932322685435,
+      "expected_rate": 0.2509185519474381,
+      "excess": -0.022169228720583772,
+      "standard_error": 0.004845401529104192,
+      "z": -4.575313023579777,
+      "effective_collisions": 7275.213942883427,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.02205125919100649,
+        "lower": -0.03152277019191063,
+        "upper": -0.012579748190102349
+      },
+      "more_severe": false
+    },
+    "E10000016": {
+      "collisions": 14389,
+      "injury_based_share": 1.0,
+      "observed": 3173,
+      "expected": 3881.3476531196734,
+      "observed_rate": 0.22051567169365488,
+      "expected_rate": 0.26974408597676514,
+      "excess": -0.049228414283110256,
+      "standard_error": 0.003534361523189799,
+      "z": -13.928516921687482,
+      "effective_collisions": 13673.615770107866,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.049088687304098745,
+        "lower": -0.05600607070735755,
+        "upper": -0.04217130390083994
+      },
+      "more_severe": false
+    },
+    "E10000017": {
+      "collisions": 10543,
+      "injury_based_share": 1.0,
+      "observed": 3468,
+      "expected": 2642.4736083662174,
+      "observed_rate": 0.32893863226785547,
+      "expected_rate": 0.25063773198958716,
+      "excess": 0.0783009002782683,
+      "standard_error": 0.004033020650948662,
+      "z": 19.414951485519936,
+      "effective_collisions": 10501.332790585915,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07801176710894459,
+        "lower": 0.07012179956182968,
+        "upper": 0.08590173465605949
+      },
+      "more_severe": true
+    },
+    "E10000018": {
+      "collisions": 3277,
+      "injury_based_share": 0.0,
+      "observed": 933,
+      "expected": 813.5282709899029,
+      "observed_rate": 0.28471162648764115,
+      "expected_rate": 0.24825397344824623,
+      "excess": 0.03645765303939491,
+      "standard_error": 0.0071812214963151945,
+      "z": 5.076803863813691,
+      "effective_collisions": 3312.139871738473,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.03603421620520143,
+        "lower": 0.02204125598552327,
+        "upper": 0.050027176424879596
+      },
+      "more_severe": true
+    },
+    "E10000019": {
+      "collisions": 8149,
+      "injury_based_share": 0.00024542888697999754,
+      "observed": 1954,
+      "expected": 2118.9628409854226,
+      "observed_rate": 0.2397840225794576,
+      "expected_rate": 0.2600273458075129,
+      "excess": -0.020243323228055304,
+      "standard_error": 0.004605552474984432,
+      "z": -4.3954169099167055,
+      "effective_collisions": 8052.705996355716,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.020145952551808594,
+        "lower": -0.029150934043846832,
+        "upper": -0.011140971059770357
+      },
+      "more_severe": false
+    },
+    "E10000020": {
+      "collisions": 6972,
+      "injury_based_share": 0.9998565691336776,
+      "observed": 1951,
+      "expected": 2079.3409262666937,
+      "observed_rate": 0.27983362019506597,
+      "expected_rate": 0.2982416704341213,
+      "excess": -0.01840805023905534,
+      "standard_error": 0.005239203606572556,
+      "z": -3.513520683938019,
+      "effective_collisions": 6222.641205187304,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.01829362882113019,
+        "lower": -0.02853031532733407,
+        "upper": -0.00805694231492631
+      },
+      "more_severe": false
+    },
+    "E10000024": {
+      "collisions": 6119,
+      "injury_based_share": 0.5612028109168165,
+      "observed": 1541,
+      "expected": 1506.1099546697112,
+      "observed_rate": 0.2518385357084491,
+      "expected_rate": 0.24613661622319188,
+      "excess": 0.005701919485257223,
+      "standard_error": 0.00524720508240878,
+      "z": 1.086658401131084,
+      "effective_collisions": 6203.677833344832,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.005666369625855646,
+        "lower": -0.004585853270182549,
+        "upper": 0.015918592521893843
+      },
+      "more_severe": false
+    },
+    "E10000025": {
+      "collisions": 3414,
+      "injury_based_share": 0.0,
+      "observed": 1008,
+      "expected": 855.3323357969913,
+      "observed_rate": 0.29525483304042177,
+      "expected_rate": 0.2505367123014034,
+      "excess": 0.044718120739018374,
+      "standard_error": 0.007036112824471802,
+      "z": 6.355515020095679,
+      "effective_collisions": 3450.1638758626964,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.044219288800100794,
+        "lower": 0.03050589364942191,
+        "upper": 0.057932683950779676
+      },
+      "more_severe": true
+    },
+    "E10000028": {
+      "collisions": 3092,
+      "injury_based_share": 1.0,
+      "observed": 816,
+      "expected": 849.8475586863194,
+      "observed_rate": 0.26390685640362227,
+      "expected_rate": 0.2748536735725483,
+      "excess": -0.010946817168926037,
+      "standard_error": 0.007628012431884842,
+      "z": -1.4350811914213328,
+      "effective_collisions": 2935.5030022895166,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.010803576205433655,
+        "lower": -0.025656067985630325,
+        "upper": 0.004048915574763017
+      },
+      "more_severe": false
+    },
+    "E10000029": {
+      "collisions": 5274,
+      "injury_based_share": 1.0,
+      "observed": 1351,
+      "expected": 1469.0192245441056,
+      "observed_rate": 0.25616230565036024,
+      "expected_rate": 0.2785398605506457,
+      "excess": -0.02237755490028548,
+      "standard_error": 0.005904951842314883,
+      "z": -3.789625300570265,
+      "effective_collisions": 4898.606935760327,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.022201160293651035,
+        "lower": -0.0337289480453061,
+        "upper": -0.010673372541995968
+      },
+      "more_severe": false
+    },
+    "E10000030": {
+      "collisions": 11751,
+      "injury_based_share": 0.9999149008595013,
+      "observed": 3036,
+      "expected": 3145.0737886331212,
+      "observed_rate": 0.2583609905539954,
+      "expected_rate": 0.2676430762176088,
+      "excess": -0.009282085663613382,
+      "standard_error": 0.003908421575673978,
+      "z": -2.3748936709860313,
+      "effective_collisions": 11181.562846791106,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.009249888603663383,
+        "lower": -0.01689695671270637,
+        "upper": -0.0016028204946203954
+      },
+      "more_severe": false
+    },
+    "E10000031": {
+      "collisions": 4321,
+      "injury_based_share": 0.9997685720897941,
+      "observed": 1174,
+      "expected": 1236.7981894486381,
+      "observed_rate": 0.2716963665818098,
+      "expected_rate": 0.28622962033062677,
+      "excess": -0.014533253748816977,
+      "standard_error": 0.006553175978011528,
+      "z": -2.2177420227355005,
+      "effective_collisions": 3977.4218210953904,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.014392417541642562,
+        "lower": -0.02717402184503482,
+        "upper": -0.0016108132382503023
+      },
+      "more_severe": false
+    },
+    "E10000032": {
+      "collisions": 8334,
+      "injury_based_share": 0.949124070074394,
+      "observed": 2339,
+      "expected": 2242.5340377648463,
+      "observed_rate": 0.2806575473962083,
+      "expected_rate": 0.26908255792714736,
+      "excess": 0.011574989469060937,
+      "standard_error": 0.004621970075636526,
+      "z": 2.504341066610402,
+      "effective_collisions": 7995.59991136904,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.011518917881758135,
+        "lower": 0.002481991191207693,
+        "upper": 0.02055584457230858
+      },
+      "more_severe": true
+    },
+    "E10000034": {
+      "collisions": 3386,
+      "injury_based_share": 1.0,
+      "observed": 959,
+      "expected": 958.177947569937,
+      "observed_rate": 0.28322504430005907,
+      "expected_rate": 0.2829822644920074,
+      "excess": 0.0002427798080516519,
+      "standard_error": 0.007358814231540991,
+      "z": 0.03299170225157484,
+      "effective_collisions": 3154.202953542715,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.00023982057594446857,
+        "lower": -0.014095020073606392,
+        "upper": 0.01457466122549533
+      },
+      "more_severe": false
+    },
+    "S12000005": {
+      "collisions": 121,
+      "injury_based_share": 0.8925619834710744,
+      "observed": 62,
+      "expected": 36.414433402956355,
+      "observed_rate": 0.512396694214876,
+      "expected_rate": 0.3009457306029451,
+      "excess": 0.2114509636119309,
+      "standard_error": 0.03949608010825202,
+      "z": 5.353720243436307,
+      "effective_collisions": 109.49576523281011,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.1559999622779525,
+        "lower": 0.0895094776420712,
+        "upper": 0.22249044691383377
+      },
+      "more_severe": true
+    },
+    "S12000006": {
+      "collisions": 833,
+      "injury_based_share": 0.8847539015606243,
+      "observed": 335,
+      "expected": 284.9252522946825,
+      "observed_rate": 0.4021608643457383,
+      "expected_rate": 0.34204712160225986,
+      "excess": 0.060113742743478416,
+      "standard_error": 0.015628774436486827,
+      "z": 3.8463503960449574,
+      "effective_collisions": 699.2870195657893,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.056944340758862705,
+        "lower": 0.027130947086137946,
+        "upper": 0.08675773443158746
+      },
+      "more_severe": true
+    },
+    "S12000008": {
+      "collisions": 448,
+      "injury_based_share": 0.9107142857142857,
+      "observed": 200,
+      "expected": 133.76212418205984,
+      "observed_rate": 0.44642857142857145,
+      "expected_rate": 0.2985761700492407,
+      "excess": 0.14785240137933076,
+      "standard_error": 0.020511719440409727,
+      "z": 7.208191483355106,
+      "effective_collisions": 405.9767644861803,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.13491787483263856,
+        "lower": 0.09651438310174092,
+        "upper": 0.1733213665635362
+      },
+      "more_severe": true
+    },
+    "S12000010": {
+      "collisions": 450,
+      "injury_based_share": 0.8977777777777778,
+      "observed": 177,
+      "expected": 136.79306422578964,
+      "observed_rate": 0.3933333333333333,
+      "expected_rate": 0.3039845871684214,
+      "excess": 0.0893487461649119,
+      "standard_error": 0.020590040627400132,
+      "z": 4.33941572927308,
+      "effective_collisions": 402.8940986352886,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08147773936706569,
+        "lower": 0.042940504594090614,
+        "upper": 0.12001497414004077
+      },
+      "more_severe": true
+    },
+    "S12000011": {
+      "collisions": 285,
+      "injury_based_share": 0.8947368421052632,
+      "observed": 93,
+      "expected": 74.20370807346669,
+      "observed_rate": 0.3263157894736842,
+      "expected_rate": 0.2603638879770761,
+      "excess": 0.06595190149660812,
+      "standard_error": 0.024952792398429714,
+      "z": 2.6430669739695545,
+      "effective_collisions": 274.32602240274906,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.057757394839728,
+        "lower": 0.011989874659751494,
+        "upper": 0.10352491501970451
+      },
+      "more_severe": true
+    },
+    "S12000013": {
+      "collisions": 81,
+      "injury_based_share": 0.8888888888888888,
+      "observed": 34,
+      "expected": 27.792579364502156,
+      "observed_rate": 0.41975308641975306,
+      "expected_rate": 0.3431182637592859,
+      "excess": 0.07663482266046717,
+      "standard_error": 0.05024769262829772,
+      "z": 1.525141128914428,
+      "effective_collisions": 67.65082009700416,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.048647159269315,
+        "lower": -0.029818545316609664,
+        "upper": 0.12711286385523968
+      },
+      "more_severe": false
+    },
+    "S12000014": {
+      "collisions": 514,
+      "injury_based_share": 0.8813229571984436,
+      "observed": 189,
+      "expected": 134.58097260408866,
+      "observed_rate": 0.36770428015564205,
+      "expected_rate": 0.2618306860001725,
+      "excess": 0.10587359415546954,
+      "standard_error": 0.01857676867045542,
+      "z": 5.699247056020641,
+      "effective_collisions": 494.95414679820163,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09815514043707378,
+        "lower": 0.06309763903040934,
+        "upper": 0.1332126418437382
+      },
+      "more_severe": true
+    },
+    "S12000017": {
+      "collisions": 1213,
+      "injury_based_share": 0.8870568837592745,
+      "observed": 599,
+      "expected": 427.4025309614241,
+      "observed_rate": 0.49381698268755153,
+      "expected_rate": 0.3523516331091707,
+      "excess": 0.1414653495783808,
+      "standard_error": 0.0129606534407485,
+      "z": 10.914985901375275,
+      "effective_collisions": 1016.837413301788,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.13625018745248313,
+        "lower": 0.11132040407972343,
+        "upper": 0.16117997082524282
+      },
+      "more_severe": true
+    },
+    "S12000018": {
+      "collisions": 237,
+      "injury_based_share": 0.8270042194092827,
+      "observed": 95,
+      "expected": 55.17897316675862,
+      "observed_rate": 0.4008438818565401,
+      "expected_rate": 0.2328226715896988,
+      "excess": 0.16802121026684128,
+      "standard_error": 0.026210289718868088,
+      "z": 6.410505647554414,
+      "effective_collisions": 248.6346602735717,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.14527942000369254,
+        "lower": 0.09751110667324044,
+        "upper": 0.19304773333414466
+      },
+      "more_severe": true
+    },
+    "S12000019": {
+      "collisions": 458,
+      "injury_based_share": 0.9082969432314411,
+      "observed": 149,
+      "expected": 124.24319857220515,
+      "observed_rate": 0.32532751091703055,
+      "expected_rate": 0.2712733593279588,
+      "excess": 0.05405415158907173,
+      "standard_error": 0.019742489672327144,
+      "z": 2.737960231269054,
+      "effective_collisions": 438.22936369958654,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.04964498850107624,
+        "lower": 0.012562131184317718,
+        "upper": 0.08672784581783476
+      },
+      "more_severe": true
+    },
+    "S12000020": {
+      "collisions": 183,
+      "injury_based_share": 0.8415300546448088,
+      "observed": 107,
+      "expected": 66.11823161367377,
+      "observed_rate": 0.5846994535519126,
+      "expected_rate": 0.36130181209657797,
+      "excess": 0.22339764145533458,
+      "standard_error": 0.03355700628616218,
+      "z": 6.657257788441531,
+      "effective_collisions": 151.68369332669135,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.17778055147810995,
+        "lower": 0.11910811371393372,
+        "upper": 0.2364529892422862
+      },
+      "more_severe": true
+    },
+    "S12000021": {
+      "collisions": 502,
+      "injury_based_share": 0.900398406374502,
+      "observed": 214,
+      "expected": 144.35486606714844,
+      "observed_rate": 0.4262948207171315,
+      "expected_rate": 0.2875594941576662,
+      "excess": 0.1387353265594653,
+      "standard_error": 0.01917123272321153,
+      "z": 7.236640885981829,
+      "effective_collisions": 464.73484338674416,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.12801432045865885,
+        "lower": 0.09192041491766278,
+        "upper": 0.1641082259996549
+      },
+      "more_severe": true
+    },
+    "S12000023": {
+      "collisions": 67,
+      "injury_based_share": 0.8507462686567164,
+      "observed": 28,
+      "expected": 20.918812519975415,
+      "observed_rate": 0.417910447761194,
+      "expected_rate": 0.31222108238769275,
+      "excess": 0.10568936537350127,
+      "standard_error": 0.0549183027479499,
+      "z": 1.9244834615258872,
+      "effective_collisions": 56.63319971135874,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.06264022801538431,
+        "lower": -0.020225741866293778,
+        "upper": 0.1455061978970624
+      },
+      "more_severe": false
+    },
+    "S12000026": {
+      "collisions": 530,
+      "injury_based_share": 0.8735849056603774,
+      "observed": 266,
+      "expected": 197.49600997241018,
+      "observed_rate": 0.5018867924528302,
+      "expected_rate": 0.3726339810800192,
+      "excess": 0.12925281137281097,
+      "standard_error": 0.01981572589011373,
+      "z": 6.522739166335387,
+      "effective_collisions": 434.99607784428997,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.11863781116213237,
+        "lower": 0.08142867045581703,
+        "upper": 0.15584695186844771
+      },
+      "more_severe": true
+    },
+    "S12000027": {
+      "collisions": 64,
+      "injury_based_share": 0.859375,
+      "observed": 29,
+      "expected": 19.740252184771496,
+      "observed_rate": 0.453125,
+      "expected_rate": 0.3084414403870546,
+      "excess": 0.14468355961294538,
+      "standard_error": 0.05623095884329847,
+      "z": 2.5730231635591,
+      "effective_collisions": 54.0199695465305,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.08409439713702001,
+        "lower": 7.152587111504405e-05,
+        "upper": 0.16811726840292496
+      },
+      "more_severe": true
+    },
+    "S12000028": {
+      "collisions": 403,
+      "injury_based_share": 0.8734491315136477,
+      "observed": 188,
+      "expected": 125.58550639724737,
+      "observed_rate": 0.4665012406947891,
+      "expected_rate": 0.3116265667425493,
+      "excess": 0.1548746739522398,
+      "standard_error": 0.0216747083777861,
+      "z": 7.145409813724056,
+      "effective_collisions": 363.5789970483487,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.13989863650763373,
+        "lower": 0.099523138482246,
+        "upper": 0.18027413453302146
+      },
+      "more_severe": true
+    },
+    "S12000029": {
+      "collisions": 1219,
+      "injury_based_share": 0.889253486464315,
+      "observed": 460,
+      "expected": 316.62262302967116,
+      "observed_rate": 0.37735849056603776,
+      "expected_rate": 0.25973964153377455,
+      "excess": 0.11761884903226322,
+      "standard_error": 0.011960591527608632,
+      "z": 9.833865554288318,
+      "effective_collisions": 1193.9880923664336,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.11390582168035392,
+        "lower": 0.09083647753484417,
+        "upper": 0.13697516582586367
+      },
+      "more_severe": true
+    },
+    "S12000030": {
+      "collisions": 444,
+      "injury_based_share": 0.8828828828828829,
+      "observed": 195,
+      "expected": 146.52472441290288,
+      "observed_rate": 0.4391891891891892,
+      "expected_rate": 0.3300106405696011,
+      "excess": 0.10917854861958809,
+      "standard_error": 0.02083492995091893,
+      "z": 5.240168739553297,
+      "effective_collisions": 393.4786964270507,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09935124626408098,
+        "lower": 0.06039670117846246,
+        "upper": 0.1383057913496995
+      },
+      "more_severe": true
+    },
+    "S12000033": {
+      "collisions": 393,
+      "injury_based_share": 0.8549618320610687,
+      "observed": 188,
+      "expected": 102.51728213244627,
+      "observed_rate": 0.47837150127226463,
+      "expected_rate": 0.26085822425558847,
+      "excess": 0.21751327701667617,
+      "standard_error": 0.0211063088112047,
+      "z": 10.305604782073734,
+      "effective_collisions": 383.42527436597805,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.19746858030022832,
+        "lower": 0.158053129744819,
+        "upper": 0.23688403085563764
+      },
+      "more_severe": true
+    },
+    "S12000034": {
+      "collisions": 739,
+      "injury_based_share": 0.86468200270636,
+      "observed": 427,
+      "expected": 252.13968412592507,
+      "observed_rate": 0.577807848443843,
+      "expected_rate": 0.3411903709417119,
+      "excess": 0.23661747750213113,
+      "standard_error": 0.016607590881959313,
+      "z": 14.247549761065388,
+      "effective_collisions": 619.2871060309172,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.2226259245309807,
+        "lower": 0.19105268192736335,
+        "upper": 0.25419916713459806
+      },
+      "more_severe": true
+    },
+    "S12000035": {
+      "collisions": 496,
+      "injury_based_share": 0.8850806451612904,
+      "observed": 264,
+      "expected": 183.40363033397352,
+      "observed_rate": 0.532258064516129,
+      "expected_rate": 0.36976538373784984,
+      "excess": 0.16249268077827916,
+      "standard_error": 0.02044150303706397,
+      "z": 7.949155230104749,
+      "effective_collisions": 408.7706087087041,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.1483660945148878,
+        "lower": 0.1100826199189975,
+        "upper": 0.18664956911077812
+      },
+      "more_severe": true
+    },
+    "S12000036": {
+      "collisions": 2541,
+      "injury_based_share": 0.8795749704840614,
+      "observed": 758,
+      "expected": 610.9612814783623,
+      "observed_rate": 0.2983077528532074,
+      "expected_rate": 0.24044127567035115,
+      "excess": 0.05786647718285623,
+      "standard_error": 0.008198635019654631,
+      "z": 7.058062353566492,
+      "effective_collisions": 2541.10263600218,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.05699353474148991,
+        "lower": 0.04104617031895922,
+        "upper": 0.0729408991640206
+      },
+      "more_severe": true
+    },
+    "S12000038": {
+      "collisions": 610,
+      "injury_based_share": 0.8704918032786885,
+      "observed": 237,
+      "expected": 152.86305901551842,
+      "observed_rate": 0.3885245901639344,
+      "expected_rate": 0.25059517871396464,
+      "excess": 0.13792941144996979,
+      "standard_error": 0.016832389787720507,
+      "z": 8.194285730632942,
+      "effective_collisions": 602.8562311205793,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.1295646240411622,
+        "lower": 0.09758976426151961,
+        "upper": 0.1615394838208048
+      },
+      "more_severe": true
+    },
+    "S12000039": {
+      "collisions": 250,
+      "injury_based_share": 0.896,
+      "observed": 103,
+      "expected": 66.94955936289334,
+      "observed_rate": 0.412,
+      "expected_rate": 0.2677982374515734,
+      "excess": 0.1442017625484266,
+      "standard_error": 0.026448837707349487,
+      "z": 5.452102059984149,
+      "effective_collisions": 244.1699024803912,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.12437612685389449,
+        "lower": 0.07623259884554998,
+        "upper": 0.172519654862239
+      },
+      "more_severe": true
+    },
+    "S12000040": {
+      "collisions": 825,
+      "injury_based_share": 0.8872727272727273,
+      "observed": 279,
+      "expected": 212.50571555885023,
+      "observed_rate": 0.3381818181818182,
+      "expected_rate": 0.25758268552587904,
+      "excess": 0.08059913265593915,
+      "standard_error": 0.014475716169915144,
+      "z": 5.567885672105688,
+      "effective_collisions": 815.1268425274271,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07692605194304165,
+        "lower": 0.04920819251188349,
+        "upper": 0.10464391137419982
+      },
+      "more_severe": true
+    },
+    "S12000041": {
+      "collisions": 533,
+      "injury_based_share": 0.9174484052532833,
+      "observed": 220,
+      "expected": 164.23681588678235,
+      "observed_rate": 0.41275797373358347,
+      "expected_rate": 0.30813661517219954,
+      "excess": 0.10462135856138394,
+      "standard_error": 0.01914352461038847,
+      "z": 5.465104294567045,
+      "effective_collisions": 466.0811204899445,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09655811993696486,
+        "lower": 0.06051235760225206,
+        "upper": 0.13260388227167766
+      },
+      "more_severe": true
+    },
+    "S12000042": {
+      "collisions": 653,
+      "injury_based_share": 0.9234303215926493,
+      "observed": 212,
+      "expected": 162.86616308290542,
+      "observed_rate": 0.32465543644716693,
+      "expected_rate": 0.24941219461394398,
+      "excess": 0.07524324183322295,
+      "standard_error": 0.016298233069728867,
+      "z": 4.6166502535157745,
+      "effective_collisions": 643.0196802281494,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07094883461692149,
+        "lower": 0.03992985561129134,
+        "upper": 0.10196781362255164
+      },
+      "more_severe": true
+    },
+    "S12000045": {
+      "collisions": 214,
+      "injury_based_share": 0.8598130841121495,
+      "observed": 84,
+      "expected": 54.62843528940064,
+      "observed_rate": 0.3925233644859813,
+      "expected_rate": 0.255273062100003,
+      "excess": 0.1372503023859783,
+      "standard_error": 0.028275661289154635,
+      "z": 4.854008575870931,
+      "effective_collisions": 213.63862390723003,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.11609925477073234,
+        "lower": 0.06512875138263602,
+        "upper": 0.16706975815882866
+      },
+      "more_severe": true
+    },
+    "S12000047": {
+      "collisions": 1242,
+      "injury_based_share": 0.9001610305958132,
+      "observed": 486,
+      "expected": 357.20099384501,
+      "observed_rate": 0.391304347826087,
+      "expected_rate": 0.2876014443196538,
+      "excess": 0.10370290350643319,
+      "standard_error": 0.012201565172907467,
+      "z": 8.49914761236506,
+      "effective_collisions": 1147.2926868131976,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.10030030845435911,
+        "lower": 0.07678128358863344,
+        "upper": 0.12381933332008478
+      },
+      "more_severe": true
+    },
+    "S12000048": {
+      "collisions": 698,
+      "injury_based_share": 0.9355300859598854,
+      "observed": 333,
+      "expected": 221.26796885064064,
+      "observed_rate": 0.47707736389684813,
+      "expected_rate": 0.31700282070292357,
+      "excess": 0.16007454319392456,
+      "standard_error": 0.01674107370932701,
+      "z": 9.561784744113616,
+      "effective_collisions": 609.4508626616296,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.15046549347542926,
+        "lower": 0.11865365849739595,
+        "upper": 0.18227732845346256
+      },
+      "more_severe": true
+    },
+    "S12000049": {
+      "collisions": 3090,
+      "injury_based_share": 0.8789644012944984,
+      "observed": 1001,
+      "expected": 709.8214581874323,
+      "observed_rate": 0.3239482200647249,
+      "expected_rate": 0.22971568226130495,
+      "excess": 0.09423253780341995,
+      "standard_error": 0.007291578798605732,
+      "z": 12.923475204223088,
+      "effective_collisions": 3212.6407684541314,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09310458449396943,
+        "lower": 0.07889914240614034,
+        "upper": 0.10731002658179851
+      },
+      "more_severe": true
+    },
+    "S12000050": {
+      "collisions": 1179,
+      "injury_based_share": 0.8736217133163698,
+      "observed": 385,
+      "expected": 281.38227434277195,
+      "observed_rate": 0.3265479219677693,
+      "expected_rate": 0.23866181029921285,
+      "excess": 0.08788611166855642,
+      "standard_error": 0.0118864157777429,
+      "z": 7.3938278209249235,
+      "effective_collisions": 1208.9364675952586,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08514493172171071,
+        "lower": 0.06221418042649422,
+        "upper": 0.1080756830169272
+      },
+      "more_severe": true
+    },
+    "W06000001": {
+      "collisions": 300,
+      "injury_based_share": 0.0,
+      "observed": 106,
+      "expected": 80.69421217711921,
+      "observed_rate": 0.35333333333333333,
+      "expected_rate": 0.268980707257064,
+      "excess": 0.08435262607626931,
+      "standard_error": 0.024385997309275886,
+      "z": 3.4590599271567815,
+      "effective_collisions": 287.2263439093242,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07428638805507592,
+        "lower": 0.02943313669078667,
+        "upper": 0.11913963941936517
+      },
+      "more_severe": true
+    },
+    "W06000002": {
+      "collisions": 741,
+      "injury_based_share": 0.0,
+      "observed": 284,
+      "expected": 222.62097020617196,
+      "observed_rate": 0.3832658569500675,
+      "expected_rate": 0.3004331581729716,
+      "excess": 0.08283269877709587,
+      "standard_error": 0.01584097199994839,
+      "z": 5.229016172578661,
+      "effective_collisions": 680.6779160965378,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.0783525376939789,
+        "lower": 0.048156111585017314,
+        "upper": 0.10854896380294049
+      },
+      "more_severe": true
+    },
+    "W06000003": {
+      "collisions": 685,
+      "injury_based_share": 0.0,
+      "observed": 236,
+      "expected": 174.58741291388864,
+      "observed_rate": 0.3445255474452555,
+      "expected_rate": 0.25487213564071337,
+      "excess": 0.08965341180454212,
+      "standard_error": 0.015683322238414413,
+      "z": 5.716480885978792,
+      "effective_collisions": 694.4311306948001,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08489527877570444,
+        "lower": 0.054983343289021866,
+        "upper": 0.114807214262387
+      },
+      "more_severe": true
+    },
+    "W06000004": {
+      "collisions": 657,
+      "injury_based_share": 0.0,
+      "observed": 210,
+      "expected": 180.01158236084882,
+      "observed_rate": 0.319634703196347,
+      "expected_rate": 0.2739902319038795,
+      "excess": 0.045644471292467514,
+      "standard_error": 0.01642674399662222,
+      "z": 2.77866820727548,
+      "effective_collisions": 632.9979964696029,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.04300051917036252,
+        "lower": 0.01175107197779737,
+        "upper": 0.07424996636292766
+      },
+      "more_severe": true
+    },
+    "W06000005": {
+      "collisions": 825,
+      "injury_based_share": 0.0,
+      "observed": 237,
+      "expected": 202.84990972541223,
+      "observed_rate": 0.2872727272727273,
+      "expected_rate": 0.24587867845504513,
+      "excess": 0.04139404881768216,
+      "standard_error": 0.01421695526774587,
+      "z": 2.911597317295722,
+      "effective_collisions": 845.0689002210531,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.03957152629095352,
+        "lower": 0.012327133376852088,
+        "upper": 0.06681591920505495
+      },
+      "more_severe": true
+    },
+    "W06000006": {
+      "collisions": 714,
+      "injury_based_share": 0.0,
+      "observed": 207,
+      "expected": 174.51623733525324,
+      "observed_rate": 0.28991596638655465,
+      "expected_rate": 0.24442050046954236,
+      "excess": 0.045495465917012284,
+      "standard_error": 0.015209861876316908,
+      "z": 2.991182055890509,
+      "effective_collisions": 738.3372385499891,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.043217301342843205,
+        "lower": 0.01416248565019964,
+        "upper": 0.07227211703548678
+      },
+      "more_severe": true
+    },
+    "W06000008": {
+      "collisions": 704,
+      "injury_based_share": 0.15482954545454544,
+      "observed": 204,
+      "expected": 211.51589239143482,
+      "observed_rate": 0.2897727272727273,
+      "expected_rate": 0.3004487107832881,
+      "excess": -0.010675983510560816,
+      "standard_error": 0.016389438938181296,
+      "z": -0.6513940807143646,
+      "effective_collisions": 635.8828910709685,
+      "beyond": null,
+      "shrunk": {
+        "estimate": -0.010060221855450555,
+        "lower": -0.04124279929275193,
+        "upper": 0.02112235558185082
+      },
+      "more_severe": false
+    },
+    "W06000009": {
+      "collisions": 1001,
+      "injury_based_share": 0.11288711288711288,
+      "observed": 288,
+      "expected": 273.3766163373067,
+      "observed_rate": 0.28771228771228774,
+      "expected_rate": 0.2731035128244822,
+      "excess": 0.014608774887805542,
+      "standard_error": 0.013374808176391518,
+      "z": 1.092260516572653,
+      "effective_collisions": 954.8390877823427,
+      "beyond": null,
+      "shrunk": {
+        "estimate": 0.014036618779677514,
+        "lower": -0.011659054827335962,
+        "upper": 0.03973229238669099
+      },
+      "more_severe": false
+    },
+    "W06000010": {
+      "collisions": 1500,
+      "injury_based_share": 0.13066666666666665,
+      "observed": 401,
+      "expected": 368.26136890291315,
+      "observed_rate": 0.2673333333333333,
+      "expected_rate": 0.24550757926860878,
+      "excess": 0.021825754064724534,
+      "standard_error": 0.010502562830914391,
+      "z": 2.078136014619234,
+      "effective_collisions": 1548.512575148383,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": 0.021290628176519676,
+        "lower": 0.0009598974424508376,
+        "upper": 0.04162135891058852
+      },
+      "more_severe": true
+    },
+    "W06000011": {
+      "collisions": 935,
+      "injury_based_share": 0.0,
+      "observed": 149,
+      "expected": 207.24538482726953,
+      "observed_rate": 0.15935828877005348,
+      "expected_rate": 0.22165281799707973,
+      "excess": -0.062294529227026246,
+      "standard_error": 0.012946208781739348,
+      "z": -4.811797050182969,
+      "effective_collisions": 1019.1077402993368,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.06000295076964173,
+        "lower": -0.08490597250460126,
+        "upper": -0.035099929034682203
+      },
+      "more_severe": false
+    },
+    "W06000012": {
+      "collisions": 510,
+      "injury_based_share": 0.0,
+      "observed": 86,
+      "expected": 113.98818265304675,
+      "observed_rate": 0.16862745098039217,
+      "expected_rate": 0.2235062404961701,
+      "excess": -0.05487878951577793,
+      "standard_error": 0.017493297615455053,
+      "z": -3.1371323304585745,
+      "effective_collisions": 558.164155687576,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.05130152885022887,
+        "lower": -0.08445146285497199,
+        "upper": -0.018151594845485765
+      },
+      "more_severe": false
+    },
+    "W06000013": {
+      "collisions": 564,
+      "injury_based_share": 0.0,
+      "observed": 83,
+      "expected": 124.00625642497609,
+      "observed_rate": 0.14716312056737588,
+      "expected_rate": 0.21986924898045407,
+      "excess": -0.07270612841307819,
+      "standard_error": 0.016654013735386643,
+      "z": -4.365682025264058,
+      "effective_collisions": 615.8394079363509,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.06838426600551423,
+        "lower": -0.10004052532253828,
+        "upper": -0.036728006688490175
+      },
+      "more_severe": false
+    },
+    "W06000014": {
+      "collisions": 516,
+      "injury_based_share": 0.0,
+      "observed": 83,
+      "expected": 116.95941424061878,
+      "observed_rate": 0.16085271317829458,
+      "expected_rate": 0.2266655314740674,
+      "excess": -0.06581281829577282,
+      "standard_error": 0.017465163668019555,
+      "z": -3.7682336991941625,
+      "effective_collisions": 559.9638535638206,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.06153571738163137,
+        "lower": -0.09463580476775,
+        "upper": -0.028435629995512732
+      },
+      "more_severe": false
+    },
+    "W06000015": {
+      "collisions": 1520,
+      "injury_based_share": 0.0,
+      "observed": 213,
+      "expected": 304.97338949401257,
+      "observed_rate": 0.1401315789473684,
+      "expected_rate": 0.20064038782500826,
+      "excess": -0.06050880887763985,
+      "standard_error": 0.009915768854832417,
+      "z": -6.102281100285136,
+      "effective_collisions": 1737.210814891209,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.059182863383623795,
+        "lower": -0.07840329651256983,
+        "upper": -0.03996243025467775
+      },
+      "more_severe": false
+    },
+    "W06000016": {
+      "collisions": 1032,
+      "injury_based_share": 0.0,
+      "observed": 188,
+      "expected": 240.18384107262514,
+      "observed_rate": 0.1821705426356589,
+      "expected_rate": 0.2327362801091329,
+      "excess": -0.05056573747347398,
+      "standard_error": 0.012492153098992475,
+      "z": -4.047800012757788,
+      "effective_collisions": 1094.5376800030099,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": -0.04882940480502197,
+        "lower": -0.0728895327055076,
+        "upper": -0.024769276904536338
+      },
+      "more_severe": false
+    },
+    "W06000018": {
+      "collisions": 793,
+      "injury_based_share": 0.0,
+      "observed": 254,
+      "expected": 176.54016148941506,
+      "observed_rate": 0.3203026481715006,
+      "expected_rate": 0.2226231544633229,
+      "excess": 0.09767949370817772,
+      "standard_error": 0.014082289806592594,
+      "z": 6.936335997179185,
+      "effective_collisions": 861.3085491696946,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.09345638330687285,
+        "lower": 0.0664588457641454,
+        "upper": 0.1204539208496003
+      },
+      "more_severe": true
+    },
+    "W06000019": {
+      "collisions": 299,
+      "injury_based_share": 0.0,
+      "observed": 103,
+      "expected": 66.22620462968554,
+      "observed_rate": 0.34448160535117056,
+      "expected_rate": 0.22149232317620582,
+      "excess": 0.12298928217496474,
+      "standard_error": 0.022939380427165264,
+      "z": 5.361491020451382,
+      "effective_collisions": 324.5950895948717,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.10982109349035943,
+        "lower": 0.06733576081542797,
+        "upper": 0.1523064261652909
+      },
+      "more_severe": true
+    },
+    "W06000020": {
+      "collisions": 376,
+      "injury_based_share": 0.0,
+      "observed": 118,
+      "expected": 81.03183945423716,
+      "observed_rate": 0.31382978723404253,
+      "expected_rate": 0.21551021131446052,
+      "excess": 0.09831957591958201,
+      "standard_error": 0.020150083363756177,
+      "z": 4.879363233624571,
+      "effective_collisions": 420.6797612773095,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.08999347578379625,
+        "lower": 0.05220925652247935,
+        "upper": 0.12777769504511316
+      },
+      "more_severe": true
+    },
+    "W06000021": {
+      "collisions": 513,
+      "injury_based_share": 0.0,
+      "observed": 201,
+      "expected": 136.43667513262398,
+      "observed_rate": 0.391812865497076,
+      "expected_rate": 0.2659584310577465,
+      "excess": 0.12585443443932948,
+      "standard_error": 0.018369284477115503,
+      "z": 6.851352027136344,
+      "effective_collisions": 506.19847606751813,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.11686858427656065,
+        "lower": 0.08217453736958905,
+        "upper": 0.15156263118353225
+      },
+      "more_severe": true
+    },
+    "W06000022": {
+      "collisions": 909,
+      "injury_based_share": 0.0,
+      "observed": 257,
+      "expected": 185.7763495436859,
+      "observed_rate": 0.28272827282728275,
+      "expected_rate": 0.20437442194024852,
+      "excess": 0.07835385088703423,
+      "standard_error": 0.012766273896809692,
+      "z": 6.137566177913115,
+      "effective_collisions": 1048.037922381671,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.07554822667991655,
+        "lower": 0.050978845773660506,
+        "upper": 0.1001176075861726
+      },
+      "more_severe": true
+    },
+    "W06000023": {
+      "collisions": 1477,
+      "injury_based_share": 0.14962762356127285,
+      "observed": 517,
+      "expected": 464.7120679656352,
+      "observed_rate": 0.35003385240352064,
+      "expected_rate": 0.3146324089137679,
+      "excess": 0.035401443489752715,
+      "standard_error": 0.011360063144831553,
+      "z": 3.116306928791957,
+      "effective_collisions": 1323.5605753335178,
+      "beyond": 0.998,
+      "shrunk": {
+        "estimate": 0.034390160724412554,
+        "lower": 0.012445167361035285,
+        "upper": 0.05633515408778982
+      },
+      "more_severe": true
+    },
+    "W06000024": {
+      "collisions": 252,
+      "injury_based_share": 0.0,
+      "observed": 38,
+      "expected": 56.73010373278409,
+      "observed_rate": 0.15079365079365079,
+      "expected_rate": 0.2251194592570797,
+      "excess": -0.07432580846342893,
+      "standard_error": 0.02504166125400176,
+      "z": -2.9680861708626205,
+      "effective_collisions": 272.38239887402057,
+      "beyond": 0.95,
+      "shrunk": {
+        "estimate": -0.06503318749790096,
+        "lower": -0.11094336024584196,
+        "upper": -0.019123014749959963
+      },
+      "more_severe": false
+    }
+  },
+  "too_small": {
+    "E06000053": 6
+  }
+}

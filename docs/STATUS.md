@@ -1,9 +1,9 @@
 # Project status
 
-_Last updated: 2026-12-24 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 in progress: the fatal-only model's search
-merged (#158), its evaluation on 2023 in review (ADR-0026); two advisories accepted temporarily
-(#142); release preparation paused by the owner)_
+_Last updated: 2026-12-25 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 in
+progress: excess severity by local authority in review (ADR-0027); two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -407,6 +407,22 @@ The owner approved the plan for #19 as recommended (ADR-0026):
 - the pipeline's CI limit goes from 90 to 120 minutes with the evaluation.
 
 #19 comes in two pull requests: the search with ADR-0026; then the evaluation on 2023.
+
+### Decided for #20 (2026-12-25)
+
+The owner approved the plan for #20 as recommended (ADR-0027):
+- the years mapped are 2019 to 2023, with each year's expected total matched to the recorded one;
+- the expected risks come from the KSI model's configuration without the location, cross-fitted by
+  local authority;
+- hexagons of H3 resolution 6 (about 36 km²), and at least 30 collisions to show a place;
+- the difference in KSI rate is shrunk, small places being pulled towards 0;
+- "more severe than expected" means that the shrunk 95% interval is entirely above 0, and no place is
+  ranked;
+- two pull requests: the local authorities; then the hexagons and the regime map, with the H3 library
+  and the Pillow upgrade (#154) together, so that both searches rerun once.
+
+Two changes followed the reviewer's first reading, approved the same day and before any result: 2023
+is cross-fitted too, and the trunk road flag is left out, because it gives the country away.
 
 ### Next
 
@@ -1126,7 +1142,37 @@ M3, in the order of the readiness assessment:
        - Every test passes: 1,402, and 2 skipped (symbolic links, on Windows).
        - The model is untested on 2024, and is not scored on it (ADR-0026, decision 4). The
          pipeline's CI limit goes from 90 to 120 minutes (ADR-0015's amendment).
-   - Then #20; #94 alongside.
+       - Merged on 2026-12-25 as `5f49384`, with the owner's approval; `main`'s tree is the head's, and
+         #19 is closed. The full CI, Security and the ML pipeline (run 51682192347; the job took
+         77 min 22 s of 120) had passed at `39cac9e`. The pipeline ran 30 of the 37 stages and
+         reproduced their outputs. On `main`, all five workflows passed after the merge, the pipeline
+         (run 51692531836) in 77 min 10 s.
+   - #20, the spatial excess-severity layer, in two pull requests (ADR-0027, accepted with the plan):
+     - Part 1, PR #160, excess severity by local authority: the stages `expected_risk_lightgbm`,
+       `excess_by_authority` and `report_excess_by_authority`. They add no input to an existing stage,
+       and nothing in the KSI model reads them (a test checks it).
+       - ADR-0027 sets every rule before any severity by authority or hexagon. The reviewer subagent
+         read the rules and the code before the run. It found no computation error, but two weaknesses
+         of the plan: the trunk road flag gave the country away, and 2023's model had seen each
+         authority's earlier outcomes. The owner approved both changes before any result. A second
+         reading cleared the run. The tests catch each of 69 planted mistakes.
+       - The stages ran once, at `95e1ebe`, in 2 min 55 s. By the rule fixed in advance, 87 of the 206
+         authorities shown are more severe than expected, and 73 have an interval entirely below 0.
+         Chance does not explain the spread: 160 are outside the funnel's 95% limits, against about 10
+         by chance.
+       - Scotland stands out: 30 of its 32 authorities are above 0, by 12.6 points on average. This is
+         mostly one difference between countries, and it can show only because the trunk road flag was
+         left out.
+       - Seen after the result, and not planned: the differences largely follow police force areas. Of
+         the 36 forces with two or more authorities shown, only one has authorities on both sides of 0
+         by the rule. Recording practice may explain this as well as the places, so no authority's
+         result is to be read as local danger. Part 2's write-up shows this beside its map.
+       - A separate script, with none of the project's code, refitted the models and recomputed every
+         statistic: 21 checks, all in agreement.
+       - Every test passes: 1,475, and 2 skipped (symbolic links, on Windows).
+     - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
+       Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
+   - #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes.
 
@@ -1317,6 +1363,8 @@ After release-please creates a release:
   for #61 and its seven choices, 2026-12-24).
 - ADR-0026: the fatal-only secondary model on 2023 (owner: the plan for #19 and its six choices,
   2026-12-24).
+- ADR-0027: excess severity by place (owner: the plan for #20 and its seven choices, then two changes
+  before any result, 2026-12-25).
 
 ## Test-set evaluation log
 

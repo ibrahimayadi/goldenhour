@@ -1,0 +1,131 @@
+{
+  "description": "The spatial layer's expected risks (issue #20, ADR-0027, protocol section 9): the primary LightGBM's configuration without the location feature group and the trunk road flag. Every collision is scored by a model that saw no collision of its local authority, trained on the training years only. One constant per year, on the logit scale, matches the expected KSI to the recorded KSI. The checks per year are of the risks before matching; those per fold are after it. Not scored on 2024 or 2025, and no model is saved.",
+  "configuration": {
+    "trial": 59,
+    "rounds": 646,
+    "weighting": "unweighted",
+    "seed": 0
+  },
+  "dropped_groups": [
+    "location"
+  ],
+  "left_out": [
+    "trunk_road_flag"
+  ],
+  "features": [
+    "hour_of_day",
+    "day_of_week",
+    "month",
+    "urban_or_rural_area",
+    "first_road_class",
+    "road_type",
+    "speed_limit",
+    "junction_detail",
+    "junction_control",
+    "second_road_class",
+    "pedestrian_crossing",
+    "light_conditions",
+    "weather_conditions",
+    "road_surface_conditions",
+    "number_of_vehicles",
+    "pedestrian_casualty",
+    "cyclist_involved",
+    "motorcycle_involved",
+    "hgv_involved",
+    "bus_or_coach_involved",
+    "reporting_regime"
+  ],
+  "train_years": [
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "folds": [
+    {
+      "authorities": 41,
+      "collisions": 89289,
+      "train_collisions": 290917,
+      "ksi": 22443,
+      "expected_ksi": 22924.04270679621
+    },
+    {
+      "authorities": 42,
+      "collisions": 89292,
+      "train_collisions": 290445,
+      "ksi": 21389,
+      "expected_ksi": 22401.74686175646
+    },
+    {
+      "authorities": 42,
+      "collisions": 89247,
+      "train_collisions": 291318,
+      "ksi": 21378,
+      "expected_ksi": 21834.625348600202
+    },
+    {
+      "authorities": 42,
+      "collisions": 89289,
+      "train_collisions": 291497,
+      "ksi": 22627,
+      "expected_ksi": 22125.965067662106
+    },
+    {
+      "authorities": 41,
+      "collisions": 89268,
+      "train_collisions": 291491,
+      "ksi": 23327,
+      "expected_ksi": 21877.620015192777
+    }
+  ],
+  "years": {
+    "2019": {
+      "collisions": 107125,
+      "ksi": 23947,
+      "ksi_rate": 0.22354259043173863,
+      "mean_risk_before_matching": 0.23728428834748466,
+      "shift": -0.08444091359709771,
+      "calibration_slope": 1.058749370097766,
+      "roc_auc": 0.6937556886865615
+    },
+    "2020": {
+      "collisions": 82064,
+      "ksi": 19189,
+      "ksi_rate": 0.2338296938974459,
+      "mean_risk_before_matching": 0.24311222415804762,
+      "shift": -0.05579993454699708,
+      "calibration_slope": 1.0438979611013504,
+      "roc_auc": 0.6911960412210152
+    },
+    "2021": {
+      "collisions": 86698,
+      "ksi": 21642,
+      "ksi_rate": 0.2496251355279245,
+      "mean_risk_before_matching": 0.24422327671107777,
+      "shift": 0.031721479974447096,
+      "calibration_slope": 0.997587656233875,
+      "roc_auc": 0.6817190141515153
+    },
+    "2022": {
+      "collisions": 88030,
+      "ksi": 23422,
+      "ksi_rate": 0.2660683857775758,
+      "mean_risk_before_matching": 0.24684058934859707,
+      "shift": 0.11032060619316739,
+      "calibration_slope": 0.9706691732803058,
+      "roc_auc": 0.6763028492022185
+    },
+    "2023": {
+      "collisions": 82468,
+      "ksi": 22964,
+      "ksi_rate": 0.2784595236940389,
+      "mean_risk_before_matching": 0.24870987388138002,
+      "shift": 0.16780664163738676,
+      "calibration_slope": 0.9688920616003122,
+      "roc_auc": 0.6756604927330754
+    }
+  },
+  "versions": {
+    "lightgbm": "4.7.0"
+  }
+}

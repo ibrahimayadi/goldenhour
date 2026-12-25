@@ -67,7 +67,8 @@ them reproduce the committed ones. A policy test makes every DVC-cached output o
 (its `outs`, `metrics` and `plots`) either published or excluded with a reason. That way a new
 model cannot be left out silently, and a new output, such as test-year predictions, needs an
 explicit decision before it ships. The exclusions are DfT's raw files and the two DfT reference
-tables, which their stages rebuild.
+tables, which their stages rebuild, and since #20 the spatial layer's risk per collision, whose
+publication is the owner's decision (ADR-0027).
 
 **The upload.** A separate job with `contents: write` and `actions: read` runs no repository
 code. It downloads the build's artifact, checks it against `SHA256SUMS`, and checks that the
