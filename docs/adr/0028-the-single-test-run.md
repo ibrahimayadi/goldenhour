@@ -1,0 +1,204 @@
+---
+status: accepted
+date: 2026-12-25
+decision-makers: project owner (the plan for issue #21 and its eight choices, approved as recommended on 2026-12-25); Claude Code (proposed in issue #21; the details under "Set in issue #21" below)
+---
+
+# How the single evaluation on 2024 is approved, run once and recorded
+
+## Context and Problem Statement
+
+Protocol §10 fixes what the test run scores, and that it happens once, by one command, after STOP 1
+and only with the owner's explicit approval. Issue #21 adds that the command refuses to run unless
+every frozen file matches the list approved at STOP 1. They leave open:
+
+* what "once" means when a run is interrupted;
+* who starts the run, and how the command knows that it is approved;
+* whether the run is a DVC stage, which CI would repeat;
+* what is checked on real data before STOP 1;
+* what happens to the predictions of 2024;
+* which of S4b's results get an interval;
+* when STOP 1 takes place;
+* whether the key secondary analysis covers 2025 as well.
+
+## Decision Drivers
+
+* 2024 stays out of reach until STOP 1 is approved, and nobody can start the run by accident.
+* A model never sees 2024 twice, whatever goes wrong.
+* No safeguard that exists today is weakened (ADR-0005, protocol §10).
+* Nothing that identifies a collision of 2024 is published.
+* The result can be checked by others, although it is not computed again.
+
+## Considered Options
+
+1. **What uses up the run:** (a) **the start of scoring**; (b) the first request to DfT.
+2. **Who starts it:** (a) **the owner, at a terminal, by typing a confirmation**; (b) Claude Code, once
+   the approval is merged.
+3. **Where it runs:** (a) **outside DVC and CI**; (b) as a DVC stage.
+4. **Real data before STOP 1:** (a) **one rehearsal on 2023, compared with the saved predictions**; (b)
+   synthetic data only.
+5. **The predictions of 2024:** (a) **private, with only their hash published**; (b) published.
+6. **S4b's intervals:** (a) **for the five metrics of ADR-0025, point estimates for the rest**; (b) for
+   every metric; (c) none.
+7. **STOP 1's date:** (a) **after the Pillow upgrade (#154) and part 2 of issue #20**; (b) as soon as the
+   command is ready.
+8. **The key secondary analysis:** (a) **on 2024 and 2025**; (b) on 2024 only.
+
+## Decision Outcome
+
+Chosen: (a) for each, approved by the owner on 2026-12-25.
+
+1. **The run is used up when scoring starts.** Until then no model has seen a row of 2024, so an
+   approved run that was interrupted, by a dropped connection for example, may continue. From then on
+   nothing is scored again. If scoring itself is cut short, the command refuses to go on and the owner
+   decides. Metrics may be computed again, from the saved predictions only (protocol §10).
+2. **The owner starts it.** The command needs a terminal and a typed sentence that contains the run's
+   identifier. It refuses to run in CI. Claude Code does not type the sentence.
+3. **Outside DVC and CI.** A stage would run again on every pull request and every release build, so
+   2024 would be scored many times. The cost is that CI cannot reproduce the result. In exchange, the
+   metrics are computed a second time from the saved predictions, in a new process, and must be
+   identical; a separate script checks them; and the committed tables come from the committed metrics.
+4. **One rehearsal on 2023.** The frozen models score 2023 again through the run's own code, and every
+   score must equal the saved one. It produces no new number. It goes beyond the "synthetic data only"
+   of issue #21, so it runs only after its pull request is merged and the owner says so. S4b is left
+   out of it (protocol §3).
+5. **The predictions stay private,** on the owner's computer, with a private backup that the owner
+   makes. Their SHA-256 is published, so that a later copy can be checked.
+6. **S4b's intervals** follow the rule of S3 and S4a (ADR-0025, choice 5).
+7. **STOP 1 comes after #154 and part 2 of issue #20.** The spec puts every analysis on the validation
+   year before STOP 1, and #154 changes `uv.lock`, which the approval covers. The risk is that DfT
+   publishes a new release first: the 2024 rows of the training data's release could then no longer be
+   downloaded, and the owner would decide how to go on (protocol §10).
+8. **Both years.** Protocol §10 says "for each year"; issue #21 names 2024 only. 2025 stays a
+   robustness check.
+
+### Set in issue #21
+
+Claude Code set these details on 2026-12-25, before any code that can fetch 2024 exists.
+
+**The approval** is `docs/milestones/M3-stop1-approval.yaml`. It is added after STOP 1, by a pull request
+that changes nothing else. It holds the run's identifier, the owner's words and their date, the commit
+approved, the SHA-256 of every file listed in `goldenhour.test_run.approval`, and Python's version.
+`uv.lock` is one of these files, so the approval covers every library.
+
+**Before any request to DfT, the command refuses unless:**
+
+* it is not in CI, and a person is at a terminal;
+* the approval is in the last commit of `main`, as GitHub had it at the last fetch;
+* the approval's own file is the only difference between that commit and the approved one;
+* no file in the working copy is changed or new, except the run's log; the code and its settings are
+  the commit's, byte for byte; and git ignores nothing among them but Python's own `__pycache__`
+  folders;
+* every listed file has its approved hash, and none is missing from the list;
+* Python has the approved version, every installed package has its version in `uv.lock` and is
+  installed once, and the code that runs is this repository's;
+* no result exists in the working copy or in any commit git holds, and the log allows a start;
+* the owner types the sentence.
+
+Only then does it record the start and hand out a pass. Every function of this package that can reach
+2024 asks for that pass, and for the step of the run it belongs to. The download takes about an hour, so
+the checks from the approval to the results are made again just before scoring.
+
+**The run's log** has two copies. The private one is a folder inside git's own directory, which
+`git clean` does not empty and which every worktree of the clone shares. Each step is a numbered file
+there, which only one process can create, so two processes cannot both begin to score. It is written
+first, and it decides. The public one lies with the results; after a crash, or while another program
+holds it, it may lag behind, and the next step completes it. If it says anything else, the command refuses to go on. No step is ever changed,
+and a step holds only names, hashes and counts, because it is published. The start, and the start of
+scoring, are written before the work they name. The other steps are written once their work is done.
+
+**"Stored once".** Protocol §10 says that 2024 is stored and evaluated once. The approved plan already
+lets an interrupted download start again. "Stored" is therefore read as one complete copy: what an
+interrupted download left is deleted, and a complete copy is kept and used. A second copy is needed
+only if the owner approves a run that replaces another, and DfT has published a new release or the
+first copy was fetched by faulty code.
+
+**When a run cannot go on:**
+
+| What happened | What may follow |
+|---|---|
+| The download was cut short | The same approved run continues, and the owner types the sentence again. |
+| A contract fails, DfT has published a new release, the code that fetches has an error, or `main` changed after the start | Nothing is scored, and the owner decides (protocol §10). To go on, a new approval names the run it replaces. The command accepts it only if no model had begun to score, and only with the same models, thresholds, features and `params.yaml`, because 2024 may have been fetched by then. The rest may change, the protocol's text and the code that computes the metrics included, so its pull request must say what changed and why. Both runs stay in the log. |
+| Scoring was cut short, or may have begun | The run is used up. No approval can replace it. The owner decides what to report. |
+| The metrics were not computed, or one was wrong | They are computed from the saved predictions, by code that cannot reach 2024 or a model. Each time is logged. |
+| A step of the private log is damaged or missing, or the whole folder is | The command refuses, and the owner decides. If the public copy is gone or lags behind as well, the command cannot tell. |
+
+The log of a run that stopped is not committed on its own: a commit that holds it counts as a result.
+
+**What this cannot do.** DfT's data is public, so no code makes 2024 unobtainable. Another copy of the
+repository, on this computer or another, does not know of a run until its results are pushed and
+fetched. Someone who deletes both copies of the log makes this copy forget the run. The functions of the
+download and build stages that take any year do not ask for the pass; a test fixes which modules may use
+them. Python could run a stale `__pycache__` file whose source has the same size and time, so the
+command will start Python without them (part 3). A program could type the sentence. These safeguards
+stop accidents and unapproved project code, not a person who sets out to go round them.
+
+### Consequences
+
+* Good, because a single changed byte in a model, a threshold, a setting or the code stops the run
+  before 2024 is requested.
+* Good, because the existing refusals stay as they are. New tests also fix which modules may use the
+  network, the functions that take any year, and the split's test years, and which texts may mention
+  the year. They catch a mistake, not code written to avoid them.
+* Bad, because anything merged to `main` between STOP 1 and the run makes the approval invalid, and the
+  owner has to approve again.
+* Bad, because any package installed besides the locked ones stops the run as well.
+* Bad, because CI cannot reproduce the test result.
+
+### Confirmation
+
+* `ml/tests/test_run_seal.py` and `ml/tests/test_run_log.py`: each refusal above, on an invented
+  repository, before any network request.
+* `ml/tests/test_run_scans.py`: the package's own source, `dvc.yaml`, the workflows and the Makefile.
+* `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
+  approval's list is now one of them, and no stage may depend on it.
+
+## Pros and Cons of the Options
+
+### 1 (b), the first request to DfT
+
+* Good, because it is the strictest reading.
+* Bad, because a dropped connection in an hour's download would end the evaluation, with nothing
+  learned about any model.
+
+### 2 (b), started by Claude Code
+
+* Good, because it saves the owner a step.
+* Bad, because the last action before an evaluation that cannot be repeated would not be the owner's.
+
+### 3 (b), a DVC stage
+
+* Good, because CI would reproduce the result.
+* Bad, because it breaks "exactly once", and the raw rows of 2024 would be in CI's cache.
+
+### 4 (b), synthetic data only
+
+* Good, because it is what issue #21 says.
+* Bad, because a difference between the run's code and the pipeline's would show only during the run.
+
+### 5 (b), published predictions
+
+* Good, because anyone could recompute the metrics.
+* Bad, because it publishes a risk and an outcome for each real collision. Whether to do so for 2023 is
+  still open with the owner.
+
+### 6 (b), an interval for every metric; 6 (c), none
+
+* (b) is bad, because twelve shifts on two sets of collisions make many bootstrap runs, for a
+  descriptive result.
+* (c) is bad, because a change could not be told from noise.
+
+### 7 (b), as soon as the command is ready
+
+* Good, because DfT has less time to publish a new release.
+* Bad, because the spec's order is not kept, and #154 would change the approved environment.
+
+### 8 (b), 2024 only
+
+* Good, because it is what issue #21 names.
+* Bad, because the protocol asks for each year.
+
+## More Information
+
+* Issue #21; protocol §3, §4, §7, §8 and §10.
+* ADR-0005 (the seal), ADR-0021 (the frozen files), ADR-0025 (S3, S4a and S4b).

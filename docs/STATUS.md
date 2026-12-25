@@ -1,9 +1,10 @@
 # Project status
 
 _Last updated: 2026-12-25 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 in
-progress: excess severity by local authority in review (ADR-0027); two advisories accepted
-temporarily (#142); release preparation paused by the owner)_
+ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
+part merged (#160; ADR-0027); #21 in progress: the test run's approval checks in review (ADR-0028),
+2024 still sealed; two advisories accepted temporarily (#142); release preparation paused by the
+owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -423,6 +424,21 @@ The owner approved the plan for #20 as recommended (ADR-0027):
 
 Two changes followed the reviewer's first reading, approved the same day and before any result: 2023
 is cross-fitted too, and the trunk road flag is left out, because it gives the country away.
+
+### Decided for #21 (2026-12-25)
+
+The owner approved the plan for #21, the single test run, as recommended (ADR-0028). It covers building
+and testing the command on synthetic data. It does not cover any merge, the rehearsal on 2023, STOP 1
+or any access to 2024:
+- the run is used up when scoring starts; before that, an interrupted run may continue;
+- the owner starts it, at a terminal, by typing a sentence;
+- it runs outside DVC and CI, which would repeat it;
+- one rehearsal scores 2023 again before STOP 1 and compares the scores with the saved ones, when the
+  owner says so;
+- the predictions of 2024 stay private, and only their hash is published;
+- S4b's intervals follow the rule of S3 and S4a;
+- STOP 1 comes after #154 and part 2 of #20;
+- the key secondary analysis covers 2024 and 2025.
 
 ### Next
 
@@ -1170,11 +1186,30 @@ M3, in the order of the readiness assessment:
        - A separate script, with none of the project's code, refitted the models and recomputed every
          statistic: 21 checks, all in agreement.
        - Every test passes: 1,475, and 2 skipped (symbolic links, on Windows).
+       - Merged on 2026-12-25 as `ba962f4`, with the owner's approval; `main`'s tree is the head's, and
+         #20 stays open for part 2. The full CI (run 51704909796), Security (run 51704909806) and the
+         ML pipeline (run 51704909937; the job took 104 min 45 s of 120, on a slower machine) had
+         passed at `480df5e`. The pipeline ran 33 of the 40 stages and reproduced their outputs.
+         After the merge, all five workflows passed on `main`: CI (run 51771252853), Security (run
+         51771252906), Scorecard (run 51771252892), Release (run 51771252895) and the ML pipeline (run
+         51771252943; 97 min).
      - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
        Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
    - #94 alongside.
 4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
-   (protocol §10); for the borderline model, that is both tables' hashes.
+   (protocol §10); for the borderline model, that is both tables' hashes. In three pull requests
+   (ADR-0028):
+   - Part 1, the approval checks: what STOP 1 approves, the run's log, and the pass that every function
+     reaching 2024 will ask for. It contains no code that can fetch 2024, and nothing runs it yet. The
+     tests try to get in without an approval, with a changed byte, twice, or from CI, on an invented
+     repository. The independent review found eight gaps in two readings, all closed before the pull
+     request: among them, a run finished in another copy of the repository could have been continued
+     here.
+   - Part 2, not started: the fetch, the contracts, the features and the scoring without labels. The
+     log must hold the hash of what was fetched, compared again before scoring.
+   - Part 3, not started: the metrics, S4b, the reports and the full rehearsal on synthetic data. The
+     command must start Python without cached bytecode, and measuring again needs its own way in,
+     without a pass (ADR-0028).
 
 With the owner, none of them blocking M3:
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
@@ -1365,6 +1400,8 @@ After release-please creates a release:
   2026-12-24).
 - ADR-0027: excess severity by place (owner: the plan for #20 and its seven choices, then two changes
   before any result, 2026-12-25).
+- ADR-0028: how the single test run is approved, run once and recorded (owner: the plan for #21 and its
+  eight choices, 2026-12-25).
 
 ## Test-set evaluation log
 
