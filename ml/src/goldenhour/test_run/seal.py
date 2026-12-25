@@ -91,9 +91,8 @@ def require_pass(given: object, *, at: Collection[Event]) -> Pass:
 def allow(year: int, given: object, *, at: Collection[Event]) -> None:
     """Refuse every year but the validation year, unless ``given`` is a pass at the right step.
 
-    The run's own code scores the validation year once before STOP 1, to compare the scores with the
-    saved ones (ADR-0028, choice 4). The drift year is scored only in the run, so it needs the pass
-    as well.
+    Before STOP 1, the run's own code builds the validation year's features once more, and scores
+    them, to compare the scores with the saved ones (ADR-0028, choice 4).
 
     Args:
         year: The year that the calling function was asked for.

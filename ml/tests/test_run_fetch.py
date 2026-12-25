@@ -306,6 +306,23 @@ def test_a_run_that_replaces_a_stopped_one_uses_its_copy(here: World) -> None:
     assert here.release.requests == []
 
 
+def test_a_replaced_run_s_copy_cannot_come_back(here: World, tmp_path: Path) -> None:
+    """The owner removed it, and this run logged its own. Then the old folder is put back."""
+    given = here.start()
+    run(given, here.release)
+    given.record(Event.STOPPED, reason="faulty_code")
+    shutil.move(here.path / STORE, tmp_path / "aside")
+    here.repo.approve(run_id="synthetic-run-2", replaces=given.approval.run_id)
+    answer = seal.sentence("synthetic-run-2")
+    second = here.repo.open(ask=lambda prompt: answer)
+    run(second, here.release)
+    fetch.stored_rows(second)
+    shutil.rmtree(here.path / STORE)
+    shutil.move(tmp_path / "aside", here.path / STORE)
+    with pytest.raises(StoreError, match="not the one the run recorded"):
+        fetch.stored_rows(second)
+
+
 def test_a_run_whose_copy_is_gone_fetches_no_second_one(here: World) -> None:
     run(here.start(), here.release)
     shutil.rmtree(here.path / STORE)

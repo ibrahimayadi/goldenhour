@@ -108,7 +108,7 @@ def test_the_validation_year_s_saved_scores_come_out_again(
 ) -> None:
     """The comparison that the rehearsal will make on the real validation year."""
     frame = pipeline_table(world, VALIDATION_YEAR)
-    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR, given=None)
+    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR)
     for kind, count in (("baselines", 3), ("lightgbm", len(SEEDS))):
         saved = pd.read_parquet(world.predictions[kind])
         names = [name for name in saved.columns if name.endswith("_score")]
@@ -124,7 +124,7 @@ def test_the_baselines_calibrated_risks_are_what_their_thresholds_are_on(
     world: World, models: score.Models
 ) -> None:
     frame = pipeline_table(world, VALIDATION_YEAR)
-    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR, given=None)
+    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR)
     expected = baseline_thresholds.score(models.baselines, select(frame, ALLOWLIST), ALLOWLIST)
     for name in ("prior_rate", "logistic_regression"):
         risks = expected[name]
@@ -137,7 +137,7 @@ def test_each_frozen_threshold_flags_its_budget_of_the_validation_year(
 ) -> None:
     """The thresholds were frozen on these risks, so another calibrator or seed would not fit."""
     frame = pipeline_table(world, VALIDATION_YEAR)
-    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR, given=None)
+    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR)
     frozen = {f"seed_{seed.seed}": seed for seed in models.lightgbm.seeds}
     for variant in score.scored_variants(models, VALIDATION_YEAR, SPLITS):
         frozen[variant.name] = variant.frozen
@@ -154,7 +154,7 @@ def test_each_frozen_threshold_flags_its_budget_of_the_validation_year(
 
 def test_each_variant_is_scored_as_it_was_fitted(world: World, models: score.Models) -> None:
     frame = pipeline_table(world, VALIDATION_YEAR)
-    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR, given=None)
+    scored = score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR)
     check_variants(scored, frame, models, ["borderline", WITHOUT_REGIME])
 
 
@@ -180,9 +180,9 @@ def check_variants(
 
 
 @pytest.mark.parametrize("year", [*SPLITS.train_years, TEST_YEAR, DRIFT_YEAR])
-def test_every_other_year_needs_the_pass(models: score.Models, year: int) -> None:
-    with pytest.raises(NotApprovedError, match="sealed"):
-        score.score_year(pd.DataFrame(), models, ALLOWLIST, year=year, given=None)
+def test_only_the_run_itself_scores_another_year(models: score.Models, year: int) -> None:
+    with pytest.raises(NotApprovedError, match=f"only the run itself scores {year}"):
+        score.score_year(pd.DataFrame(), models, ALLOWLIST, year=year)
 
 
 @pytest.mark.parametrize("label", LABELS)
@@ -191,13 +191,13 @@ def test_a_frame_that_holds_an_outcome_is_refused(
 ) -> None:
     frame = pipeline_table(world, VALIDATION_YEAR).assign(**{label: True})
     with pytest.raises(LeakageError, match=label):
-        score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR, given=None)
+        score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR)
 
 
 def test_a_frame_that_holds_another_year_is_refused(world: World, models: score.Models) -> None:
     frame = pd.concat([pipeline_table(world, year) for year in (VALIDATION_YEAR, TEST_YEAR - 2)])
     with pytest.raises(score.ScoringError, match="alone"):
-        score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR, given=None)
+        score.score_year(frame, models, ALLOWLIST, year=VALIDATION_YEAR)
 
 
 # --- the whole step ----------------------------------------------------------------------------
@@ -271,7 +271,10 @@ def test_the_outcomes_change_no_prediction(world: World, tmp_path: Path, monkeyp
             if name == "second":
                 here = here.changed(turned_round)
                 table = pd.read_parquet(path)
-                table.assign(ksi=~table["ksi"], fatal=~table["fatal"]).to_parquet(path, index=False)
+                other = {"ksi": ~table["ksi"], "fatal": ~table["fatal"]}
+                other["ksi_adjusted"] = 1.0 - table["ksi_adjusted"]
+                assert set(other) == set(LABELS)
+                table.assign(**other).to_parquet(path, index=False)
             given, prepared = ready(here)
             score.score(given, prepared)
             test = read_table(here.path / prepare.OUTCOMES, prepared.outcomes)["ksi"]
@@ -466,6 +469,7 @@ def test_a_disk_without_room_does_not_use_the_run_up(
 
     def full(path: Path, content: bytes) -> str:
         tried.append(len(content))
+        path.with_name(f"{path.name}.partial").write_bytes(content[:10])
         raise OSError("no space left")
 
     with monkeypatch.context() as patch:
@@ -474,6 +478,7 @@ def test_a_disk_without_room_does_not_use_the_run_up(
             score.score(given, prepared, sleep=lambda seconds: pytest.fail("it waits"))
     rows = sum(len(population(here.rows, year)) for year in (TEST_YEAR, DRIFT_YEAR))
     assert tried == [rows * score.BYTES_PER_COLLISION]
+    assert not list((here.path / STORE).glob("room*"))
     assert last(given) is Event.FETCHED
     score.score(given, prepared)
     assert last(given) is Event.SCORED
@@ -484,13 +489,6 @@ def test_no_pass_or_another_step_scores_nothing(here: World) -> None:
     for held in (None, given):
         with pytest.raises(NotApprovedError):
             score.score(held, prepare.Prepared("0" * 64, "0" * 64))
-
-
-def test_a_pass_scores_no_year_before_the_run_is_used_up(here: World, models: score.Models) -> None:
-    given, _ = ready(here)
-    for year in (TEST_YEAR, DRIFT_YEAR):
-        with pytest.raises(NotApprovedError, match="not at this step"):
-            score.score_year(pd.DataFrame(), models, ALLOWLIST, year=year, given=given)
 
 
 # --- the models --------------------------------------------------------------------------------

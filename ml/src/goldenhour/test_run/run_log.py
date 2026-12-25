@@ -206,6 +206,8 @@ class RunLog:
 def _create(path: Path, text: bytes) -> None:
     """Write a file that must not exist yet, or leave none: half a step would damage the log.
 
+    If the file cannot be deleted either, the half step stays, and the log says that it is damaged.
+
     Raises:
         FileExistsError: If the file exists. It is another process's, and stays as it is.
     """

@@ -8,7 +8,8 @@ only their hashes are published. From the start of scoring on, a write that fail
 until it succeeds, because nothing may be scored a second time.
 
 * :func:`load_models` loads the five frozen files, each only if ``dvc.lock`` records its bytes.
-* :func:`score_year` scores one year for whoever holds the pass. A frame with an outcome is refused.
+* :func:`score_year` scores the validation year again, for the rehearsal.
+* :func:`score` scores the test year and the drift year, once. No other function scores them.
 * S4b's shifted dates are not here yet: they come with the metrics (part 3 of issue #21).
 """
 
@@ -38,11 +39,11 @@ from goldenhour.models.frozen import FrozenLightGBM, FrozenSeed
 from goldenhour.models.frozen_variant import FrozenVariant
 from goldenhour.models.gate import calibrate
 from goldenhour.params import Params, Splits, load_params
-from goldenhour.test_run.approval import MODEL_STAGES, STORE
+from goldenhour.test_run.approval import MODEL_STAGES, STORE, NotApprovedError
 from goldenhour.test_run.fetch import stored_rows
 from goldenhour.test_run.prepare import FEATURES, OUTCOMES, Prepared
 from goldenhour.test_run.run_log import Event
-from goldenhour.test_run.seal import Pass, allow, require_pass
+from goldenhour.test_run.seal import Pass, require_pass
 from goldenhour.test_run.store import read, read_table, save, table_bytes
 
 LOGGER = logging.getLogger(__name__)
@@ -148,16 +149,16 @@ def score_year(
     allowlist: Allowlist,
     *,
     year: int,
-    given: object,
 ) -> pd.DataFrame:
-    """Every frozen model's predictions for one year.
+    """Every frozen model's predictions for the validation year, by the run's own code.
+
+    No pass opens another year here: a run whose scoring was cut short could score it again.
 
     Args:
         frame: The year's features, both tables', without any outcome.
         models: The frozen models.
         allowlist: The feature allowlist, which the gate checks at every call.
-        year: The year.
-        given: The pass, needed for every year but the validation year.
+        year: The validation year.
 
     Returns:
         The collisions' keys; each model's ``_score``, uncalibrated, which ranks them (ADR-0014);
@@ -165,19 +166,21 @@ def score_year(
         its score.
 
     Raises:
-        NotApprovedError: If the year needs a pass and ``given`` is not one for this step.
+        NotApprovedError: If it is asked for any other year.
         LeakageError: If the frame holds an outcome, or a column a model may not see.
         ScoringError: If it holds another year.
     """
-    allow(year, given, at={Event.SCORING})
+    splits = load_params().splits
+    if year not in splits.validation_years:
+        raise NotApprovedError(f"only the run itself scores {year}, and only once")
     _check_frame(frame, year)
-    return _predict(frame, models, allowlist, year, load_params().splits)
+    return _predict(frame, models, allowlist, year, splits)
 
 
 def _predict(
     frame: pd.DataFrame, models: Models, allowlist: Allowlist, year: int, splits: Splits
 ) -> pd.DataFrame:
-    """One year's predictions, once the caller has checked the pass and the frame."""
+    """One year's predictions, once the caller has checked that it may be scored, and the frame."""
     columns: dict[str, Array] = {}
     scored = baseline_thresholds.score(models.baselines, select(frame, allowlist), allowlist)
     for name, item in scored.items():
@@ -330,9 +333,11 @@ def _check_inputs(
 
 def _check_room(folder: Path, collisions: int) -> None:
     """Write as many bytes as the predictions can take, and delete them."""
-    path = folder / "room"
-    save(path, os.urandom(collisions * BYTES_PER_COLLISION))
-    path.unlink()
+    try:
+        save(folder / "room", os.urandom(collisions * BYTES_PER_COLLISION))
+    finally:
+        for left in folder.glob("room*"):
+            left.unlink()
 
 
 def _until_written[T](write: Callable[[], T], what: str, sleep: Callable[[float], None]) -> T:
