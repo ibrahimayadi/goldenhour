@@ -1215,6 +1215,9 @@ M3, in the order of the readiness assessment:
      still no command that starts them. They have run on an invented release only, whose models the
      pipeline's own stages made; on its validation year, the run's features and scores equal the
      pipeline's. The log holds the hash of what was fetched, and the scoring compares it again.
+     - For the owner: this code leaves S4a out of the 2023 rehearsal, as well as S4b. One of S4a's
+       switch months changes the regime of some 2023 collisions, so the run's inputs for 2023 are not
+       the ones it was fitted on. For 2024 they are (protocol §3).
    - Part 3, not started: the metrics, S4b, the reports and the full rehearsal on synthetic data. The
      command must start Python without cached bytecode, and measuring again needs its own way in,
      without a pass (ADR-0028).

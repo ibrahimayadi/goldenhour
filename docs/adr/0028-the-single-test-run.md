@@ -147,34 +147,47 @@ if the folder exists: then something was stored, although the log is gone.
 found before a row of 2024 is stored. Then it streams the three tables and writes the test year's rows
 only, with the download stage's own functions. Each file's SHA-256 must be the one in
 `data/manifest.json`, the training data's release. The record of what is stored is written last: a copy
-without it is not complete, and is deleted unread. The log gets the record's hash. A complete copy that
-differs from the log, or belongs to another release, is neither used nor deleted, and a run whose copy is
-gone does not fetch another. A run that replaces another uses the copy that is there. If that copy came
-from faulty code, the owner removes it first.
+without it is not complete, and is deleted unread. The record names the run that stored the copy, and
+the log gets the record's hash. A complete copy that differs from the log, or belongs to another
+release, is neither used nor deleted, and a run whose copy is gone does not fetch another. A run that
+replaces another uses the copy that is there. If that copy came from faulty code, the owner removes it
+first.
 
 **A complete file with other content stops the run**, whatever the reason. The code cannot tell a new
 release from a web page that a network sent in its place, for example a hotel's sign-in page. The cost is
-that such a page needs a new approval. A connection that fails or is cut short does not stop the run.
+that such a page needs a new approval. A connection that fails, or that ends before the length the
+server gave, does not stop the run. If the server gives no length, a file cut short looks like another
+file, and stops it.
 
 **The contracts** are the pipeline's own, with DfT's totals for the year. A failure's message and log
 entry name the table, the column, the check and the number of rows. Its examples can be collision
 identifiers, so they stay in the private folder, for the owner's decision.
 
 **The features** come from the functions that build the training data. The outcomes go to a file of their
-own, which the scoring never opens. For 2025, the scoring reads the pipeline's tables by column name,
-and never an outcome's column.
+own. The scoring checks that file's hash, because the metrics need it later, and never reads its
+content. For 2025, the scoring reads the pipeline's tables by column name, and never an outcome's column.
 
-**The scoring** does everything that can fail without a model first: it loads the five frozen files,
+**The scoring** first checks what can be checked without asking a model: it loads the five frozen files,
 each only if `dvc.lock` records its bytes; reads each input only if it has its hash; selects each model's
-columns; and compares the two years' columns and types. An error there does not use the run up. Then it
-records the start of scoring, and scores 2024 before 2025. It scores the prior rate, the heuristic, the
-logistic regression, LightGBM's five seeds, the borderline model and S3 on both years, and S4a on every
-year but 2025. Each model's two values are saved: the score, which ranks the collisions (ADR-0014), and
-the calibrated risk, which its frozen thresholds are on. S4b's scores come with part 3.
+columns; compares the two years' columns and types; and writes a trial file as large as the predictions
+can be. An error there does not use the run up. Then it records the start of scoring, and scores 2024
+before 2025. It scores the prior rate, the heuristic, the logistic regression, LightGBM's five seeds, the
+borderline model and S3 on both years, and S4a on 2024 only. Each model's two values are saved: the
+score, which ranks the collisions (ADR-0014), and the calibrated risk, which its frozen thresholds are
+on. S4b's scores come with part 3.
+
+**After the start of scoring, a write that fails is tried again until it succeeds**, because the
+predictions are still in memory and nothing may be scored twice. Another program may hold the file for a
+moment, or the disk may have filled up. The console shows each file's hash as soon as it is saved.
 
 **The rehearsal's way in.** The functions that build one year's inputs and score one year need the pass
 for every year but the validation year. So the rehearsal can use the run's own code on 2023, and no
-other year can be scored without the owner's approval, 2025 included.
+other year can be scored without the owner's approval, 2025 included. These functions leave S4a out on
+2023. Its switch months precede 2024, so in 2024 its inputs are the primary model's (protocol §3), but
+one of them changes the regime of some 2023 collisions. On 2023 these functions would give S4a inputs
+that are not its own, and a number that was never published. So the rehearsal does not cover S4a. The
+pipeline kept the scores of the baselines and the five seeds only, so the rehearsal can compare the
+borderline model and S3 by their published metrics (part 3).
 
 ### Consequences
 
@@ -195,8 +208,9 @@ other year can be scored without the owner's approval, 2025 included.
 * `ml/tests/test_run_scans.py`: the package's own source, `dvc.yaml`, the workflows and the Makefile.
 * `ml/tests/test_run_fetch.py`, `test_run_prepare.py` and `test_run_score.py`: each step on an invented
   release, whose models the pipeline's own stages made. On the invented validation year, the run's
-  features and scores equal the ones the pipeline saved. Turning every outcome round changes no
-  prediction. The log and the messages are searched for collision identifiers.
+  features equal the pipeline's, the baselines' and the five seeds' scores equal the ones it saved, and
+  each LightGBM model's frozen thresholds flag exactly their budgets. Turning every outcome of both years
+  round changes no prediction. The log and the messages are searched for collision identifiers.
 * `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
   approval's list is now one of them, and no stage may depend on it.
 
