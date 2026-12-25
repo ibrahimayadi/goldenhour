@@ -23,7 +23,7 @@ from goldenhour.features import borderline
 from goldenhour.features import table as features
 from goldenhour.features.allowlist import load_allowlist
 from goldenhour.params import load_params
-from stats19_fixtures import write_guide
+from stats19_fixtures import BORDERLINE_LABELS, write_guide
 
 ALLOWLIST = load_allowlist()
 CONFIG = borderline.load_config()
@@ -514,29 +514,12 @@ def test_joining_tables_of_other_collisions_or_order_is_refused() -> None:
 
 # --- the stage ---------------------------------------------------------------------------------
 
-STAGE_LABELS = {
-    ("vehicle", "vehicle_manoeuvre"): {
-        **{code: f"label {code}" for code in [*range(1, 16), 19, 20]},
-        99: "unknown (self reported)",
-        -1: "Data missing or out of range",
-    },
-    ("vehicle", "vehicle_manoeuvre_historic"): {
-        **{code: f"label {code}" for code in range(1, 19)},
-        99: "unknown (self reported)",
-        -1: "Data missing or out of range",
-    },
-    ("vehicle", "hit_object_in_carriageway"): {
-        **{code: f"label {code}" for code in [0, 1, 2, *range(4, 13)]},
-        -1: "Data missing or out of range",
-    },
-}
-
 
 def _stage(tmp_path: Path, processed: pd.DataFrame) -> dict[str, Any]:
     """Write the stage's inputs: raw shards, their manifest, a guide and the processed table."""
     raw = tmp_path / "raw"
     raw.mkdir()
-    write_guide(raw / DATA_GUIDE_FILENAME, labelled=STAGE_LABELS)
+    write_guide(raw / DATA_GUIDE_FILENAME, labelled=BORDERLINE_LABELS)
     records = []
     for table, base in (("vehicle", VEHICLE), ("casualty", {"age_band_of_casualty": "6"})):
         shards = []

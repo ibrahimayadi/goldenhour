@@ -2,9 +2,9 @@
 
 _Last updated: 2026-12-25 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
-part merged (#160; ADR-0027); #21 in progress: the test run's approval checks in review (ADR-0028),
-2024 still sealed; two advisories accepted temporarily (#142); release preparation paused by the
-owner)_
+part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's approval checks merged
+(#161), its fetch and scoring in review, tested on invented data only; 2024 still sealed; two
+advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1205,8 +1205,21 @@ M3, in the order of the readiness assessment:
      repository. The independent review found eight gaps in two readings, all closed before the pull
      request: among them, a run finished in another copy of the repository could have been continued
      here.
-   - Part 2, not started: the fetch, the contracts, the features and the scoring without labels. The
-     log must hold the hash of what was fetched, compared again before scoring.
+     - Merged on 2026-12-25 as `5e82178` (#161), with the owner's approval; `main`'s tree is the
+       head's. The full CI (run 51784878603), Security (run 51784878576) and the ML pipeline (run
+       51784878557) had passed at `c2d287d`: the pipeline ran 33 of the 40 stages and reproduced their
+       outputs. After the merge, all five workflows passed on `main`: CI (run 51796270087), Security
+       (run 51796270004), Scorecard (run 51796270071), Release (run 51796270130) and the ML pipeline
+       (run 51796270023; the job took 104 min of 120).
+   - Part 2, in review: the fetch, the contracts, the features and the scoring without outcomes. There is
+     still no command that starts them. They have run on an invented release only, whose models the
+     pipeline's own stages made; on its validation year, the run's features equal the pipeline's, and
+     the baselines' and the five seeds' scores equal the saved ones. The log holds the hash of what was
+     fetched, and the scoring compares it again.
+     - For the owner: this code leaves S4a out of the 2023 rehearsal, as well as S4b. One of S4a's
+       switch months changes the regime of some 2023 collisions, so the run's inputs for 2023 are not
+       the ones it was fitted on. For 2024 they are (protocol §3). The pipeline saved no scores of the
+       borderline model and of S3, so the rehearsal can compare only their published metrics.
    - Part 3, not started: the metrics, S4b, the reports and the full rehearsal on synthetic data. The
      command must start Python without cached bytecode, and measuring again needs its own way in,
      without a pass (ADR-0028).

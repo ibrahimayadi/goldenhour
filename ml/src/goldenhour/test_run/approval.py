@@ -33,17 +33,24 @@ RESULTS_DIR = "reports/test_run"
 """Everything the run publishes, relative to the repository."""
 PUBLIC_LOG = f"{RESULTS_DIR}/log.jsonl"
 """The published copy of the run's log: all that ``RESULTS_DIR`` may hold before scoring."""
+STORE = "data/test_run"
+"""Everything the run keeps private, relative to the repository: the test year's rows, its features
+and outcomes, and every prediction. Git ignores it."""
 CODE = ("ml/src/", "ml/configs/")
 """The code and its settings: what decides how the run behaves."""
 MAIN = "refs/remotes/origin/main"
 
+MODEL_STAGES = {
+    "models/baselines.pkl": "validate_baselines",
+    "models/lightgbm_frozen.pkl": "validate_lightgbm",
+    "models/lightgbm_borderline_frozen.pkl": "borderline_lightgbm",
+    "models/lightgbm_no_regime_frozen.pkl": "regime_variants_lightgbm",
+    "models/lightgbm_flag_months_frozen.pkl": "regime_variants_lightgbm",
+}
+"""The models, with their calibrators and LightGBM's thresholds, frozen from 2023, and the pipeline
+stage that wrote each one."""
 FILES = (
-    # The models, with their calibrators and LightGBM's thresholds, frozen from 2023.
-    "models/baselines.pkl",
-    "models/lightgbm_frozen.pkl",
-    "models/lightgbm_borderline_frozen.pkl",
-    "models/lightgbm_no_regime_frozen.pkl",
-    "models/lightgbm_flag_months_frozen.pkl",
+    *MODEL_STAGES,
     # The baselines' thresholds, frozen from 2023.
     "reports/metrics/baselines_thresholds.json",
     # The rules and the settings.
@@ -62,7 +69,7 @@ FILES = (
 )
 """Every file the approval must list, and no other."""
 KEPT = (
-    *(name for name in FILES if name.startswith("models/")),
+    *MODEL_STAGES,
     "reports/metrics/baselines_thresholds.json",
     "ml/configs/features_allowlist.yaml",
     "params.yaml",

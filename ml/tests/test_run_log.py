@@ -1,6 +1,7 @@
 """The test run's log: two copies, and no order of steps that scores twice (ADR-0028)."""
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -153,16 +154,16 @@ def test_a_public_copy_that_cannot_be_written_lags_behind(
     log: RunLog, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Another program may hold the file. The run must not be used up with nothing scored."""
-    write = run_log._write
+    real_open = Path.open
 
-    def refuse(path: Path, text: bytes, *, mode: Any) -> None:
-        if path == log.public:
+    def refuse(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if path == log.public and mode == "wb":
             raise PermissionError(path)
-        write(path, text, mode=mode)
+        return real_open(path, mode, *args, **kwargs)
 
     note(log, Event.STARTED)
     with monkeypatch.context() as patch:
-        patch.setattr(run_log, "_write", refuse)
+        patch.setattr(Path, "open", refuse)
         note(log, Event.FETCHED)
         note(log, Event.SCORING)
     assert "could not be written" in caplog.text
@@ -170,6 +171,25 @@ def test_a_public_copy_that_cannot_be_written_lags_behind(
     assert len(log.public.read_bytes().splitlines()) == 1
     note(log, Event.SCORED)
     assert log.public.read_bytes() == private(log)
+
+
+def test_a_step_that_cannot_be_written_is_not_recorded(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The disk is full: the file was created, but not filled. Later the same step succeeds."""
+    note(log, Event.STARTED)
+    before = [log.public.read_bytes(), private(log)]
+
+    def full(descriptor: int) -> None:
+        raise OSError("no space left")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", full)
+        with pytest.raises(OSError, match="no space left"):
+            note(log, Event.FETCHED)
+    assert [log.public.read_bytes(), private(log)] == before
+    note(log, Event.FETCHED)
+    assert [entry.event for entry in log.entries()] == STEPS[:2]
 
 
 @pytest.mark.parametrize("kept", [0, 1, 7])

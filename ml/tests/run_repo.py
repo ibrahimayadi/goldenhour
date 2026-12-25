@@ -2,12 +2,17 @@
 
 import hashlib
 import platform
+import shutil
+import socket
 import subprocess
+import urllib.request
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
+import goldenhour
 from goldenhour.test_run import approval, seal
 
 RUN_ID = "synthetic-run-1"
@@ -17,6 +22,17 @@ IGNORED = [name for name in approval.FILES if name.startswith(("models/", "data/
 TRACKED = [name for name in approval.FILES if name not in IGNORED]
 PACKAGES = approval.installed_packages()
 """What is installed, read once: reading it takes most of the time of a check."""
+
+
+def refuse_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail the test if anything tries to use the network."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        pytest.fail("a test of the test run tried to use the network")
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    monkeypatch.setattr(socket.socket, "connect", refuse)
 
 
 def lock(packages: list[tuple[str, str]]) -> str:
@@ -44,6 +60,13 @@ class RunRepo:
             made.write(name, f"invented {name}\n")
         made.write("uv.lock", lock(PACKAGES))
         made.commit("feat: everything frozen (#1)")
+        return made
+
+    def own(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> "RunRepo":
+        """A copy for one test, whose package is the one that runs."""
+        made = RunRepo(Path(shutil.copytree(self.path, tmp_path / self.path.parent.name)))
+        monkeypatch.setattr(goldenhour, "__file__", str(made.path / MODULE))
+        monkeypatch.setattr(approval, "installed_packages", lambda: PACKAGES)
         return made
 
     def git(self, *args: str) -> str:

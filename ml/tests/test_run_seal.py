@@ -7,8 +7,6 @@ import copy
 import os
 import re
 import shutil
-import socket
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -20,22 +18,18 @@ import sklearn
 import yaml
 
 import goldenhour
+from goldenhour.params import load_params
 from goldenhour.test_run import approval, run_log, seal
 from goldenhour.test_run.approval import NotApprovedError
 from goldenhour.test_run.run_log import Event, RunLog, RunLogError
-from run_repo import IGNORED, MODULE, PACKAGES, RUN_ID, TRACKED, RunRepo
+from run_repo import IGNORED, MODULE, PACKAGES, RUN_ID, TRACKED, RunRepo, refuse_network
 
 REPO_ROOT = Path(__file__).parents[2]
 
 
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(*args: object, **kwargs: object) -> None:
-        pytest.fail("a safeguard's test tried to use the network")
-
-    monkeypatch.setattr(urllib.request, "urlopen", refuse)
-    monkeypatch.setattr(socket, "create_connection", refuse)
-    monkeypatch.setattr(socket.socket, "connect", refuse)
+    refuse_network(monkeypatch)
 
 
 @pytest.fixture(scope="module")
@@ -50,24 +44,16 @@ def merged(frozen: RunRepo, tmp_path_factory: pytest.TempPathFactory) -> RunRepo
     return made
 
 
-def _own(template: RunRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunRepo:
-    """A copy for one test, whose package is the one that runs."""
-    made = RunRepo(Path(shutil.copytree(template.path, tmp_path / template.path.parent.name)))
-    monkeypatch.setattr(goldenhour, "__file__", str(made.path / MODULE))
-    monkeypatch.setattr(approval, "installed_packages", lambda: PACKAGES)
-    return made
-
-
 @pytest.fixture
 def repo(frozen: RunRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunRepo:
     """The invented repository before STOP 1."""
-    return _own(frozen, tmp_path, monkeypatch)
+    return frozen.own(tmp_path, monkeypatch)
 
 
 @pytest.fixture
 def approved(merged: RunRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunRepo:
     """The invented repository once its approval is merged, and nothing has run."""
-    return _own(merged, tmp_path, monkeypatch)
+    return merged.own(tmp_path, monkeypatch)
 
 
 def private(log: RunLog) -> bytes:
@@ -530,6 +516,28 @@ def test_a_run_that_a_check_stopped_does_not_continue(approved: RunRepo) -> None
     reach(approved, Event.STARTED, Event.STOPPED)
     refused(approved, "cannot continue", continuing=True)
     refused(approved, "already started")
+
+
+def test_stored_rows_without_a_log_close_the_seal(approved: RunRepo) -> None:
+    """Both copies of the log were deleted, but not what the run stored."""
+    (approved.path / approval.STORE).mkdir(parents=True)
+    refused(approved, "the owner decides")
+
+
+def test_only_the_validation_year_is_open_without_a_pass(approved: RunRepo) -> None:
+    splits = load_params().splits
+    at = {Event.STARTED}
+    for year in splits.validation_years:
+        seal.allow(year, None, at=at)
+    others = [*splits.train_years, *splits.test_years, *splits.drift_years, 2018, 2026]
+    for year in others:
+        with pytest.raises(NotApprovedError, match="sealed"):
+            seal.allow(year, None, at=at)
+    given = approved.open()
+    for year in others:
+        seal.allow(year, given, at=at)
+        with pytest.raises(NotApprovedError, match="not at this step"):
+            seal.allow(year, given, at={Event.SCORING})
 
 
 def test_there_is_nothing_to_continue_before_a_start(approved: RunRepo) -> None:
