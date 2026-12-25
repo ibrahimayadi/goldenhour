@@ -1148,7 +1148,7 @@ M3, in the order of the readiness assessment:
          reproduced their outputs. On `main`, all five workflows passed after the merge, the pipeline
          (run 51692531836) in 77 min 10 s.
    - #20, the spatial excess-severity layer, in two pull requests (ADR-0027, accepted with the plan):
-     - Part 1, excess severity by local authority: the stages `expected_risk_lightgbm`,
+     - Part 1, PR #160, excess severity by local authority: the stages `expected_risk_lightgbm`,
        `excess_by_authority` and `report_excess_by_authority`. They add no input to an existing stage,
        and nothing in the KSI model reads them (a test checks it).
        - ADR-0027 sets every rule before any severity by authority or hexagon. The reviewer subagent
@@ -1160,13 +1160,16 @@ M3, in the order of the readiness assessment:
          authorities shown are more severe than expected, and 73 have an interval entirely below 0.
          Chance does not explain the spread: 160 are outside the funnel's 95% limits, against about 10
          by chance.
+       - Scotland stands out: 30 of its 32 authorities are above 0, by 12.6 points on average. This is
+         mostly one difference between countries, and it can show only because the trunk road flag was
+         left out.
        - Seen after the result, and not planned: the differences largely follow police force areas. Of
          the 36 forces with two or more authorities shown, only one has authorities on both sides of 0
-         by the rule, and 30 of Scotland's 32 authorities, all in one force, are above it. Recording
-         practice may explain this as well as the places, so no authority's result is to be read as
-         local danger.
+         by the rule. Recording practice may explain this as well as the places, so no authority's
+         result is to be read as local danger. Part 2's write-up shows this beside its map.
        - A separate script, with none of the project's code, refitted the models and recomputed every
          statistic: 21 checks, all in agreement.
+       - Every test passes: 1,475, and 2 skipped (symbolic links, on Windows).
      - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
        Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
    - #94 alongside.

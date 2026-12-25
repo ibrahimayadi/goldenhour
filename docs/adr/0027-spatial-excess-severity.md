@@ -170,6 +170,8 @@ request:
 * a hexagon can cross an authority's border, so part of it may have trained the model that scores the
   rest. This can hide some of its excess, and the write-up says so;
 * the map colours the shrunk excess and marks the hexagons that meet the rule;
+* the write-up shows the authorities' police-force pattern beside the map (added after the authorities'
+  result; it changes no rule);
 * the rerun that the new library forces must reproduce the authorities' results byte for byte
   (ADR-0021's rule). If one output differs, work stops for the owner.
 
@@ -191,20 +193,34 @@ The three stages ran once, at `95e1ebe`, in 2 min 55 s. No rule and no wording c
   than one. The true excess has an estimated standard deviation of 6.6 percentage points.
 * The regimes' own excesses are small: +0.09 points with an injury-based system and −0.19 without.
   The regime is one of the model's inputs, so this was to be expected.
-* The average excess over authorities is +2.0 points, not 0: smaller authorities tend to have a higher
-  one. They are pulled towards 0 all the same, a limit stated below.
+* **Scotland stands out.** 30 of the 87 are among its 32 authorities, whose average excess is +12.6
+  points. It is −0.3 over England's 152 and +2.4 over Wales's 22.
+  * This is mostly one difference between countries, recorded or real, and not 30 local findings.
+  * It depends on a choice: without the trunk road flag, a difference shared by a whole country can
+    show. On synthetic data, the model hid such a difference when it kept the flag. The flag was left
+    out before any excess was computed, but Scotland's higher KSI rate was already known (44.2% in
+    2023, against 26.9% in England; ADR-0024).
+* The average excess over all authorities is +2.0 points, not 0. Almost all of that is Scotland:
+  without it, the average is +0.1. Outside Scotland, the 44 authorities with fewer than 1,000
+  collisions average +3.0, so small places are pulled towards a level that does not suit them, a
+  limit stated below.
 
 **Seen after the result, and not planned:** the differences largely follow the areas of police forces.
-36 forces have two or more of the authorities shown. In only one of them are some authorities above 0
-and others below it by the rule. All of Scotland is one force, and 30 of its 32 authorities are more
-severe than expected. In Wales, the 5 authorities of force 61 are all above 0, and the 7 of force 62
-all below. (An authority is counted in the force that recorded most of its collisions, at least 99.6%
-of them. The counts were made once, outside the pipeline.)
+36 forces have two or more of the authorities shown:
+
+* in 9, every authority is more severe than expected; in 7, every one has an interval entirely below 0;
+* in 16, some are on one side of 0 and the rest are not shown to differ; in 3, none is shown to differ;
+* in only 1 are some above 0 and others below it.
+
+Gwent and South Wales are neighbours: the 5 authorities of the first are all above 0, and the 7 of the
+second all below. (An authority is counted in the force that recorded most of its collisions, at least
+99.6% of them. These counts were made once, outside the pipeline.)
 
 What the authorities of a force share is how it records severity, and also their region, its roads and
 its emergency care. These data cannot tell which of these explains the pattern. **So an authority's
-result must not be read as local danger.** This changes no rule. Comparing the authorities within each
-force would be a new analysis, with its own rules set first, and is the owner's decision.
+result must not be read as local danger,** and the 87 are not 87 separate findings. This changes no
+rule. Comparing the authorities within each force would be a new analysis, with its own rules set
+first, and is the owner's decision.
 
 A separate script, with none of the project's code, assigned the folds, refitted the models and
 recomputed every statistic from the feature table: 21 checks, all in agreement.
@@ -223,6 +239,8 @@ recomputed every statistic from the feature table: 21 checks, all in agreement.
   also absorbs any genuine place effect that those forces share (ADR-0011, accepted at the M2 STOP).
 * Bad, because an excess shared by many authorities, such as a whole force's, can still be learned
   from the others and counted as expected.
+* Bad, because the shrinkage takes the places' true excesses as independent. The result shows that they
+  cluster by police force.
 * Bad, because small places are pulled towards the national level even if small places as a group
   differ from it. Their excess would then be pulled too far.
 * Neutral: "local highway authority" means the area. It includes motorways and trunk roads that the

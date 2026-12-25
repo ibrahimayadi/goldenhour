@@ -658,6 +658,8 @@ def test_the_committed_model_is_the_primary_s_configuration_without_the_place() 
     search = _committed("lightgbm_tuning.json")["best"]
     assert risk["configuration"]["trial"] == search["number"]
     assert risk["configuration"]["rounds"] == search["rounds"]
+    assert risk["configuration"]["weighting"] == _committed("lightgbm.json")["chosen"]
+    assert risk["configuration"]["seed"] == PARAMS.seeds[0]
     assert risk["train_years"] == list(PARAMS.splits.train_years)
     place = {"latitude", "longitude", "police_force", "local_authority", "trunk_road_flag"}
     assert not set(risk["features"]) & place
