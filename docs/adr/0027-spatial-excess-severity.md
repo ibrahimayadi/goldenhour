@@ -179,6 +179,36 @@ National Statistics, which the owner is asked about first.
 **One run.** The stages run once on the real data, after their tests pass on synthetic data with a known
 excess and the reviewer subagent has read the code. Whatever the result, no rule above changes.
 
+### Result for the local authorities (2026-12-25)
+
+The three stages ran once, at `95e1ebe`, in 2 min 55 s. No rule and no wording changed afterwards.
+
+* **87 of the 206 authorities shown are more severe than expected** by the rule. The other 119 are not
+  shown to be: 46 have an interval that contains 0, and 73 one entirely below it. One authority is
+  too small (6 collisions).
+* **Chance does not explain the spread.** 160 authorities are outside the funnel's 95% limits, where
+  chance alone would put about 10, and 129 are outside the 99.8% limits, where it would put less
+  than one. The true excess has an estimated standard deviation of 6.6 percentage points.
+* The regimes' own excesses are small: +0.09 points with an injury-based system and −0.19 without.
+  The regime is one of the model's inputs, so this was to be expected.
+* The average excess over authorities is +2.0 points, not 0: smaller authorities tend to have a higher
+  one. They are pulled towards 0 all the same, a limit stated below.
+
+**Seen after the result, and not planned:** the differences largely follow the areas of police forces.
+36 forces have two or more of the authorities shown. In only one of them are some authorities above 0
+and others below it by the rule. All of Scotland is one force, and 30 of its 32 authorities are more
+severe than expected. In Wales, the 5 authorities of force 61 are all above 0, and the 7 of force 62
+all below. (An authority is counted in the force that recorded most of its collisions, at least 99.6%
+of them. The counts were made once, outside the pipeline.)
+
+What the authorities of a force share is how it records severity, and also their region, its roads and
+its emergency care. These data cannot tell which of these explains the pattern. **So an authority's
+result must not be read as local danger.** This changes no rule. Comparing the authorities within each
+force would be a new analysis, with its own rules set first, and is the owner's decision.
+
+A separate script, with none of the project's code, assigned the folds, refitted the models and
+recomputed every statistic from the feature table: 21 checks, all in agreement.
+
 ### Consequences
 
 * Good, because every rule precedes the first result, and an authority's own outcomes never train the

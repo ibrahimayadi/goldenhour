@@ -18,7 +18,14 @@ import yaml
 from goldenhour.evaluation import figures
 from goldenhour.params import load_params
 from goldenhour.spatial import authority_report, excess, expected_risk
-from goldenhour.spatial.authority_report import BELOW, MORE, OTHER, conclusion, result_of
+from goldenhour.spatial.authority_report import (
+    BELOW,
+    MORE,
+    OTHER,
+    conclusion,
+    result_of,
+    table_of,
+)
 from goldenhour.spatial.excess import analyse, between_variance, totals, two_sided
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -599,3 +606,52 @@ def test_nothing_outside_the_layer_imports_it() -> None:
         if "goldenhour.spatial" in path.read_text(encoding="utf-8")
     }
     assert importers == {"spatial"}
+
+
+# --- the committed outputs ----------------------------------------------------------------------
+
+
+def _committed(name: str) -> dict[str, Any]:
+    text = (ROOT / "reports" / "metrics" / name).read_text(encoding="utf-8")
+    content: dict[str, Any] = json.loads(text)
+    return content
+
+
+def test_the_committed_table_is_the_committed_metrics() -> None:
+    payload = _committed("excess_by_authority.json")
+    risk = _committed("lightgbm_expected_risk.json")
+    table = (ROOT / "reports" / "tables" / "excess_by_authority.md").read_text(encoding="utf-8")
+    assert table == table_of(payload, risk)
+    assert conclusion(payload) in table
+
+
+def test_the_committed_results_follow_the_rules_fixed_in_advance() -> None:
+    payload = _committed("excess_by_authority.json")
+    risk = _committed("lightgbm_expected_risk.json")
+    assert payload["years"] == YEARS
+    assert [int(year) for year in risk["years"]] == YEARS
+    assert payload["min_collisions"] == SPATIAL.min_collisions
+    assert payload["funnel_levels"] == list(SPATIAL.funnel_levels)
+    assert payload["confidence"] == LEVEL
+    assert list(payload["places"]) == sorted(payload["places"])
+    for place in payload["places"].values():
+        assert place["collisions"] >= SPATIAL.min_collisions
+        assert place["more_severe"] == (place["shrunk"]["lower"] > 0)
+    assert all(count < SPATIAL.min_collisions for count in payload["too_small"].values())
+    counted = [place["collisions"] for place in payload["places"].values()]
+    total = sum(counted) + sum(payload["too_small"].values()) + payload["without_authority"]
+    assert total == payload["collisions"] == sum(fold["collisions"] for fold in risk["folds"])
+    # Matching makes the expected KSI equal the recorded KSI, over every fold together.
+    assert payload["ksi"] == sum(fold["ksi"] for fold in risk["folds"])
+    assert payload["ksi"] == pytest.approx(sum(fold["expected_ksi"] for fold in risk["folds"]))
+
+
+def test_the_committed_model_is_the_primary_s_configuration_without_the_place() -> None:
+    risk = _committed("lightgbm_expected_risk.json")
+    search = _committed("lightgbm_tuning.json")["best"]
+    assert risk["configuration"]["trial"] == search["number"]
+    assert risk["configuration"]["rounds"] == search["rounds"]
+    assert risk["train_years"] == list(PARAMS.splits.train_years)
+    place = {"latitude", "longitude", "police_force", "local_authority", "trunk_road_flag"}
+    assert not set(risk["features"]) & place
+    assert "reporting_regime" in risk["features"]
