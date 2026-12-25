@@ -1,15 +1,15 @@
 """Observed, expected and excess KSI by place: the ``excess_by_authority`` stage (issue #20).
 
-Protocol §9, ADR-0027, which fixed every rule here before any severity by place was computed. For a
-place with n collisions, O recorded KSI and matched expected risks p:
+Protocol §9, ADR-0027, which fixed every rule here before any excess, and any severity by authority,
+was computed. For a place with n collisions, O recorded KSI and matched expected risks p:
 
 * the excess d is O/n minus the mean of p, and its sampling variance s² is Σp(1 - p)/n², the
   variance if the expected risks were right (:func:`totals`);
 * **the funnel:** z = d/s, against normal limits. On the axis of the effective number of
   collisions, one curve is exact for every place;
-* **the shrinkage:** the true excess of the places shown is normal around 0 with variance τ²
-  (:func:`between_variance`). The shrunk excess is B·d with B = τ²/(τ² + s²), and its interval
-  B·d ± z·√(B·s²);
+* **the shrinkage:** the true excess of the places shown is taken as normal around 0, the national
+  level, with variance τ² (:func:`between_variance`). The shrunk excess is B·d with
+  B = τ²/(τ² + s²), and its interval is B·d ± z·√(B·s²);
 * **the rule:** a place is more severe than expected if that interval is entirely above 0.
 
 A place with fewer collisions than the minimum is listed as too small, without a rate, and does not
@@ -53,6 +53,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_METRICS_PATH = REPO_ROOT / "reports" / "metrics" / "excess_by_authority.json"
 REGIMES = {True: "injury_based", False: "severity_based"}
+
+MATCHED = 1e-6
+"""The largest relative gap between a year's expected and recorded KSI: rounding only."""
 
 type Array = npt.NDArray[np.float64]
 
@@ -239,6 +242,12 @@ def run(
     found = sorted(frame["collision_year"].unique().tolist())
     if found != years:
         raise RuntimeError(f"expected the years {years}, read {found}")
+    per_year = frame.assign(ksi=frame[LABEL].astype(float)).groupby("collision_year")
+    sums = per_year[["ksi", "expected"]].sum()
+    if not np.allclose(sums["ksi"], sums["expected"], rtol=MATCHED, atol=0.0):
+        raise RuntimeError(
+            "a year's expected KSI is not its recorded KSI: rerun the expected risks"
+        )
     mapped = (frame[AUTHORITY].astype(str) != MISSING_CODE).to_numpy()
     located = frame.loc[mapped].reset_index(drop=True)
     confidence = params.evaluation.confidence_level

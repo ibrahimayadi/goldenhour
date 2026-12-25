@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PARAMS = load_params()
 SPATIAL = expected_risk.load_spatial_config()
 LEVEL = PARAMS.evaluation.confidence_level
+EPSILON = PARAMS.evaluation.calibration.probability_epsilon
 YEARS = [*PARAMS.splits.train_years, *PARAMS.splits.validation_years]
 STAGES = {"expected_risk_lightgbm", "excess_by_authority", "report_excess_by_authority"}
 RISK_METRICS = {
@@ -277,7 +278,12 @@ def predictions(tmp_path_factory: pytest.TempPathFactory) -> Path:
     path = tmp_path_factory.mktemp("excess") / "expected_risk.parquet"
     sizes = {code: 700 for code in _codes(20)} | {"E99999999": 12, "-1": 50}
     truth = {code: 0.12 * (-1) ** i for i, code in enumerate(_codes(20))}
-    _collisions(sizes, truth | {"-1": 0.5}, seed=14).to_parquet(path, index=False)
+    frame = _collisions(sizes, truth | {"-1": 0.5}, seed=14).reset_index(drop=True)
+    for _, rows in frame.groupby("collision_year"):
+        frame.loc[rows.index, "expected"], _ = expected_risk.matched(
+            rows["ksi"].astype(float), rows["expected"], EPSILON
+        )
+    frame.to_parquet(path, index=False)
     return path
 
 
@@ -335,6 +341,20 @@ def test_the_stage_refuses_other_years(predictions: Path, tmp_path: Path, change
     assert not (tmp_path / "out.json").exists()
 
 
+def test_the_stage_refuses_unmatched_risks(predictions: Path, tmp_path: Path) -> None:
+    frame = pd.read_parquet(predictions)
+    one_year = frame["collision_year"] == YEARS[2]
+    frame.loc[one_year, "expected"] *= 1.001
+    frame.to_parquet(tmp_path / "p.parquet", index=False)
+    with pytest.raises(RuntimeError, match="not its recorded KSI"):
+        excess.run(
+            tmp_path / "p.parquet",
+            params=PARAMS,
+            spatial=SPATIAL,
+            metrics_path=tmp_path / "out.json",
+        )
+
+
 # --- the table and the figure -------------------------------------------------------------------
 
 
@@ -361,10 +381,19 @@ def test_the_conclusion_uses_the_wording_fixed_in_advance(payload: dict[str, Any
     assert "recorded collisions of 2019 to 2023 were more severe than expected given their" in text
     assert "The other 10 are not shown to be more severe than expected; 10 of these" in text
     assert f"{100 * payload['between_sd']:.1f} percentage points" in text
+    # A difference is not blamed on the places alone, whichever its sign.
+    assert "In either direction, a difference can come from how severity is recorded" in text
     none = deepcopy(payload)
     none["counts"] |= {"more_severe": 0, "entirely_below_0": 0}
     assert "**0 of the 20 authorities" in conclusion(none)
     assert "The other 20 are not shown" in conclusion(none)
+
+
+def test_without_a_spread_the_conclusion_does_not_sound_certain(payload: dict[str, Any]) -> None:
+    text = conclusion(payload | {"between_sd": 0.0})
+    assert "every shrunk excess is 0 and its interval has no width" in text
+    assert "does not show that the authorities are alike" in text
+    assert "standard deviation" not in text
 
 
 def test_the_table_shows_every_authority_once_in_code_order(payload: dict[str, Any]) -> None:
@@ -410,6 +439,10 @@ def test_the_table_reports_the_funnel_the_regimes_and_the_checks(payload: dict[s
         f"{100 * regime['observed_rate']:.1f}% | {100 * regime['expected_rate']:.1f}% | "
         f"{100 * regime['excess']:+.2f} |"
     ) in text
+    # ADR-0011: the write-up says what the regime absorbs, and draws no conclusion from its excess.
+    assert "can come from the recording or from the places that use it" in text
+    assert "no conclusion is drawn from it" in text
+    assert "absorbs any genuine place effect that the forces without an" in text
     assert "| 2019 | 1,000 | 22.4% | 25.0% | -0.123 | 1.046 | 0.679 |" in text
     assert "2019 to 2022 are cross-fitted by authority. 2023 is" in text
     assert "Too small" in text
@@ -451,6 +484,11 @@ def test_the_funnel_plot_draws_every_authority_and_exact_limits(payload: dict[st
         expected = 100 * two_sided(level) * (payload["mean_variance"] / 700.0) ** 0.5
         assert found == pytest.approx(expected, rel=1e-3)
     assert axis.get_xscale() == "log"
+    # The legend is below the plot, where it covers no authority.
+    figure.canvas.draw()
+    legend = axis.get_legend()
+    assert legend is not None
+    assert legend.get_window_extent().y1 <= axis.get_window_extent().y0
     colours = {style["color"] for style in authority_report.STYLES.values()}
     markers = {style["marker"] for style in authority_report.STYLES.values()}
     assert len(colours) == len(markers) == 3
@@ -475,6 +513,52 @@ def test_the_report_stage_writes_the_same_files_twice(
         written.append([path.read_bytes() for path in paths])
     assert written[0] == written[1]
     assert written[0][1].decode("utf-8") == authority_report.table_of(payload, RISK_METRICS)
+
+
+# --- the commands -------------------------------------------------------------------------------
+
+
+def test_the_commands_run_the_project_s_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Any] = []
+    monkeypatch.setattr(excess, "run", lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(authority_report, "run", lambda **kwargs: calls.append(kwargs))
+    assert excess.main([]) == 0
+    assert authority_report.main([]) == 0
+    assert calls == [
+        {"params": PARAMS, "spatial": SPATIAL},
+        {"config": figures.load_config()},
+    ]
+
+
+def test_the_default_paths_are_the_ones_dvc_tracks() -> None:
+    """A stage that wrote elsewhere would fail only after its single real run."""
+    stages = _stages()
+
+    def tracked(*paths: Path) -> set[str]:
+        return {path.relative_to(ROOT).as_posix() for path in paths}
+
+    assert _outputs(stages["expected_risk_lightgbm"]) == tracked(
+        expected_risk.DEFAULT_PREDICTIONS_PATH, expected_risk.DEFAULT_METRICS_PATH
+    )
+    assert _outputs(stages["excess_by_authority"]) == tracked(excess.DEFAULT_METRICS_PATH)
+    assert _outputs(stages["report_excess_by_authority"]) == tracked(
+        authority_report.DEFAULT_FIGURE_PATH, authority_report.DEFAULT_TABLE_PATH
+    )
+    assert tracked(excess.DEFAULT_PREDICTIONS_PATH) <= set(stages["excess_by_authority"]["deps"])
+    assert tracked(excess.DEFAULT_METRICS_PATH, authority_report.RISK_METRICS_PATH) <= set(
+        stages["report_excess_by_authority"]["deps"]
+    )
+    for name, module in (
+        ("expected_risk_lightgbm", expected_risk),
+        ("excess_by_authority", excess),
+        ("report_excess_by_authority", authority_report),
+    ):
+        assert stages[name]["cmd"] == f"python -m {module.__name__}"
+
+
+def test_the_risk_per_collision_is_never_pushed() -> None:
+    (out,) = _stages()["expected_risk_lightgbm"]["outs"]
+    assert out == {"data/predictions/expected_risk.parquet": {"push": False}}
 
 
 # --- the pipeline -------------------------------------------------------------------------------

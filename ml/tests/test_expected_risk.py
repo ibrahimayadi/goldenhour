@@ -16,7 +16,8 @@ from goldenhour.evaluation import metrics, variants
 from goldenhour.evaluation.lightgbm_validation import StageError
 from goldenhour.features.allowlist import LeakageError
 from goldenhour.models import gate
-from goldenhour.spatial import expected_risk
+from goldenhour.params import load_params
+from goldenhour.spatial import authority_report, excess, expected_risk
 from goldenhour.spatial.expected_risk import AUTHORITY, assign_folds, matched
 from variant_fixtures import ALLOWLIST, CONFIG, FEATURES, PARAMS, READ, SPLITS, prepare
 
@@ -249,6 +250,79 @@ def test_the_outputs_hold_the_training_and_validation_years_only(
         "risk",
         "expected",
     ]
+
+
+def test_the_stage_never_reads_another_year(
+    paths: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The filter is applied while the file is decoded: a later year never reaches memory."""
+    asked: list[tuple[int, ...]] = []
+    real = expected_risk.read_years
+
+    def read(path: Path, years: Any) -> pd.DataFrame:
+        asked.append(tuple(years))
+        return real(path, years)
+
+    def refuse(*args: Any, **kwargs: Any) -> pd.DataFrame:
+        raise AssertionError("the stage reads the table through read_years only")
+
+    monkeypatch.setattr(expected_risk, "read_years", read)
+    whole = pd.read_parquet
+
+    def filtered(path: Any, *args: Any, **kwargs: Any) -> pd.DataFrame:
+        if "filters" not in kwargs:
+            refuse()
+        return whole(path, *args, **kwargs)
+
+    monkeypatch.setattr(pd, "read_parquet", filtered)
+    expected_risk.run(
+        paths["features"],
+        params=PARAMS,
+        allowlist=WITH_PLACES,
+        config=CONFIG,
+        spatial=SPATIAL,
+        record_path=paths["record"],
+        tuning_path=paths["tuning"],
+        predictions_path=tmp_path / "p.parquet",
+        metrics_path=tmp_path / "m.json",
+    )
+    assert asked == [tuple(READ)]
+
+
+def test_the_command_runs_the_project_s_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Any] = []
+    monkeypatch.setattr(
+        expected_risk, "run", lambda path, **kwargs: calls.append({"features": path} | kwargs)
+    )
+    assert expected_risk.main([]) == 0
+    assert calls == [
+        {
+            "features": expected_risk.DEFAULT_FEATURES_PATH,
+            "params": load_params(),
+            "allowlist": ALLOWLIST,
+            "config": CONFIG,
+            "spatial": SPATIAL,
+        }
+    ]
+
+
+def test_the_three_stages_run_in_a_chain(
+    paths: dict[str, Path], stage: tuple[Any, pd.DataFrame], tmp_path: Path
+) -> None:
+    risk, found = stage
+    found.to_parquet(tmp_path / "p.parquet", index=False)
+    payload = excess.run(
+        tmp_path / "p.parquet",
+        params=PARAMS,
+        spatial=SPATIAL,
+        metrics_path=tmp_path / "excess.json",
+    )
+    # The smallest synthetic authority has too few collisions to be shown.
+    assert payload["too_small"]
+    assert sorted([*payload["places"], *payload["too_small"]]) == CODES
+    text = authority_report.table_of(payload, risk)
+    assert all(f"| {code} | " in text for code in payload["places"])
+    assert all(f"| {year} | " in text for year in READ)
 
 
 def test_the_metrics_describe_the_run(

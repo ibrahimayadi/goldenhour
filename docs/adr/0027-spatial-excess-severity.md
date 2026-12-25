@@ -28,7 +28,7 @@ It leaves open:
 
 ## Decision Drivers
 
-* Every rule is set before any severity by place has been computed.
+* Every rule is set before any excess, and any severity by authority or by hexagon, is computed.
 * An excess must not be hidden by the model having learned the place's own outcomes.
 * Small places must not look extreme by chance.
 * The recording system must not be mistaken for danger (ADR-0006).
@@ -55,7 +55,7 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
 
 1. **2019–2023.** A typical authority has about 1,560 collisions in the five years and about 280 in
    2023 alone. These are the training and validation years. The code takes them from the splits in
-   `params.yaml`, so no configuration can add another year.
+   `params.yaml`, which a test pins, and the layer's own configuration has no years.
 2. **Cross-fitted by authority.** A model that has seen a place's outcomes expects some of its excess,
    even without the place's name, because its roads and conditions identify it in part.
    * **2019–2022:** the authorities are divided into five folds. Each fold's collisions are scored by a
@@ -87,14 +87,15 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
 ### Set in #20
 
 Claude Code set these details on 2026-12-25, before any severity by authority or by hexagon had been
-computed. Already known: collision counts by place; KSI rates by year, reporting regime and group of
-adoption dates (`eda.json`); the KSI model's results by country and by regime (ADR-0024); and that
-leaving out the `location` group lowers 2023's PR-AUC by 0.010 (ADR-0023).
+computed. Already known: collision counts by place; KSI rates by year, by reporting regime, by group
+of adoption dates and **by police force and year** (`eda.json`); the KSI model's results by country and
+by regime (ADR-0024); and that leaving out the `location` group lowers 2023's PR-AUC by 0.010
+(ADR-0023).
 
 **The expected-risk model** is the KSI model's frozen configuration (trial, rounds, weighting and first
 seed; ADR-0021) without the `location` group. Nothing is tuned. That configuration was chosen with
-the location in the model and on 2019–2022, which is a limit of this analysis and not a use of any
-sealed year. Every fit and every score goes through the leakage gate. The models are not saved: they
+the location in the model: its hyperparameters on 2019–2022, and no class weighting on 2023's PR-AUC
+(ADR-0019). That is a limit of this analysis, not a use of a sealed year. Every fit and every score goes through the leakage gate. The models are not saved: they
 exist only for this layer.
 
 **The folds.** Authorities are taken from the largest number of collisions to the smallest, with ties in
@@ -122,7 +123,8 @@ authorities. There are 207 in the data, and all but one have at least 30 collisi
   same *s* at the average variance per collision of the places shown. On that axis one curve is
   exact for every place;
 * **the shrinkage:** the true excess of the places shown is taken as normal around 0 with variance *τ*²
-  (Morris, 1983). The mean is 0 because the totals are matched. *τ*² is the value at which the mean
+  (Morris, 1983). The mean 0 is the national level, chosen as what small places are pulled towards. It
+  is not estimated: matching makes the average over collisions 0, not the average over places. *τ*² is the value at which the mean
   of *d*²/(*s*² + *τ*²) over those places is 1, and 0 if no positive value does it: Paule and
   Mandel's (1982) rule, with the known mean 0 in place of an estimated one;
 * the shrunk excess is *B*·*d* with *B* = *τ*²/(*τ*² + *s*²), and its 95% interval is
@@ -131,9 +133,23 @@ authorities. There are 207 in the data, and all but one have at least 30 collisi
 **What is published.** `reports/metrics/lightgbm_expected_risk.json` (the folds, the matching and checks
 of the expected risks per year), `reports/metrics/excess_by_authority.json`, a table and the funnel
 plot. The table gives each authority's share of collisions under injury-based reporting, so that the
-regime is visible beside the excess. The observed, expected and excess totals per regime are given
-too. Each collision's expected risk stays in `data/predictions/`, which is not committed. No release
-publishes it either: whether to publish scores per collision is a separate decision of the owner's.
+regime is visible beside the excess. The observed and expected totals per regime are given too, and
+per fold as a check. An excess in one regime can come from the recording or from the places that use
+it, and these data cannot tell which: no conclusion is drawn from it, whatever its size. Each collision's expected risk stays in `data/predictions/`, which is not committed. No release
+publishes it either, and `dvc push` leaves it out: whether to publish scores per collision is a
+separate decision of the owner's, still open for the KSI model's own predictions too.
+
+**The hexagons,** fixed now because the authorities' results will be known before the second pull request:
+
+* they use the same expected risk per collision, minimum, statistics, rule and wording, with their own
+  *τ*²;
+* a collision belongs to the hexagon that contains its coordinates. The 90 without coordinates are not
+  mapped;
+* a hexagon can cross an authority's border, so part of it may have trained the model that scores the
+  rest. This can hide some of its excess, and the write-up says so;
+* the map colours the shrunk excess and marks the hexagons that meet the rule;
+* the rerun that the new library forces must reproduce the authorities' results byte for byte
+  (ADR-0021's rule). If one output differs, work stops for the owner.
 
 **Codes, not names.** The data has no authority names. Adding them needs a lookup from the Office for
 National Statistics, which the owner is asked about first.
@@ -151,6 +167,14 @@ excess and the reviewer subagent has read the code. Whatever the result, no rule
 * Bad, because an excess is not a cause. It can come from the road, from the people and vehicles on it,
   from how far help is, or from how a police force records severity beyond the regime. A place is a
   candidate for review, not a finding against it.
+* Bad, because the reporting regime tells apart the forces without an injury-based system. It therefore
+  also absorbs any genuine place effect that those forces share (ADR-0011, accepted at the M2 STOP).
+* Bad, because an excess shared by many authorities, such as a whole force's, can still be learned
+  from the others and counted as expected.
+* Bad, because small places are pulled towards the national level even if small places as a group
+  differ from it. Their excess would then be pulled too far.
+* Neutral: "local highway authority" means the area. It includes motorways and trunk roads that the
+  authority does not manage.
 * Bad, because the intervals take the expected risks and *τ*² as known, so they are somewhat too
   narrow. With about 206 places, *τ*² is estimated fairly well; the uncertainty of the expected-risk
   model is not quantified.
@@ -184,4 +208,5 @@ excess and the reviewer subagent has read the code. Whatever the result, no rule
 
 ## History
 
-* **2026-12-25 (#20).** First version, before any severity by place was computed.
+* **2026-12-25 (#20).** First version, before any excess, and any severity by authority or by hexagon,
+  was computed.

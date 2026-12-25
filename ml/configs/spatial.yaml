@@ -1,6 +1,7 @@
 # The spatial excess-severity layer (issue #20, ADR-0027, protocol section 9).
-# Fixed with the owner's approval on 2026-12-25, before any severity by place was computed. The
-# years mapped are not set here: they are the training and validation years of params.yaml.
+# Fixed with the owner's approval on 2026-12-25, before any excess, and any severity by authority or
+# by hexagon, was computed. The years mapped are not set here: they are the training and validation
+# years of params.yaml.
 
 # The authorities are divided into this many folds. Each fold's 2019-2022 collisions are scored by a
 # model that saw none of its authorities.

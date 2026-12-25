@@ -1220,7 +1220,9 @@ stages:
       - splits.validation_years
       - evaluation.calibration.probability_epsilon
     outs:
-      - data/predictions/expected_risk.parquet
+      # One risk per collision: never pushed or released without the owner's decision (ADR-0027).
+      - data/predictions/expected_risk.parquet:
+          push: false
     metrics:
       - reports/metrics/lightgbm_expected_risk.json:
           cache: false
@@ -1249,7 +1251,7 @@ stages:
   report_excess_by_authority:
     desc: >-
       The authorities' table and funnel plot (issue #20, ADR-0027), with the conclusion by the rule
-      and wording fixed before any severity by place was computed. Drawn from the metrics files of
+      and wording fixed before any excess was computed. Drawn from the metrics files of
       expected_risk_lightgbm and excess_by_authority alone.
     cmd: python -m goldenhour.spatial.authority_report
     deps:

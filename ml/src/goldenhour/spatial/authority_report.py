@@ -4,8 +4,8 @@ ADR-0027. Both are made from the metrics files of ``expected_risk_lightgbm`` and
 ``excess_by_authority`` alone; nothing is scored or aggregated here.
 
 * ``reports/tables/excess_by_authority.md``: the results. Its conclusion is written by
-  :func:`conclusion`, with the rule and the wording that ADR-0027 fixed before any severity by
-  place was computed. The authorities are in the order of their codes, not ranked;
+  :func:`conclusion`, with the rule and the wording that ADR-0027 fixed before any excess, and any
+  severity by authority, was computed. The authorities are in the order of their codes, not ranked;
 * ``reports/figures/excess_by_authority.png``: the funnel plot.
 
 As the project's other figures, it is drawn with matplotlib's default style, so that a rerun on
@@ -125,6 +125,20 @@ def _span(payload: Mapping[str, Any]) -> str:
     return f"{payload['years'][0]} to {payload['years'][-1]}"
 
 
+def _spread(between_sd: float) -> str:
+    """What the estimated spread of the true excess means, with a warning if it is 0."""
+    if between_sd == 0.0:
+        return (
+            "Chance alone explains the spread between authorities, so every shrunk excess is 0 "
+            "and its interval has no width. That does not show that the authorities are alike: the "
+            "data cannot tell them apart."
+        )
+    return (
+        "The true excess varies between authorities with an estimated standard deviation of "
+        f"{PERCENT * between_sd:.1f} percentage points."
+    )
+
+
 def conclusion(payload: Mapping[str, Any]) -> str:
     """The conclusion, by the rule and the wording that ADR-0027 fixed in advance.
 
@@ -142,9 +156,8 @@ def conclusion(payload: Mapping[str, Any]) -> str:
         f"collisions of {_span(payload)} were more severe than expected given their conditions "
         f"(shrunk {level} interval entirely above 0). The other {rest} are not shown to be more "
         f"severe than expected; {counts['entirely_below_0']} of these have an interval entirely "
-        "below 0, which can mean less severe collisions or ones recorded as less severe. The true "
-        f"excess varies between authorities with an estimated standard deviation of "
-        f"{PERCENT * payload['between_sd']:.1f} percentage points."
+        "below 0. In either direction, a difference can come from how severity is recorded, and "
+        f"not only from the places. {_spread(payload['between_sd'])}"
     )
 
 
@@ -177,7 +190,8 @@ def figure_of(payload: Mapping[str, Any]) -> Figure:
         ylabel="Observed minus expected KSI rate (percentage points)",
     )
     axis.grid(alpha=0.3)
-    axis.legend(loc="upper right", fontsize="small")
+    # Below the plot, so that it covers no authority.
+    axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=3, fontsize="small")
     figure.tight_layout()
     return figure
 
@@ -250,11 +264,18 @@ def table_of(payload: Mapping[str, Any], risk: Mapping[str, Any]) -> str:
         "  on them, or from how a police force records severity.",
         "* **It is not a collision risk.** There is no traffic data: this is severity once a",
         "  collision has happened.",
+        "* **An excess that many authorities share can be hidden,** because the model can learn it",
+        "  from the others.",
+        "* An authority here is an area. It includes motorways and trunk roads that the council",
+        "  does not manage.",
         "* The intervals take the expected risks as known, so they are somewhat too narrow.",
         "",
         "## By reporting regime",
         "",
-        "An excess in one regime would point to how severity is recorded, and not to the places.",
+        "An excess in one regime can come from the recording or from the places that use it. This",
+        "table cannot tell which, and no conclusion is drawn from it. The regime is one of the",
+        "model's inputs, so it also absorbs any genuine place effect that the forces without an",
+        "injury-based system share.",
         "",
         *_table(
             ["Regime", "Collisions", "Observed", "Expected", "Excess (points)"],
