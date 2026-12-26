@@ -1,11 +1,11 @@
 # Project status
 
-_Last updated: 2026-12-26 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+_Last updated: 2026-12-27 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
 part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
-#165) and rehearsed twice on 2023, the second time with the calibrated risks' cut-offs: nothing that was
-compared differs from the pipeline; 2024 still sealed; two advisories accepted temporarily (#142);
-release preparation paused by the owner)_
+#165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
+cut-offs: nothing that was compared differs from the pipeline; 2024 still sealed; two advisories
+accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1199,7 +1199,7 @@ M3, in the order of the readiness assessment:
    - #94 alongside.
 4. #21's command, tested on synthetic data, its features and scoring rehearsed on 2023; then STOP 1.
    The run logs the data hash (protocol §10); for the borderline model, that is both tables' hashes. In
-   three pull requests (ADR-0028):
+   three pull requests, and a fourth for a check of the calibrated risks (ADR-0028):
    - Part 1, the approval checks: what STOP 1 approves, the run's log, and the pass that every function
      reaching 2024 will ask for. It contains no code that can fetch 2024; part 3's command uses it. The
      tests try to get in without an approval, with a changed byte, twice, or from CI, on an invented
@@ -1220,7 +1220,8 @@ M3, in the order of the readiness assessment:
      - For the owner: this code leaves S4a out of the 2023 rehearsal, as well as S4b. One of S4a's
        switch months changes the regime of some 2023 collisions, so the run's inputs for 2023 are not
        the ones it was fitted on. For 2024 they are (protocol §3). The pipeline saved no scores of the
-       borderline model and of S3, so the rehearsal can compare only their published metrics.
+       borderline model and of S3, so the rehearsal compares their published metrics, and since #165
+       their cut-offs.
      - Merged on 2026-12-25 as `3c57817` (#162), with the owner's approval. The full CI (run
        51821539112), Security (run 51821539125) and the ML pipeline (run 51821539111) had passed at
        `533a725`. After the merge, all five workflows passed on `main`: CI (run 51832588906), Security
@@ -1244,7 +1245,7 @@ M3, in the order of the readiness assessment:
        51939264491) had passed at `1270a16`. After the merge, all five workflows passed on `main`: CI
        (run 51949891772), Security (run 51949891818), Scorecard (run 51949891823), Release (run
        51949891800) and the ML pipeline (run 51949891826; the job took 73 min of 120).
-   - The rehearsal on 2023, run once on 2026-12-26 with the owner's approval, on `7d152e1` and on the
+   - The first rehearsal on 2023, on 2026-12-26 with the owner's approval, on `7d152e1` and on the
      owner's computer: **nothing that it compares differs from the pipeline, on all 82,468 collisions.**
      It took under three minutes.
      - Equal, value by value: the 36 columns that the run's own code built from the raw 2023 files
@@ -1276,8 +1277,8 @@ M3, in the order of the readiness assessment:
        the borderline model and S3.
      - Everything that the first rehearsal compared was compared again, with the same result.
      - The calibrated risks are checked through these cut-offs, not collision by collision.
-     - Still not covered: S4a and S4b; the approval file, the typed sentence, the log and the download;
-       the scoring of 2025; the metrics, the tables and the publication.
+     - Still not covered: S4a and S4b; the approval file, the typed sentence, the log, the download and
+       the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
    - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
 

@@ -283,8 +283,8 @@ collision's risk. For the borderline model and S3, the uncalibrated scores were 
 metrics only, so their cut-offs are also a check of these scores. It uses no outcome, gives no new
 number and changes nothing in the run. It needs the computer that froze the cut-offs, since another one
 may give another last digit (ADR-0015). A failure names every model that differs, and says if rounding
-could explain it. The second rehearsal ran it once, on 2026-12-26 on `f7042be`: every cut-off was the
-frozen one.
+could explain it. The second rehearsal ran it once, on 2026-12-26 on `f7042be`: every cut-off that
+it checks was the frozen one.
 
 **Time.** On the owner's laptop, one computation is expected to take about two hours, so the two take
 about four. This is an estimate, from an invented year of 100,000 collisions with few resamples. The
