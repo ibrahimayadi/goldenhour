@@ -23,3 +23,23 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> World:
     from run_world import make_world
 
     return make_world(tmp_path_factory.mktemp("world"))
+
+
+@pytest.fixture(scope="session")
+def scored(world: World, tmp_path_factory: pytest.TempPathFactory) -> World:
+    """The same world once its run has scored, for the tests of what comes after."""
+    with pytest.MonkeyPatch.context() as patch:
+        return world.own(tmp_path_factory.mktemp("scored"), patch).score()
+
+
+@pytest.fixture(scope="session")
+def metrics_file(scored: World, tmp_path_factory: pytest.TempPathFactory) -> bytes:
+    """The metrics of that run, with few resamples."""
+    from goldenhour.test_run import measure
+    from run_world import QUICK
+
+    with pytest.MonkeyPatch.context() as patch:
+        here = scored.own(tmp_path_factory.mktemp("measured"), patch)
+        patch.setattr(measure, "load_params", lambda: QUICK)
+        saved = measure.load(here.path)
+        return measure.as_bytes(measure.compute(saved, QUICK, commit=here.repo.head(), workers=1))

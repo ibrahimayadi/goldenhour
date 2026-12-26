@@ -916,14 +916,14 @@ def test_each_stage_depends_on_every_module_it_imports(stage: str, module: str) 
     assert _imports(ROOT / path) | {path} <= set(_stages()[stage]["deps"])
 
 
-S4B_CALLERS: set[str] = set()
-"""The modules that may use S4b's date offsets. None until #21, whose test command will be the only
-one (protocol §3 and §10, ADR-0025). ``params.py`` defines the offsets."""
+S4B_CALLERS = {"test_run/shifts.py"}
+"""The one module that may use S4b's date offsets: the test run's (protocol §3 and §10, ADR-0025 and
+ADR-0028). ``params.py`` defines the offsets."""
 
 
-def test_nothing_performs_s4b_before_the_test_run() -> None:
+def test_nothing_but_the_test_run_performs_s4b() -> None:
     """S4b shifts the test-year switchers' dates by the offsets in ``params.yaml``, only inside the
-    authorised test run. Until #21, no module and no stage may use them."""
+    authorised test run. No other module and no stage may use them."""
     uses = re.compile(r"\bshifts\(|\b(?:min|max)_shift_months\b")
     package = ROOT / "ml" / "src" / "goldenhour"
     found = {

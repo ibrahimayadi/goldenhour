@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import functools
 import hashlib
 import io
 import re
@@ -321,6 +322,33 @@ def test_a_replaced_run_s_copy_cannot_come_back(here: World, tmp_path: Path) -> 
     shutil.move(tmp_path / "aside", here.path / STORE)
     with pytest.raises(StoreError, match="not the one the run recorded"):
         fetch.stored_rows(second)
+
+
+def test_a_third_run_accepts_the_second_s_copy_and_not_the_first_s(
+    here: World, tmp_path: Path
+) -> None:
+    given = here.start()
+    run(given, here.release)
+    for number in (2, 3):
+        given.record(Event.STOPPED, reason="faulty_code")
+        if number == 2:
+            shutil.move(here.path / STORE, tmp_path / "first")
+        name = f"synthetic-run-{number}"
+        here.repo.approve(run_id=name, replaces=given.approval.run_id)
+        given = here.repo.open(
+            ask=functools.partial(lambda said, prompt: said, seal.sentence(name))
+        )
+        if number == 2:
+            run(given, here.release)
+    here.release.requests.clear()
+    shutil.move(here.path / STORE, tmp_path / "second")
+    shutil.copytree(tmp_path / "first", here.path / STORE)
+    with pytest.raises(StoreError, match="not the one the run recorded"):
+        run(given, here.release)
+    shutil.rmtree(here.path / STORE)
+    shutil.move(tmp_path / "second", here.path / STORE)
+    run(given, here.release)
+    assert here.release.requests == []
 
 
 def test_a_run_whose_copy_is_gone_fetches_no_second_one(here: World) -> None:

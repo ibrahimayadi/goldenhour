@@ -162,8 +162,8 @@ def _fetches(log: RunLog) -> list[Entry]:
 def _read(passed: Pass) -> tuple[Stored, str]:
     """The complete copy and its record's hash, if the log vouches for them.
 
-    If this run has logged a copy, only that one will do. If not, the copy may be one that a
-    replaced run stored and logged, or this run's own, when its process ended before that step.
+    If this run has logged a copy, only that one will do. If not, the copy may be the last one that
+    a replaced run logged, or this run's own, when its process ended before that step.
     """
     content = (passed.repo / RECORD).read_bytes()
     digest = hashlib.sha256(content).hexdigest()
@@ -173,8 +173,8 @@ def _read(passed: Pass) -> tuple[Stored, str]:
         raise StoreError(f"{RECORD} cannot be read: the owner decides") from error
     this_run, fetches = passed.approval.run_id, _fetches(passed.log)
     own = {entry.details["record"] for entry in fetches if entry.run_id == this_run}
-    logged = own or {e.details["record"] for e in fetches if e.run_id == record.run_id}
-    if logged != {digest} and (logged or record.run_id != this_run):
+    logged = own or {entry.details["record"] for entry in fetches[-1:]}
+    if logged != {digest} and (own or record.run_id != this_run):
         raise StoreError(f"{RECORD} is not the one the run recorded: the owner decides")
     problems = verify_raw(record.stored.manifest, passed.repo / RAW)
     if problems:

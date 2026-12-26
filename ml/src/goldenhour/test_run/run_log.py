@@ -3,8 +3,9 @@
 The log has two copies. The private one is a folder inside git's own directory, which ``git clean``
 does not empty and which every worktree of the clone shares. Each step is a numbered file there. It
 is written first, and it decides. The public copy, one file with a line per step, lies with the
-results and may lag behind after a crash; the next step completes it. No step is ever changed, and a
-public copy that says anything else stops everything.
+results and may lag behind after a crash; the next step completes it, and :meth:`RunLog.complete`
+does before anything is published. No step is ever changed, and a public copy that says anything
+else stops everything.
 
 A model scores the test year at most once because of two rules. Nothing can follow
 :attr:`Event.SCORING` but its own result, and only one process can create a step's file.
@@ -140,7 +141,7 @@ class RunLog:
             RunLogError: If a step is missing, cannot be read or is out of order, or the public
                 copy says anything else.
         """
-        public = self.public.read_bytes() if self.public.exists() else b""
+        public = self._published()
         steps = sorted(self.private.iterdir()) if self.private.exists() else []
         if not steps and not self.public.exists():
             return []
@@ -196,11 +197,36 @@ class RunLog:
         except FileExistsError as error:
             raise RunLogError("another process has just recorded a step of the run") from error
         try:
-            self.public.parent.mkdir(parents=True, exist_ok=True)
-            with self.public.open("wb") as handle:
-                _write(handle, b"".join(step.line() for step in [*found, entry]))
+            self._write_public([*found, entry])
         except OSError:
-            LOGGER.warning("%s could not be written; the next step completes it", self.public)
+            LOGGER.warning("%s could not be written; the next step completes it", PUBLIC_LOG)
+
+    def complete(self) -> bytes:
+        """Give the public copy every step of the private one, and check that they are the same.
+
+        Returns:
+            What both copies hold.
+
+        Raises:
+            RunLogError: If the copies differ, or the log cannot be trusted.
+            OSError: If the public copy cannot be written, for example while another program holds
+                it. Nothing is lost, and it can be tried again.
+        """
+        found = self.entries()
+        text = b"".join(entry.line() for entry in found)
+        if found and self._published() != text:
+            self._write_public(found)
+        if not found or self._published() != text:
+            raise RunLogError("the log's two copies differ: the owner decides")
+        return text
+
+    def _published(self) -> bytes:
+        return self.public.read_bytes() if self.public.exists() else b""
+
+    def _write_public(self, entries: Sequence[Entry]) -> None:
+        self.public.parent.mkdir(parents=True, exist_ok=True)
+        with self.public.open("wb") as handle:
+            _write(handle, b"".join(entry.line() for entry in entries))
 
 
 def _create(path: Path, text: bytes) -> None:

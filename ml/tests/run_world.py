@@ -26,39 +26,67 @@ import yaml
 import stats19_fixtures as fx
 from goldenhour.data import build, download, reference, reporting_systems
 from goldenhour.data.codebook import read_codebook
-from goldenhour.evaluation import borderline_lightgbm, regime_variants
+from goldenhour.evaluation import baseline_thresholds, borderline_lightgbm, regime_variants
 from goldenhour.features import borderline, table
-from goldenhour.test_run import approval, seal
+from goldenhour.test_run import approval, fetch, prepare, score, seal
 from run_repo import RunRepo
 from variant_fixtures import ALL_YEARS, ALLOWLIST, CONFIG, PARAMS, SPLITS, freeze
 
 (TEST_YEAR,) = SPLITS.test_years
 (DRIFT_YEAR,) = SPLITS.drift_years
 (VALIDATION_YEAR,) = SPLITS.validation_years
-PER_YEAR = 200
-"""Invented collisions a year: enough for LightGBM to split on."""
-IDENTIFIER = r"\b20(19|2[0-5])[0-9A-Z]{9}\b"
-"""How a collision's identifier looks, in the invented data and in DfT's."""
+PER_YEAR = 540
+"""Invented collisions a year: enough for every metric of the test year's switchers."""
+IDENTIFIER = r"(?<![\w.])20(19|2[0-5])[0-9A-Z]{9}\b"
+"""How a collision's identifier looks, in the invented data and in DfT's, and not a decimal."""
 
 FORCES = {
     1: "Metropolitan Police",
     5: "Merseyside",
+    7: "Cheshire",
+    17: "Cleveland",
     31: "Nottinghamshire",
     47: "Sussex",
+    55: "Dorset",
     63: "Dyfed-Powys",
     99: "Police Scotland",
 }
-"""The four forces whose months S4a corrects, one that switched before the data, and one that never
-did."""
+"""The four forces whose months S4a corrects, one that switched before the data, one that never did,
+two that switch in the test year and one in the drift year."""
+DATES = {
+    1: ("CRASH", "2015-11"),
+    7: ("Other", f"{TEST_YEAR}-05"),
+    17: ("Other", f"{TEST_YEAR}-08"),
+    31: ("CRASH", "2021-02"),
+    47: ("CRASH", "2019-04"),
+    55: ("Other", f"{DRIFT_YEAR}-04"),
+    63: ("CRASH", "2023-06"),
+    99: ("CRASH", "2019-06"),
+}
+"""Each force's system, and the month it adopted it."""
+SWITCHERS = {code for code, (_, month) in DATES.items() if month.startswith(str(TEST_YEAR))}
 SYSTEMS = pd.DataFrame(
     {
-        "force": [FORCES[code] for code in (1, 31, 47, 63, 99)],
-        "system": "CRASH",
-        "adopted": ["2015-11", "2021-02", "2019-04", "2023-06", "2019-06"],
+        "force": [FORCES[code] for code in DATES],
+        "system": [system for system, _ in DATES.values()],
+        "adopted": [month for _, month in DATES.values()],
     }
 )
 SYSTEMS_CONFIG = "ml/configs/reporting_systems.yaml"
 GUIDE_LABELS = {("collision", "police_force"): FORCES, **fx.BORDERLINE_LABELS}
+
+QUICK = PARAMS.model_copy(
+    update={
+        "evaluation": PARAMS.evaluation.model_copy(
+            update={
+                "bootstrap_resamples": 5,
+                "subgroup_min_collisions": 40,
+                "subgroup_min_ksi": 10,
+            }
+        )
+    }
+)
+"""The settings of the metrics for a world this small: few resamples, and small groups."""
 
 Rows = dict[str, list[dict[str, str]]]
 
@@ -126,7 +154,7 @@ def population(rows: Rows, year: int) -> dict[str, dict[str, str]]:
     }
 
 
-class _Response(io.BytesIO):
+class Response(io.BytesIO):
     """A response that says how long its body is, as DfT's server does."""
 
     def __init__(self, body: bytes, declared: int) -> None:
@@ -148,7 +176,7 @@ class Release:
     def open(self, url: str) -> Iterator[BinaryIO]:
         """The file at ``url``, as :func:`goldenhour.data.download.make_fetch`'s function."""
         self.requests.append(url)
-        yield _Response(self.bodies[url], len(self.bodies[url]))
+        yield Response(self.bodies[url], len(self.bodies[url]))
 
     def address(self, name: str) -> str:
         """Where a table is, or ``"ras0101"``."""
@@ -240,6 +268,15 @@ class World:
         self.repo.approve()
         return self.repo.open(**changes)
 
+    def score(self) -> World:
+        """Start the run and score both years, so that only the measuring is left."""
+        given, release = self.start(), self.release
+        fetch.fetch(
+            given, sources=release.sources, published=release.published, opener=release.open
+        )
+        score.score(given, prepare.prepare(given))
+        return self
+
 
 def _is_test(row: Mapping[str, str]) -> bool:
     return row["collision_year"] == str(TEST_YEAR)
@@ -249,8 +286,22 @@ def _md5(path: Path) -> str:
     return hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()
 
 
-def write_lock(repo: Path, stages: Mapping[str, str] = approval.MODEL_STAGES) -> None:
-    """The ``dvc.lock`` that records each model as its stage's output."""
+OUTPUTS = {
+    **approval.MODEL_STAGES,
+    "data/manifest.json": "download",
+    "data/reference/ras0101_unsealed.csv": "reference",
+    "data/reference/reporting_systems.csv": "reporting_systems",
+    "data/features/collisions.parquet": "features",
+    "data/features/borderline.parquet": "borderline_features",
+    "data/predictions/baselines_validation.parquet": "validate_baselines",
+    "data/predictions/lightgbm_validation.parquet": "validate_lightgbm",
+    "reports/metrics/baselines_thresholds.json": "freeze_baseline_thresholds",
+}
+"""What the run and its rehearsal read, and the stage that writes it, as in ``dvc.yaml``."""
+
+
+def write_lock(repo: Path, stages: Mapping[str, str] = OUTPUTS) -> None:
+    """The ``dvc.lock`` that records each file as its stage's output."""
     outs: dict[str, dict[str, Sequence[object]]] = {}
     for name, stage in stages.items():
         entry = {"path": name, "md5": _md5(repo / name)}
@@ -282,7 +333,8 @@ def make_world(directory: Path) -> World:
         fetch=release.open,
         allow_new_release=True,
     )
-    reference.run(release.published, SPLITS, directory / "unsealed.csv", release.open)
+    unsealed = data / "reference" / "ras0101_unsealed.csv"
+    reference.run(release.published, SPLITS, unsealed, release.open)
     systems = data / "reference" / "reporting_systems.csv"
     systems.write_bytes(reporting_systems.canonical_csv(SYSTEMS))
     config = {
@@ -298,7 +350,7 @@ def make_world(directory: Path) -> World:
     build.run(
         raw_dir=data / "raw",
         manifest_path=data / "manifest.json",
-        reference_path=directory / "unsealed.csv",
+        reference_path=unsealed,
         output_path=processed,
         report_path=directory / "contracts.json",
         params=PARAMS,
@@ -325,6 +377,14 @@ def make_world(directory: Path) -> World:
     )
 
     made = freeze(directory, features, allowlist=ALLOWLIST)
+    metrics = root / "reports" / "metrics"
+    predictions = {
+        "baselines": data / "predictions" / "baselines_validation.parquet",
+        "lightgbm": data / "predictions" / "lightgbm_validation.parquet",
+    }
+    predictions["baselines"].parent.mkdir()
+    predictions["baselines"].write_bytes(made["baseline_predictions"].read_bytes())
+    predictions["lightgbm"].write_bytes(made["primary_predictions"].read_bytes())
     models = {name: root / name for name in approval.MODEL_STAGES}
     baselines, primary, tier, *regime = models.values()
     baselines.write_bytes(made["baseline_models"].read_bytes())
@@ -338,7 +398,7 @@ def make_world(directory: Path) -> World:
         record_path=made["record"],
         tuning_path=made["tuning"],
         primary_metrics_path=made["primary_metrics"],
-        metrics_path=directory / "borderline_metrics.json",
+        metrics_path=metrics / "lightgbm_borderline.json",
         model_path=tier,
     )
     forces = table.load_forces(
@@ -354,10 +414,20 @@ def make_world(directory: Path) -> World:
         tuning_path=made["tuning"],
         primary_metrics_path=made["primary_metrics"],
         primary_curves_path=made["primary_curves"],
-        metrics_path=directory / "regime_metrics.json",
+        metrics_path=metrics / "lightgbm_regime_variants.json",
         model_paths=dict(
             zip((regime_variants.WITHOUT_REGIME, regime_variants.FLAG_MONTHS), regime, strict=True)
         ),
+    )
+    write_lock(root, approval.MODEL_STAGES)
+    baseline_thresholds.run(
+        features,
+        params=PARAMS,
+        allowlist=ALLOWLIST,
+        models_path=baselines,
+        lock_path=root / "dvc.lock",
+        predictions_path=predictions["baselines"],
+        thresholds_path=metrics / "baselines_thresholds.json",
     )
     write_lock(root)
     repo.commit("feat: every model frozen (#1)")
@@ -366,8 +436,5 @@ def make_world(directory: Path) -> World:
         repo=repo,
         rows=rows,
         release=release,
-        predictions={
-            "baselines": made["baseline_predictions"],
-            "lightgbm": made["primary_predictions"],
-        },
+        predictions=predictions,
     )

@@ -33,6 +33,11 @@ RESULTS_DIR = "reports/test_run"
 """Everything the run publishes, relative to the repository."""
 PUBLIC_LOG = f"{RESULTS_DIR}/log.jsonl"
 """The published copy of the run's log: all that ``RESULTS_DIR`` may hold before scoring."""
+METRICS = f"{RESULTS_DIR}/metrics.json"
+"""Every number that the run publishes."""
+TABLE = f"{RESULTS_DIR}/results.md"
+"""The tables, made from ``METRICS`` alone."""
+RESULTS = (PUBLIC_LOG, METRICS, TABLE)
 STORE = "data/test_run"
 """Everything the run keeps private, relative to the repository: the test year's rows, its features
 and outcomes, and every prediction. Git ignores it."""
@@ -142,16 +147,21 @@ def installed_packages() -> list[tuple[str, str]]:
     return sorted((_canonical(d.metadata["Name"]), d.version) for d in distributions())
 
 
-def read_approval(repo: Path) -> Approval:
-    """The approval in the last commit, never the one in the working copy.
+def read_approval(repo: Path, *, at: str = "HEAD") -> Approval:
+    """The approval in a commit, never the one in the working copy.
+
+    Args:
+        repo: The repository.
+        at: The commit; the last one if omitted.
 
     Raises:
-        NotApprovedError: If the last commit has no approval, or not a complete one.
+        NotApprovedError: If the commit has no approval, or not a complete one.
     """
-    if not git(repo, "ls-tree", "--name-only", "HEAD", "--", APPROVAL_PATH).strip():
-        raise NotApprovedError(f"no approval: {APPROVAL_PATH} is not in the last commit")
+    if not git(repo, "ls-tree", "--name-only", at, "--", APPROVAL_PATH).strip():
+        where = "the last commit" if at == "HEAD" else at
+        raise NotApprovedError(f"no approval: {APPROVAL_PATH} is not in {where}")
     try:
-        return Approval.model_validate(yaml.safe_load(git(repo, "show", f"HEAD:{APPROVAL_PATH}")))
+        return Approval.model_validate(yaml.safe_load(git(repo, "show", f"{at}:{APPROVAL_PATH}")))
     except (ValidationError, yaml.YAMLError) as error:
         raise NotApprovedError(f"{APPROVAL_PATH} is not a complete approval: {error}") from error
 
@@ -183,10 +193,30 @@ def check_commit(repo: Path, approval: Approval) -> str:
     return head
 
 
-def check_working_copy(repo: Path) -> None:
+def check_main(repo: Path) -> str:
+    """Check that the last commit is ``main``'s, as GitHub had it at the last fetch.
+
+    Returns:
+        The commit.
+
+    Raises:
+        NotApprovedError: If it is not, so the code was not reviewed and merged.
+    """
+    head, main = git(repo, "rev-parse", "HEAD", MAIN).split()
+    if head != main:
+        raise NotApprovedError("the last commit is not the one GitHub's main had at the last fetch")
+    return head
+
+
+def check_working_copy(repo: Path, *, measuring: bool = False) -> None:
     """Check that no file differs from the last commit, and that this repository's code runs.
 
-    The log's published copy is accepted: a run that continues has one.
+    The log's published copy is accepted as a new file: a run that continues has one.
+
+    Args:
+        repo: The repository.
+        measuring: Whether the metrics are being computed. The run's own published files may then
+            be new, or differ from the ones committed after an earlier computation.
 
     Raises:
         NotApprovedError: If a tracked file is changed or hidden from git's checks, a new file is
@@ -201,7 +231,10 @@ def check_working_copy(repo: Path) -> None:
         repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching"
     )
     entries = [entry for entry in status.split("\0") if entry]
-    changed = [e[3:] for e in entries if not e.startswith("!! ") and e != f"?? {PUBLIC_LOG}"]
+    accepted = {f"?? {PUBLIC_LOG}"}
+    if measuring:
+        accepted = {f"{mark} {name}" for mark in ("??", " M") for name in RESULTS}
+    changed = [e[3:] for e in entries if not e.startswith("!! ") and e not in accepted]
     if changed:
         raise NotApprovedError(f"the working copy is not the last commit: {sorted(changed)}")
     ignored = [e[3:] for e in entries if e.startswith("!! ")]
@@ -244,11 +277,20 @@ def check_environment(repo: Path, approval: Approval) -> None:
     """Check Python's version, and every installed package's against ``uv.lock``.
 
     Raises:
-        NotApprovedError: Naming every package that is not in the lock, has another version, or
-            is installed twice, since only one of the two would run.
+        NotApprovedError: If Python has another version, or as :func:`check_packages`.
     """
     if platform.python_version() != approval.python:
         raise NotApprovedError(f"Python {platform.python_version()}, approved {approval.python}")
+    check_packages(repo)
+
+
+def check_packages(repo: Path) -> None:
+    """Check every installed package's version against ``uv.lock``.
+
+    Raises:
+        NotApprovedError: Naming every package that is not in the lock, has another version, or
+            is installed twice, since only one of the two would run.
+    """
     lock = tomllib.loads((repo / "uv.lock").read_text(encoding="utf-8"))
     # This project's own package has no version there: the approved commit fixes it.
     locked = {_canonical(p["name"]): p.get("version") for p in lock["package"]}

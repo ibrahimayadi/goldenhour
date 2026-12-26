@@ -708,3 +708,47 @@ def test_cleaning_the_working_copy_does_not_forget_the_run(approved: RunRepo) ->
     shutil.rmtree(approved.path / approval.RESULTS_DIR)
     refused(approved, "already started")
     refused(approved, "cannot continue", continuing=True)
+
+
+# --- the checks that the measuring makes -------------------------------------------------------
+
+
+def test_the_measuring_needs_main_s_last_commit(repo: RunRepo) -> None:
+    assert approval.check_main(repo.path) == repo.head()
+    repo.commit("feat: not merged", merged=False)
+    with pytest.raises(NotApprovedError, match="not the one GitHub's main had"):
+        approval.check_main(repo.path)
+
+
+@pytest.mark.parametrize("name", approval.RESULTS)
+def test_only_the_measuring_accepts_the_run_s_own_results(repo: RunRepo, name: str) -> None:
+    """New at first, and changed when a correction computes them again."""
+    repo.write(name, "first\n")
+    approval.check_working_copy(repo.path, measuring=True)
+    if name != approval.PUBLIC_LOG:
+        with pytest.raises(NotApprovedError, match="not the last commit"):
+            approval.check_working_copy(repo.path)
+    repo.commit("docs: the results (#5)")
+    repo.write(name, "second\n")
+    approval.check_working_copy(repo.path, measuring=True)
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path)
+    (repo.path / name).unlink()
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path, measuring=True)
+
+
+@pytest.mark.parametrize("name", ["reports/test_run/more.json", "reports/metrics/new.json", MODULE])
+def test_the_measuring_accepts_no_other_change(repo: RunRepo, name: str) -> None:
+    repo.write(name, "changed\n")
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path, measuring=True)
+
+
+def test_an_approval_is_read_at_the_commit_asked_for(approved: RunRepo) -> None:
+    first = approved.head()
+    approved.approve(run_id="another-run-2")
+    assert approval.read_approval(approved.path).run_id == "another-run-2"
+    assert approval.read_approval(approved.path, at=first).run_id == RUN_ID
+    with pytest.raises(NotApprovedError, match="no approval"):
+        approval.read_approval(approved.path, at=f"{first}~1")

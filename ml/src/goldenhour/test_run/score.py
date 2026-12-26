@@ -9,47 +9,60 @@ until it succeeds, because nothing may be scored a second time.
 
 * :func:`load_models` loads the five frozen files, each only if ``dvc.lock`` records its bytes.
 * :func:`score_year` scores the validation year again, for the rehearsal.
-* :func:`score` scores the test year and the drift year, once. No other function scores them.
-* S4b's shifted dates are not here yet: they come with the metrics (part 3 of issue #21).
+* :func:`score` scores the test year and the drift year, once. No other function scores them. It
+  also scores the test year again with each of S4b's shifted dates (:mod:`.shifts`).
+
+The thresholds are saved as well, because the metrics are computed without opening a model.
 """
 
 from __future__ import annotations
 
 import functools
+import json
 import logging
 import os
 import time
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from goldenhour.data import reporting_systems
+from goldenhour.data.codebook import read_codebook
 from goldenhour.evaluation import baseline_thresholds
 from goldenhour.evaluation.ablation import S3_GROUP
 from goldenhour.evaluation.variants import variant_risk
 from goldenhour.features.allowlist import Allowlist, Group, LeakageError, load_allowlist
 from goldenhour.features.borderline import with_borderline
-from goldenhour.features.table import KEYS, LABELS, select
+from goldenhour.features.table import KEYS, LABELS, load_forces, select
 from goldenhour.models import frozen_files
 from goldenhour.models.baselines import FrozenBaselines
 from goldenhour.models.frozen import FrozenLightGBM, FrozenSeed
 from goldenhour.models.frozen_variant import FrozenVariant
 from goldenhour.models.gate import calibrate
 from goldenhour.params import Params, Splits, load_params
+from goldenhour.test_run import shifts
 from goldenhour.test_run.approval import MODEL_STAGES, STORE, NotApprovedError
 from goldenhour.test_run.fetch import stored_rows
-from goldenhour.test_run.prepare import FEATURES, OUTCOMES, Prepared
+from goldenhour.test_run.prepare import FEATURES, GUIDE, OUTCOMES, SYSTEMS, Prepared
 from goldenhour.test_run.run_log import Event
 from goldenhour.test_run.seal import Pass, require_pass
-from goldenhour.test_run.store import read, read_table, save, table_bytes
+from goldenhour.test_run.store import read, read_table, save, table_bytes, until_written
 
 LOGGER = logging.getLogger(__name__)
 
 PREDICTIONS = f"{STORE}/predictions"
-"""One Parquet file per year."""
+"""One Parquet file per year, and one for S4b."""
+SHIFTED = "shifted_dates"
+"""S4b's file."""
+SWITCHER = "switcher"
+"""S4b's column that marks the collisions of the forces whose dates are shifted."""
+THRESHOLDS = f"{STORE}/thresholds.json"
+"""Every scored model's frozen cut-offs, by the name of its predictions."""
+BASELINE_THRESHOLDS = "reports/metrics/baselines_thresholds.json"
 DRIFT_FEATURES = "data/features/collisions.parquet"
 DRIFT_BORDERLINE = "data/features/borderline.parquet"
 BASELINES_STAGE = baseline_thresholds.STAGE
@@ -67,10 +80,9 @@ VARIANT_SETTINGS: Mapping[str, tuple[bool, tuple[Group, ...]]] = {
 """Each variant the run scores, by the name in its frozen file: if it uses the borderline tier, and
 the groups it leaves out. No module but their own table may import S3's and S4a's stage (ADR-0025),
 so the names are written here, and a test compares them with the committed results."""
-RETRY_SECONDS = 5.0
-"""The wait before a write that failed is tried again."""
 BYTES_PER_COLLISION = 512
-"""More than a collision's predictions take: its keys, and a score and a risk for each model."""
+"""More than a collision's predictions take: its keys, and two numbers for each model and each of
+S4b's offsets."""
 
 Array = npt.NDArray[np.float64]
 
@@ -161,9 +173,9 @@ def score_year(
         year: The validation year.
 
     Returns:
-        The collisions' keys; each model's ``_score``, uncalibrated, which ranks them (ADR-0014);
-        and its ``_calibrated`` risk, which its frozen thresholds are on. The heuristic has only
-        its score.
+        The collisions' keys; each model's ``_score``, uncalibrated, which ranks the validation
+        year; and its ``_calibrated`` risk, which its frozen thresholds are on and which ranks the
+        later years (ADR-0014). The heuristic has only its score.
 
     Raises:
         NotApprovedError: If it is asked for any other year.
@@ -172,7 +184,7 @@ def score_year(
     """
     splits = load_params().splits
     if year not in splits.validation_years:
-        raise NotApprovedError(f"only the run itself scores {year}, and only once")
+        raise NotApprovedError(f"this function scores the validation year only, not {year}")
     _check_frame(frame, year)
     return _predict(frame, models, allowlist, year, splits)
 
@@ -224,6 +236,46 @@ def _applied(
     }
 
 
+def _predict_shifted(
+    frame: pd.DataFrame, models: Models, allowlist: Allowlist, changed: shifts.Shifts
+) -> pd.DataFrame:
+    """S4b: the primary model's predictions with each offset's regimes, and nothing else changed."""
+    columns: dict[str, npt.NDArray[np.float64] | npt.NDArray[np.bool_]] = {
+        SWITCHER: changed.switchers
+    }
+    for offset, regime in changed.regimes.items():
+        name = shifts.column(offset)
+        columns[f"{name}_regime"] = regime
+        columns |= _applied(
+            name,
+            models.lightgbm.primary,
+            frame.assign(**{shifts.REGIME: regime}),
+            allowlist,
+        )
+    return frame.loc[:, list(KEYS)].assign(**columns)
+
+
+def _thresholds(passed: Pass, models: Models) -> bytes:
+    """Every model's frozen cut-offs, so that the metrics need no model.
+
+    The baselines' come from the file the owner approved, LightGBM's from the models themselves.
+    """
+    approved = passed.approval.files[BASELINE_THRESHOLDS]
+    baselines = json.loads(read(passed.repo / BASELINE_THRESHOLDS, approved))["models"]
+    found = {
+        name: {
+            budget: {"score": cut["score"], "tied_fraction": cut["tied_fraction"]}
+            for budget, cut in entry["thresholds"].items()
+        }
+        for name, entry in baselines.items()
+    }
+    frozen = {f"seed_{seed.seed}": seed for seed in models.lightgbm.seeds}
+    frozen |= {name: variant.frozen for name, variant in models.variants.items()}
+    for name, model in frozen.items():
+        found[name] = {budget: asdict(cut) for budget, cut in model.thresholds.items()}
+    return json.dumps(found, indent=2, allow_nan=False).encode()
+
+
 def _check_frame(frame: pd.DataFrame, year: int) -> None:
     outcomes = sorted(set(LABELS) & set(frame.columns))
     if outcomes:
@@ -234,7 +286,7 @@ def _check_frame(frame: pd.DataFrame, year: int) -> None:
 
 def score(
     given: object, prepared: Prepared, *, sleep: Callable[[float], None] = time.sleep
-) -> dict[int, str]:
+) -> dict[str, str]:
     """Score both years once, save the predictions and record their hashes.
 
     Args:
@@ -243,12 +295,14 @@ def score(
         sleep: Waits before a write is tried again.
 
     Returns:
-        The SHA-256 of each year's predictions, by year.
+        The SHA-256 of each file of predictions, by its name: the two years, then
+        :data:`SHIFTED`.
 
     Raises:
         NotApprovedError: If ``given`` is not a pass for this step, or anything changed since the
             run started.
         ScoringError: If the models or their inputs are not as the protocol says.
+        ShiftError: If S4b would change anything but the switchers' dates.
         StoreError: If a file is not the one the run wrote or the owner approved.
         OSError: If the disk has no room for the predictions. All of these come before any model
             sees the test year.
@@ -262,33 +316,47 @@ def score(
         drift: _drift_features(passed, drift, allowlist),
     }
     _check_inputs(frames, models, allowlist, params)
+    codebook = read_codebook(passed.repo / GUIDE)
+    adoption = load_forces(
+        codebook, reporting_systems.DEFAULT_CONFIG_PATH, passed.repo / SYSTEMS
+    ).adoption
+    changed = shifts.shifted(frames[test], adoption, year=test, by=shifts.offsets(params))
     if (passed.repo / PREDICTIONS).exists():
         raise ScoringError(f"{PREDICTIONS} exists already: the owner decides")
     stored_rows(passed)  # The rows are still the ones fetched.
     # The outcomes are needed once the models have scored. Their bytes are hashed, and not parsed.
     read(passed.repo / OUTCOMES, prepared.outcomes)
+    thresholds = save(passed.repo / THRESHOLDS, _thresholds(passed, models))
     _check_room(passed.repo / STORE, sum(len(frame) for frame in frames.values()))
     # From here on the run is used up, whatever happens.
     passed.record(
         Event.SCORING,
         features=prepared.features,
         outcomes=prepared.outcomes,
+        thresholds=thresholds,
         test_collisions=len(frames[test]),
         drift_collisions=len(frames[drift]),
     )
+    # The test year first, and S4b last: it is the least of the three results.
+    steps = {
+        str(year): functools.partial(_predict, frame, models, allowlist, year, params.splits)
+        for year, frame in frames.items()
+    }
+    steps[SHIFTED] = functools.partial(_predict_shifted, frames[test], models, allowlist, changed)
     hashes = {}
-    for year, frame in frames.items():
-        content = table_bytes(_predict(frame, models, allowlist, year, params.splits))
-        path = passed.repo / PREDICTIONS / f"{year}.parquet"
-        hashes[year] = _until_written(functools.partial(save, path, content), path.name, sleep)
-        LOGGER.info("The predictions of %d are saved, with SHA-256 %s", year, hashes[year])
+    for name, step in steps.items():
+        path = passed.repo / PREDICTIONS / f"{name}.parquet"
+        write = functools.partial(save, path, table_bytes(step()))
+        hashes[name] = until_written(write, path.name, sleep)
+        LOGGER.info("The predictions of %s are saved, with SHA-256 %s", name, hashes[name])
     recorded = functools.partial(
         passed.record,
         Event.SCORED,
-        test_predictions=hashes[test],
-        drift_predictions=hashes[drift],
+        test_predictions=hashes[str(test)],
+        drift_predictions=hashes[str(drift)],
+        shifted_predictions=hashes[SHIFTED],
     )
-    _until_written(recorded, "the log", sleep)
+    until_written(recorded, "the log", sleep)
     return hashes
 
 
@@ -338,22 +406,3 @@ def _check_room(folder: Path, collisions: int) -> None:
     finally:
         for left in folder.glob("room*"):
             left.unlink()
-
-
-def _until_written[T](write: Callable[[], T], what: str, sleep: Callable[[float], None]) -> T:
-    """Repeat a write until it succeeds, while its content is still in memory.
-
-    Another program may hold the file for a moment, or the disk may be full. Ending here instead
-    would leave a run that is used up without its result.
-    """
-    while True:
-        try:
-            return write()
-        except OSError as error:
-            LOGGER.warning(
-                "%s cannot be written yet (%s). Free the disk or close what holds the file. "
-                "Do not close this window.",
-                what,
-                error,
-            )
-            sleep(RETRY_SECONDS)

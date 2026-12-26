@@ -81,21 +81,71 @@ def test_only_the_guarded_stages_use_a_function_that_takes_any_year(helper: str)
     assert _using(rf"\b{helper}\b") == HELPERS[helper]
 
 
+def _of_the_test_run() -> dict[str, str]:
+    """Every module of the test run, by its name."""
+    return {p.stem: p.read_text(encoding="utf-8") for p in (PACKAGE / "test_run").glob("*.py")}
+
+
 def test_the_test_run_uses_those_functions_in_two_modules_only() -> None:
     """The fetch and the preparation, whose own tests refuse every caller without a pass. Neither
     can open an address: the function that does is given to the fetch by the command."""
     found = {
-        path.name: {
-            *(h for h in HELPERS if re.search(rf"\b{h}\b", path.read_text(encoding="utf-8"))),
-            *(_imported(path.read_text(encoding="utf-8")) & NETWORK),
-        }
-        for path in (PACKAGE / "test_run").glob("*.py")
+        name: {h for h in HELPERS if re.search(rf"\b{h}\b", text)} | _imported(text) & NETWORK
+        for name, text in _of_the_test_run().items()
     }
     assert {name: used for name, used in found.items() if used} == {
-        "approval.py": {"subprocess"},  # it runs git
-        "fetch.py": {"download_table", "fetch_reference", "parse_reference"},
-        "prepare.py": {"build_year", "read_rows"},
+        "__main__": {"load_sources", "make_fetch"},  # it gives them to the fetch
+        "approval": {"subprocess"},  # it runs git
+        "fetch": {"download_table", "fetch_reference", "parse_reference"},
+        "launch": {"subprocess"},  # it starts this command again, in a clean process
+        "prepare": {"build_year", "read_rows"},
     }
+
+
+REACH_THE_TEST_YEAR = {
+    r"open_seal": {"__main__", "seal"},
+    r"make_fetch|load_sources": {"__main__"},
+    r"load_models|score_year": {"rehearse", "score"},
+    r"variant_risk|calibrate\(|\.predict(_proba)?\(": {"score"},
+    r"shifts\.shifted|def shifted": {"score", "shifts"},
+    r"build_inputs": {"prepare", "rehearse"},
+}
+"""What opens the seal, asks DfT, opens a model, asks one, moves a date or builds a year's features,
+and the modules of the test run that do. The measuring can be repeated, so it must not be one."""
+
+
+@pytest.mark.parametrize("pattern", REACH_THE_TEST_YEAR)
+def test_only_the_named_steps_reach_the_test_year(pattern: str) -> None:
+    found = {name for name, text in _of_the_test_run().items() if re.search(pattern, text)}
+    assert found == REACH_THE_TEST_YEAR[pattern]
+
+
+def test_the_measuring_imports_no_step_that_reaches_the_test_year() -> None:
+    """It takes the names of the files from those steps, and nothing they do."""
+    texts = _of_the_test_run()
+    functions = {
+        node.name
+        for step in ("fetch", "prepare", "score", "seal", "shifts", "rehearse")
+        for node in ast.parse(texts[step]).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    used = {
+        name: {
+            alias.name
+            for node in ast.walk(ast.parse(texts[name]))
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+        }
+        for name in ("measure", "check", "report", "publish")
+    }
+    assert {name: found & functions for name, found in used.items()} == {
+        "measure": set(),
+        "check": {"column"},  # the name of an offset's columns
+        "report": set(),
+        "publish": set(),
+    }
+    steps = {"fetch", "prepare", "score", "seal", "rehearse"}
+    assert not any(found & steps for found in used.values())
 
 
 @pytest.mark.parametrize("name", ["fetched.json", "contract_failures.json", "raw/collision/a.csv"])

@@ -332,3 +332,69 @@ def test_a_process_that_looked_too_early_is_refused(
         with pytest.raises(RunLogError, match="another process"):
             note(log, late)
     assert len(list(log.private.iterdir())) == len(before) + 1
+
+
+# --- before anything is published --------------------------------------------------------------
+
+
+def test_a_public_copy_that_lags_is_completed(log: RunLog) -> None:
+    """Both copies must be the same before a result is published beside one of them."""
+    for event in STEPS:
+        note(log, event)
+    whole = log.public.read_bytes()
+    assert log.complete() == whole
+    lines = whole.splitlines(keepends=True)
+    for kept in range(len(lines)):
+        log.public.write_bytes(b"".join(lines[:kept]))
+        assert log.complete() == whole == log.public.read_bytes() == private(log)
+    log.public.unlink()
+    assert log.complete() == whole == log.public.read_bytes()
+
+
+def test_copies_that_differ_are_not_completed(log: RunLog) -> None:
+    for event in STEPS:
+        note(log, event)
+    changed = log.public.read_bytes().replace(b"fetched", b"fetchee")
+    log.public.write_bytes(changed)
+    with pytest.raises(RunLogError, match="differ"):
+        log.complete()
+    assert log.public.read_bytes() == changed
+
+
+def test_a_log_without_a_step_is_not_complete(log: RunLog) -> None:
+    with pytest.raises(RunLogError, match="differ"):
+        log.complete()
+    assert not log.public.exists()
+
+
+def test_a_copy_that_is_held_can_be_completed_later(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for event in STEPS:
+        note(log, event)
+    whole = log.public.read_bytes()
+    log.public.write_bytes(b"")
+    real = Path.open
+
+    def held(self: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if self == log.public and "w" in mode:
+            raise PermissionError("held")
+        return real(self, mode, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", held)
+        with pytest.raises(PermissionError):
+            log.complete()
+    assert log.complete() == whole
+
+
+def test_a_copy_that_was_not_written_whole_is_not_complete(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bytes are read again after the write."""
+    for event in STEPS:
+        note(log, event)
+    log.public.write_bytes(b"")
+    monkeypatch.setattr(RunLog, "_write_public", lambda self, entries: None)
+    with pytest.raises(RunLogError, match="differ"):
+        log.complete()
