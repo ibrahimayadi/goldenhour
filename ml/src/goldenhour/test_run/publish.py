@@ -149,6 +149,7 @@ def publish(
     saved = _patiently(partial(measure.load, repo), "a file of the run", sleep)
     params = _patiently(load_params, "params.yaml", sleep)
     epsilon = params.evaluation.calibration.probability_epsilon
+    LOGGER.info("Computing the estimates again with an independent implementation")
     compared = check.check(payload, saved, epsilon=epsilon)
     LOGGER.info("An independent implementation agrees with %d numbers", compared)
 

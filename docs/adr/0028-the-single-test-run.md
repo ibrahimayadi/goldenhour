@@ -293,8 +293,11 @@ predictions are saved before, so an interruption costs time and nothing else.
   every outcome of both years round changes no prediction. The log and the messages are searched for
   collision identifiers.
 * `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
-  approval's list is now one of them, and no stage may depend on it. It also fixes the one module that
-  may use S4b's offsets, `test_run/shifts.py`.
+  approval's list is now one of them, and the rehearsal, which reads S3's published metrics, another. No
+  stage may depend on either. It also fixes the one module that may use S4b's offsets,
+  `test_run/shifts.py`.
+* `ml/tests/test_key_secondary.py` lists the modules that may use that analysis: the table of 2023, and
+  now `test_run/measure.py`, which repeats it on the two later years. Only the table names its output.
 * `ml/tests/test_run_shifts.py`, `test_run_measure.py`, `test_run_check.py`, `test_run_report.py` and
   `test_run_publish.py`: S4b, the metrics, the second opinion, the tables and each reason not to publish.
   A mistake planted in every kind of number that `check.py` covers is found.

@@ -104,14 +104,19 @@ def test_the_test_run_uses_those_functions_only_where_it_needs_them() -> None:
 
 
 def test_the_command_takes_nothing_but_an_error_from_http() -> None:
-    lines = [line for line in _of_the_test_run()["__main__"].splitlines() if "http.client" in line]
-    assert lines == ["from http.client import HTTPException"]
+    found = [
+        ast.unparse(node)
+        for node in ast.walk(ast.parse(_of_the_test_run()["__main__"]))
+        if isinstance(node, ast.Import | ast.ImportFrom) and "http" in ast.unparse(node)
+    ]
+    assert found == ["from http.client import HTTPException"]
 
 
 REACH_THE_TEST_YEAR = {
     r"open_seal": {"__main__", "seal"},
     r"make_fetch|load_sources": {"__main__"},
     r"load_models|score_year": {"rehearse", "score"},
+    r"frozen_files\.load|load_frozen|\bpickle\b|\bjoblib\b": {"score"},
     r"variant_risk|calibrate\(|\.predict(_proba)?\(": {"score"},
     r"shifts\.shifted|def shifted": {"score", "shifts"},
     r"build_inputs": {"prepare", "rehearse"},
@@ -184,6 +189,7 @@ def test_only_the_download_uses_the_network() -> None:
 def test_no_code_reads_a_file_by_its_address() -> None:
     """pandas opens a web address like a path."""
     assert _using(r"https?://") == {"data/download.py"}
+    assert not [name for name, text in _of_the_test_run().items() if re.search("https?://", text)]
 
 
 def _constants(text: str) -> list[ast.Constant]:
