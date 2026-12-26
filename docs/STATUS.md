@@ -2,9 +2,9 @@
 
 _Last updated: 2026-12-26 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
-part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's approval checks, fetch and
-scoring merged (#161 and #162), its metrics and command in review, tested on invented data only; 2024
-still sealed; two advisories accepted temporarily (#142); release preparation paused by the owner)_
+part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged in three parts
+(#161 to #163), and its rehearsal on 2023 agreed with the pipeline on every collision; 2024 still
+sealed; two advisories accepted temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1196,7 +1196,7 @@ M3, in the order of the readiness assessment:
      - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
        Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
    - #94 alongside.
-4. #21's command, tested on synthetic data only; then STOP 1. The run logs the data hash
+4. #21's command, tested on synthetic data and rehearsed on 2023; then STOP 1. The run logs the data hash
    (protocol §10); for the borderline model, that is both tables' hashes. In three pull requests
    (ADR-0028):
    - Part 1, the approval checks: what STOP 1 approves, the run's log, and the pass that every function
@@ -1225,10 +1225,10 @@ M3, in the order of the readiness assessment:
        `533a725`. After the merge, all five workflows passed on `main`: CI (run 51832588906), Security
        (run 51832589010), Scorecard (run 51832588963), Release (run 51832588967) and the ML pipeline
        (run 51832588995; the job took 102 min of 120).
-   - Part 3, in review: S4b, the metrics, a second computation and an independent check of them, the
-     tables, the owner's command and the rehearsal. It has run on invented data only, from the approval
-     to the published tables: in the tests, and once in real processes, with a terminal, a local HTTPS
-     server, a dropped connection and a second attempt that is refused.
+   - Part 3: S4b, the metrics, a second computation and an independent check of them, the tables, the
+     owner's command and the rehearsal. Before the merge it had run on invented data only, from the
+     approval to the published tables: in the tests, and once in real processes, with a terminal, a
+     local HTTPS server, a dropped connection and a second attempt that is refused.
      - Decided by the owner on 2026-12-25: on the five forces that switch in 2024, S4b's alert budgets
        are shares of those forces' own collisions (ADR-0028).
      - For the owner: computing the metrics is expected to take about two hours on the laptop, twice.
@@ -1238,7 +1238,23 @@ M3, in the order of the readiness assessment:
        correct results after hours of computing. Since the review, the log also records both years'
        predictions before S4b. If it is interrupted there, the primary comparison can still be computed,
        and the owner decides whether to publish it without S4b.
-   - Then, each with the owner's word: the rehearsal on 2023, and the report for STOP 1.
+     - Merged on 2026-12-26 as `7d152e1` (#163), with the owner's approval; `main`'s tree is the
+       head's. The full CI (run 51939264459), Security (run 51939264450) and the ML pipeline (run
+       51939264491) had passed at `1270a16`. After the merge, all five workflows passed on `main`: CI
+       (run 51949891772), Security (run 51949891818), Scorecard (run 51949891823), Release (run
+       51949891800) and the ML pipeline (run 51949891826; the job took 73 min of 120).
+   - The rehearsal on 2023, run once on 2026-12-26 with the owner's approval, on `7d152e1` and on the
+     owner's computer: **it agrees with the pipeline on all 82,468 collisions.** It took under three
+     minutes.
+     - Equal, value by value: the 36 columns that the run's own code built from the raw 2023 files
+       (two keys, three outcomes and 31 features), and the saved scores of the prior rate, the
+       heuristic, the logistic regression and the five LightGBM seeds.
+     - Equal within ADR-0015's tolerance (1e-9): the published PR-AUC, ROC-AUC and recall at the three
+       alert budgets of the borderline model and of S3. The pipeline did not save their scores.
+     - Not covered: S4a and S4b (ADR-0028), the download, and the computation of the metrics. The last
+       two have run on invented data only.
+     - It produced no new number and changed no file of the repository. It did not read 2024.
+   - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
 
 With the owner, none of them blocking M3:
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
