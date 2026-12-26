@@ -2,10 +2,10 @@
 
 _Last updated: 2026-12-26 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
-part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged in three parts
-(#161 to #163); rehearsed on 2023, it gave the pipeline's features and saved scores on every collision,
-and a second rehearsal will check the calibrated risks; 2024 still sealed; two advisories accepted
-temporarily (#142); release preparation paused by the owner)_
+part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
+#165) and rehearsed twice on 2023, the second time with the calibrated risks' cut-offs: nothing that was
+compared differs from the pipeline; 2024 still sealed; two advisories accepted temporarily (#142);
+release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1253,16 +1253,32 @@ M3, in the order of the readiness assessment:
      - Equal within ADR-0015's tolerance (1e-9): the published PR-AUC, ROC-AUC and recall at the three
        alert budgets of the borderline model and of S3. The pipeline did not save their scores.
      - Not covered: the calibrated risks and the frozen thresholds, which the metrics of 2024 and 2025
-       use; S4a and S4b (ADR-0028); the approval file, the typed sentence, the log and the download; the
-       scoring of 2025; the metrics, the tables and the publication. The run's code for these has been
-       tested on invented data only.
+       use (checked since by the second rehearsal, below); S4a and S4b (ADR-0028); the approval file, the
+       typed sentence, the log and the download; the scoring of 2025; the metrics, the tables and the
+       publication. The run's code for these had been tested on invented data only.
      - The saved scores that it compares are the uncalibrated ones. The pipeline kept calibrated risks
        from the cross-fitting only, and the frozen calibrators do not give those.
      - It produced no new number and changed no file of the repository. It did not read 2024.
-   - The check of the calibrated risks, in review (ADR-0028, note of 2026-12-26): for every model that it
-     scores, the rehearsal fixes the cut-offs again on the run's own calibrated risks, and each must
-     equal the frozen one. The owner approved it on 2026-12-26, with a second rehearsal on 2023. That
-     one runs once, after the merge and `main`'s own pipeline.
+   - The check of the calibrated risks (ADR-0028, note of 2026-12-26): for every model that it scores,
+     the rehearsal fixes the cut-offs again on the run's own calibrated risks, and each must equal the
+     frozen one. The owner approved it on 2026-12-26, with a second rehearsal on 2023.
+     - Merged on 2026-12-26 as `f7042be` (#165), with the owner's approval; `main`'s tree is the head's.
+       The full CI (run 51976033841), Security (run 51976033834) and the ML pipeline (run 51976033854)
+       had passed at `f7cd6ce`. After the merge, all five workflows passed on `main`: CI (run
+       52008769846), Security (run 52008769687), Scorecard (run 52008769732), Release (run 52008769696)
+       and the ML pipeline (run 52008769738; the job took 106 min of 120).
+   - The second rehearsal on 2023, run once on 2026-12-26 on `f7042be` and on the owner's computer:
+     **again, nothing that it compares differs from the pipeline, on all 82,468 collisions.** It took
+     under four minutes.
+     - New: the cut-offs at the three alert budgets, fixed again on the run's own calibrated risks (for
+       the heuristic, on its score), are the frozen ones to the last digit. This holds for all ten models
+       that it scores: the prior rate, the heuristic, the logistic regression, the five LightGBM seeds,
+       the borderline model and S3.
+     - Everything that the first rehearsal compared was compared again, with the same result.
+     - The calibrated risks are checked through these cut-offs, not collision by collision.
+     - Still not covered: S4a and S4b; the approval file, the typed sentence, the log and the download;
+       the scoring of 2025; the metrics, the tables and the publication.
+     - It produced no new number and changed no file of the repository. It did not read 2024.
    - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
 
 With the owner, none of them blocking M3:
