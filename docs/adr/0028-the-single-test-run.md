@@ -63,7 +63,8 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
    of issue #21, so it runs only after its pull request is merged and the owner says so. S4b is left
    out of it (protocol §3). Part 2 found limits to this comparison: see "The rehearsal's way in" below.
    *Amended on 2026-12-26:* the owner approved a second rehearsal. The first agreed with the pipeline,
-   but it compared the uncalibrated scores only: see "The calibrated risks" below.
+   but it compared the uncalibrated scores only: see "The calibrated risks" below. The second ran the
+   same day, with their check, and nothing that it compared differed.
 5. **The predictions stay private,** on the owner's computer, with a private backup that the owner
    makes. Their SHA-256 is published, so that a later copy can be checked.
 6. **S4b's intervals** follow the rule of S3 and S4a (ADR-0025, choice 5).
@@ -282,7 +283,8 @@ collision's risk. For the borderline model and S3, the uncalibrated scores were 
 metrics only, so their cut-offs are also a check of these scores. It uses no outcome, gives no new
 number and changes nothing in the run. It needs the computer that froze the cut-offs, since another one
 may give another last digit (ADR-0015). A failure names every model that differs, and says if rounding
-could explain it.
+could explain it. The second rehearsal ran it once, on 2026-12-26 on `f7042be`: every cut-off that
+it checks was the frozen one.
 
 **Time.** On the owner's laptop, one computation is expected to take about two hours, so the two take
 about four. This is an estimate, from an invented year of 100,000 collisions with few resamples. The
