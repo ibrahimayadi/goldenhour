@@ -1253,14 +1253,17 @@ M3, in the order of the readiness assessment:
      - Equal within ADR-0015's tolerance (1e-9): the published PR-AUC, ROC-AUC and recall at the three
        alert budgets of the borderline model and of S3. The pipeline did not save their scores.
      - Not covered: the calibrated risks and the frozen thresholds, which the metrics of 2024 and 2025
-       use; S4a and S4b (ADR-0028); the approval, the log and the download; the scoring of 2025; the
-       metrics, the tables and the publication. The run's code for these has been tested on invented
-       data only.
+       use; S4a and S4b (ADR-0028); the approval file, the typed sentence, the log and the download; the
+       scoring of 2025; the metrics, the tables and the publication. The run's code for these has been
+       tested on invented data only.
      - For the owner, before STOP 1: the saved scores that it compares are the uncalibrated ones. The
-       pipeline kept LightGBM's calibrated risks from the cross-fitting only, and the frozen calibrators
-       do not give those. Another check is possible: on 2023, each frozen threshold must flag exactly
-       the share of collisions that it was frozen for. A test does this on the invented release. On the
-       real 2023, it would need a change of the rehearsal and a second one.
+       pipeline kept calibrated risks from the cross-fitting only, and the frozen calibrators do not
+       give those. Another check is possible for every model that the rehearsal scores: on 2023, each
+       frozen threshold must flag its budget exactly, when the collisions tied at the cut-off count by
+       their frozen fraction. A test does this on the invented release for the five seeds, the
+       borderline model and S3, not for the baselines. On the real 2023, it would need a change to the
+       rehearsal's code and a second rehearsal, which ADR-0028 (choice 4) does not provide for, so the
+       owner would have to approve it.
      - It produced no new number and changed no file of the repository. It did not read 2024.
    - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
 
