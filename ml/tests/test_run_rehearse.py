@@ -163,7 +163,8 @@ def test_another_calibrated_risk_is_reported(
     column = f"{name}_calibrated"
     with_scores(monkeypatch, lambda table: table.assign(**{column: table[column] * (1 - 1e-12)}))
     with pytest.raises(
-        rehearse.RehearsalError, match=f"^{name}: not the frozen cut-offs at 10, 20, 30%$"
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: {name} at 10, 20, 30% \(no difference is above 1e-09 ",
     ):
         rehearse.rehearse(here.path)
 
@@ -171,6 +172,7 @@ def test_another_calibrated_risk_is_reported(
 def test_the_calibrator_of_another_seed_is_found(
     here: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Every model that differs is named, and that rounding does not explain it."""
     real = score.load_models
 
     def exchanged(*args: object) -> score.Models:
@@ -184,7 +186,11 @@ def test_the_calibrator_of_another_seed_is_found(
         return replace(models, lightgbm=replace(models.lightgbm, seeds=seeds))
 
     monkeypatch.setattr(rehearse, "load_models", exchanged)
-    with pytest.raises(rehearse.RehearsalError, match=f"^seed_{SEEDS[0]}: not the frozen cut-offs"):
+    first, second = (f"seed_{seed} at 10, 20, 30%" for seed in SEEDS[:2])
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: {first}; {second} \(some differences are above 1e-09 ",
+    ):
         rehearse.rehearse(here.path)
 
 
@@ -196,7 +202,27 @@ def test_another_published_cut_off_is_reported(here: World, name: str, part: str
     content["models"][name]["thresholds"]["20"][part] *= 1 + 1e-12
     here.repo.write(score.BASELINE_THRESHOLDS, json.dumps(content))
     here.repo.commit("exp: another cut-off (#8)")
-    with pytest.raises(rehearse.RehearsalError, match=f"^{name}: not the frozen cut-offs at 20%$"):
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: {name} at 20% \(no difference is above 1e-09 ",
+    ):
+        rehearse.rehearse(here.path)
+
+
+@pytest.mark.parametrize(("budget", "change"), [("20", "missing"), ("40", "new")])
+def test_a_missing_or_a_new_budget_is_reported(here: World, budget: str, change: str) -> None:
+    content = json.loads((here.path / score.BASELINE_THRESHOLDS).read_text(encoding="utf-8"))
+    thresholds = content["models"]["heuristic"]["thresholds"]
+    if change == "missing":
+        del thresholds[budget]
+    else:
+        thresholds[budget] = thresholds["30"]
+    here.repo.write(score.BASELINE_THRESHOLDS, json.dumps(content))
+    here.repo.commit("exp: other budgets (#8)")
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: heuristic at {budget}% \(some differences are above ",
+    ):
         rehearse.rehearse(here.path)
 
 

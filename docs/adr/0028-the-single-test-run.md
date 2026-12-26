@@ -139,8 +139,8 @@ stop accidents and unapproved project code, not a person who sets out to go roun
 ### Set in part 2 of issue #21
 
 Claude Code set these details on 2026-12-25, with the code that fetches, checks and scores. That code
-had run on invented files only. *Note of 2026-12-26:* the rehearsal has since run the checks, the
-features and the scoring on the real 2023, not the download.
+had run on invented files only. *Note of 2026-12-26:* the rehearsal has since run the data contracts,
+the features and the models' scoring on the real 2023; not the download, nor the private files and log.
 
 **The private folder** is `data/test_run`, which git ignores. It holds the rows, the features, the
 outcomes and the predictions of the test year, and the predictions of 2025. A first run refuses to start
@@ -273,11 +273,16 @@ measured by the calibrated risks, and it compared the uncalibrated scores only. 
 calibrated risks of 2023 from the cross-fitting, which the frozen calibrators do not give. But every
 frozen cut-off is a quantile of the frozen calibrator's risks on 2023 (for the heuristic, of its score).
 So the rehearsal now fixes the cut-offs again, on the run's own risks, and each must equal the frozen
-one to the last digit. Each threshold then flags exactly the budget that it was frozen for. This covers
-every model that the rehearsal scores, and the thresholds as the run saves them. It is not a comparison
-collision by collision: with equal uncalibrated scores, it finds another calibrator, not a fault in a
-single collision's risk. It uses no outcome, gives no new number and changes nothing in the run. It
-needs the computer that froze the cut-offs, since another one may give another last digit (ADR-0015).
+one to the last digit. Each threshold then flags exactly the budget that it was frozen for, when the
+collisions tied at it count by their frozen fraction. This covers every model that the rehearsal
+scores, and the thresholds as the run saves them, except S4a's.
+
+It is not a comparison collision by collision. It finds another calibrator, not a fault in a single
+collision's risk. For the borderline model and S3, the uncalibrated scores were compared by their
+metrics only, so their cut-offs are also a check of these scores. It uses no outcome, gives no new
+number and changes nothing in the run. It needs the computer that froze the cut-offs, since another one
+may give another last digit (ADR-0015). A failure names every model that differs, and says if rounding
+could explain it.
 
 **Time.** On the owner's laptop, one computation is expected to take about two hours, so the two take
 about four. This is an estimate, from an invented year of 100,000 collisions with few resamples. The

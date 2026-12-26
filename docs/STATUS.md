@@ -1259,10 +1259,10 @@ M3, in the order of the readiness assessment:
      - The saved scores that it compares are the uncalibrated ones. The pipeline kept calibrated risks
        from the cross-fitting only, and the frozen calibrators do not give those.
      - It produced no new number and changed no file of the repository. It did not read 2024.
-   - The check of the calibrated risks, in review (ADR-0028, note of 2026-12-26): the rehearsal fixes
-     every model's cut-offs again on the run's own calibrated risks, and each must equal the frozen one.
-     The owner approved it on 2026-12-26, with a second rehearsal on 2023. That one runs once, after the
-     merge and `main`'s own pipeline.
+   - The check of the calibrated risks, in review (ADR-0028, note of 2026-12-26): for every model that it
+     scores, the rehearsal fixes the cut-offs again on the run's own calibrated risks, and each must
+     equal the frozen one. The owner approved it on 2026-12-26, with a second rehearsal on 2023. That
+     one runs once, after the merge and `main`'s own pipeline.
    - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
 
 With the owner, none of them blocking M3:

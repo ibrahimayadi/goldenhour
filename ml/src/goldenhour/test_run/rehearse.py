@@ -197,6 +197,9 @@ def _check_cutoffs(repo: Path, scored: pd.DataFrame, models: Models, params: Par
     A cut-off is one collision's risk to the last digit, with the share of the collisions tied at it
     that the budget leaves. Equal cut-offs therefore flag exactly the budget they were frozen for,
     and the wrong calibrator would move them. No outcome is used.
+
+    Any difference is an error. The message names every model that differs, not only the first, and
+    says if rounding could explain it, because the rehearsal is not repeated to find out.
     """
     baselines = json.loads((repo / BASELINE_THRESHOLDS).read_text(encoding="utf-8"))
     frozen = frozen_cutoffs(baselines, models)
@@ -207,13 +210,30 @@ def _check_cutoffs(repo: Path, scored: pd.DataFrame, models: Models, params: Par
     risks = {str(name) for name in scored if str(name).endswith("_calibrated")}
     if set(columns.values()) != {f"{HEURISTIC}_score", *risks}:
         raise RehearsalError("the frozen cut-offs are not those of the models that were scored")
+    differ: dict[str, list[str]] = {}
+    rounding = True
     for name, column in columns.items():
         risk = scored[column].to_numpy(dtype=np.float64)
         again = {
             budget_name(budget): asdict(budget_cutoff(risk, budget))
             for budget in params.evaluation.alert_budgets
         }
-        differ = [b for b in sorted({*again, *frozen[name]}) if again.get(b) != frozen[name].get(b)]
-        if differ:
-            raise RehearsalError(f"{name}: not the frozen cut-offs at {', '.join(differ)}%")
+        for budget in sorted({*again, *frozen[name]}):
+            found, expected = again.get(budget), frozen[name].get(budget)
+            if found != expected:
+                differ.setdefault(name, []).append(budget)
+                rounding = rounding and _nearly(found, expected)
+    if differ:
+        named = "; ".join(f"{name} at {', '.join(b)}%" for name, b in differ.items())
+        size = "no difference is" if rounding else "some differences are"
+        raise RehearsalError(
+            f"not the frozen cut-offs: {named} ({size} above {AGREEMENT:g} of the value)"
+        )
     LOGGER.info("The cut-offs on the calibrated risks are the frozen ones: %s", ", ".join(columns))
+
+
+def _nearly(found: dict[str, float] | None, expected: dict[str, float] | None) -> bool:
+    """Whether both cut-offs exist and differ by rounding only, within :data:`AGREEMENT`."""
+    if found is None or expected is None:
+        return False
+    return all(math.isclose(found[part], expected[part], rel_tol=AGREEMENT) for part in expected)
