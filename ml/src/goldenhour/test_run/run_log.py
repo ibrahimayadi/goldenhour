@@ -48,8 +48,10 @@ class Event(StrEnum):
     """A check failed before scoring. Only a new approval that replaces this run may follow."""
     SCORING = "scoring"
     """Written before any model sees the test year."""
+    PREDICTED = "predicted"
+    """Written once both years' predictions are saved. S4b's are not yet."""
     SCORED = "scored"
-    """Written once every prediction is saved."""
+    """Written once every prediction is saved, S4b's included."""
     MEASURED = "measured"
     """Written once the metrics are computed from the saved predictions, each time they are."""
 
@@ -63,7 +65,8 @@ FOLLOWS: Mapping[Event, frozenset[Event]] = {
     Event.CONTINUED: frozenset({Event.CONTINUED, Event.FETCHED, Event.STOPPED}),
     Event.FETCHED: frozenset({Event.CONTINUED, Event.SCORING, Event.STOPPED}),
     Event.STOPPED: frozenset(),
-    Event.SCORING: frozenset({Event.SCORED}),
+    Event.SCORING: frozenset({Event.PREDICTED}),
+    Event.PREDICTED: frozenset({Event.SCORED}),
     Event.SCORED: frozenset({Event.MEASURED}),
     Event.MEASURED: frozenset({Event.MEASURED}),
 }

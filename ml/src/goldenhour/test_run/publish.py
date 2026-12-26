@@ -9,8 +9,8 @@ CI cannot repeat the evaluation, so this step takes its place. Nothing is publis
 5. the texts hold nothing that looks like a collision's identifier;
 6. the log's two copies are the same.
 
-The scoring is over by then, so a failure here loses nothing: the owner runs ``measure`` again. A
-file that another program holds is tried again for a while.
+The scoring is over by then, so a failure here loses nothing but time: the owner runs ``measure``
+again. A file that another program holds is tried again for a while, to read it as well as to write.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ computer. The bootstrap has its own processes, so one thread each is also as fas
 KEPT = f"{STORE}/metrics"
 """Every result ever computed, by its hash. It is private, like the rest of the folder."""
 ATTEMPTS = 24
-"""How often a file that cannot be written is tried: for two minutes."""
+"""How often a file that cannot be read or written is tried: for two minutes."""
 IDENTIFIER = re.compile(r"(?<![\w.])(19|20)[0-9]{2}[0-9A-Z]{9}\b")
 """How DfT's collision identifiers look: the year, then nine letters or digits. The decimals of a
 number can look the same, but they follow a point."""
@@ -62,40 +62,60 @@ class PublishError(RuntimeError):
     """The results may not be published. The saved predictions are untouched."""
 
 
-def compute(repo: Path) -> bytes:
+def _patiently[T](act: Callable[[], T], what: str, sleep: Callable[[float], None]) -> T:
+    """Do what a program that holds a file may stop, for as long as :data:`ATTEMPTS` allows."""
+    return until_written(act, what, sleep, attempts=ATTEMPTS)
+
+
+def compute(repo: Path, *, sleep: Callable[[float], None] = time.sleep) -> bytes:
     """The metrics file, once the code that computes it is shown to be ``main``'s.
+
+    Args:
+        repo: The repository.
+        sleep: Waits before a file that is held is tried again.
 
     Raises:
         NotApprovedError: If the code, a package or Python is another one.
         MeasureError: If there is nothing to measure.
         StoreError: If a saved file is another one.
     """
+    commit, saved = _patiently(partial(_checked, repo), "a file of the repository", sleep)
+    workers = os.cpu_count() or 1
+    return measure.as_bytes(measure.compute(saved, load_params(), commit=commit, workers=workers))
+
+
+def _checked(repo: Path) -> tuple[str, measure.Saved]:
+    """The commit that computes, and what it computes from."""
     commit = check_main(repo)
     check_working_copy(repo, measuring=True)
     saved = measure.load(repo)
     check_environment(repo, saved.approval)
     # A correction may come later, but only on top of the run's own commit.
     git(repo, "merge-base", "--is-ancestor", saved.steps[-1].commit, commit)
-    workers = os.cpu_count() or 1
-    return measure.as_bytes(measure.compute(saved, load_params(), commit=commit, workers=workers))
+    return commit, saved
 
 
-def compute_and_leave(repo: Path) -> None:
+def compute_and_leave(repo: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
     """One computation: write the metrics where the process that started this one reads them."""
-    save(repo / COMPUTED, compute(repo))
+    write = partial(save, repo / COMPUTED, compute(repo, sleep=sleep))
+    _patiently(write, COMPUTED, sleep)
 
 
-def in_a_new_process(repo: Path) -> bytes:
+def in_a_new_process(repo: Path, *, sleep: Callable[[float], None] = time.sleep) -> bytes:
     """Have the metrics computed by a new process, which shares nothing with this one or another.
+
+    Args:
+        repo: The repository.
+        sleep: Waits before a file that is held is tried again.
 
     Raises:
         PublishError: If it fails.
     """
     path = repo / COMPUTED
-    path.unlink(missing_ok=True)
+    _patiently(partial(path.unlink, missing_ok=True), COMPUTED, sleep)
     if launch.start([COMPUTE], ONE_THREAD) != 0 or not path.is_file():
         raise PublishError("the metrics could not be computed, so nothing is published")
-    return path.read_bytes()
+    return _patiently(path.read_bytes, COMPUTED, sleep)
 
 
 def publish(
@@ -109,7 +129,7 @@ def publish(
     Args:
         repo: The repository.
         computed: Makes one computation.
-        sleep: Waits before a write is tried again.
+        sleep: Waits before a file that is held is tried again.
 
     Returns:
         The SHA-256 of the metrics file.
@@ -118,21 +138,22 @@ def publish(
         PublishError: If the two computations differ, or the texts may not be published.
         CheckError: If the independent implementation disagrees.
         RunLogError: If the log's copies differ, or the log cannot be trusted.
-        OSError: If a file still cannot be written after the last try.
+        OSError: If a file still cannot be read or written after the last try.
     """
     LOGGER.info("Computing every metric from the saved predictions, for the first time")
     content = computed(repo)
     LOGGER.info("Computing every metric for the second time")
     if computed(repo) != content:
         raise PublishError("the two computations differ, so nothing is published")
-    payload, saved = json.loads(content), measure.load(repo)
+    payload = json.loads(content)
+    saved = _patiently(partial(measure.load, repo), "a file of the run", sleep)
     epsilon = load_params().evaluation.calibration.probability_epsilon
     compared = check.check(payload, saved, epsilon=epsilon)
     LOGGER.info("An independent implementation agrees with %d numbers", compared)
 
     log, commit = RunLog.of(repo), payload["run"]["measured_at"]
     digest = hashlib.sha256(content).hexdigest()
-    for entry in log.entries():
+    for entry in _patiently(log.entries, "the log", sleep):
         if (entry.event, entry.commit) == (Event.MEASURED, commit) and entry.details != {
             "metrics": digest
         }:
@@ -141,21 +162,20 @@ def publish(
     if IDENTIFIER.search((content + table).decode()):
         raise PublishError("the results hold what looks like a collision's identifier")
 
-    def written[T](write: Callable[[], T], name: str) -> T:
-        return until_written(write, name, sleep, attempts=ATTEMPTS)
-
-    written(partial(save, repo / KEPT / f"{digest}.json", content), "the private copy")
+    _patiently(partial(save, repo / KEPT / f"{digest}.json", content), "the private copy", sleep)
     measured = partial(
         log.add, Event.MEASURED, run_id=payload["run"]["id"], commit=commit, metrics=digest
     )
-    written(measured, "the log")
+    _patiently(measured, "the log", sleep)
     # The log first: results without it, or beside another one, could not be traced to the run.
-    written(log.complete, PUBLIC_LOG)
-    for name, text in ((METRICS, content), (TABLE, table)):
-        written(partial(save, repo / name, text), name)
-    log.complete()
-    read(repo / METRICS, digest)
-    read(repo / TABLE, hashlib.sha256(table).hexdigest())
+    _patiently(log.complete, PUBLIC_LOG, sleep)
+    texts = {METRICS: content, TABLE: table}
+    for name, text in texts.items():
+        _patiently(partial(save, repo / name, text), name, sleep)
+    # What is there now, after the last write.
+    _patiently(log.complete, PUBLIC_LOG, sleep)
+    for name, text in texts.items():
+        _patiently(partial(read, repo / name, hashlib.sha256(text).hexdigest()), name, sleep)
     LOGGER.info(
         "Published %s, %s and %s; the metrics have SHA-256 %s", METRICS, TABLE, PUBLIC_LOG, digest
     )

@@ -1233,6 +1233,10 @@ M3, in the order of the readiness assessment:
        are shares of those forces' own collisions (ADR-0028).
      - For the owner: computing the metrics is expected to take about two hours on the laptop, twice.
        The predictions are saved before, so an interruption loses nothing.
+     - The independent review found one fault that had to be fixed: for some numbers of collisions,
+       the second opinion cut the calibration bins one collision differently, and would have refused
+       correct results after hours of computing. Since the review, the log also records both years'
+       predictions before S4b, so that an interruption there cannot cost the primary comparison.
    - Then, each with the owner's word: the rehearsal on 2023, and the report for STOP 1.
 
 With the owner, none of them blocking M3:

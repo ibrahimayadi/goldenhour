@@ -124,6 +124,13 @@ def test_what_the_protocol_asks_to_say_is_said(payload: dict[str, Any]) -> None:
         "The resolution is one month",
         "The majority threshold, 0.5, is a convention",
         "does not remove recording practice",
+        # ADR-0014, ADR-0011 and ADR-0025.
+        "are biased upward, most of all in a small group, and the interval can exclude 0 even",
+        f"{DRIFT_YEAR} was recorded under the new specification, and {TEST_YEAR} probably was",
+        "The resamples are of these collisions too",
+        # The budgets are the file's.
+        "when each model flags its own top 10, 20 or 30%",
+        "Alert rate at the year's 20% cut-off",
         # §7 and §10.
         "likely too narrow",
         "Any later analysis of the test year is post hoc",

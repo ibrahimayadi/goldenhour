@@ -18,6 +18,8 @@ import pandas as pd
 
 LOGGER = logging.getLogger(__name__)
 
+PARTIAL = ".partial"
+"""Added to a file's name until it is complete."""
 RETRY_SECONDS = 5.0
 """The wait before a write that failed is tried again."""
 
@@ -37,7 +39,7 @@ def save(path: Path, content: bytes) -> str:
         Its SHA-256.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
+    partial = path.with_name(path.name + PARTIAL)
     try:
         with partial.open("wb") as handle:
             handle.write(content)
@@ -59,11 +61,11 @@ def until_written[T](
     *,
     attempts: int | None = None,
 ) -> T:
-    """Repeat a write that another program or a full disk stops, while its content is in memory.
+    """Repeat what another program or a full disk stops, such as a write or a read.
 
     Args:
-        write: Writes the content.
-        what: What is written, for the messages.
+        write: Writes the content, or does whatever else needs the file.
+        what: The file, for the messages.
         sleep: Waits before the next try.
         attempts: How often to try. If omitted, until it succeeds: once scoring has begun, ending
             would leave a run that is used up without its result.
@@ -83,7 +85,7 @@ def until_written[T](
             if tried == attempts:
                 raise
             LOGGER.warning(
-                "%s cannot be written yet (%s). Free the disk or close what holds the file. "
+                "%s cannot be read or written yet (%s). Free the disk or close what holds it. "
                 "Do not close this window.",
                 what,
                 error,

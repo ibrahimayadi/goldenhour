@@ -418,7 +418,7 @@ def test_a_pass_cannot_be_changed_or_copied(approved: RunRepo) -> None:
 def test_a_pass_is_good_for_one_step_only(approved: RunRepo) -> None:
     given = approved.open()
     seal.require_pass(given, at={Event.STARTED, Event.CONTINUED})
-    for event in (Event.FETCHED, Event.SCORING, Event.SCORED):
+    for event in (Event.FETCHED, Event.SCORING, Event.PREDICTED, Event.SCORED):
         given.record(event)
         seal.require_pass(given, at={event})
         with pytest.raises(NotApprovedError, match=f"not at this step of the run: {event}"):
@@ -475,7 +475,14 @@ def test_no_pass_without_a_recorded_start(
 
 # Once.
 
-STEPS = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED, Event.MEASURED]
+STEPS = [
+    Event.STARTED,
+    Event.FETCHED,
+    Event.SCORING,
+    Event.PREDICTED,
+    Event.SCORED,
+    Event.MEASURED,
+]
 OTHER_RUN = "synthetic-run-2"
 
 
@@ -736,6 +743,14 @@ def test_only_the_measuring_accepts_the_run_s_own_results(repo: RunRepo, name: s
     (repo.path / name).unlink()
     with pytest.raises(NotApprovedError, match="not the last commit"):
         approval.check_working_copy(repo.path, measuring=True)
+
+
+def test_what_a_power_cut_leaves_does_not_stop_the_measuring(repo: RunRepo) -> None:
+    left = f"{approval.METRICS}.partial"
+    repo.write(left, "hal")
+    approval.check_working_copy(repo.path, measuring=True)
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path)
 
 
 @pytest.mark.parametrize("name", ["reports/test_run/more.json", "reports/metrics/new.json", MODULE])

@@ -194,8 +194,8 @@ model and S3 by their published metrics (part 3).
 
 ### Set in part 3 of issue #21
 
-The owner decided the first point on 2026-12-25. Claude Code set the others that day and the next, with the
-code that measures, checks and publishes. That code has run on invented data only.
+The owner decided the first point on 2026-12-25. Claude Code set the others that day and the next, with
+the code that measures, checks and publishes. That code has run on invented data only.
 
 **S4b's two groups.** Protocol §3 asks for S4b's metrics on the whole year and on the collisions of the
 five forces that switch in 2024. On the five forces, the alert budgets, the calibration bins and the
@@ -208,9 +208,13 @@ module that may read the offsets.
 
 **The calibrated risk ranks both years.** Part 2 said that the uncalibrated score ranks the collisions.
 That holds for 2023 only, where ADR-0014 avoids a calibrator that has seen the same year. On a later year
-the calibrators are frozen, so ADR-0014 ranks by the calibrated risk, whose ties the isotonic calibrator
-makes. Both values are saved, and only the calibrated one is read. Nothing is calibrated again on 2024;
-calibration in the large is reported instead.
+the calibrators are frozen, so ADR-0014 ranks by the calibrated risk. Both values are saved, and only the
+calibrated one is read. Nothing is calibrated again on 2024; calibration in the large is reported instead.
+
+**S4b comes after a step of its own.** The log records both years' predictions before S4b is scored
+(`predicted`), and S4b's after (`scored`). If S4b is cut short, the run is used up and the command
+publishes nothing, but the log vouches for everything that the primary comparison needs. Whether to
+publish without S4b would then be the owner's decision, in a pull request.
 
 **What gets an interval.** Every metric of the four headline models (prior rate, heuristic, logistic
 regression, LightGBM's first seed), including recall, precision and alert rate at the frozen thresholds;
@@ -222,26 +226,32 @@ mean and a standard deviation.
 "Other", from that force's date on. It exists from 2024 only.
 
 **Small groups.** A group below 500 collisions or 50 KSI is named without any number, and a calibration
-curve is left out if one of its bins is below that minimum. Both also protect against singling out a
-collision.
+curve is left out if one of its bins is below that minimum, because such numbers are not reliable
+(protocol §8). This does not hide the group's size: when it is the only small one of its kind, its counts
+are the year's less the other groups'. The same holds for 2023's published subgroups. They are counts
+that anyone can make from DfT's file, and not records.
 
 **Two computations and a second opinion.** `measure` computes every number twice, each time in a new
-process, and the bytes must be equal. Then `check.py` computes the estimates again with numpy, pandas and
-scikit-learn, without the project's functions for metrics, bins, budgets or resamples, and also the
-interval of the primary comparison. They must agree within 1e-6. Each process uses one thread for its
-linear algebra: with several, the last digit of a calibration intercept depends on their number, so on
-the computer. That was found on invented data, before any real use.
+process, and the bytes must be equal. Then `check.py` computes the estimates and the sizes again with
+numpy, pandas and scikit-learn, without the project's functions for metrics, bins, budgets, groups or
+resamples. It also applies the minimum size again, and computes the interval of the primary comparison.
+All must agree within 1e-6. It starts from the same loaded files, so a mistake in what `measure.load`
+reads would not show. The other intervals are not computed a second way. Each process uses one thread
+for its linear algebra: with several, the last digit of a calibration intercept depends on their number,
+so on the computer. That was found on invented data, before any real use.
 
-**The publication** is refused if anything above fails, if the log's two copies differ, if the same commit
-gave other results before, or if a text holds what looks like a collision's identifier. A public copy of
-the log that only lags behind is completed first. A file that another program holds is tried again for
-two minutes; then the command stops, and `measure` can be started again. Every result ever recorded is
-kept in the private folder, by its hash. The tables are made from the metrics file only.
+**The publication** is refused if anything above fails, if the log's two copies differ, if the same
+commit gave other results before, or if a text holds what looks like a collision's identifier. A public
+copy of the log that only lags behind is completed first. A file that another program holds, to read or
+to write, is tried again for two minutes; then the command stops, and `measure` can be started again.
+Every result ever recorded is kept in the private folder, by its hash. The tables are made from the
+metrics file only.
 
 **Measuring again** needs no pass, because this step can reach no model, no raw row and no address. It
 needs `main`'s last commit, which must contain the run's commit, the locked packages, and each file with
 the hash that the log or the run's own approval gives. A corrected metric therefore goes through a pull
-request, and both results stay in the log.
+request, and both results stay in the log. `params.yaml` must still be the approved one, so a correction
+has to come before a later milestone changes it.
 
 **Python starts clean.** The command starts itself again with a new, empty folder for compiled modules,
 and without `PYTHON*` variables, the user's own packages or the current folder. That closes the gap of a

@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 import goldenhour
 from goldenhour.data.download import file_sha256
+from goldenhour.test_run.store import PARTIAL
 
 APPROVAL_PATH = "docs/milestones/M3-stop1-approval.yaml"
 """The approval, relative to the repository. It exists only once STOP 1 is approved."""
@@ -216,7 +217,7 @@ def check_working_copy(repo: Path, *, measuring: bool = False) -> None:
     Args:
         repo: The repository.
         measuring: Whether the metrics are being computed. The run's own published files may then
-            be new, or differ from the ones committed after an earlier computation.
+            be new, half written, or other than the ones committed after an earlier computation.
 
     Raises:
         NotApprovedError: If a tracked file is changed or hidden from git's checks, a new file is
@@ -234,6 +235,8 @@ def check_working_copy(repo: Path, *, measuring: bool = False) -> None:
     accepted = {f"?? {PUBLIC_LOG}"}
     if measuring:
         accepted = {f"{mark} {name}" for mark in ("??", " M") for name in RESULTS}
+        # What a power cut can leave beside them. The next publication replaces it.
+        accepted |= {f"?? {name}{PARTIAL}" for name in RESULTS}
     changed = [e[3:] for e in entries if not e.startswith("!! ") and e not in accepted]
     if changed:
         raise NotApprovedError(f"the working copy is not the last commit: {sorted(changed)}")

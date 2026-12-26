@@ -236,7 +236,7 @@ def test_both_years_are_scored_once_and_recorded(
     primary = variant_risk(models.lightgbm.primary.model, frame, ALLOWLIST)
     np.testing.assert_array_equal(drift[f"seed_{SEEDS[0]}_score"], primary.values)
 
-    *_, scoring, scored = given.log.entries()
+    *_, scoring, predicted, scored = given.log.entries()
     assert (scoring.event, scoring.details) == (
         Event.SCORING,
         {
@@ -247,13 +247,16 @@ def test_both_years_are_scored_once_and_recorded(
             "drift_collisions": len(drift),
         },
     )
-    assert (scored.event, scored.details) == (
-        Event.SCORED,
+    assert (predicted.event, predicted.details) == (
+        Event.PREDICTED,
         {
             "test_predictions": hashes[str(TEST_YEAR)],
             "drift_predictions": hashes[str(DRIFT_YEAR)],
-            "shifted_predictions": hashes[score.SHIFTED],
         },
+    )
+    assert (scored.event, scored.details) == (
+        Event.SCORED,
+        {"shifted_predictions": hashes[score.SHIFTED]},
     )
     public = caplog.text + (here.path / PUBLIC_LOG).read_text(encoding="utf-8")
     assert not re.search(IDENTIFIER, public)
@@ -373,9 +376,10 @@ def test_no_model_is_asked_before_the_run_is_used_up(
     watch(baseline_thresholds, "score")
     score.score(given, prepared)
     # On both years the baselines together, each seed and two variants, with their calibrators; on
-    # the test year S4a too, and the primary model once for each of S4b's offsets.
-    assert len(seen) == 2 * (1 + 2 * (len(SEEDS) + 2)) + 2 + 2 * len(OFFSETS)
-    assert set(seen) == {Event.SCORING}
+    # the test year S4a too.
+    both_years = 2 * (1 + 2 * (len(SEEDS) + 2)) + 2
+    # The primary model once for each of S4b's offsets, when the years' predictions are recorded.
+    assert seen == [Event.SCORING] * both_years + [Event.PREDICTED] * 2 * len(OFFSETS)
 
 
 def test_a_crash_while_scoring_ends_the_run(here: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -396,14 +400,35 @@ def test_a_crash_while_scoring_ends_the_run(here: World, monkeypatch: pytest.Mon
             here.repo.open(continuing=continuing)
 
 
+def test_s4b_cannot_cost_the_years_results(here: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run is used up, but the log vouches for what the primary comparison needs."""
+    given, prepared = ready(here)
+
+    def crash(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("invented crash")
+
+    monkeypatch.setattr(score, "_predict_shifted", crash)
+    with pytest.raises(RuntimeError, match="invented crash"):
+        score.score(given, prepared)
+    entry = given.log.entries()[-1]
+    assert entry.event is Event.PREDICTED
+    for name, year in (("test_predictions", TEST_YEAR), ("drift_predictions", DRIFT_YEAR)):
+        path = here.path / score.PREDICTIONS / f"{year}.parquet"
+        assert read_table(path, str(entry.details[name]))["seed_0_calibrated"].notna().all()
+    with pytest.raises(NotApprovedError, match="not at this step"):
+        score.score(given, prepared)
+    with pytest.raises(NotApprovedError):
+        here.repo.open(continuing=True)
+
+
 def test_no_write_that_fails_loses_the_only_scores(
     here: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Each prediction file and the last step of the log are held twice by another program."""
+    """Each prediction file and the log's last steps are held twice by another program."""
     given, prepared = ready(here)
     real_save, real_record, real_risk = score.save, seal.Pass.record, score.variant_risk
     files = [f"{name}.parquet" for name in (TEST_YEAR, DRIFT_YEAR, score.SHIFTED)]
-    held = [*files, *files, Event.SCORED, Event.SCORED]
+    held = [*files, Event.PREDICTED, Event.SCORED] * 2
     waits: list[float] = []
     asked: list[object] = []
 
@@ -428,12 +453,18 @@ def test_no_write_that_fails_loses_the_only_scores(
     monkeypatch.setattr(seal.Pass, "record", record)
     monkeypatch.setattr(score, "variant_risk", risk)
     hashes = score.score(given, prepared, sleep=waits.append)
-    assert waits == [store.RETRY_SECONDS] * 8
-    assert caplog.text.count("Do not close this window") == 8
+    assert waits == [store.RETRY_SECONDS] * 10
+    assert caplog.text.count("Do not close this window") == 10
     # Nothing was scored again.
     assert len(asked) == 2 * (len(SEEDS) + 2) + 1 + len(OFFSETS)
     events = [entry.event for entry in given.log.entries()]
-    assert events == [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED]
+    assert events == [
+        Event.STARTED,
+        Event.FETCHED,
+        Event.SCORING,
+        Event.PREDICTED,
+        Event.SCORED,
+    ]
     for name, digest in hashes.items():
         content = (here.path / score.PREDICTIONS / f"{name}.parquet").read_bytes()
         assert hashlib.sha256(content).hexdigest() == digest

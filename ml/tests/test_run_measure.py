@@ -96,6 +96,7 @@ def test_both_years_are_read_with_their_own_outcomes(scored: World, saved: measu
         Event.STARTED,
         Event.FETCHED,
         Event.SCORING,
+        Event.PREDICTED,
         Event.SCORED,
     ]
 
@@ -172,6 +173,25 @@ def test_files_of_other_collisions_are_refused() -> None:
     measure._check_same_collisions(first, first.assign(other=1))
     with pytest.raises(measure.MeasureError, match="not of the same collisions"):
         measure._check_same_collisions(first, first, first.iloc[::-1].reset_index(drop=True))
+
+
+FILES = ("features.parquet", "2024.parquet", "2025.parquet", "shifted_dates.parquet")
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_the_four_files_must_have_their_outcomes_collisions_in_the_same_order(
+    here: World, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """The hashes say which file each one is, and not that its rows match the others'."""
+    real = measure.read_table
+
+    def in_another_order(path: Path, *args: Any, **kwargs: Any) -> pd.DataFrame:
+        table = real(path, *args, **kwargs)
+        return table.iloc[::-1].reset_index(drop=True) if path.name == name else table
+
+    monkeypatch.setattr(measure, "read_table", in_another_order)
+    with pytest.raises(measure.MeasureError, match="not of the same collisions"):
+        measure.load(here.path)
 
 
 # --- what is computed --------------------------------------------------------------------------
@@ -338,6 +358,20 @@ def test_the_model_beats_the_heuristic_only_if_its_whole_interval_is_above_0(
         assert comparison["difference"] == {"estimate": 0.0, "lower": 0.0, "upper": 0.0}
 
 
+@pytest.mark.parametrize(("lower", "expected"), [(-0.01, False), (0.0, False), (0.01, True)])
+def test_a_better_estimate_is_not_enough(
+    saved: measure.Saved, monkeypatch: pytest.MonkeyPatch, *, lower: float, expected: bool
+) -> None:
+    """The interval decides, by its lower bound."""
+    interval = {"estimate": 0.02, "lower": lower, "upper": 0.03}
+    headline = {"comparisons": {"lightgbm_minus_heuristic": {"recall_at_20": interval}}}
+    monkeypatch.setattr(measure, "_headline", lambda *a, **k: headline)
+    for name in ("_shifted_dates", "_subgroups", "_against", "_seeds", "_key_secondary"):
+        monkeypatch.setattr(measure, name, lambda *a, **k: {})
+    found = measure._year(saved.years[0], saved.thresholds, QUICK, 1)["primary_comparison"]
+    assert (found["difference"], found["model_beats_heuristic"]) == (interval, expected)
+
+
 def test_the_heuristic_s_rule_and_treating_everyone_are_in_the_decision_curve(
     saved: measure.Saved, payload: dict[str, Any]
 ) -> None:
@@ -457,7 +491,9 @@ def test_s4b_is_shown_for_the_year_and_for_the_switchers_alone(
         own = metrics.matched_budget(y, risk, 0.2).recall
         assert group["dft_dates"]["estimates"]["recall_at_20"] == own
         assert group["dft_dates"]["metrics"]["recall_at_20"]["estimate"] == own
-        assert found["change"]["recall_at_20"] == budget - own
+        before, after = group["dft_dates"]["estimates"], found["estimates"]
+        assert found["change"] == {metric: after[metric] - before[metric] for metric in before}
+        assert any(found["change"].values())
         assert found["minus_primary"]["recall_at_20"]["estimate"] == budget - own
         # The fixed threshold is the validation year's, so it shows the national number of alerts.
         cut = saved.thresholds[FIRST]["20"]
@@ -511,15 +547,24 @@ def test_the_run_and_its_settings_are_in_the_file(
     assert run["commit"] == run["measured_at"] == scored.repo.head()
     assert run["approved_files"] == dict(saved.approval.files)
     steps = {step["event"]: step for step in run["steps"]}
-    assert list(steps) == ["started", "fetched", "scoring", "scored"]
+    assert list(steps) == ["started", "fetched", "scoring", "predicted", "scored"]
     for name, digest in (
-        (f"{TEST_YEAR}.parquet", steps["scored"]["details"]["test_predictions"]),
+        (f"{TEST_YEAR}.parquet", steps["predicted"]["details"]["test_predictions"]),
         (f"{score.SHIFTED}.parquet", steps["scored"]["details"]["shifted_predictions"]),
     ):
         store.read(scored.path / score.PREDICTIONS / name, digest)
     assert steps["scored"]["at"].endswith("Z")
     assert payload["bootstrap"]["resamples"] == QUICK.evaluation.bootstrap_resamples
     assert payload["minimum"] == {"collisions": 40, "ksi": 10}
+
+
+def test_the_commit_that_measured_is_shown_beside_the_run_s(
+    saved: measure.Saved, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They differ once a metric is corrected."""
+    monkeypatch.setattr(measure, "_year", lambda *a: {})
+    run = measure.compute(saved, QUICK, commit="c" * 40, workers=1)["run"]
+    assert (run["measured_at"], run["commit"]) == ("c" * 40, saved.steps[-1].commit)
 
 
 @pytest.mark.parametrize("workers", [1, 2])

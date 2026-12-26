@@ -1,12 +1,17 @@
-"""A second opinion on the run's numbers, by code that shares nothing with the first (ADR-0028).
+"""A second opinion on the run's numbers, without the project's functions for them (ADR-0028).
 
-CI cannot repeat the evaluation, so this module computes the published numbers again from the same
-saved predictions. It uses numpy, pandas and scikit-learn, and none of the project's functions for
-metrics, bins, budgets or resampling: a mistake in one of those would show as a difference.
+CI cannot repeat the evaluation, so this module computes the published numbers again. It uses numpy,
+pandas and scikit-learn, and none of the project's functions for metrics, bins, budgets, groups or
+resampling: a mistake in one of those would show as a difference.
 
-It covers every estimate: each model's, the differences', the seeds' spread, the decision curves',
-the subgroups', S4b's and the key secondary analysis's. Of the intervals, it covers the primary
-comparison's, which decides whether the model beats the heuristic (protocol §7).
+It covers every estimate and every size: each model's, the differences', the seeds' spread, the
+curves', the subgroups', S4b's and the key secondary analysis's. It also applies protocol §8's
+minimum again, to every group and curve. Of the intervals, it covers the primary comparison's, which
+decides whether the model beats the heuristic (protocol §7).
+
+It takes from the first computation what :func:`goldenhour.test_run.measure.load` read: the
+outcomes, the predictions, the frozen thresholds, and which collisions fall under a system that DfT
+lists as Other. A mistake there would not show here.
 """
 
 from __future__ import annotations
@@ -125,12 +130,20 @@ def slope(y: Array, risk: Array, epsilon: float) -> float:
     return float(fit.fit(scaled, y).coef_[0, 0]) / width
 
 
+def bins_of(risk: Array, bins: int) -> pd.Series[int]:
+    """Each collision's bin, with as many collisions in each bin as ties allow.
+
+    The shares are ``linspace``'s, as in the first computation. ``k / bins`` differs from them in
+    the last digit for some ``k``. Where a quantile falls on a collision, that is enough to put it
+    in the next bin, and both ways are right.
+    """
+    inner = np.unique(np.quantile(risk, np.linspace(0, 1, bins + 1)[1:-1]))
+    return pd.cut(pd.Series(risk), bins=[-np.inf, *inner, np.inf], right=False, labels=False)
+
+
 def calibration_gap(y: Array, risk: Array, bins: int, among: npt.NDArray[np.bool_]) -> float:
-    """ECE of the collisions ``among``, in bins of the whole ``risk`` with as many in each."""
-    inner = np.unique(np.quantile(risk, [k / bins for k in range(1, bins)]))
-    edges = [-np.inf, *inner, np.inf]
-    label = pd.cut(pd.Series(risk), bins=edges, right=False, labels=False)
-    table = pd.DataFrame({"bin": label, "gap": risk - y}).loc[among]
+    """ECE of the collisions ``among``, in the bins of the whole ``risk``."""
+    table = pd.DataFrame({"bin": bins_of(risk, bins), "gap": risk - y}).loc[among]
     return float(table.groupby("bin")["gap"].sum().abs().sum()) / int(among.sum())
 
 
@@ -151,6 +164,13 @@ class _Settings:
         self.primary: float = payload["primary_alert_budget"]
         self.grid: list[float] = payload["decision_thresholds"]
         self.bootstrap: Mapping[str, Any] = payload["bootstrap"]
+        self.collisions: int = payload["minimum"]["collisions"]
+        self.ksi: int = payload["minimum"]["ksi"]
+
+    def large(self, collisions: npt.ArrayLike, ksi: npt.ArrayLike) -> bool:
+        """Whether every one of these groups may be shown (protocol §8)."""
+        enough = np.asarray(collisions) >= self.collisions
+        return bool(np.all(enough & (np.asarray(ksi) >= self.ksi)))
 
 
 def _values(
@@ -190,18 +210,47 @@ def _compared(what: str, published: Mapping[str, Any], here: Mapping[str, float 
         yield f"{what}, {name}", shown, here[name]
 
 
-def _curve(what: str, published: Mapping[str, Any], y: Array, risk: Array, grid: Any) -> Found:
-    """The net benefits, and each calibration bin's gap from its own counts."""
-    for threshold, value in zip(grid, published["net_benefit"], strict=True):
+def _sizes(what: str, published: Mapping[str, Any], y: Array) -> Found:
+    """How many collisions a set has, and how many KSI."""
+    here = {"collisions": float(y.size), "ksi": float(y.sum()), "ksi_rate": float(y.mean())}
+    yield from _compared(what, {name: published[name] for name in here}, here)
+
+
+def _shown(what: str, published: Mapping[str, Any], y: Array, settings: _Settings) -> bool:
+    """Whether a group has numbers, which must be what its size asks for (protocol §8)."""
+    large = settings.large(y.size, float(y.sum()))
+    if published["reported"] != large:
+        raise CheckError(f"{what}: with its size, 'reported' must be {large}")
+    if not large and not set(published) <= {"label", "reported"}:
+        raise CheckError(f"{what}: a group that is too small has numbers")
+    return large
+
+
+def _curves(
+    what: str, published: Mapping[str, Any], y: Array, risk: Array, settings: _Settings
+) -> Found:
+    """The net benefits, and the calibration curve's bins."""
+    for threshold, value in zip(settings.grid, published["net_benefit"], strict=True):
         yield f"{what}, net benefit at {threshold}", value, benefit(y, risk >= threshold, threshold)
     curve = published["calibration_curve"]
+    rows = pd.DataFrame({"predicted": risk, "observed": y}).groupby(bins_of(risk, settings.bins))
+    count = rows.size()
+    here = {
+        "count": count,
+        "predicted": rows["predicted"].mean(),
+        "observed": rows["observed"].mean(),
+    }
+    shown = settings.large(count, rows["observed"].sum())
+    if (curve is not None) is not shown:
+        asked = "shown" if shown else "withheld"
+        raise CheckError(f"{what}: with its bins' sizes, the calibration curve must be {asked}")
     if curve is None:
         return
-    counts = np.array(curve["count"])
-    yield f"{what}, collisions in the calibration curve", float(counts.sum()), float(y.size)
-    for name, values in (("predicted", risk), ("observed", y)):
-        total = float((counts * np.array(curve[name])).sum())
-        yield f"{what}, {name} in the calibration curve", total / y.size, float(values.mean())
+    for name, values in here.items():
+        if len(curve[name]) != len(values):
+            raise CheckError(f"{what}: the calibration curve has {len(curve[name])} bins")
+        for index, (value, own) in enumerate(zip(curve[name], values, strict=True), start=1):
+            yield f"{what}, {name} in calibration bin {index}", value, float(own)
 
 
 def _variants(
@@ -227,7 +276,7 @@ def _variants(
         if "change" in entry:
             change = {metric: _less(here[metric], before[metric]) for metric in here}
             yield from _compared(f"{what}, change of {name}", entry["change"], change)
-        yield from _curve(f"{what}, {name}", entry, y, risk, settings.grid)
+        yield from _curves(f"{what}, {name}", entry, y, risk, settings)
 
 
 def _rules(what: str, published: Mapping[str, Any], y: Array, heuristic: Array, grid: Any) -> Found:
@@ -269,13 +318,15 @@ def _groups(year: Year, published: Mapping[str, Any], settings: _Settings, risk:
     cut = order[math.ceil(round(settings.primary * risk.size, 6)) - 1]
     tied = (settings.primary * risk.size - int((risk > cut).sum())) / int((risk == cut).sum())
     masks = _members(year)
+    listed = {(d, name) for d, found in published["subgroups"].items() for name in found["groups"]}
+    if missing := {key for key, among in masks.items() if among.any()} - listed:
+        raise CheckError(f"{year.number}: no line for the groups {sorted(missing)}")
     for dimension, found in published["subgroups"].items():
         for name, group in found["groups"].items():
-            if not group["reported"]:
-                continue
-            among = masks[dimension, name]
+            among, what = masks[dimension, name], f"{year.number}, {dimension}, {name}"
             y, own = year.y[among], risk[among]
-            sizes = {"collisions": float(y.size), "ksi": float(y.sum())}
+            if not _shown(what, group, y, settings):
+                continue
             here: dict[str, float | None] = {
                 "pr_auc": average_precision(y, own),
                 "roc_auc": area_under_roc(y, own),
@@ -284,9 +335,8 @@ def _groups(year: Year, published: Mapping[str, Any], settings: _Settings, risk:
                 "calibration_slope": slope(y, own, settings.epsilon),
                 "ece": calibration_gap(year.y, risk, settings.bins, among),
             }
-            what = f"{year.number}, {dimension}, {name}"
             yield from _compared(what, group["metrics"], here)
-            yield from _compared(what, {key: group[key] for key in sizes}, dict(sizes))
+            yield from _sizes(what, group, y)
 
 
 NIGHT = ("4", "5", "6", "7")
@@ -325,43 +375,50 @@ def _members(year: Year) -> dict[tuple[str, str], npt.NDArray[np.bool_]]:
     return {key: mask.to_numpy(dtype=np.bool_) for key, mask in groups.items()}
 
 
+def _risk(year: Year, model: str) -> Array:
+    """The calibrated risk, which ranks a later year's collisions (ADR-0014)."""
+    return year.predictions[f"{model}_calibrated"].to_numpy(dtype=np.float64)
+
+
 def _year(
     year: Year, published: Mapping[str, Any], saved: Saved, settings: _Settings, first: str
 ) -> Found:
     """Every estimate of one year."""
-    y, number, risk = year.y, year.number, year.risk(first)
-    yield f"{number}, collisions", published["collisions"], float(y.size)
-    yield f"{number}, KSI collisions", published["ksi"], float(y.sum())
+    y, number, risk = year.y, year.number, _risk(year, first)
+    heuristic = year.predictions["heuristic_score"].to_numpy(dtype=np.float64)
+    yield from _sizes(f"{number}", published, y)
     cutoffs = {**saved.thresholds, PRIMARY: saved.thresholds[first]}
     models, seeds = {}, []
     for name, entry in published["models"].items():
         if name == HEURISTIC:
-            models[name] = _values(y, year.heuristic, cutoffs[name], settings, probability=False)
+            models[name] = _values(y, heuristic, cutoffs[name], settings, probability=False)
         else:
-            own = risk if name == PRIMARY else year.risk(name)
+            own = risk if name == PRIMARY else _risk(year, name)
             models[name] = _values(y, own, cutoffs[name], settings, probability=True)
-            yield from _curve(f"{number}, {name}", entry, y, own, settings.grid)
+            yield from _curves(f"{number}, {name}", entry, y, own, settings)
         yield from _compared(f"{number}, {name}", entry["metrics"], models[name])
     for entry in published["by_seed"]:
         name = f"seed_{entry['seed']}"
-        seeds.append(_values(y, year.risk(name), cutoffs[name], settings, probability=True))
+        seeds.append(_values(y, _risk(year, name), cutoffs[name], settings, probability=True))
         yield from _compared(f"{number}, {name}", entry["estimates"], seeds[-1])
     yield from _made_from(f"{number}", published, models, seeds)
-    yield from _rules(f"{number}", published["rules"], y, year.heuristic, settings.grid)
-    risks = {name: year.risk(name) for name in published["variants"]}
+    yield from _rules(f"{number}", published["rules"], y, heuristic, settings.grid)
+    risks = {name: _risk(year, name) for name in published["variants"]}
     yield from _variants(f"{number}", published["variants"], y, risks, risk, cutoffs, settings)
     yield from _groups(year, published, settings, risk)
 
     among = year.features["reporting_regime"].to_numpy(dtype=np.bool_)
     secondary = published["key_secondary"]
+    yield from _sizes(f"{number}, key secondary", secondary, y[among])
     ours = flagged(y[among], risk[among], settings.primary)[0]
-    rule = flagged(y[among], year.heuristic[among], settings.primary)[0]
+    rule = flagged(y[among], heuristic[among], settings.primary)[0]
     wanted = {PRIMARY: ours, HEURISTIC: rule, f"{PRIMARY}_minus_{HEURISTIC}": ours - rule}
     for name, value in wanted.items():
         yield f"{number}, key secondary, {name}", secondary[name]["estimate"], value
     if year.role == TEST:
-        yield from _shifted(year, published["shifted_dates"], cutoffs, settings, risk)
-        yield from _primary_comparison(year, published["primary_comparison"], settings, risk)
+        yield from _shifted(year, published["shifted_dates"], cutoffs, settings, (risk, heuristic))
+        scores = (risk, heuristic)
+        yield from _primary_comparison(y, published["primary_comparison"], settings, scores)
 
 
 def _shifted(
@@ -369,9 +426,9 @@ def _shifted(
     published: Mapping[str, Any],
     cutoffs: Mapping[str, Cutoffs],
     settings: _Settings,
-    risk: Array,
+    scores: tuple[Array, Array],
 ) -> Found:
-    """S4b's estimates on both sets of collisions."""
+    """S4b's estimates on both sets of collisions, beside the primary model's and the rule's."""
     table = year.shifted
     if table is None:
         raise CheckError("S4b's predictions are missing")
@@ -381,39 +438,37 @@ def _shifted(
         yield f"collisions that offset {offset} changes", changed, float(moved)
     everyone = pd.Series(np.ones(year.y.size, dtype=np.bool_))
     for name, rows in ((WHOLE_YEAR, everyone), (SWITCHERS, table[SWITCHER])):
-        group = published["groups"][name]
-        if not group["reported"]:
-            continue
+        group, what = published["groups"][name], f"S4b, {name}"
         mask = rows.to_numpy(dtype=np.bool_)
-        y, own = year.y[mask], risk[mask]
+        y, (own, heuristic) = year.y[mask], (score[mask] for score in scores)
+        if not _shown(what, group, y, settings):
+            continue
         risks = {
             offset: table[f"{column(int(offset))}_calibrated"].to_numpy(dtype=np.float64)[mask]
             for offset in published["collisions_changed"]
         }
         frozen = {**cutoffs, **dict.fromkeys(risks, cutoffs[PRIMARY])}
-        what = f"S4b, {name}"
-        yield f"{what}, collisions", group["collisions"], float(y.size)
+        yield from _sizes(what, group, y)
         dft = group["dft_dates"]
         here = _values(y, own, cutoffs[PRIMARY], settings, probability=True)
         yield from _compared(f"{what}, DfT's dates", dft["estimates"], here)
         five = {metric: here[metric] for metric in dft["metrics"]}
         yield from _compared(f"{what}, DfT's dates", dft["metrics"], five)
-        yield from _curve(f"{what}, DfT's dates", dft, y, own, settings.grid)
-        yield from _rules(what, dft["rules"], y, year.heuristic[mask], settings.grid)
+        yield from _curves(f"{what}, DfT's dates", dft, y, own, settings)
+        yield from _rules(what, dft["rules"], y, heuristic, settings.grid)
         yield from _variants(what, group["offsets"], y, risks, own, frozen, settings)
 
 
 def _primary_comparison(
-    year: Year, published: Mapping[str, Any], settings: _Settings, risk: Array
+    y: Array, published: Mapping[str, Any], settings: _Settings, scores: tuple[Array, Array]
 ) -> Found:
     """The difference and the interval that decides, by a loop of its own over the resamples."""
 
     def gap(rows: npt.NDArray[np.int64]) -> float:
-        y = year.y[rows]
-        ours, rule = (flagged(y, s[rows], settings.primary)[0] for s in (risk, year.heuristic))
+        ours, rule = (flagged(y[rows], score[rows], settings.primary)[0] for score in scores)
         return ours - rule
 
-    size, generator = year.y.size, np.random.default_rng(settings.bootstrap["seed"])
+    size, generator = y.size, np.random.default_rng(settings.bootstrap["seed"])
     gaps = [
         gap(generator.integers(0, size, size=size)) for _ in range(settings.bootstrap["resamples"])
     ]

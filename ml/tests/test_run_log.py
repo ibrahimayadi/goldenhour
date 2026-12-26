@@ -13,7 +13,14 @@ from goldenhour.test_run import run_log
 from goldenhour.test_run.run_log import Event, RunLog, RunLogError
 
 RUN_ID = "synthetic-run-1"
-STEPS = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED, Event.MEASURED]
+STEPS = [
+    Event.STARTED,
+    Event.FETCHED,
+    Event.SCORING,
+    Event.PREDICTED,
+    Event.SCORED,
+    Event.MEASURED,
+]
 
 
 @pytest.fixture
@@ -41,7 +48,7 @@ def reachable(event: Event) -> set[Event]:
 
 
 def test_no_order_of_steps_scores_twice() -> None:
-    assert reachable(Event.SCORING) == {Event.SCORED, Event.MEASURED}
+    assert reachable(Event.SCORING) == {Event.PREDICTED, Event.SCORED, Event.MEASURED}
     assert all(Event.STARTED not in reachable(event) for event in Event)
     assert reachable(Event.STOPPED) == set()
     assert reachable(Event.MEASURED) == {Event.MEASURED}
@@ -169,6 +176,7 @@ def test_a_public_copy_that_cannot_be_written_lags_behind(
     assert "could not be written" in caplog.text
     assert [entry.event for entry in log.entries()] == STEPS[:3]
     assert len(log.public.read_bytes().splitlines()) == 1
+    note(log, Event.PREDICTED)
     note(log, Event.SCORED)
     assert log.public.read_bytes() == private(log)
 

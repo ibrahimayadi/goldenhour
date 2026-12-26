@@ -86,7 +86,7 @@ def _of_the_test_run() -> dict[str, str]:
     return {p.stem: p.read_text(encoding="utf-8") for p in (PACKAGE / "test_run").glob("*.py")}
 
 
-def test_the_test_run_uses_those_functions_in_two_modules_only() -> None:
+def test_the_test_run_uses_those_functions_only_where_it_needs_them() -> None:
     """The fetch and the preparation, whose own tests refuse every caller without a pass. Neither
     can open an address: the function that does is given to the fetch by the command."""
     found = {

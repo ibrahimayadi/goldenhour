@@ -109,3 +109,11 @@ def test_dates_that_do_not_give_the_features_regime_are_refused() -> None:
     table.loc[0, shifts.REGIME] = not table.loc[0, shifts.REGIME]
     with pytest.raises(shifts.ShiftError, match="do not give the regime"):
         shifts.shifted(table, ADOPTION, year=YEAR, by=OFFSETS)
+
+
+def test_a_regime_of_another_type_is_refused() -> None:
+    """The shifted regimes are plain booleans, so the models would be given another type."""
+    table = frame()
+    table[shifts.REGIME] = table[shifts.REGIME].astype("boolean")
+    with pytest.raises(shifts.ShiftError, match="has type boolean"):
+        shifts.shifted(table, ADOPTION, year=YEAR, by=OFFSETS)

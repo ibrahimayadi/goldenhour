@@ -337,26 +337,25 @@ def score(
         test_collisions=len(frames[test]),
         drift_collisions=len(frames[drift]),
     )
-    # The test year first, and S4b last: it is the least of the three results.
-    steps = {
-        str(year): functools.partial(_predict, frame, models, allowlist, year, params.splits)
-        for year, frame in frames.items()
-    }
-    steps[SHIFTED] = functools.partial(_predict_shifted, frames[test], models, allowlist, changed)
-    hashes = {}
-    for name, step in steps.items():
+    hashes: dict[str, str] = {}
+
+    def keep(name: str, table: pd.DataFrame) -> None:
         path = passed.repo / PREDICTIONS / f"{name}.parquet"
-        write = functools.partial(save, path, table_bytes(step()))
+        write = functools.partial(save, path, table_bytes(table))
         hashes[name] = until_written(write, path.name, sleep)
         LOGGER.info("The predictions of %s are saved, with SHA-256 %s", name, hashes[name])
-    recorded = functools.partial(
-        passed.record,
-        Event.SCORED,
-        test_predictions=hashes[str(test)],
-        drift_predictions=hashes[str(drift)],
-        shifted_predictions=hashes[SHIFTED],
-    )
-    until_written(recorded, "the log", sleep)
+
+    def recorded(event: Event, **names: str) -> None:
+        details = {detail: hashes[name] for detail, name in names.items()}
+        until_written(functools.partial(passed.record, event, **details), "the log", sleep)
+
+    # The test year first.
+    for year, frame in frames.items():
+        keep(str(year), _predict(frame, models, allowlist, year, params.splits))
+    # S4b is the least of the results, so nothing that happens to it can cost the others.
+    recorded(Event.PREDICTED, test_predictions=str(test), drift_predictions=str(drift))
+    keep(SHIFTED, _predict_shifted(frames[test], models, allowlist, changed))
+    recorded(Event.SCORED, shifted_predictions=SHIFTED)
     return hashes
 
 

@@ -80,7 +80,8 @@ def shifted(frame: pd.DataFrame, adoption: Adoption, *, year: int, by: Collectio
 
     Raises:
         ShiftError: If no force switches in the year, a force has no entry, or DfT's own dates do
-            not give the regime that ``frame`` holds: the offset would then not be the only change.
+            not give the regime that ``frame`` holds, or it holds another type than the shifted
+            regimes: the offset would then not be the only change.
     """
     switching = switching_forces(adoption, year)
     if not switching:
@@ -99,6 +100,8 @@ def shifted(frame: pd.DataFrame, adoption: Adoption, *, year: int, by: Collectio
     start = codes.map(starts).to_numpy(dtype=np.int64)
     if not np.array_equal(month >= start, frame[REGIME].to_numpy(dtype=np.bool_)):
         raise ShiftError("DfT's dates do not give the regime that the features hold")
+    if frame[REGIME].dtype != np.bool_:
+        raise ShiftError(f"the regime has type {frame[REGIME].dtype}, and the shifted ones bool")
     return Shifts(
         switchers=switchers,
         regimes={offset: month >= np.where(switchers, start + offset, start) for offset in by},

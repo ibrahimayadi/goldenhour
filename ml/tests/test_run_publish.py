@@ -6,9 +6,10 @@ On an invented run (``run_world``). The computations are given ready, except whe
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +56,7 @@ def published(world: World) -> set[str]:
     return {line[3:] for line in status}
 
 
-BEFORE = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED]
+BEFORE = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.PREDICTED, Event.SCORED]
 
 
 def test_the_results_are_published_with_their_log(
@@ -174,6 +175,60 @@ def test_a_file_that_is_held_is_tried_again(
     assert waits == [store.RETRY_SECONDS] * 5
     assert published(here) == {METRICS, TABLE, PUBLIC_LOG}
     assert events(here) == [*BEFORE, Event.MEASURED]
+
+
+def hold(
+    patch: pytest.MonkeyPatch, owner: object, name: str, calls: Collection[int] = (1,)
+) -> None:
+    """Have another program hold the file that ``name`` needs, the given times it is called."""
+    real, count = getattr(owner, name), itertools.count(1)
+
+    def held(*args: Any, **kwargs: Any) -> Any:
+        if next(count) in calls:
+            raise PermissionError("held")
+        return real(*args, **kwargs)
+
+    patch.setattr(owner, name, held)
+
+
+@pytest.mark.usefixtures("agreed")
+def test_a_file_that_is_held_can_wait_to_be_read_as_well(
+    here: World, metrics_file: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After hours of computing, a program that holds a file for a moment must not end it all."""
+    waits: list[float] = []
+    hold(monkeypatch, measure, "load")
+    hold(monkeypatch, RunLog, "entries")
+    hold(monkeypatch, RunLog, "complete", (1, 3))  # Before the results, and at the very end.
+    hold(monkeypatch, publish, "read", (1, 3))  # Each published file, read back.
+    publish.publish(here.path, computed=lambda repo: metrics_file, sleep=waits.append)
+    assert waits == [store.RETRY_SECONDS] * 6
+    assert published(here) == {METRICS, TABLE, PUBLIC_LOG}
+
+
+def test_a_held_file_does_not_end_a_computation(
+    here: World, quick: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[float] = []
+    hold(monkeypatch, measure, "load")
+    hold(monkeypatch, publish, "save")
+    publish.compute_and_leave(here.path, sleep=waits.append)
+    assert len(quick) == 1
+
+    # The process that started it deletes the last result, and reads the new one.
+    path = here.path / publish.COMPUTED
+    left = path.read_bytes()
+
+    def start(arguments: list[str], variables: dict[str, str]) -> int:
+        assert not path.exists()
+        path.write_bytes(left)
+        return 0
+
+    monkeypatch.setattr(launch, "start", start)
+    hold(monkeypatch, Path, "unlink")
+    hold(monkeypatch, Path, "read_bytes")
+    assert publish.in_a_new_process(here.path, sleep=waits.append) == left
+    assert waits == [store.RETRY_SECONDS] * 4
 
 
 @pytest.mark.usefixtures("agreed")

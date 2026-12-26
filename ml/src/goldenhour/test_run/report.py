@@ -48,7 +48,7 @@ PROBABILITY = {
 SUBGROUP = {
     "pr_auc": "PR-AUC",
     "roc_auc": "ROC-AUC",
-    "alert_rate": "Alert rate at the year's 20% cut-off",
+    "alert_rate": "Alert rate at the year's {primary}% cut-off",
     "calibration_intercept": "Intercept",
     "calibration_slope": "Slope",
     "ece": "ECE",
@@ -164,7 +164,7 @@ def _year(
         *_headline(year, names),
         *_comparisons(year, names),
         *_curves(year, payload),
-        *_subgroups(year, payload),
+        *_subgroups(year, payload, names),
         *_key_secondary(year, names),
         *_variants(year, names),
     ]
@@ -191,7 +191,8 @@ def _headline(year: Mapping[str, Any], names: _Names) -> list[str]:
     return [
         "### Every model",
         "",
-        "Recall and precision are of KSI, when each model flags its own top 10, 20 or 30%.",
+        "Recall and precision are of KSI, when each model flags its own top "
+        f"{', '.join(names.budgets[:-1])} or {names.budgets[-1]}%.",
         "",
         *_table(header, rows(matched)),
         "### At the thresholds frozen on the validation year",
@@ -255,7 +256,7 @@ def _curves(year: Mapping[str, Any], payload: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def _subgroups(year: Mapping[str, Any], payload: Mapping[str, Any]) -> list[str]:
+def _subgroups(year: Mapping[str, Any], payload: Mapping[str, Any], names: _Names) -> list[str]:
     def rows() -> Iterable[list[str]]:
         for dimension in year["subgroups"].values():
             for group in dimension["groups"].values():
@@ -267,6 +268,7 @@ def _subgroups(year: Mapping[str, Any], payload: Mapping[str, Any]) -> list[str]
                 yield [*name, f"{group['collisions']:,}", f"{group['ksi_rate']:.1%}", *metrics]
 
     minimum = payload["minimum"]
+    labels = [label.format(primary=names.primary) for label in SUBGROUP.values()]
     return [
         "### Subgroups of LightGBM",
         "",
@@ -275,7 +277,7 @@ def _subgroups(year: Mapping[str, Any], payload: Mapping[str, Any]) -> list[str]
         "year's (ADR-0024). The road-user groups overlap. The regime and the systems listed as "
         "Other follow DfT's adoption dates.",
         "",
-        *_table(["Group", "Collisions", "KSI rate", *SUBGROUP.values()], rows()),
+        *_table(["Group", "Collisions", "KSI rate", *labels], rows()),
     ]
 
 
@@ -292,7 +294,8 @@ def _key_secondary(year: Mapping[str, Any], names: _Names) -> list[str]:
         "### Key secondary analysis: collisions under injury-based reporting only",
         "",
         f"KSI recall when each model flags the top {names.primary}% of these collisions alone "
-        "(ADR-0025). Here an advantage cannot come from telling the two kinds of reporting apart.",
+        "(ADR-0025). The resamples are of these collisions too. Here an advantage cannot come from "
+        "telling the two kinds of reporting apart.",
         "",
         *_table(["Collisions", "KSI rate", "LightGBM", "Rule heuristic", "Difference"], [row]),
     ]
@@ -449,12 +452,15 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         "* Recorded KSI reflects both how severe a collision was and how its police force records "
         "severity (protocol §3). A gain against recorded KSI is not automatically a better "
         "identification of severe injuries.",
+        "* ECE is a mean of absolute gaps, so sampling noise only adds to it: the estimate and its "
+        "interval are biased upward, most of all in a small group, and the interval can exclude 0 "
+        "even for a perfectly calibrated model (ADR-0014).",
         "* The intervals resample collisions only. They hold the fitted models, the calibrators "
         "and the thresholds fixed, and ignore clustering by police force and over time, so they "
         "are likely too narrow (protocol §7).",
-        f"* DfT changed its form in 2024. {test} and {drift} were probably recorded under the new "
-        "specification, and the training years were converted to it. Some codes changed meaning, "
-        "such as the depth of water that counts as a flood (ADR-0011).",
+        f"* DfT changed its form in 2024. {drift} was recorded under the new specification, and "
+        f"{test} probably was. The training years were converted to it. Some codes changed "
+        "meaning, such as the depth of water that counts as a flood (ADR-0011).",
         "* The models learned the effect of injury-based reporting from forces with CRASH or COPA. "
         f"Every force that switches in {test}, and most of those that switch in {drift}, use "
         "systems that DfT lists as Other, which no training year holds.",

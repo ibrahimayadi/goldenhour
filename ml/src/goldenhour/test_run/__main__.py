@@ -19,7 +19,6 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from http.client import HTTPException
 from pathlib import Path
 
 import goldenhour
@@ -43,7 +42,6 @@ EXPECTED = (
     NotApprovedError,
     RunLogError,
     IncompleteDownloadError,
-    HTTPException,
     fetch.ReleaseError,
     StoreError,
     prepare.ContractsFailedError,
@@ -70,6 +68,8 @@ NEXT: Mapping[Event, str] = {
     Event.STOPPED: "The run is stopped, and no model has seen the test year. The owner decides.",
     Event.SCORING: f"The scoring was cut short, so the run is used up. Keep {STORE} and this "
     "window's text. The owner decides.",
+    Event.PREDICTED: "S4b was cut short, so the run is used up. The log vouches for both years' "
+    f"predictions. Keep {STORE}. The owner decides whether to publish without S4b.",
     **dict.fromkeys(
         (Event.SCORED, Event.MEASURED),
         "Every prediction is saved, so nothing is lost. Once the cause is gone, use 'measure'.",

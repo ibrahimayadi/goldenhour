@@ -38,7 +38,14 @@ from goldenhour.test_run.run_log import Event, RunLog
 from run_repo import RUN_ID, refuse_network
 from run_world import DRIFT_YEAR, IDENTIFIER, QUICK, TEST_YEAR, Response, World, population
 
-WHOLE_RUN = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED, Event.MEASURED]
+WHOLE_RUN = [
+    Event.STARTED,
+    Event.FETCHED,
+    Event.SCORING,
+    Event.PREDICTED,
+    Event.SCORED,
+    Event.MEASURED,
+]
 
 
 class Terminal(io.StringIO):
@@ -89,7 +96,7 @@ def processes(here: World, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 @pytest.fixture
 def quick_results(monkeypatch: pytest.MonkeyPatch, metrics_file: bytes) -> None:
     """The metrics of the shared run, instead of computing them again."""
-    monkeypatch.setattr(publish, "compute", lambda repo: metrics_file)
+    monkeypatch.setattr(publish, "compute", lambda repo, *, sleep: metrics_file)
     monkeypatch.setattr(publish.check, "check", lambda *args, **kwargs: 1)
 
 
@@ -202,22 +209,34 @@ def test_a_crash_while_measuring_loses_nothing(
 
 
 @pytest.mark.usefixtures("processes")
+@pytest.mark.parametrize(
+    ("step", "advice", "last"),
+    [
+        ("_predict", "The scoring was cut short, so the run is used up", Event.SCORING),
+        ("_predict_shifted", "S4b was cut short, so the run is used up", Event.PREDICTED),
+    ],
+)
 def test_a_crash_while_scoring_uses_the_run_up(
-    here: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    here: World,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    step: str,
+    advice: str,
+    last: Event,
 ) -> None:
     here.repo.approve()
 
     def broken(*args: object, **kwargs: object) -> None:
         raise ZeroDivisionError("a mistake in the code")
 
-    monkeypatch.setattr(score, "_predict", broken)
+    monkeypatch.setattr(score, step, broken)
     # What is not expected keeps its traceback.
     with pytest.raises(ZeroDivisionError):
         command.main(["run"])
-    assert "the run is used up" in caplog.text
+    assert advice in caplog.text
     for again in ("run", "continue", "measure"):
         assert command.main([again]) == 1
-    assert events(here) == [Event.STARTED, Event.FETCHED, Event.SCORING]
+    assert events(here) == WHOLE_RUN[: WHOLE_RUN.index(last) + 1]
 
 
 def no_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -324,6 +343,7 @@ def test_the_command_runs_in_a_clean_process(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PYTHONPATH", str(tmp_path))
     monkeypatch.setenv("PYTHONSTARTUP", str(tmp_path / "numpy.py"))
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "3")
     real, found = subprocess.run, []
 
     def run(argv: list[str], **settings: Any) -> Any:
