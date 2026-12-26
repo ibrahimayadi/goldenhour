@@ -62,6 +62,8 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
    score must equal the saved one. It produces no new number. It goes beyond the "synthetic data only"
    of issue #21, so it runs only after its pull request is merged and the owner says so. S4b is left
    out of it (protocol §3). Part 2 found limits to this comparison: see "The rehearsal's way in" below.
+   *Amended on 2026-12-26:* the owner approved a second rehearsal. The first agreed with the pipeline,
+   but it compared the uncalibrated scores only: see "The calibrated risks" below.
 5. **The predictions stay private,** on the owner's computer, with a private backup that the owner
    makes. Their SHA-256 is published, so that a later copy can be checked.
 6. **S4b's intervals** follow the rule of S3 and S4a (ADR-0025, choice 5).
@@ -137,7 +139,8 @@ stop accidents and unapproved project code, not a person who sets out to go roun
 ### Set in part 2 of issue #21
 
 Claude Code set these details on 2026-12-25, with the code that fetches, checks and scores. That code
-has run on invented files only.
+had run on invented files only. *Note of 2026-12-26:* the rehearsal has since run the data contracts,
+the features and the models' scoring on the real 2023; not the download, nor the private files and log.
 
 **The private folder** is `data/test_run`, which git ignores. It holds the rows, the features, the
 outcomes and the predictions of the test year, and the predictions of 2025. A first run refuses to start
@@ -264,6 +267,23 @@ stale `__pycache__` file noted above. It costs up to a minute at each start.
 baselines and the five seeds with the saved ones; and the borderline model and S3 by their five published
 metrics, within ADR-0015's 1e-9. It writes nothing, and prints no value that is not already published.
 
+**The calibrated risks (2026-12-26).** The first rehearsal ran that day on `7d152e1`, and nothing that it
+compared differed. The review of its record found what it left out: 2024 and 2025 are ranked and
+measured by the calibrated risks, and it compared the uncalibrated scores only. The pipeline saved the
+calibrated risks of 2023 from the cross-fitting, which the frozen calibrators do not give. But every
+frozen cut-off is a quantile of the frozen calibrator's risks on 2023 (for the heuristic, of its score).
+So the rehearsal now fixes the cut-offs again, on the run's own risks, and each must equal the frozen
+one to the last digit. Each threshold then flags exactly the budget that it was frozen for, when the
+collisions tied at it count by their frozen fraction. This covers every model that the rehearsal
+scores, and the thresholds as the run saves them, except S4a's.
+
+It is not a comparison collision by collision. It finds another calibrator, not a fault in a single
+collision's risk. For the borderline model and S3, the uncalibrated scores were compared by their
+metrics only, so their cut-offs are also a check of these scores. It uses no outcome, gives no new
+number and changes nothing in the run. It needs the computer that froze the cut-offs, since another one
+may give another last digit (ADR-0015). A failure names every model that differs, and says if rounding
+could explain it.
+
 **Time.** On the owner's laptop, one computation is expected to take about two hours, so the two take
 about four. This is an estimate, from an invented year of 100,000 collisions with few resamples. The
 functions of the validation year are used as they are; a faster version would be new code to trust. The
@@ -302,7 +322,8 @@ predictions are saved before, so an interruption costs time and nothing else.
   `test_run_publish.py`: S4b, the metrics, the second opinion, the tables and each reason not to publish.
   A mistake planted in every kind of number that `check.py` covers is found.
 * `ml/tests/test_run_files.py` and `test_run_rehearse.py`: STOP 1's list and the rehearsal, on the invented
-  repository. A value that differs is named without being shown.
+  repository. A value that differs is named without being shown. The calibrator of another seed, and
+  each model's calibrated risks changed by one part in 10^12, are found.
 * `ml/tests/test_run_command.py`: the whole command, from the list to the published results; an
   interrupted download, scoring and measuring; and the clean process, in a real one. The texts are
   searched for collision identifiers.

@@ -9,6 +9,9 @@ the validation year.
 * The baselines' and the five seeds' scores must equal the saved ones, collision by collision.
 * The pipeline did not save the scores of the borderline model and of S3. Their published metrics
   are compared instead.
+* The later years are ranked and measured by the calibrated risks. The pipeline saved this year's
+  from the cross-fitting only, which the frozen calibrators do not give. So the cut-offs are
+  computed again from the run's own risks, and must be the frozen ones.
 * S4a is left out: on this year its inputs are not the ones built here. So is S4b, which exists only
   inside the run (protocol §3).
 
@@ -20,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +33,8 @@ import pandas as pd
 
 from goldenhour.data import reference
 from goldenhour.data.download import read_manifest, unsealed_years, verify_raw
+from goldenhour.evaluation.metrics import budget_cutoff
+from goldenhour.evaluation.suite import budget_name
 from goldenhour.evaluation.validation import outcomes
 from goldenhour.evaluation.variants import reported_metrics
 from goldenhour.features.allowlist import load_allowlist
@@ -44,10 +50,14 @@ from goldenhour.test_run.fetch import TRAINING_MANIFEST, Stored
 from goldenhour.test_run.files import pipeline_file
 from goldenhour.test_run.prepare import build_inputs
 from goldenhour.test_run.score import (
+    BASELINE_THRESHOLDS,
     BORDERLINE,
     DRIFT_BORDERLINE,
     DRIFT_FEATURES,
+    FLAG_MONTHS,
     WITHOUT_REGIME,
+    Models,
+    frozen_cutoffs,
     load_models,
     score_year,
 )
@@ -69,6 +79,8 @@ PUBLISHED = {
     ),
 }
 """Where the metrics of the two models without saved scores are, and under which keys."""
+HEURISTIC = "heuristic"
+"""The model without a calibrated risk: its cut-offs are on its score."""
 AGREEMENT = 1e-9
 """How far a recomputed metric may be from the published one: ADR-0015's tolerance."""
 
@@ -114,6 +126,7 @@ def rehearse(repo: Path) -> int:
         _same("scores", scored[kept], saved[kept].reset_index(drop=True))
         LOGGER.info("The scores are the saved ones: %s", ", ".join(columns))
     _check_published(repo, scored, outcomes(built), params)
+    _check_cutoffs(repo, scored, models, params)
     return len(scored)
 
 
@@ -176,3 +189,51 @@ def _check_published(
         if differ:
             raise RehearsalError(f"{name}: not the published {', '.join(differ)}")
         LOGGER.info("The metrics of %s are the published ones: %s", name, ", ".join(five))
+
+
+def _check_cutoffs(repo: Path, scored: pd.DataFrame, models: Models, params: Params) -> None:
+    """Fix every cut-off again on the run's own calibrated risks, and compare (ADR-0028).
+
+    A cut-off is one collision's risk to the last digit, with the share of the collisions tied at it
+    that the budget leaves. Equal cut-offs therefore flag exactly the budget they were frozen for,
+    and the wrong calibrator would move them. No outcome is used.
+
+    Any difference is an error. The message names every model that differs, not only the first, and
+    says if rounding could explain it, because the rehearsal is not repeated to find out.
+    """
+    baselines = json.loads((repo / BASELINE_THRESHOLDS).read_text(encoding="utf-8"))
+    frozen = frozen_cutoffs(baselines, models)
+    del frozen[FLAG_MONTHS]
+    columns = {
+        name: f"{name}_score" if name == HEURISTIC else f"{name}_calibrated" for name in frozen
+    }
+    risks = {str(name) for name in scored if str(name).endswith("_calibrated")}
+    if set(columns.values()) != {f"{HEURISTIC}_score", *risks}:
+        raise RehearsalError("the frozen cut-offs are not those of the models that were scored")
+    differ: dict[str, list[str]] = {}
+    rounding = True
+    for name, column in columns.items():
+        risk = scored[column].to_numpy(dtype=np.float64)
+        again = {
+            budget_name(budget): asdict(budget_cutoff(risk, budget))
+            for budget in params.evaluation.alert_budgets
+        }
+        for budget in sorted({*again, *frozen[name]}):
+            found, expected = again.get(budget), frozen[name].get(budget)
+            if found != expected:
+                differ.setdefault(name, []).append(budget)
+                rounding = rounding and _nearly(found, expected)
+    if differ:
+        named = "; ".join(f"{name} at {', '.join(b)}%" for name, b in differ.items())
+        size = "no difference is" if rounding else "some differences are"
+        raise RehearsalError(
+            f"not the frozen cut-offs: {named} ({size} above {AGREEMENT:g} of the value)"
+        )
+    LOGGER.info("The cut-offs on the calibrated risks are the frozen ones: %s", ", ".join(columns))
+
+
+def _nearly(found: dict[str, float] | None, expected: dict[str, float] | None) -> bool:
+    """Whether both cut-offs exist and differ by rounding only, within :data:`AGREEMENT`."""
+    if found is None or expected is None:
+        return False
+    return all(math.isclose(found[part], expected[part], rel_tol=AGREEMENT) for part in expected)
