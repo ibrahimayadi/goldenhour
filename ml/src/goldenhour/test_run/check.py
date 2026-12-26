@@ -1,7 +1,7 @@
 """A second opinion on the run's numbers, without the project's functions for them (ADR-0028).
 
-CI cannot repeat the evaluation, so this module computes the published numbers again. It uses numpy,
-pandas and scikit-learn, and none of the project's functions for metrics, bins, budgets, groups or
+CI cannot repeat the evaluation, so this module computes the published numbers again. It uses numpy
+and pandas, and none of the project's functions for metrics, bins, budgets, groups or
 resampling: a mistake in one of those would show as a difference.
 
 It covers every estimate and every size: each model's, the differences', the seeds' spread, the
@@ -18,13 +18,12 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
 
 from goldenhour.models.baselines import DECISION_RULE_MIN_SCORE
 from goldenhour.test_run.measure import (
@@ -41,10 +40,11 @@ from goldenhour.test_run.score import SWITCHER
 from goldenhour.test_run.shifts import column
 
 TOLERANCE = 1e-6
-"""How far two values may be apart. The two ways of fitting a calibration slope stop at slightly
-different points; everything else agrees far more closely."""
+"""How far two values may be apart. The two ways of finding a calibration slope or intercept stop at
+slightly different points; everything else agrees far more closely."""
+ROOT_BOUND = 50.0
 ROOT_WIDTH = 1e-12
-"""The width at which the search for the calibration intercept stops."""
+"""Where the searches for the calibration intercept and slope begin and stop."""
 
 Array = npt.NDArray[np.float64]
 Found = Iterator[tuple[str, float | None, float | None]]
@@ -109,25 +109,46 @@ def _logit(risk: Array, epsilon: float) -> Array:
     return np.asarray(np.log(p / (1 - p)), dtype=np.float64)
 
 
-def intercept(y: Array, risk: Array, epsilon: float) -> float:
-    """The shift of the log-odds at which the expected KSI collisions equal the observed ones."""
-    odds, wanted, low, high = _logit(risk, epsilon), float(y.sum()), -50.0, 50.0
+def _root(too_low: Callable[[float], bool]) -> float:
+    """The value at which ``too_low`` stops being true, by halving."""
+    low, high = -ROOT_BOUND, ROOT_BOUND
     while high - low > ROOT_WIDTH:
         middle = (low + high) / 2
-        if float(np.sum(1 / (1 + np.exp(-(odds + middle))))) < wanted:
-            low = middle
-        else:
-            high = middle
+        low, high = (middle, high) if too_low(middle) else (low, middle)
     return (low + high) / 2
 
 
+def _expected(odds: Array) -> Array:
+    return np.asarray((1 + np.tanh(odds / 2)) / 2, dtype=np.float64)
+
+
+def _shift(y: Array, odds: Array) -> float:
+    """What to add to the log-odds for as many KSI collisions to be expected as there were."""
+    observed = float(y.sum())
+    return _root(lambda shift: float(_expected(odds + shift).sum()) < observed)
+
+
+def intercept(y: Array, risk: Array, epsilon: float) -> float:
+    """Calibration in the large: the shift of the risk's log-odds."""
+    return _shift(y, _logit(risk, epsilon))
+
+
 def slope(y: Array, risk: Array, epsilon: float) -> float:
-    """The coefficient of the log-odds in an unpenalised logistic regression."""
+    """The factor of the log-odds that has the greatest likelihood, with its best shift.
+
+    There, the expected KSI collisions have the observed ones' mean log-odds too. The first
+    computation climbs the likelihood by Newton's method instead.
+    """
     odds = _logit(risk, epsilon)
-    middle, width = float(odds.mean()), float(odds.std())
-    scaled = ((odds - middle) / width).reshape(-1, 1)
-    fit = LogisticRegression(C=np.inf, solver="newton-cholesky", tol=1e-12, max_iter=1000)
-    return float(fit.fit(scaled, y).coef_[0, 0]) / width
+    width = float(odds.std())
+    scaled = np.asarray((odds - odds.mean()) / width, dtype=np.float64)
+    observed = float(y @ scaled)
+
+    def too_low(factor: float) -> bool:
+        turned = factor * scaled
+        return float(_expected(turned + _shift(y, turned)) @ scaled) < observed
+
+    return _root(too_low) / width
 
 
 def bins_of(risk: Array, bins: int) -> pd.Series[int]:

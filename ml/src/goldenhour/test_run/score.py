@@ -352,7 +352,7 @@ def score(
     # The test year first.
     for year, frame in frames.items():
         keep(str(year), _predict(frame, models, allowlist, year, params.splits))
-    # S4b is the least of the results, so nothing that happens to it can cost the others.
+    # S4b is the least of the results. The log vouches for the others before it starts.
     recorded(Event.PREDICTED, test_predictions=str(test), drift_predictions=str(drift))
     keep(SHIFTED, _predict_shifted(frames[test], models, allowlist, changed))
     recorded(Event.SCORED, shifted_predictions=SHIFTED)

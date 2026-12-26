@@ -94,12 +94,18 @@ def test_the_test_run_uses_those_functions_only_where_it_needs_them() -> None:
         for name, text in _of_the_test_run().items()
     }
     assert {name: used for name, used in found.items() if used} == {
-        "__main__": {"load_sources", "make_fetch"},  # it gives them to the fetch
+        # It gives the last two to the fetch. The first is for the name of an error.
+        "__main__": {"http", "load_sources", "make_fetch"},
         "approval": {"subprocess"},  # it runs git
         "fetch": {"download_table", "fetch_reference", "parse_reference"},
         "launch": {"subprocess"},  # it starts this command again, in a clean process
         "prepare": {"build_year", "read_rows"},
     }
+
+
+def test_the_command_takes_nothing_but_an_error_from_http() -> None:
+    lines = [line for line in _of_the_test_run()["__main__"].splitlines() if "http.client" in line]
+    assert lines == ["from http.client import HTTPException"]
 
 
 REACH_THE_TEST_YEAR = {

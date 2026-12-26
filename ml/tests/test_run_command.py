@@ -165,19 +165,28 @@ def cut_short(world: World) -> Any:
     return contextlib.nullcontext(Response(body[: len(body) // 2], len(body)))
 
 
+def noticed(world: World) -> Any:
+    """What Python's own client says of a file it reads in one go."""
+    raise http.client.IncompleteRead(b"half", 4)
+
+
 @pytest.mark.usefixtures("quick_results", "processes")
-@pytest.mark.parametrize("drop", [refused, closed, cut_short])
+@pytest.mark.parametrize(
+    ("drop", "name"),
+    [(refused, "vehicle"), (closed, "vehicle"), (cut_short, "vehicle"), (noticed, "ras0101")],
+)
 def test_a_network_that_drops_leaves_a_run_that_can_go_on(
     here: World,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     drop: Callable[[World], Any],
+    name: str,
 ) -> None:
     here.repo.approve()
     real = here.release.open
 
     def dropped(url: str) -> Any:
-        return drop(here) if url == here.release.address("vehicle") else real(url)
+        return drop(here) if url == here.release.address(name) else real(url)
 
     with monkeypatch.context() as patch:
         patch.setattr(command, "make_fetch", lambda http: dropped)

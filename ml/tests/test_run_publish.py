@@ -116,7 +116,7 @@ def test_a_number_that_the_second_opinion_refuses_publishes_nothing(
 
 
 @pytest.mark.usefixtures("agreed")
-@pytest.mark.parametrize("text", ["2024010000001", "20240100A0001"])
+@pytest.mark.parametrize("text", ["2099000000001", "20990000A0001"])
 def test_an_identifier_in_the_results_publishes_nothing(
     here: World, metrics_file: bytes, text: str
 ) -> None:
@@ -127,7 +127,7 @@ def test_an_identifier_in_the_results_publishes_nothing(
     assert text not in str(raised.value)
     assert published(here) == {PUBLIC_LOG}
     # The decimals of a number may look like one.
-    assert not publish.IDENTIFIER.search('{"pr_auc": 0.2024010000001, "count": 20240}')
+    assert not publish.IDENTIFIER.search('{"pr_auc": 0.2099000000001, "count": 20240}')
 
 
 @pytest.mark.usefixtures("agreed")
@@ -198,11 +198,12 @@ def test_a_file_that_is_held_can_wait_to_be_read_as_well(
     """After hours of computing, a program that holds a file for a moment must not end it all."""
     waits: list[float] = []
     hold(monkeypatch, measure, "load")
-    hold(monkeypatch, RunLog, "entries")
+    hold(monkeypatch, publish, "load_params")
+    hold(monkeypatch, RunLog, "entries", (1, 3))  # In measure.load, and on its own.
     hold(monkeypatch, RunLog, "complete", (1, 3))  # Before the results, and at the very end.
     hold(monkeypatch, publish, "read", (1, 3))  # Each published file, read back.
     publish.publish(here.path, computed=lambda repo: metrics_file, sleep=waits.append)
-    assert waits == [store.RETRY_SECONDS] * 6
+    assert waits == [store.RETRY_SECONDS] * 8
     assert published(here) == {METRICS, TABLE, PUBLIC_LOG}
 
 
@@ -211,6 +212,7 @@ def test_a_held_file_does_not_end_a_computation(
 ) -> None:
     waits: list[float] = []
     hold(monkeypatch, measure, "load")
+    hold(monkeypatch, publish, "load_params")
     hold(monkeypatch, publish, "save")
     publish.compute_and_leave(here.path, sleep=waits.append)
     assert len(quick) == 1
@@ -228,7 +230,7 @@ def test_a_held_file_does_not_end_a_computation(
     hold(monkeypatch, Path, "unlink")
     hold(monkeypatch, Path, "read_bytes")
     assert publish.in_a_new_process(here.path, sleep=waits.append) == left
-    assert waits == [store.RETRY_SECONDS] * 4
+    assert waits == [store.RETRY_SECONDS] * 5
 
 
 @pytest.mark.usefixtures("agreed")

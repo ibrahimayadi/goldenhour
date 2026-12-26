@@ -105,7 +105,7 @@ def test_a_pass_at_a_later_step_makes_no_request(here: World) -> None:
     given = here.start()
     run(given, here.release)
     here.release.requests.clear()
-    for later in (None, Event.SCORING, Event.SCORED):
+    for later in (None, Event.SCORING, Event.PREDICTED, Event.SCORED):
         if later:
             given.record(later)
         with pytest.raises(NotApprovedError, match="not at this step"):

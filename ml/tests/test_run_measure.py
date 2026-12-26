@@ -135,7 +135,7 @@ def test_a_file_that_changed_since_the_scoring_is_refused(here: World, name: str
         measure.load(here.path)
 
 
-@pytest.mark.parametrize("last", [Event.STARTED, Event.FETCHED, Event.SCORING])
+@pytest.mark.parametrize("last", [Event.STARTED, Event.FETCHED, Event.SCORING, Event.PREDICTED])
 def test_nothing_is_measured_before_the_scoring_is_complete(here: World, last: Event) -> None:
     log = RunLog.of(here.path)
     steps = [entry.event for entry in log.entries()]

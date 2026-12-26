@@ -513,7 +513,7 @@ def test_an_interrupted_run_continues_until_a_model_scores(approved: RunRepo, st
     assert approved.open(continuing=True)  # and again, if the connection drops again
 
 
-@pytest.mark.parametrize("steps", [3, 4, 5])
+@pytest.mark.parametrize("steps", range(3, len(STEPS) + 1))
 def test_nothing_continues_once_a_model_has_scored(approved: RunRepo, steps: int) -> None:
     reach(approved, *STEPS[:steps])
     refused(approved, "cannot continue", continuing=True)
@@ -582,7 +582,7 @@ def test_a_new_approval_may_replace_a_run_in_which_nothing_scored(
     assert given.log.entries()[0].run_id == RUN_ID  # the first run stays in the log
 
 
-@pytest.mark.parametrize("steps", [3, 4, 5])
+@pytest.mark.parametrize("steps", range(3, len(STEPS) + 1))
 def test_no_approval_replaces_a_run_in_which_a_model_scored(approved: RunRepo, steps: int) -> None:
     reach(approved, *STEPS[:steps])
     approved.approve(run_id=OTHER_RUN, replaces=RUN_ID)
@@ -751,6 +751,10 @@ def test_what_a_power_cut_leaves_does_not_stop_the_measuring(repo: RunRepo) -> N
     approval.check_working_copy(repo.path, measuring=True)
     with pytest.raises(NotApprovedError, match="not the last commit"):
         approval.check_working_copy(repo.path)
+    # Nothing writes the log's public copy that way.
+    repo.write(f"{approval.PUBLIC_LOG}.partial", "hal")
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path, measuring=True)
 
 
 @pytest.mark.parametrize("name", ["reports/test_run/more.json", "reports/metrics/new.json", MODULE])

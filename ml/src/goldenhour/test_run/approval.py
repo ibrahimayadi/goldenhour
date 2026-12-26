@@ -236,7 +236,7 @@ def check_working_copy(repo: Path, *, measuring: bool = False) -> None:
     if measuring:
         accepted = {f"{mark} {name}" for mark in ("??", " M") for name in RESULTS}
         # What a power cut can leave beside them. The next publication replaces it.
-        accepted |= {f"?? {name}{PARTIAL}" for name in RESULTS}
+        accepted |= {f"?? {name}{PARTIAL}" for name in RESULTS if name != PUBLIC_LOG}
     changed = [e[3:] for e in entries if not e.startswith("!! ") and e not in accepted]
     if changed:
         raise NotApprovedError(f"the working copy is not the last commit: {sorted(changed)}")

@@ -436,13 +436,16 @@ def test_the_result_reaches_its_table_and_no_other_stage() -> None:
     assert not [name for name, stage in stages.items() if TABLE in stage["deps"]]
 
 
-def test_only_the_table_imports_the_stage_and_names_its_output() -> None:
+def test_only_the_table_and_the_test_run_import_the_stage() -> None:
+    """The test run repeats the analysis on its two years with these functions (protocol §3,
+    ADR-0028). Only the table names the output of 2023."""
     package = "ml/src/goldenhour/evaluation"
+    test_run = "ml/src/goldenhour/test_run/measure.py"
     module, report = f"{package}/key_secondary.py", f"{package}/key_secondary_report.py"
     sources = {
         path.relative_to(ROOT).as_posix(): path for path in (ROOT / "ml" / "src").rglob("*.py")
     }
-    assert {name for name, path in sources.items() if module in _imports(path)} == {report}
+    assert {n for n, path in sources.items() if module in _imports(path)} == {report, test_run}
     assert not [name for name, path in sources.items() if report in _imports(path)]
     named = {
         name

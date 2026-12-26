@@ -1236,7 +1236,8 @@ M3, in the order of the readiness assessment:
      - The independent review found one fault that had to be fixed: for some numbers of collisions,
        the second opinion cut the calibration bins one collision differently, and would have refused
        correct results after hours of computing. Since the review, the log also records both years'
-       predictions before S4b, so that an interruption there cannot cost the primary comparison.
+       predictions before S4b. If it is interrupted there, the primary comparison can still be computed,
+       and the owner decides whether to publish it without S4b.
    - Then, each with the owner's word: the rehearsal on 2023, and the report for STOP 1.
 
 With the owner, none of them blocking M3:

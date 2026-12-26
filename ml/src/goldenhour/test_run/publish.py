@@ -25,7 +25,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from goldenhour.params import load_params
+from goldenhour.params import Params, load_params
 from goldenhour.test_run import check, launch, measure, report
 from goldenhour.test_run.approval import (
     METRICS,
@@ -79,20 +79,20 @@ def compute(repo: Path, *, sleep: Callable[[float], None] = time.sleep) -> bytes
         MeasureError: If there is nothing to measure.
         StoreError: If a saved file is another one.
     """
-    commit, saved = _patiently(partial(_checked, repo), "a file of the repository", sleep)
+    commit, saved, params = _patiently(partial(_checked, repo), "a file of the repository", sleep)
     workers = os.cpu_count() or 1
-    return measure.as_bytes(measure.compute(saved, load_params(), commit=commit, workers=workers))
+    return measure.as_bytes(measure.compute(saved, params, commit=commit, workers=workers))
 
 
-def _checked(repo: Path) -> tuple[str, measure.Saved]:
-    """The commit that computes, and what it computes from."""
+def _checked(repo: Path) -> tuple[str, measure.Saved, Params]:
+    """The commit that computes, and all that it reads from a file."""
     commit = check_main(repo)
     check_working_copy(repo, measuring=True)
     saved = measure.load(repo)
     check_environment(repo, saved.approval)
     # A correction may come later, but only on top of the run's own commit.
     git(repo, "merge-base", "--is-ancestor", saved.steps[-1].commit, commit)
-    return commit, saved
+    return commit, saved, load_params()
 
 
 def compute_and_leave(repo: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
@@ -147,7 +147,8 @@ def publish(
         raise PublishError("the two computations differ, so nothing is published")
     payload = json.loads(content)
     saved = _patiently(partial(measure.load, repo), "a file of the run", sleep)
-    epsilon = load_params().evaluation.calibration.probability_epsilon
+    params = _patiently(load_params, "params.yaml", sleep)
+    epsilon = params.evaluation.calibration.probability_epsilon
     compared = check.check(payload, saved, epsilon=epsilon)
     LOGGER.info("An independent implementation agrees with %d numbers", compared)
 

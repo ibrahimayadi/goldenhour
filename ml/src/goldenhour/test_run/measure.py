@@ -95,6 +95,8 @@ class Year:
     predictions: pd.DataFrame
     other_system: Mask
     """The collisions recorded under a system that DfT's Table 2 lists as "Other"."""
+    groups: subgroups.SubgroupConfig
+    """Protocol §8's groups."""
     shifted: pd.DataFrame | None = None
     """S4b's predictions, on the test year only."""
     switching: tuple[str, ...] = ()
@@ -165,7 +167,8 @@ def load(repo: Path) -> Saved:
     named = systems.loc[systems["system"] == OTHER, "force"]
     others = {config.force_aliases.get(str(force), str(force)) for force in named}
 
-    columns = _group_columns()
+    groups = subgroups.load_config()
+    columns = _group_columns(groups)
     predictions = repo / PREDICTIONS
     outcomes = read_table(repo / OUTCOMES, str(details["outcomes"]), columns=[*KEYS, LABEL])
     features = read_table(repo / FEATURES, str(details["features"]), columns=[*KEYS, *columns])
@@ -198,6 +201,7 @@ def load(repo: Path) -> Saved:
                 features=features,
                 predictions=tables[test],
                 other_system=under_other_system(features, adoption, others),
+                groups=groups,
                 shifted=shifted,
                 switching=tuple(sorted(set(shifts.switching_forces(adoption, test).values()))),
             ),
@@ -208,13 +212,13 @@ def load(repo: Path) -> Saved:
                 features=later.drop(columns=LABEL),
                 predictions=tables[drift],
                 other_system=under_other_system(later, adoption, others),
+                groups=groups,
             ),
         ),
     )
 
 
-def _group_columns() -> list[str]:
-    config = subgroups.load_config()
+def _group_columns(config: subgroups.SubgroupConfig) -> list[str]:
     found = [dimension.column for dimension in config.dimensions.values()]
     found += [flag.column for flag in config.road_users.flags.values()]
     return list(dict.fromkeys([*found, "police_force", key_secondary.REGIME]))
@@ -426,7 +430,7 @@ def _seeds(year: Year, thresholds: Mapping[str, Cutoffs], params: Params) -> dic
 
 def _subgroups(year: Year, params: Params, workers: int) -> dict[str, Any]:
     """Protocol §8's groups, on the primary model. A group that is too small has no numbers."""
-    config, evaluation = subgroups.load_config(), params.evaluation
+    evaluation = params.evaluation
     risk = year.risk(f"seed_{params.seeds[0]}")
     found = subgroups.analyse(
         subgroups.Year.of(
@@ -437,7 +441,7 @@ def _subgroups(year: Year, params: Params, workers: int) -> dict[str, Any]:
             bins=evaluation.calibration_bins,
         ),
         [
-            *subgroups.splits_of(year.features, config),
+            *subgroups.splits_of(year.features, year.groups),
             subgroups.Split(
                 OTHER_SYSTEM,
                 {OTHER_SYSTEM: "Listed by DfT as Other"},
@@ -450,8 +454,8 @@ def _subgroups(year: Year, params: Params, workers: int) -> dict[str, Any]:
         min_ksi=evaluation.subgroup_min_ksi,
         workers=workers,
     )
-    labels = {name: dimension.label for name, dimension in config.dimensions.items()}
-    labels |= {subgroups.ROAD_USERS: config.road_users.label, OTHER_SYSTEM: "Recording system"}
+    labels = {name: dimension.label for name, dimension in year.groups.dimensions.items()}
+    labels |= {subgroups.ROAD_USERS: year.groups.road_users.label, OTHER_SYSTEM: "Recording system"}
     return {
         name: {
             "label": labels[name],

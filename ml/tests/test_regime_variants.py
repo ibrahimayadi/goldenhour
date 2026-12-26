@@ -853,10 +853,11 @@ def test_the_sensitivity_analyses_run_after_the_primary_model_is_frozen() -> Non
     assert "regime_variants_lightgbm" in _downstream(stages, "validate_lightgbm")
 
 
-def test_only_the_stage_its_table_and_three_listing_tools_name_the_sensitivity_outputs() -> None:
+def test_only_the_stage_its_table_and_four_other_tools_name_the_sensitivity_outputs() -> None:
     """The same rule in the code. The release tool lists the files a release publishes, the registry
-    the versions merged, and the test run's approval the files it freezes. None is a stage's input,
-    so none can reach development."""
+    the versions merged, and the test run's approval the files it freezes. The test run's rehearsal
+    compares S3 with its published metrics (ADR-0028). None is a stage's input, so none can reach
+    development."""
     names = [
         regime_variants.DEFAULT_METRICS_PATH.stem,
         *(path.stem for path in regime_variants.DEFAULT_MODEL_PATHS.values()),
@@ -866,10 +867,10 @@ def test_only_the_stage_its_table_and_three_listing_tools_name_the_sensitivity_o
         for path in (ROOT / "ml" / "src").rglob("*.py")
         if any(name in path.read_text(encoding="utf-8") for name in names)
     }
-    listing = {"release_assets.py", "registry.py", "approval.py"}
-    assert found == {"regime_variants.py", "regime_variants_report.py"} | listing
+    others = {"release_assets.py", "registry.py", "approval.py", "rehearse.py"}
+    assert found == {"regime_variants.py", "regime_variants_report.py"} | others
     deps = {dep for stage in _stages().values() for dep in stage["deps"]}
-    assert not listing & {Path(dep).name for dep in deps}
+    assert not others & {Path(dep).name for dep in deps}
     # The registry's file holds both models' metrics on 2023: no stage may read it, and only the
     # tracking command, which is not a stage, may import the module that names it.
     assert not {"models", "models/registry.json"} & deps

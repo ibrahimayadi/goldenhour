@@ -19,6 +19,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from http.client import HTTPException
 from pathlib import Path
 
 import goldenhour
@@ -42,6 +43,7 @@ EXPECTED = (
     NotApprovedError,
     RunLogError,
     IncompleteDownloadError,
+    HTTPException,
     fetch.ReleaseError,
     StoreError,
     prepare.ContractsFailedError,

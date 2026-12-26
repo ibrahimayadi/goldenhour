@@ -228,12 +228,12 @@ mean and a standard deviation.
 **Small groups.** A group below 500 collisions or 50 KSI is named without any number, and a calibration
 curve is left out if one of its bins is below that minimum, because such numbers are not reliable
 (protocol §8). This does not hide the group's size: when it is the only small one of its kind, its counts
-are the year's less the other groups'. The same holds for 2023's published subgroups. They are counts
-that anyone can make from DfT's file, and not records.
+are the year's less the other groups'. The subgroups of 2023 print the size of a small group
+(ADR-0024). These are counts that anyone can make from DfT's file, and not records.
 
 **Two computations and a second opinion.** `measure` computes every number twice, each time in a new
 process, and the bytes must be equal. Then `check.py` computes the estimates and the sizes again with
-numpy, pandas and scikit-learn, without the project's functions for metrics, bins, budgets, groups or
+numpy and pandas, without the project's functions for metrics, bins, budgets, groups or
 resamples. It also applies the minimum size again, and computes the interval of the primary comparison.
 All must agree within 1e-6. It starts from the same loaded files, so a mistake in what `measure.load`
 reads would not show. The other intervals are not computed a second way. Each process uses one thread

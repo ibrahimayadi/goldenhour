@@ -57,6 +57,12 @@ def test_no_order_of_steps_scores_twice() -> None:
     assert set(Event) - {Event.SCORING} - reachable(Event.SCORING) == run_log.REPLACEABLE
 
 
+def test_no_step_can_be_left_out_once_a_model_scores() -> None:
+    """The later steps vouch for the files of the earlier ones."""
+    steps = [Event.SCORING, Event.PREDICTED, Event.SCORED, Event.MEASURED]
+    assert [run_log.FOLLOWS[step] for step in steps[:-1]] == [{step} for step in steps[1:]]
+
+
 @pytest.mark.parametrize("event", [e for e in Event if e is not Event.STARTED])
 def test_a_log_begins_with_a_start(log: RunLog, event: Event) -> None:
     with pytest.raises(RunLogError, match="may not follow nothing"):
@@ -66,7 +72,7 @@ def test_a_log_begins_with_a_start(log: RunLog, event: Event) -> None:
 
 def test_a_step_out_of_order_is_refused(log: RunLog) -> None:
     note(log, Event.STARTED)
-    for event in (Event.STARTED, Event.SCORING, Event.SCORED, Event.MEASURED):
+    for event in (Event.STARTED, *STEPS[2:]):
         with pytest.raises(RunLogError, match="may not follow started"):
             note(log, event)
     assert [entry.event for entry in log.entries()] == [Event.STARTED]
@@ -100,7 +106,7 @@ def test_another_run_may_follow_until_a_model_scores(log: RunLog, steps: int) ->
         note(log, Event.STARTED)  # the first run does not come back
 
 
-@pytest.mark.parametrize("steps", [3, 4, 5])
+@pytest.mark.parametrize("steps", range(3, len(STEPS) + 1))
 def test_no_run_follows_one_in_which_a_model_scored(log: RunLog, steps: int) -> None:
     for event in STEPS[:steps]:
         note(log, event)
