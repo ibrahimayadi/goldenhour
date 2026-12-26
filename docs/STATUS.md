@@ -3,9 +3,9 @@
 _Last updated: 2026-12-26 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
 part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged in three parts
-(#161 to #163); rehearsed on 2023, it gave the pipeline's features and saved scores on every collision;
-2024 still sealed; two advisories accepted temporarily (#142); release preparation paused by the
-owner)_
+(#161 to #163); rehearsed on 2023, it gave the pipeline's features and saved scores on every collision,
+and a second rehearsal will check the calibrated risks; 2024 still sealed; two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1256,15 +1256,13 @@ M3, in the order of the readiness assessment:
        use; S4a and S4b (ADR-0028); the approval file, the typed sentence, the log and the download; the
        scoring of 2025; the metrics, the tables and the publication. The run's code for these has been
        tested on invented data only.
-     - For the owner, before STOP 1: the saved scores that it compares are the uncalibrated ones. The
-       pipeline kept calibrated risks from the cross-fitting only, and the frozen calibrators do not
-       give those. Another check is possible for every model that the rehearsal scores: on 2023, each
-       frozen threshold must flag its budget exactly, when the collisions tied at the cut-off count by
-       their frozen fraction. A test does this on the invented release for the five seeds, the
-       borderline model and S3, not for the baselines. On the real 2023, it would need a change to the
-       rehearsal's code and a second rehearsal, which ADR-0028 (choice 4) does not provide for, so the
-       owner would have to approve it.
+     - The saved scores that it compares are the uncalibrated ones. The pipeline kept calibrated risks
+       from the cross-fitting only, and the frozen calibrators do not give those.
      - It produced no new number and changed no file of the repository. It did not read 2024.
+   - The check of the calibrated risks, in review (ADR-0028, note of 2026-12-26): for every model that it
+     scores, the rehearsal fixes the cut-offs again on the run's own calibrated risks, and each must
+     equal the frozen one. The owner approved it on 2026-12-26, with a second rehearsal on 2023. That
+     one runs once, after the merge and `main`'s own pipeline.
    - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
 
 With the owner, none of them blocking M3:

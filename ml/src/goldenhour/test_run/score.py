@@ -25,6 +25,7 @@ import time
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -255,25 +256,38 @@ def _predict_shifted(
     return frame.loc[:, list(KEYS)].assign(**columns)
 
 
-def _thresholds(passed: Pass, models: Models) -> bytes:
-    """Every model's frozen cut-offs, so that the metrics need no model.
+def frozen_cutoffs(baselines: Mapping[str, Any], models: Models) -> dict[str, dict[str, Any]]:
+    """Every model's frozen cut-offs, by the name of its predictions and by alert budget.
 
-    The baselines' come from the file the owner approved, LightGBM's from the models themselves.
+    Args:
+        baselines: The content of the baselines' thresholds file.
+        models: The frozen models, which hold LightGBM's cut-offs.
+
+    Returns:
+        Each cut-off's score, and the share of the collisions tied at it that are flagged.
     """
-    approved = passed.approval.files[BASELINE_THRESHOLDS]
-    baselines = json.loads(read(passed.repo / BASELINE_THRESHOLDS, approved))["models"]
     found = {
         name: {
             budget: {"score": cut["score"], "tied_fraction": cut["tied_fraction"]}
             for budget, cut in entry["thresholds"].items()
         }
-        for name, entry in baselines.items()
+        for name, entry in baselines["models"].items()
     }
     frozen = {f"seed_{seed.seed}": seed for seed in models.lightgbm.seeds}
     frozen |= {name: variant.frozen for name, variant in models.variants.items()}
     for name, model in frozen.items():
         found[name] = {budget: asdict(cut) for budget, cut in model.thresholds.items()}
-    return json.dumps(found, indent=2, allow_nan=False).encode()
+    return found
+
+
+def _thresholds(passed: Pass, models: Models) -> bytes:
+    """The frozen cut-offs as they are saved, so that the metrics need no model.
+
+    The baselines' come from the file the owner approved, LightGBM's from the models themselves.
+    """
+    approved = passed.approval.files[BASELINE_THRESHOLDS]
+    baselines = json.loads(read(passed.repo / BASELINE_THRESHOLDS, approved))
+    return json.dumps(frozen_cutoffs(baselines, models), indent=2, allow_nan=False).encode()
 
 
 def _check_frame(frame: pd.DataFrame, year: int) -> None:

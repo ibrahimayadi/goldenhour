@@ -9,11 +9,13 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from goldenhour.params import load_params
 from goldenhour.test_run import approval, rehearse, score, shifts
 from goldenhour.test_run.approval import STORE, NotApprovedError
 from run_repo import MODULE, refuse_network
@@ -22,6 +24,15 @@ from run_world import IDENTIFIER, TEST_YEAR, VALIDATION_YEAR, World, population,
 BASELINES, LIGHTGBM = rehearse.SAVED
 BORDERLINE = "reports/metrics/lightgbm_borderline.json"
 VARIANTS = "reports/metrics/lightgbm_regime_variants.json"
+SEEDS = load_params().seeds
+CALIBRATED = [
+    "prior_rate",
+    "logistic_regression",
+    *(f"seed_{seed}" for seed in SEEDS),
+    "borderline",
+    "without_regime",
+]
+"""Every model that the rehearsal scores, but the heuristic, which has no calibrated risk."""
 
 
 @pytest.fixture(autouse=True)
@@ -69,6 +80,8 @@ def test_the_validation_year_comes_out_as_the_pipeline_has_it(
     assert str(TEST_YEAR) not in caplog.text
     assert "The metrics of borderline are the published ones: pr_auc" in caplog.text
     assert "The metrics of without_regime are the published ones: pr_auc" in caplog.text
+    (cutoffs,) = re.findall(r"cut-offs on the calibrated risks are .*: (.*)", caplog.text)
+    assert sorted(cutoffs.split(", ")) == sorted(["heuristic", *CALIBRATED])
     # The model of S4a was fitted on other regimes for this year.
     assert score.FLAG_MONTHS not in caplog.text
 
@@ -131,6 +144,102 @@ def test_another_published_metric_is_reported(here: World, name: str, keys: list
     with pytest.raises(
         rehearse.RehearsalError, match=f"{keys[-1]}: not the published recall_at_20$"
     ):
+        rehearse.rehearse(here.path)
+
+
+def with_scores(
+    monkeypatch: pytest.MonkeyPatch, change: Callable[[pd.DataFrame], pd.DataFrame]
+) -> None:
+    """The run's own predictions, changed before the rehearsal compares them."""
+    real = score.score_year
+    monkeypatch.setattr(rehearse, "score_year", lambda *a, **k: change(real(*a, **k)))
+
+
+@pytest.mark.parametrize("name", CALIBRATED)
+def test_another_calibrated_risk_is_reported(
+    here: World, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """The scores and the published metrics stay the same: only the cut-offs can tell."""
+    column = f"{name}_calibrated"
+    with_scores(monkeypatch, lambda table: table.assign(**{column: table[column] * (1 - 1e-12)}))
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: {name} at 10, 20, 30% \(no difference is above 1e-09 ",
+    ):
+        rehearse.rehearse(here.path)
+
+
+def test_the_calibrator_of_another_seed_is_found(
+    here: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every model that differs is named, and that rounding does not explain it."""
+    real = score.load_models
+
+    def exchanged(*args: object) -> score.Models:
+        models = real(*args)  # type: ignore[arg-type]
+        first, second, *others = models.lightgbm.seeds
+        seeds = (
+            replace(first, calibrator=second.calibrator),
+            replace(second, calibrator=first.calibrator),
+            *others,
+        )
+        return replace(models, lightgbm=replace(models.lightgbm, seeds=seeds))
+
+    monkeypatch.setattr(rehearse, "load_models", exchanged)
+    first, second = (f"seed_{seed} at 10, 20, 30%" for seed in SEEDS[:2])
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: {first}; {second} \(some differences are above 1e-09 ",
+    ):
+        rehearse.rehearse(here.path)
+
+
+@pytest.mark.parametrize("name", ["prior_rate", "heuristic", "logistic_regression"])
+@pytest.mark.parametrize("part", ["score", "tied_fraction"])
+def test_another_published_cut_off_is_reported(here: World, name: str, part: str) -> None:
+    path = here.path / score.BASELINE_THRESHOLDS
+    content = json.loads(path.read_text(encoding="utf-8"))
+    content["models"][name]["thresholds"]["20"][part] *= 1 + 1e-12
+    here.repo.write(score.BASELINE_THRESHOLDS, json.dumps(content))
+    here.repo.commit("exp: another cut-off (#8)")
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: {name} at 20% \(no difference is above 1e-09 ",
+    ):
+        rehearse.rehearse(here.path)
+
+
+@pytest.mark.parametrize(("budget", "change"), [("20", "missing"), ("40", "new")])
+def test_a_missing_or_a_new_budget_is_reported(here: World, budget: str, change: str) -> None:
+    content = json.loads((here.path / score.BASELINE_THRESHOLDS).read_text(encoding="utf-8"))
+    thresholds = content["models"]["heuristic"]["thresholds"]
+    if change == "missing":
+        del thresholds[budget]
+    else:
+        thresholds[budget] = thresholds["30"]
+    here.repo.write(score.BASELINE_THRESHOLDS, json.dumps(content))
+    here.repo.commit("exp: other budgets (#8)")
+    with pytest.raises(
+        rehearse.RehearsalError,
+        match=rf"^not the frozen cut-offs: heuristic at {budget}% \(some differences are above ",
+    ):
+        rehearse.rehearse(here.path)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda table: table.drop(columns="borderline_calibrated"),
+        lambda table: table.assign(new_calibrated=0.5),
+    ],
+)
+def test_every_calibrated_risk_needs_its_cut_offs(
+    here: World,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[pd.DataFrame], pd.DataFrame],
+) -> None:
+    with_scores(monkeypatch, change)
+    with pytest.raises(rehearse.RehearsalError, match="not those of the models that were scored"):
         rehearse.rehearse(here.path)
 
 
