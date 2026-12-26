@@ -246,6 +246,10 @@ significance claim (§7).
   the tables are generated from the metrics files.
 * "Reproduce the pipeline" reruns each analysis on CI (ADR-0015).
 
+Since part 3 of issue #21 (2026-12-26), the test run's modules are the exceptions, each named in these
+tests: `test_run/shifts.py` uses S4b's settings, `test_run/measure.py` the key secondary analysis's code,
+and `test_run/rehearse.py` reads S3's published metrics (ADR-0028).
+
 ## Pros and Cons of the Options
 
 ### 1 (b), S2 dropped

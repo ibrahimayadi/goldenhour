@@ -6,13 +6,22 @@ They hold the test year's rows, features, outcomes and predictions, so git ignor
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
+import logging
 import os
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 import pandas as pd
+
+LOGGER = logging.getLogger(__name__)
+
+PARTIAL = ".partial"
+"""Added to a file's name until it is complete."""
+RETRY_SECONDS = 5.0
+"""The wait before a write that failed is tried again."""
 
 
 class StoreError(RuntimeError):
@@ -30,13 +39,58 @@ def save(path: Path, content: bytes) -> str:
         Its SHA-256.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
-    with partial.open("wb") as handle:
-        handle.write(content)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(partial, path)
+    partial = path.with_name(path.name + PARTIAL)
+    try:
+        with partial.open("wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(partial, path)
+    except OSError:
+        # On a full disk, half a file would take the room that the next try needs.
+        with contextlib.suppress(OSError):
+            partial.unlink()
+        raise
     return hashlib.sha256(content).hexdigest()
+
+
+def until_written[T](
+    write: Callable[[], T],
+    what: str,
+    sleep: Callable[[float], None],
+    *,
+    attempts: int | None = None,
+) -> T:
+    """Repeat what another program or a full disk stops, such as a write or a read.
+
+    Args:
+        write: Writes the content, or does whatever else needs the file.
+        what: The file, for the messages.
+        sleep: Waits before the next try.
+        attempts: How often to try. If omitted, until it succeeds: once scoring has begun, ending
+            would leave a run that is used up without its result.
+
+    Returns:
+        What ``write`` returns.
+
+    Raises:
+        OSError: After the last attempt.
+    """
+    tried = 0
+    while True:
+        try:
+            return write()
+        except OSError as error:
+            tried += 1
+            if tried == attempts:
+                raise
+            LOGGER.warning(
+                "%s cannot be read or written yet (%s). Free the disk or close what holds it. "
+                "Do not close this window.",
+                what,
+                error,
+            )
+            sleep(RETRY_SECONDS)
 
 
 def read(path: Path, sha256: str) -> bytes:

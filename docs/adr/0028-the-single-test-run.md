@@ -173,8 +173,8 @@ columns; compares the two years' columns and types; and writes a trial file as l
 can be. An error there does not use the run up. Then it records the start of scoring, and scores 2024
 before 2025. It scores the prior rate, the heuristic, the logistic regression, LightGBM's five seeds, the
 borderline model and S3 on both years, and S4a on 2024 only. Each model's two values are saved: the
-score, which ranks the collisions (ADR-0014), and the calibrated risk, which its frozen thresholds are
-on. S4b's scores come with part 3.
+uncalibrated score, and the calibrated risk, which its frozen thresholds are on. S4b's scores come last
+(part 3).
 
 **After the start of scoring, a write that fails is tried again until it succeeds**, because the
 predictions are still in memory and nothing may be scored twice. Another program may hold the file for a
@@ -191,6 +191,83 @@ primary model's (protocol §3), but one of them changes the regime of some 2023 
 code would give S4a inputs that are not its own, and a number that was never published. The pipeline
 kept the scores of the baselines and the five seeds only, so the rehearsal can compare the borderline
 model and S3 by their published metrics (part 3).
+
+### Set in part 3 of issue #21
+
+The owner decided the first point on 2026-12-25. Claude Code set the others that day and the next, with
+the code that measures, checks and publishes. That code has run on invented data only.
+
+**S4b's two groups.** Protocol §3 asks for S4b's metrics on the whole year and on the collisions of the
+five forces that switch in 2024. On the five forces, the alert budgets, the calibration bins and the
+resamples are their own (**the owner's choice**): the 20% budget flags the 20% of *their* collisions with
+the highest risk. The alternative was the national cut-off, under which these forces would get another
+share of alerts for each shift, so recalls at different numbers of alerts would be compared. The
+thresholds frozen on 2023 are shown as well, and they do show how many alerts a national rule would
+give. `shifts.py` changes the regime of these forces' collisions and nothing else, and is the only
+module that may read the offsets.
+
+**The calibrated risk ranks both years.** Part 2 said that the uncalibrated score ranks the collisions.
+That holds for 2023 only, where ADR-0014 avoids a calibrator that has seen the same year. On a later year
+the calibrators are frozen, so ADR-0014 ranks by the calibrated risk. Both values are saved, and only the
+calibrated one is read. Nothing is calibrated again on 2024; calibration in the large is reported instead.
+
+**S4b comes after a step of its own.** The log records both years' predictions before S4b is scored
+(`predicted`), and S4b's after (`scored`). If S4b is cut short, the run is used up and the command
+publishes nothing, but the log vouches for everything that the primary comparison needs. Whether to
+publish without S4b would then be the owner's decision, in a pull request.
+
+**What gets an interval.** Every metric of the four headline models (prior rate, heuristic, logistic
+regression, LightGBM's first seed), including recall, precision and alert rate at the frozen thresholds;
+the five metrics of S3, S4a, the borderline model and S4b, and their paired differences from the primary
+model; the subgroups as in ADR-0024; and the key secondary comparison. The five seeds have estimates, a
+mean and a standard deviation.
+
+**The group "Other"** (protocol §8) is the collisions of a force that DfT's Table 2 lists with the system
+"Other", from that force's date on. It exists from 2024 only.
+
+**Small groups.** A group below 500 collisions or 50 KSI is named without any number, and a calibration
+curve is left out if one of its bins is below that minimum, because such numbers are not reliable
+(protocol §8). This does not hide the group's size: when it is the only small one of its kind, its counts
+are the year's less the other groups'. The subgroups of 2023 print the size of a small group
+(ADR-0024). These are counts that anyone can make from DfT's file, and not records.
+
+**Two computations and a second opinion.** `measure` computes every number twice, each time in a new
+process, and the bytes must be equal. Then `check.py` computes the estimates and the sizes again with
+numpy and pandas, without the project's functions for metrics, bins, budgets, groups or
+resamples. It also applies the minimum size again, and computes the interval of the primary comparison.
+All must agree within 1e-6. It starts from the same loaded files, so a mistake in what `measure.load`
+reads would not show. The other intervals are not computed a second way. Each process uses one thread
+for its linear algebra: with several, the last digit of a calibration intercept depends on their number,
+so on the computer. That was found on invented data, before any real use.
+
+**The publication** is refused if anything above fails, if the log's two copies differ, if the same
+commit gave other results before, or if a text holds what looks like a collision's identifier. A public
+copy of the log that only lags behind is completed first. A file that another program holds, to read or
+to write, is tried again for two minutes; then the command stops, and `measure` can be started again.
+Every result ever recorded is kept in the private folder, by its hash. The tables are made from the
+metrics file only.
+
+**Measuring again** needs no pass, because this step can reach no model, no raw row and no address. It
+needs `main`'s last commit, which must contain the run's commit, the locked packages, and each file with
+the hash that the log or the run's own approval gives. A corrected metric therefore goes through a pull
+request, and both results stay in the log. `params.yaml` must still be the approved one, so a correction
+has to come before a later milestone changes it.
+
+**Python starts clean.** The command starts itself again with a new, empty folder for compiled modules,
+and without `PYTHON*` variables, the user's own packages or the current folder. That closes the gap of a
+stale `__pycache__` file noted above. It costs up to a minute at each start.
+
+**The owner's command** is `python -m goldenhour.test_run` with `files` (the list for STOP 1), `rehearse`,
+`run`, `continue` or `measure`. After a failure it says what is still possible, by the log's last step.
+
+**The rehearsal** compares 2023's features with the pipeline's, value by value; the scores of the three
+baselines and the five seeds with the saved ones; and the borderline model and S3 by their five published
+metrics, within ADR-0015's 1e-9. It writes nothing, and prints no value that is not already published.
+
+**Time.** On the owner's laptop, one computation is expected to take about two hours, so the two take
+about four. This is an estimate, from an invented year of 100,000 collisions with few resamples. The
+functions of the validation year are used as they are; a faster version would be new code to trust. The
+predictions are saved before, so an interruption costs time and nothing else.
 
 ### Consequences
 
@@ -216,7 +293,19 @@ model and S3 by their published metrics (part 3).
   every outcome of both years round changes no prediction. The log and the messages are searched for
   collision identifiers.
 * `ml/tests/test_regime_variants.py` lists the modules that may name S3's and S4a's frozen models. The
-  approval's list is now one of them, and no stage may depend on it.
+  approval's list is now one of them, and the rehearsal, which reads S3's published metrics, another. No
+  stage may depend on either. It also fixes the one module that may use S4b's offsets,
+  `test_run/shifts.py`.
+* `ml/tests/test_key_secondary.py` lists the modules that may use that analysis: the table of 2023, and
+  now `test_run/measure.py`, which repeats it on the two later years. Only the table names its output.
+* `ml/tests/test_run_shifts.py`, `test_run_measure.py`, `test_run_check.py`, `test_run_report.py` and
+  `test_run_publish.py`: S4b, the metrics, the second opinion, the tables and each reason not to publish.
+  A mistake planted in every kind of number that `check.py` covers is found.
+* `ml/tests/test_run_files.py` and `test_run_rehearse.py`: STOP 1's list and the rehearsal, on the invented
+  repository. A value that differs is named without being shown.
+* `ml/tests/test_run_command.py`: the whole command, from the list to the published results; an
+  interrupted download, scoring and measuring; and the clean process, in a real one. The texts are
+  searched for collision identifiers.
 
 ## Pros and Cons of the Options
 

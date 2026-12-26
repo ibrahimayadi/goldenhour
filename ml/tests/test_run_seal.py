@@ -418,7 +418,7 @@ def test_a_pass_cannot_be_changed_or_copied(approved: RunRepo) -> None:
 def test_a_pass_is_good_for_one_step_only(approved: RunRepo) -> None:
     given = approved.open()
     seal.require_pass(given, at={Event.STARTED, Event.CONTINUED})
-    for event in (Event.FETCHED, Event.SCORING, Event.SCORED):
+    for event in (Event.FETCHED, Event.SCORING, Event.PREDICTED, Event.SCORED):
         given.record(event)
         seal.require_pass(given, at={event})
         with pytest.raises(NotApprovedError, match=f"not at this step of the run: {event}"):
@@ -475,7 +475,14 @@ def test_no_pass_without_a_recorded_start(
 
 # Once.
 
-STEPS = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED, Event.MEASURED]
+STEPS = [
+    Event.STARTED,
+    Event.FETCHED,
+    Event.SCORING,
+    Event.PREDICTED,
+    Event.SCORED,
+    Event.MEASURED,
+]
 OTHER_RUN = "synthetic-run-2"
 
 
@@ -506,7 +513,7 @@ def test_an_interrupted_run_continues_until_a_model_scores(approved: RunRepo, st
     assert approved.open(continuing=True)  # and again, if the connection drops again
 
 
-@pytest.mark.parametrize("steps", [3, 4, 5])
+@pytest.mark.parametrize("steps", range(3, len(STEPS) + 1))
 def test_nothing_continues_once_a_model_has_scored(approved: RunRepo, steps: int) -> None:
     reach(approved, *STEPS[:steps])
     refused(approved, "cannot continue", continuing=True)
@@ -575,7 +582,7 @@ def test_a_new_approval_may_replace_a_run_in_which_nothing_scored(
     assert given.log.entries()[0].run_id == RUN_ID  # the first run stays in the log
 
 
-@pytest.mark.parametrize("steps", [3, 4, 5])
+@pytest.mark.parametrize("steps", range(3, len(STEPS) + 1))
 def test_no_approval_replaces_a_run_in_which_a_model_scored(approved: RunRepo, steps: int) -> None:
     reach(approved, *STEPS[:steps])
     approved.approve(run_id=OTHER_RUN, replaces=RUN_ID)
@@ -708,3 +715,59 @@ def test_cleaning_the_working_copy_does_not_forget_the_run(approved: RunRepo) ->
     shutil.rmtree(approved.path / approval.RESULTS_DIR)
     refused(approved, "already started")
     refused(approved, "cannot continue", continuing=True)
+
+
+# --- the checks that the measuring makes -------------------------------------------------------
+
+
+def test_the_measuring_needs_main_s_last_commit(repo: RunRepo) -> None:
+    assert approval.check_main(repo.path) == repo.head()
+    repo.commit("feat: not merged", merged=False)
+    with pytest.raises(NotApprovedError, match="not the one GitHub's main had"):
+        approval.check_main(repo.path)
+
+
+@pytest.mark.parametrize("name", approval.RESULTS)
+def test_only_the_measuring_accepts_the_run_s_own_results(repo: RunRepo, name: str) -> None:
+    """New at first, and changed when a correction computes them again."""
+    repo.write(name, "first\n")
+    approval.check_working_copy(repo.path, measuring=True)
+    if name != approval.PUBLIC_LOG:
+        with pytest.raises(NotApprovedError, match="not the last commit"):
+            approval.check_working_copy(repo.path)
+    repo.commit("docs: the results (#5)")
+    repo.write(name, "second\n")
+    approval.check_working_copy(repo.path, measuring=True)
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path)
+    (repo.path / name).unlink()
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path, measuring=True)
+
+
+def test_what_a_power_cut_leaves_does_not_stop_the_measuring(repo: RunRepo) -> None:
+    left = f"{approval.METRICS}.partial"
+    repo.write(left, "hal")
+    approval.check_working_copy(repo.path, measuring=True)
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path)
+    # Nothing writes the log's public copy that way.
+    repo.write(f"{approval.PUBLIC_LOG}.partial", "hal")
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path, measuring=True)
+
+
+@pytest.mark.parametrize("name", ["reports/test_run/more.json", "reports/metrics/new.json", MODULE])
+def test_the_measuring_accepts_no_other_change(repo: RunRepo, name: str) -> None:
+    repo.write(name, "changed\n")
+    with pytest.raises(NotApprovedError, match="not the last commit"):
+        approval.check_working_copy(repo.path, measuring=True)
+
+
+def test_an_approval_is_read_at_the_commit_asked_for(approved: RunRepo) -> None:
+    first = approved.head()
+    approved.approve(run_id="another-run-2")
+    assert approval.read_approval(approved.path).run_id == "another-run-2"
+    assert approval.read_approval(approved.path, at=first).run_id == RUN_ID
+    with pytest.raises(NotApprovedError, match="no approval"):
+        approval.read_approval(approved.path, at=f"{first}~1")

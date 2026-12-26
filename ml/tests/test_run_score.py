@@ -11,7 +11,7 @@ import json
 import pickle
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +27,7 @@ from goldenhour.features.table import KEYS, LABELS, select
 from goldenhour.models import frozen_files
 from goldenhour.models.gate import calibrate
 from goldenhour.params import load_params
-from goldenhour.test_run import fetch, prepare, score, seal
+from goldenhour.test_run import fetch, prepare, score, seal, shifts, store
 from goldenhour.test_run.approval import MODEL_STAGES, PUBLIC_LOG, STORE, NotApprovedError
 from goldenhour.test_run.run_log import Event
 from goldenhour.test_run.score import FLAG_MONTHS, WITHOUT_REGIME
@@ -36,6 +36,7 @@ from run_repo import refuse_network
 from run_world import (
     DRIFT_YEAR,
     IDENTIFIER,
+    SWITCHERS,
     TEST_YEAR,
     VALIDATION_YEAR,
     Rows,
@@ -47,6 +48,7 @@ from variant_fixtures import ALLOWLIST, SPLITS
 
 ROOT = Path(__file__).resolve().parents[2]
 SEEDS = load_params().seeds
+OFFSETS = shifts.offsets(load_params())
 BASELINES = ["prior_rate_score", "prior_rate_calibrated", "heuristic_score"]
 BASELINES += ["logistic_regression_score", "logistic_regression_calibrated"]
 
@@ -85,8 +87,8 @@ def last(given: seal.Pass) -> Event:
     return given.log.entries()[-1].event
 
 
-def predictions(world: World, year: int) -> pd.DataFrame:
-    return pd.read_parquet(world.path / score.PREDICTIONS / f"{year}.parquet")
+def predictions(world: World, name: int | str) -> pd.DataFrame:
+    return pd.read_parquet(world.path / score.PREDICTIONS / f"{name}.parquet")
 
 
 def pipeline_table(world: World, year: int) -> pd.DataFrame:
@@ -181,7 +183,7 @@ def check_variants(
 
 @pytest.mark.parametrize("year", [*SPLITS.train_years, TEST_YEAR, DRIFT_YEAR])
 def test_only_the_run_itself_scores_another_year(models: score.Models, year: int) -> None:
-    with pytest.raises(NotApprovedError, match=f"only the run itself scores {year}"):
+    with pytest.raises(NotApprovedError, match=f"the validation year only, not {year}"):
         score.score_year(pd.DataFrame(), models, ALLOWLIST, year=year)
 
 
@@ -209,12 +211,16 @@ def test_both_years_are_scored_once_and_recorded(
     with caplog.at_level("DEBUG"):
         given, prepared = ready(here)
         hashes = score.score(given, prepared)
-    assert list(hashes) == [TEST_YEAR, DRIFT_YEAR]  # in the order in which they were scored
-    for year, digest in hashes.items():
-        content = (here.path / score.PREDICTIONS / f"{year}.parquet").read_bytes()
+    # In the order in which they were scored.
+    assert list(hashes) == [str(TEST_YEAR), str(DRIFT_YEAR), score.SHIFTED]
+    size = 0
+    for name, digest in hashes.items():
+        content = (here.path / score.PREDICTIONS / f"{name}.parquet").read_bytes()
         assert hashlib.sha256(content).hexdigest() == digest
-        assert f"The predictions of {year} are saved, with SHA-256 {digest}" in caplog.text
-        assert len(content) < score.BYTES_PER_COLLISION * len(population(here.rows, year))
+        assert f"The predictions of {name} are saved, with SHA-256 {digest}" in caplog.text
+        size += len(content)
+    collisions = sum(len(population(here.rows, year)) for year in (TEST_YEAR, DRIFT_YEAR))
+    assert size < score.BYTES_PER_COLLISION * collisions
     assert not (here.path / STORE / "room").exists()
 
     test, drift = predictions(here, TEST_YEAR), predictions(here, DRIFT_YEAR)
@@ -230,23 +236,85 @@ def test_both_years_are_scored_once_and_recorded(
     primary = variant_risk(models.lightgbm.primary.model, frame, ALLOWLIST)
     np.testing.assert_array_equal(drift[f"seed_{SEEDS[0]}_score"], primary.values)
 
-    *_, scoring, scored = given.log.entries()
+    *_, scoring, predicted, scored = given.log.entries()
     assert (scoring.event, scoring.details) == (
         Event.SCORING,
         {
             "features": prepared.features,
             "outcomes": prepared.outcomes,
+            "thresholds": hashlib.sha256((here.path / score.THRESHOLDS).read_bytes()).hexdigest(),
             "test_collisions": len(test),
             "drift_collisions": len(drift),
         },
     )
+    assert (predicted.event, predicted.details) == (
+        Event.PREDICTED,
+        {
+            "test_predictions": hashes[str(TEST_YEAR)],
+            "drift_predictions": hashes[str(DRIFT_YEAR)],
+        },
+    )
     assert (scored.event, scored.details) == (
         Event.SCORED,
-        {"test_predictions": hashes[TEST_YEAR], "drift_predictions": hashes[DRIFT_YEAR]},
+        {"shifted_predictions": hashes[score.SHIFTED]},
     )
     public = caplog.text + (here.path / PUBLIC_LOG).read_text(encoding="utf-8")
     assert not re.search(IDENTIFIER, public)
     assert here.repo.git("status", "--porcelain", "-uall").split() == ["??", PUBLIC_LOG]
+
+
+def test_s4b_changes_the_switchers_regime_and_nothing_else(
+    here: World, models: score.Models
+) -> None:
+    """Protocol §3: the frozen primary model, asked again with each offset's regimes."""
+    given, prepared = ready(here)
+    score.score(given, prepared)
+    test, shifted = predictions(here, TEST_YEAR), predictions(here, score.SHIFTED)
+    names = [shifts.column(offset) for offset in OFFSETS]
+    kinds = ("regime", "score", "calibrated")
+    assert list(shifted.columns) == [
+        *KEYS,
+        score.SWITCHER,
+        *(f"{name}_{kind}" for name in names for kind in kinds),
+    ]
+    pd.testing.assert_frame_equal(shifted[list(KEYS)], test[list(KEYS)])
+    frame = read_table(here.path / prepare.FEATURES, prepared.features)
+    rows = population(here.rows, TEST_YEAR).values()
+    switchers = np.array([int(row["police_force"]) in SWITCHERS for row in rows])
+    np.testing.assert_array_equal(shifted[score.SWITCHER], switchers)
+    regime = frame["reporting_regime"].to_numpy(dtype=bool)
+    primary = models.lightgbm.primary
+    for name in names:
+        changed = shifted[f"{name}_regime"].to_numpy()
+        differs = changed != regime
+        assert differs.any()
+        assert not (differs & ~switchers).any()
+        risk = variant_risk(primary.model, frame.assign(reporting_regime=changed), ALLOWLIST)
+        np.testing.assert_array_equal(shifted[f"{name}_score"], risk.values)
+        np.testing.assert_array_equal(
+            shifted[f"{name}_calibrated"], calibrate(primary.calibrator, risk).values
+        )
+        # Where the regime stays, so does the primary model's prediction.
+        same = shifted.loc[~differs, f"{name}_calibrated"]
+        assert same.equals(test.loc[~differs, f"seed_{SEEDS[0]}_calibrated"])
+
+
+def test_the_thresholds_are_the_frozen_ones(here: World, models: score.Models) -> None:
+    """The metrics read them here, so that no model is opened after the scoring."""
+    given, prepared = ready(here)
+    score.score(given, prepared)
+    found = json.loads((here.path / score.THRESHOLDS).read_bytes())
+    committed = json.loads((here.path / score.BASELINE_THRESHOLDS).read_bytes())["models"]
+    baselines = ["prior_rate", "heuristic", "logistic_regression"]
+    assert list(found) == [*baselines, *(f"seed_{s}" for s in SEEDS), *models.variants]
+    for name in baselines:
+        for budget in ("10", "20", "30"):
+            cut = committed[name]["thresholds"][budget]
+            assert found[name][budget] == {key: cut[key] for key in ("score", "tied_fraction")}
+    frozen = {f"seed_{seed.seed}": seed for seed in models.lightgbm.seeds}
+    frozen |= {name: variant.frozen for name, variant in models.variants.items()}
+    for name, model in frozen.items():
+        assert found[name] == {budget: asdict(cut) for budget, cut in model.thresholds.items()}
 
 
 def turned_round(rows: Rows) -> None:
@@ -280,7 +348,8 @@ def test_the_outcomes_change_no_prediction(world: World, tmp_path: Path, monkeyp
             test = read_table(here.path / prepare.OUTCOMES, prepared.outcomes)["ksi"]
             drift = pd.read_parquet(path).query("collision_year == @DRIFT_YEAR")["ksi"]
             outcomes.append([test, drift])
-            scores.append([predictions(here, year) for year in (TEST_YEAR, DRIFT_YEAR)])
+            names = (TEST_YEAR, DRIFT_YEAR, score.SHIFTED)
+            scores.append([predictions(here, name) for name in names])
     for before, after in zip(*outcomes, strict=True):
         assert (before != after).all()
     for before, after in zip(*scores, strict=True):
@@ -308,8 +377,9 @@ def test_no_model_is_asked_before_the_run_is_used_up(
     score.score(given, prepared)
     # On both years the baselines together, each seed and two variants, with their calibrators; on
     # the test year S4a too.
-    assert len(seen) == 2 * (1 + 2 * (len(SEEDS) + 2)) + 2
-    assert set(seen) == {Event.SCORING}
+    both_years = 2 * (1 + 2 * (len(SEEDS) + 2)) + 2
+    # The primary model once for each of S4b's offsets, when the years' predictions are recorded.
+    assert seen == [Event.SCORING] * both_years + [Event.PREDICTED] * 2 * len(OFFSETS)
 
 
 def test_a_crash_while_scoring_ends_the_run(here: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -330,13 +400,35 @@ def test_a_crash_while_scoring_ends_the_run(here: World, monkeypatch: pytest.Mon
             here.repo.open(continuing=continuing)
 
 
+def test_s4b_cannot_cost_the_years_results(here: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run is used up, but the log vouches for what the primary comparison needs."""
+    given, prepared = ready(here)
+
+    def crash(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("invented crash")
+
+    monkeypatch.setattr(score, "_predict_shifted", crash)
+    with pytest.raises(RuntimeError, match="invented crash"):
+        score.score(given, prepared)
+    entry = given.log.entries()[-1]
+    assert entry.event is Event.PREDICTED
+    for name, year in (("test_predictions", TEST_YEAR), ("drift_predictions", DRIFT_YEAR)):
+        path = here.path / score.PREDICTIONS / f"{year}.parquet"
+        assert read_table(path, str(entry.details[name]))["seed_0_calibrated"].notna().all()
+    with pytest.raises(NotApprovedError, match="not at this step"):
+        score.score(given, prepared)
+    with pytest.raises(NotApprovedError):
+        here.repo.open(continuing=True)
+
+
 def test_no_write_that_fails_loses_the_only_scores(
     here: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Each prediction file and the last step of the log are held twice by another program."""
+    """Each prediction file and the log's last steps are held twice by another program."""
     given, prepared = ready(here)
     real_save, real_record, real_risk = score.save, seal.Pass.record, score.variant_risk
-    held = [f"{TEST_YEAR}.parquet"] * 2 + [f"{DRIFT_YEAR}.parquet"] * 2 + [Event.SCORED] * 2
+    files = [f"{name}.parquet" for name in (TEST_YEAR, DRIFT_YEAR, score.SHIFTED)]
+    held = [*files, Event.PREDICTED, Event.SCORED] * 2
     waits: list[float] = []
     asked: list[object] = []
 
@@ -361,13 +453,20 @@ def test_no_write_that_fails_loses_the_only_scores(
     monkeypatch.setattr(seal.Pass, "record", record)
     monkeypatch.setattr(score, "variant_risk", risk)
     hashes = score.score(given, prepared, sleep=waits.append)
-    assert waits == [score.RETRY_SECONDS] * 6
-    assert caplog.text.count("Do not close this window") == 6
-    assert len(asked) == 2 * (len(SEEDS) + 2) + 1  # Nothing was scored again.
+    assert waits == [store.RETRY_SECONDS] * 10
+    assert caplog.text.count("Do not close this window") == 10
+    # Nothing was scored again.
+    assert len(asked) == 2 * (len(SEEDS) + 2) + 1 + len(OFFSETS)
     events = [entry.event for entry in given.log.entries()]
-    assert events == [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED]
-    for year, digest in hashes.items():
-        content = (here.path / score.PREDICTIONS / f"{year}.parquet").read_bytes()
+    assert events == [
+        Event.STARTED,
+        Event.FETCHED,
+        Event.SCORING,
+        Event.PREDICTED,
+        Event.SCORED,
+    ]
+    for name, digest in hashes.items():
+        content = (here.path / score.PREDICTIONS / f"{name}.parquet").read_bytes()
         assert hashlib.sha256(content).hexdigest() == digest
 
 
@@ -407,6 +506,11 @@ def earlier_predictions(world: World) -> None:
     (world.path / score.PREDICTIONS).mkdir()
 
 
+def other_thresholds(world: World) -> None:
+    path = world.path / score.BASELINE_THRESHOLDS
+    path.write_bytes(path.read_bytes().replace(b"0.", b"1."))
+
+
 def another_setting(world: World) -> None:
     world.repo.write("params.yaml", "changed\n")
 
@@ -421,6 +525,7 @@ def another_setting(world: World) -> None:
         (another_model, frozen_files.FrozenFileError),
         (another_drift_year, StoreError),
         (earlier_predictions, score.ScoringError),
+        (other_thresholds, StoreError),
         (another_setting, NotApprovedError),
     ],
 )
@@ -443,6 +548,12 @@ def test_a_change_before_scoring_stops_it_and_does_not_use_the_run_up(
         (lambda t: t.assign(ksi=True), LeakageError, "ksi"),
         (lambda t: t.assign(collision_index=t["collision_index"].iloc[0]), None, "twice"),
         (lambda t: t.assign(collision_year=DRIFT_YEAR), None, "alone"),
+        # S4b would then change more than the switchers' dates.
+        (
+            lambda t: t.assign(reporting_regime=~t["reporting_regime"]),
+            shifts.ShiftError,
+            "do not give the regime",
+        ),
     ],
 )
 def test_inputs_no_model_could_use_are_found_before_scoring(
@@ -468,6 +579,8 @@ def test_a_disk_without_room_does_not_use_the_run_up(
     tried: list[int] = []
 
     def full(path: Path, content: bytes) -> str:
+        if path.name != "room":
+            return store.save(path, content)
         tried.append(len(content))
         path.with_name(f"{path.name}.partial").write_bytes(content[:10])
         raise OSError("no space left")

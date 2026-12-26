@@ -13,7 +13,14 @@ from goldenhour.test_run import run_log
 from goldenhour.test_run.run_log import Event, RunLog, RunLogError
 
 RUN_ID = "synthetic-run-1"
-STEPS = [Event.STARTED, Event.FETCHED, Event.SCORING, Event.SCORED, Event.MEASURED]
+STEPS = [
+    Event.STARTED,
+    Event.FETCHED,
+    Event.SCORING,
+    Event.PREDICTED,
+    Event.SCORED,
+    Event.MEASURED,
+]
 
 
 @pytest.fixture
@@ -41,13 +48,19 @@ def reachable(event: Event) -> set[Event]:
 
 
 def test_no_order_of_steps_scores_twice() -> None:
-    assert reachable(Event.SCORING) == {Event.SCORED, Event.MEASURED}
+    assert reachable(Event.SCORING) == {Event.PREDICTED, Event.SCORED, Event.MEASURED}
     assert all(Event.STARTED not in reachable(event) for event in Event)
     assert reachable(Event.STOPPED) == set()
     assert reachable(Event.MEASURED) == {Event.MEASURED}
     assert {e for e in Event if Event.SCORING in reachable(e)} == run_log.BEFORE_SCORING
     # Another run may replace this one only from the steps before scoring.
     assert set(Event) - {Event.SCORING} - reachable(Event.SCORING) == run_log.REPLACEABLE
+
+
+def test_no_step_can_be_left_out_once_a_model_scores() -> None:
+    """The later steps vouch for the files of the earlier ones."""
+    steps = [Event.SCORING, Event.PREDICTED, Event.SCORED, Event.MEASURED]
+    assert [run_log.FOLLOWS[step] for step in steps[:-1]] == [{step} for step in steps[1:]]
 
 
 @pytest.mark.parametrize("event", [e for e in Event if e is not Event.STARTED])
@@ -59,7 +72,7 @@ def test_a_log_begins_with_a_start(log: RunLog, event: Event) -> None:
 
 def test_a_step_out_of_order_is_refused(log: RunLog) -> None:
     note(log, Event.STARTED)
-    for event in (Event.STARTED, Event.SCORING, Event.SCORED, Event.MEASURED):
+    for event in (Event.STARTED, *STEPS[2:]):
         with pytest.raises(RunLogError, match="may not follow started"):
             note(log, event)
     assert [entry.event for entry in log.entries()] == [Event.STARTED]
@@ -93,7 +106,7 @@ def test_another_run_may_follow_until_a_model_scores(log: RunLog, steps: int) ->
         note(log, Event.STARTED)  # the first run does not come back
 
 
-@pytest.mark.parametrize("steps", [3, 4, 5])
+@pytest.mark.parametrize("steps", range(3, len(STEPS) + 1))
 def test_no_run_follows_one_in_which_a_model_scored(log: RunLog, steps: int) -> None:
     for event in STEPS[:steps]:
         note(log, event)
@@ -169,6 +182,7 @@ def test_a_public_copy_that_cannot_be_written_lags_behind(
     assert "could not be written" in caplog.text
     assert [entry.event for entry in log.entries()] == STEPS[:3]
     assert len(log.public.read_bytes().splitlines()) == 1
+    note(log, Event.PREDICTED)
     note(log, Event.SCORED)
     assert log.public.read_bytes() == private(log)
 
@@ -332,3 +346,69 @@ def test_a_process_that_looked_too_early_is_refused(
         with pytest.raises(RunLogError, match="another process"):
             note(log, late)
     assert len(list(log.private.iterdir())) == len(before) + 1
+
+
+# --- before anything is published --------------------------------------------------------------
+
+
+def test_a_public_copy_that_lags_is_completed(log: RunLog) -> None:
+    """Both copies must be the same before a result is published beside one of them."""
+    for event in STEPS:
+        note(log, event)
+    whole = log.public.read_bytes()
+    assert log.complete() == whole
+    lines = whole.splitlines(keepends=True)
+    for kept in range(len(lines)):
+        log.public.write_bytes(b"".join(lines[:kept]))
+        assert log.complete() == whole == log.public.read_bytes() == private(log)
+    log.public.unlink()
+    assert log.complete() == whole == log.public.read_bytes()
+
+
+def test_copies_that_differ_are_not_completed(log: RunLog) -> None:
+    for event in STEPS:
+        note(log, event)
+    changed = log.public.read_bytes().replace(b"fetched", b"fetchee")
+    log.public.write_bytes(changed)
+    with pytest.raises(RunLogError, match="differ"):
+        log.complete()
+    assert log.public.read_bytes() == changed
+
+
+def test_a_log_without_a_step_is_not_complete(log: RunLog) -> None:
+    with pytest.raises(RunLogError, match="differ"):
+        log.complete()
+    assert not log.public.exists()
+
+
+def test_a_copy_that_is_held_can_be_completed_later(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for event in STEPS:
+        note(log, event)
+    whole = log.public.read_bytes()
+    log.public.write_bytes(b"")
+    real = Path.open
+
+    def held(self: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if self == log.public and "w" in mode:
+            raise PermissionError("held")
+        return real(self, mode, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", held)
+        with pytest.raises(PermissionError):
+            log.complete()
+    assert log.complete() == whole
+
+
+def test_a_copy_that_was_not_written_whole_is_not_complete(
+    log: RunLog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bytes are read again after the write."""
+    for event in STEPS:
+        note(log, event)
+    log.public.write_bytes(b"")
+    monkeypatch.setattr(RunLog, "_write_public", lambda self, entries: None)
+    with pytest.raises(RunLogError, match="differ"):
+        log.complete()

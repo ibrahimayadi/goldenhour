@@ -81,21 +81,82 @@ def test_only_the_guarded_stages_use_a_function_that_takes_any_year(helper: str)
     assert _using(rf"\b{helper}\b") == HELPERS[helper]
 
 
-def test_the_test_run_uses_those_functions_in_two_modules_only() -> None:
+def _of_the_test_run() -> dict[str, str]:
+    """Every module of the test run, by its name."""
+    return {p.stem: p.read_text(encoding="utf-8") for p in (PACKAGE / "test_run").glob("*.py")}
+
+
+def test_the_test_run_uses_those_functions_only_where_it_needs_them() -> None:
     """The fetch and the preparation, whose own tests refuse every caller without a pass. Neither
     can open an address: the function that does is given to the fetch by the command."""
     found = {
-        path.name: {
-            *(h for h in HELPERS if re.search(rf"\b{h}\b", path.read_text(encoding="utf-8"))),
-            *(_imported(path.read_text(encoding="utf-8")) & NETWORK),
-        }
-        for path in (PACKAGE / "test_run").glob("*.py")
+        name: {h for h in HELPERS if re.search(rf"\b{h}\b", text)} | _imported(text) & NETWORK
+        for name, text in _of_the_test_run().items()
     }
     assert {name: used for name, used in found.items() if used} == {
-        "approval.py": {"subprocess"},  # it runs git
-        "fetch.py": {"download_table", "fetch_reference", "parse_reference"},
-        "prepare.py": {"build_year", "read_rows"},
+        # It gives the last two to the fetch. The first is for the name of an error.
+        "__main__": {"http", "load_sources", "make_fetch"},
+        "approval": {"subprocess"},  # it runs git
+        "fetch": {"download_table", "fetch_reference", "parse_reference"},
+        "launch": {"subprocess"},  # it starts this command again, in a clean process
+        "prepare": {"build_year", "read_rows"},
     }
+
+
+def test_the_command_takes_nothing_but_an_error_from_http() -> None:
+    found = [
+        ast.unparse(node)
+        for node in ast.walk(ast.parse(_of_the_test_run()["__main__"]))
+        if isinstance(node, ast.Import | ast.ImportFrom) and "http" in ast.unparse(node)
+    ]
+    assert found == ["from http.client import HTTPException"]
+
+
+REACH_THE_TEST_YEAR = {
+    r"open_seal": {"__main__", "seal"},
+    r"make_fetch|load_sources": {"__main__"},
+    r"load_models|score_year": {"rehearse", "score"},
+    r"frozen_files\.load|load_frozen|\bpickle\b|\bjoblib\b": {"score"},
+    r"variant_risk|calibrate\(|\.predict(_proba)?\(": {"score"},
+    r"shifts\.shifted|def shifted": {"score", "shifts"},
+    r"build_inputs": {"prepare", "rehearse"},
+}
+"""What opens the seal, asks DfT, opens a model, asks one, moves a date or builds a year's features,
+and the modules of the test run that do. The measuring can be repeated, so it must not be one."""
+
+
+@pytest.mark.parametrize("pattern", REACH_THE_TEST_YEAR)
+def test_only_the_named_steps_reach_the_test_year(pattern: str) -> None:
+    found = {name for name, text in _of_the_test_run().items() if re.search(pattern, text)}
+    assert found == REACH_THE_TEST_YEAR[pattern]
+
+
+def test_the_measuring_imports_no_step_that_reaches_the_test_year() -> None:
+    """It takes the names of the files from those steps, and nothing they do."""
+    texts = _of_the_test_run()
+    functions = {
+        node.name
+        for step in ("fetch", "prepare", "score", "seal", "shifts", "rehearse")
+        for node in ast.parse(texts[step]).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    used = {
+        name: {
+            alias.name
+            for node in ast.walk(ast.parse(texts[name]))
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+        }
+        for name in ("measure", "check", "report", "publish")
+    }
+    assert {name: found & functions for name, found in used.items()} == {
+        "measure": set(),
+        "check": {"column"},  # the name of an offset's columns
+        "report": set(),
+        "publish": set(),
+    }
+    steps = {"fetch", "prepare", "score", "seal", "rehearse"}
+    assert not any(found & steps for found in used.values())
 
 
 @pytest.mark.parametrize("name", ["fetched.json", "contract_failures.json", "raw/collision/a.csv"])
@@ -128,6 +189,7 @@ def test_only_the_download_uses_the_network() -> None:
 def test_no_code_reads_a_file_by_its_address() -> None:
     """pandas opens a web address like a path."""
     assert _using(r"https?://") == {"data/download.py"}
+    assert not [name for name, text in _of_the_test_run().items() if re.search("https?://", text)]
 
 
 def _constants(text: str) -> list[ast.Constant]:
