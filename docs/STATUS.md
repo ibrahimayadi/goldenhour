@@ -127,9 +127,9 @@ owner's post-review decisions.
   checksums, `SOURCE_COMMIT`, each output against the build's `dvc.lock`, the reports against the
   committed ones, the metrics recomputed from the predictions, and no 2024 row (M2 report, §3). The
   upload job first runs at v0.2.0.
-- Issue #87 (M3): pin one Python patch release for CI, the image and the dev container. CI runs
-  3.12.3 and the committed outputs were made with 3.12.7; so far only the notebook's kernel
-  version shows it.
+- Issue #87 (M3): CI, the image and the dev container each had their own Python patch release, and
+  only the notebook's kernel version showed it. The owner chose 3.12.7 for all of them on
+  2026-12-27 (under "Next", 3).
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -1196,11 +1196,21 @@ M3, in the order of the readiness assessment:
          51771252943; 97 min).
      - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
        Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
-   - #94 alongside, in review (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
+   - #94 alongside, complete (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
      the processed table, and every number agrees with the ADR. The four coordinates are always
      missing together, in 2019 to 2023 and 2025. In 2023, 2,098 collisions of the population have no
      `pedestrian_crossing` code, 81% of them from November and December. No existing stage's inputs
      change, so no committed result changes.
+     - Merged on 2026-12-27 as `9a68b6f` (#168), with the owner's approval. After the merge, all five
+       workflows passed on `main`: CI (run 52165718207), Security (run 52165718199), Scorecard (run
+       52165718190), Release (run 52165718169) and the ML pipeline (run 52165718215; the job took 94
+       min of 120).
+   - #87 alongside, in review: Python 3.12.7, the release that made the committed outputs, is pinned
+     for CI, the Docker image and the dev container (ADR-0015, amendment of 2026-12-27). Before, CI ran
+     3.12.3 and the image 3.12.16. It comes before #154, so that the long rerun and STOP 1 use the
+     final Python.
+     - For the owner: 3.12.7 misses the security fixes of nine later releases, and its base image is
+       two years old. Neither serves anything today. The API's image (M4) needs its own decision.
 4. #21's command, tested on synthetic data, its features and scoring rehearsed on 2023; then STOP 1.
    The run logs the data hash (protocol §10); for the borderline model, that is both tables' hashes. In
    three pull requests, and a fourth for a check of the calibrated risks (ADR-0028):
