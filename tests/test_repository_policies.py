@@ -492,7 +492,7 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     for body in stages.values():
         for path in _dvc_paths(body.get("deps", [])):
             if not any(path == out or path.startswith(f"{out}/") for out in written):
-                assert any(fnmatch.fnmatch(path, glob) for glob in filters["pipeline"]), path
+                assert any(fnmatch.fnmatchcase(path, glob) for glob in filters["pipeline"]), path
     assert jobs["changes"]["permissions"] == {"contents": "read", "pull-requests": "read"}
     # The detection reaches the job's condition only through this wiring. A renamed step, a step
     # or job allowed to fail quietly, or another filter option could skip the rerun on every pull
@@ -527,6 +527,10 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert own_steps[0]["uses"].startswith("actions/checkout@")
     assert own_steps[0]["with"]["persist-credentials"] is False
     steps = _with_local_actions(own_steps)
+    # A step allowed to fail lets the job pass on a rerun that stopped or that differs (#120).
+    for step in steps:
+        name = step.get("name") or step.get("uses") or step["run"]
+        assert "continue-on-error" not in step, f"softened: {name}"
     restore = next(s for s in steps if s.get("id") == "raw")
     # An exact key only: a partial match would restore shards for another manifest.
     assert set(restore["with"]) == {"path", "key"}
@@ -543,9 +547,27 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
 
 
+# How the report step turns the reproduction check's exit status into the job's verdict.
+VERDICT = [
+    'if reproduction="$(uv run python -m goldenhour.reproduction)";'
+    " then judged=0; else judged=$?; fi",
+    'if [ "$judged" -ne 0 ]; then echo "reproduced=false" >> "$GITHUB_OUTPUT"; fi',
+]
+
+
 def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
-    """The report step records the verdict; the last step fails the job on it."""
-    fail = _ml_pipeline()["jobs"]["repro"]["steps"][-1]
+    """The report step records the verdict; the last step fails the job on it.
+
+    The last step runs only on a recorded failure, so with no verdict the job would pass (#120).
+    """
+    steps = _ml_pipeline()["jobs"]["repro"]["steps"]
+    # No `ref`: the job judges the commit that triggered it.
+    assert steps[0]["with"] == {**CHECKOUT_INPUTS, "fetch-depth": 2}
+    (report,) = [step for step in steps if step.get("id") == "report"]
+    assert set(report) == {"name", "id", "env", "run"}, "the report step always runs, as written"
+    lines = [line.strip() for line in report["run"].splitlines()]
+    assert [line for line in lines if "judged" in line or "reproduced=" in line] == VERDICT
+    fail = steps[-1]
     assert fail["if"] == "steps.report.outputs.reproduced == 'false'"
     assert fail["run"].rstrip().endswith("exit 1")
 

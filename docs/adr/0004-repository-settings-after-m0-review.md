@@ -148,10 +148,25 @@ Observed before the ruleset change: the job ran on #102, which changes the pipel
 docs-only draft #103 skipped it (comment on #102), but #103 ran the first version of the condition
 (`needs.changes.outputs.pipeline == 'true'`, at `a6c5bdd`), before the fail-safe clause was added.
 The policy tests pin the condition and the detection's wiring to it. The ruleset change is the
-owner's. Not yet observed: a docs-only pull request skipping the job under the fail-safe condition
-(the first one after #102 merges will show it), a failed detection running it, a docs-only pull
-request merging with the check required, and a release-please pull request, whose runs need a
-maintainer's approval (STATUS).
+owner's.
+
+Observed since, under the fail-safe condition (#120):
+
+* A docs-only pull request skips the job: #166, run 52022230879.
+* A failed detection runs it: #167, run 52096979872. The filter was broken on purpose in one commit
+  of the pull request, which the next commit took back. The detection failed, the job started, and
+  that next commit cancelled it.
+
+Since #120, the policy tests also forbid `continue-on-error` on every step of the job, those of the
+shared action included, and on the release build in the same way. The owner had them pin what leads
+to the verdict too (2026-12-27): the job's checkout, the report step's settings and the lines that
+record the check's exit status. The last step fails the job only on a recorded failure, so a lost
+verdict would pass. Some edits stay unnoticed, for example a step before the report that restores the
+committed files, or an early `exit 0` in the report step or the last step. A reviewer has to see
+those.
+
+Not yet observed: a docs-only pull request merging with the check required, and a release-please
+pull request, whose runs need a maintainer's approval (STATUS).
 
 ## Pros and Cons of the Options
 
