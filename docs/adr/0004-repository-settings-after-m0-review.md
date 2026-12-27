@@ -159,10 +159,11 @@ Observed since, under the fail-safe condition (#120):
 
 Since #120, the policy tests also forbid `continue-on-error` on every step of the job, those of the
 shared action included, and on the release build in the same way. The owner had them pin what leads
-to the verdict too (2026-12-27): the job's checkout, the report step and the lines that record the
-check's exit status. The last step fails the job only on a recorded failure, so a lost verdict would
-pass. Two edits are known to stay unnoticed: a step before the report that restores the committed
-files, and an early `exit 0` in the last step. A reviewer has to see those.
+to the verdict too (2026-12-27): the job's checkout, the report step's settings and the lines that
+record the check's exit status. The last step fails the job only on a recorded failure, so a lost
+verdict would pass. Some edits stay unnoticed, for example a step before the report that restores the
+committed files, or an early `exit 0` in the report step or the last step. A reviewer has to see
+those.
 
 Not yet observed: a docs-only pull request merging with the check required, and a release-please
 pull request, whose runs need a maintainer's approval (STATUS).

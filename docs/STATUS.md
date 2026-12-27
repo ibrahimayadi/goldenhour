@@ -1313,8 +1313,8 @@ With the owner, none of them blocking M3:
 - "Reproduce the pipeline" as a required check: a ruleset change, the owner's. #120's two
   observations are made (ADR-0004): a docs-only pull request skips the job, and a failed change
   detection runs it. Its policy tests (#167) forbid `continue-on-error` on every step of the check
-  and, by the owner's decision, pin what leads to its verdict. ADR-0004 names two edits that they
-  would still miss.
+  and, by the owner's decision, pin what leads to its verdict. ADR-0004 gives examples of edits that
+  they would still miss.
 - H: the DagsHub account and token, and where the token is kept (#67).
 - #104's two questions:
   - should the build's dependency hashes be judged against the commit, not just listed?
