@@ -47,6 +47,7 @@ jobs:
             docker:
               - 'Dockerfile'
               - '.dockerignore'
+              - '.python-version'
               - 'pyproject.toml'
               - 'uv.lock'
               - 'ml/**'

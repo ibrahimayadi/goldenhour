@@ -11,7 +11,7 @@ publishes:
   equal.
 * Notebooks: the same cells and outputs, embedded PNG images compared by their pixels. The
   kernel's Python patch version (``metadata.language_info.version``) is ignored: it describes the
-  machine, not the analysis, and ``.python-version`` pins only the minor version.
+  machine, not the analysis.
 * PNG figures: identical pixels.
 * ``dvc.lock``: listed, not judged. Its hashes of binary outputs change with the platform, and
   the repository's policy tests already check it against ``dvc.yaml``, ``params.yaml`` and git.

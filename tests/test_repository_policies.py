@@ -8,7 +8,8 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   audit of the orjson release that meteorjson forks; the audits run on every pull request; orjson
   stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
   ("Advisories inherited from orjson", ADR-0017).
-* The project is pinned to Python 3.12; Dependabot must not propose newer Python minors.
+* CI, the Docker image and the dev container run the one Python patch release that
+  `.python-version` pins (ADR-0015, #87); Dependabot must not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version, and every action
   is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
@@ -32,6 +33,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import json
+import platform
 import re
 import tomllib
 from pathlib import Path
@@ -52,6 +54,8 @@ ML_PIPELINE_WORKFLOW = WORKFLOWS / "ml-pipeline.yml"
 RELEASE_WORKFLOW = WORKFLOWS / "release.yml"
 RELEASE_ASSETS_WORKFLOW = WORKFLOWS / "release-assets.yml"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
+MAKEFILE = REPO_ROOT / "Makefile"
+PYTHON_VERSION = REPO_ROOT / ".python-version"
 RELEASE_CONFIG = REPO_ROOT / "release-please-config.json"
 RELEASE_MANIFEST = REPO_ROOT / ".release-please-manifest.json"
 DVC_LOCK = REPO_ROOT / "dvc.lock"
@@ -59,6 +63,7 @@ DVC_YAML = REPO_ROOT / "dvc.yaml"
 PARAMS_YAML = REPO_ROOT / "params.yaml"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
+SETUP_UV_INPUTS = {"version", "enable-cache"}
 CHECKOUT_ACTION = "actions/checkout@"
 # The pip-audit job, step by step: name and exact command (ADR-0017). Any change to how the
 # dependency audit runs must change this table too, so that it is reviewed as a security change.
@@ -337,7 +342,102 @@ def test_dependabot_keeps_docker_python_on_3_12() -> None:
         for update_type in rule.get("update-types", [])
     }
     assert {"version-update:semver-minor", "version-update:semver-major"} <= ignored
-    assert (REPO_ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.12"
+
+
+def _pinned_python() -> str:
+    """The Python patch release that `.python-version` pins, such as 3.12.7."""
+    pinned = PYTHON_VERSION.read_text(encoding="utf-8").strip()
+    assert re.fullmatch(r"3\.12\.\d+", pinned), f"not one patch release of 3.12: {pinned!r}"
+    return pinned
+
+
+def test_these_tests_run_on_the_pinned_python() -> None:
+    """The interpreter itself, not only the files: CI runs this test on every pull request."""
+    assert platform.python_version() == _pinned_python()
+
+
+def test_the_docker_image_runs_the_pinned_python() -> None:
+    """The base image's tag names the pinned release, and uv may not fetch another Python.
+
+    Without `UV_PYTHON_DOWNLOADS=never`, a base image with another Python would still build: uv
+    would download the pinned release beside it. With it, the build on CI fails, so a digest that
+    holds another release than its tag says is caught too. The image must set it before its
+    first `uv sync`.
+    """
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    bases = re.findall(r"^FROM\s+(.+)$", dockerfile, flags=re.MULTILINE)
+    assert re.fullmatch(
+        rf"python:{re.escape(_pinned_python())}-slim-bookworm@sha256:[0-9a-f]{{64}}", bases[-1]
+    ), f"the image is built from {bases[-1]}"
+    final_stage = dockerfile[dockerfile.rindex("\nFROM ") :]
+    before_sync, sync, _ = final_stage.partition("RUN uv sync")
+    assert sync, "the Dockerfile no longer runs uv sync"
+    assert re.search(r"^(?:ENV)?\s+UV_PYTHON_DOWNLOADS=never\b", before_sync, flags=re.MULTILINE)
+    # The job that builds the image must also run when only the pin changes.
+    jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    (filters,) = (s["with"]["filters"] for s in jobs["changes"]["steps"] if s.get("id") == "filter")
+    assert ".python-version" in yaml.safe_load(filters)["docker"]
+
+
+def test_the_dev_container_gets_the_pinned_python_from_uv() -> None:
+    """Microsoft publishes no patch-level tag of this image, so the environment comes from uv.
+
+    `make setup` runs `uv sync`, which follows `.python-version` and downloads that release when
+    the image has another one.
+    """
+    config = json.loads(DEVCONTAINER.read_text(encoding="utf-8"))
+    assert re.search(r"/python:(?:[\d.]+-)?3\.12-", config["image"]), config["image"]
+    assert config["postCreateCommand"].endswith("&& make setup")
+    setup = re.search(
+        r"^setup:.*\n((?:\t.*\n)+)", MAKEFILE.read_text(encoding="utf-8"), re.MULTILINE
+    )
+    assert setup, "the Makefile has no setup target"
+    assert "\tuv sync --all-packages\n" in setup.group(1)
+
+
+# The settings and options that make uv, or a workflow, use another Python than
+# `.python-version`'s. An option split over two lines is not seen.
+PYTHON_OVERRIDES = re.compile(
+    r"UV_PYTHON\w*(?:=\w+)?|setup-python"
+    r"|(?<![.\w])python-(?:version|preference|downloads)[\"']?\s*[:=]"
+    r"|--(?:no-)?(?:managed-)?python\b"
+    r"|\buvx?\b[^&|;\n]*\s-p[\s=]*[\"']?(?:[\d<>=~/.]|c?python|pypy)"
+)
+
+
+def test_nothing_overrides_the_pinned_python() -> None:
+    """uv follows `.python-version` unless it is told otherwise, so nothing may tell it.
+
+    The setup-uv action can name a Python too, with `python-version` or with a `version-file`
+    that lists one, so its steps may set only uv's version and the cache.
+    """
+    inputs = _setup_uv_inputs()
+    assert inputs, "no setup-uv step found in .github"
+    others = {step: set(i) for step, i in inputs.items() if set(i) != SETUP_UV_INPUTS}
+    assert not others, f"setup-uv steps with other inputs than {SETUP_UV_INPUTS}: {others}"
+    files = [
+        *WORKFLOWS.glob("*.y*ml"),
+        *LOCAL_ACTIONS.glob("**/action.y*ml"),
+        DOCKERFILE,
+        DEVCONTAINER,
+        MAKEFILE,
+        DVC_YAML,
+        REPO_ROOT / "pyproject.toml",
+        *REPO_ROOT.glob("*/pyproject.toml"),
+        *REPO_ROOT.glob("uv.toml"),
+    ]
+    found = {}
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        settings = re.sub(r"^\s*#.*$", "", text, flags=re.MULTILINE)
+        found[path.relative_to(REPO_ROOT).as_posix()] = PYTHON_OVERRIDES.findall(settings)
+    assert {path: hits for path, hits in found.items() if hits} == {
+        "Dockerfile": ["UV_PYTHON_DOWNLOADS=never"]
+    }
+    # One pin file only: a second one in a subfolder could apply to commands run there.
+    pins = {p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.glob(".python-version*")}
+    pins |= {p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.glob("*/.python-version*")}
+    assert pins == {".python-version"}
 
 
 def _step_lists() -> dict[str, list[dict[str, Any]]]:
@@ -355,16 +455,21 @@ def _step_lists() -> dict[str, list[dict[str, Any]]]:
     return lists
 
 
-def _setup_uv_versions() -> dict[str, str | None]:
-    """Map each setup-uv step (`location:index`) to its pinned `version` input."""
-    versions: dict[str, str | None] = {}
+def _setup_uv_inputs() -> dict[str, dict[str, Any]]:
+    """Map each setup-uv step (`location:index`) to its inputs."""
+    inputs: dict[str, dict[str, Any]] = {}
     for location, steps in _step_lists().items():
         for index, step in enumerate(steps):
             # GitHub resolves owner/repo case-insensitively.
             if str(step.get("uses", "")).lower().startswith(SETUP_UV_ACTION):
-                version = (step.get("with") or {}).get("version")
-                versions[f"{location}:{index}"] = None if version is None else str(version)
-    return versions
+                inputs[f"{location}:{index}"] = step.get("with") or {}
+    return inputs
+
+
+def _setup_uv_versions() -> dict[str, str | None]:
+    """Map each setup-uv step (`location:index`) to its pinned `version` input."""
+    versions = {step: inputs.get("version") for step, inputs in _setup_uv_inputs().items()}
+    return {step: None if v is None else str(v) for step, v in versions.items()}
 
 
 def test_uv_version_is_pinned_and_identical_everywhere() -> None:
