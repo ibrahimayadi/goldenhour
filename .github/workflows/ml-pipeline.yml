@@ -59,7 +59,7 @@ jobs:
               - '.github/actions/reproduce/**'
               - '.dvc/**'
               - '.dvcignore'
-              - '.gitattributes'
+              - '.gitattributes
 
   repro:
     name: Reproduce the pipeline
