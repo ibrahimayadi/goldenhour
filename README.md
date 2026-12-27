@@ -38,7 +38,7 @@ badly people are hurt. GoldenHour asks four questions (full detail in
 ```bash
 git clone https://github.com/ibrahimayadi/goldenhour.git
 cd goldenhour
-make setup   # uv sync + pre-commit hooks (requires uv and Python 3.12)
+make setup   # uv sync + pre-commit hooks (requires uv, which gets the pinned Python if needed)
 make lint
 make test
 ```

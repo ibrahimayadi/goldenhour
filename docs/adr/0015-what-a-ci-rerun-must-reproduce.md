@@ -93,7 +93,7 @@ can restore.
 * Bad, because `dvc.lock` and the notebook's kernel version are outside the comparison.
 * Bad, because the runner's Python (3.12.3) is not the owner's (3.12.7): `.python-version` pins
   only the minor version. Pinning the patch version for CI, the Docker image and the dev
-  container is a separate change.
+  container is a separate change (made in #87, see the amendment of 2026-12-27).
 * Bad, because the cache is evicted after 7 days without use. If DfT revises its files during
   such a gap, the download stops on the pinned hashes and the workflow fails until the owner
   reviews the new release. A DVC remote, option (c), would remove this.
@@ -163,6 +163,34 @@ The owner raised the limit from 90 to 120 minutes (ADR-0026), because the fatal-
 evaluation adds to the job. There are now two searches that CI does not rerun, the primary's and the
 fatal-only one. The rest of the amendment above applies to both: if a search's inputs did not
 reproduce, the job would either fail at its limit or judge the new record like any other output.
+
+### Amendment (2026-12-27, #87): one Python patch release everywhere
+
+`.python-version` pinned only 3.12, so each environment had its own patch release: 3.12.7 on the
+owner's machine, where the committed outputs are made, 3.12.3 on GitHub's runner and 3.12.16 in the
+Docker image. The owner decided to pin **3.12.7** everywhere, the release that made the committed
+outputs, so that no committed result is recomputed on another Python.
+
+* **CI** has nothing of its own to set: uv follows `.python-version` and downloads that release,
+  because the runner's Python is another one. The issue had proposed `UV_PYTHON_PREFERENCE:
+  only-managed`. It is not needed, since uv accepts no other patch release from any source.
+* **The Docker image** is built from the `python:3.12.7-slim-bookworm` image. `UV_PYTHON_DOWNLOADS=never`
+  makes the build fail if that image ever has another Python.
+* **The dev container** keeps its image, because Microsoft publishes no patch-level tag of it
+  (checked on 2026-12-27). Its environment is made by `uv sync`, which gets 3.12.7.
+* The policy tests compare the Dockerfile with `.python-version`, check the Python they run on,
+  and refuse any setting that would make uv use another one.
+
+The notebook's kernel version stays outside the comparison: the rule above is unchanged.
+
+The cost is security fixes. 3.12.7 dates from 2024, and nine later patch releases exist. The base
+image is as old, so its system packages miss two years of updates. No service runs on either today:
+the image only reproduces the pipeline and is not published. **The API's image (M4) must not inherit
+this choice without a new decision by the owner.** Dependabot keeps proposing the newer releases,
+and those PRs stay red until the pin moves with them.
+
+The option not chosen was 3.12.16, the newest. It has the fixes, but the owner's environment would
+have had to be rebuilt, and every result shown unchanged on it, just before the final test.
 
 ## Pros and Cons of the Options
 

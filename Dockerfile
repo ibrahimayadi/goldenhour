@@ -4,16 +4,20 @@
 # Base images are pinned by digest; Dependabot (docker ecosystem) proposes updates.
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+# The Python release is .python-version's (policy test; CONTRIBUTING.md, "Updating Python").
+FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d
 
 COPY --from=uv /uv /uvx /bin/
 
 # DVC_SITE_CACHE_DIR keeps DVC's state cache inside the project, not in world-writable
 # /var/tmp (SECURITY.md, accepted advisory PYSEC-2026-2447).
+# UV_PYTHON_DOWNLOADS=never makes the build fail if the base image's Python is not the pinned
+# release, instead of downloading a second Python.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
     UV_FROZEN=1 \
+    UV_PYTHON_DOWNLOADS=never \
     DVC_SITE_CACHE_DIR=/app/.dvc/tmp/site-cache
 
 WORKDIR /app

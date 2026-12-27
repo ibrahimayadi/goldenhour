@@ -17,8 +17,9 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # The project is pinned to Python 3.12 (spec, .python-version, requires-python).
-      # Only patch-level and digest updates of the 3.12 base image are wanted.
+      # The project stays on Python 3.12 (spec, requires-python). A new patch release is still
+      # proposed, as a reminder: its PR fails the policy test until .python-version changes too
+      # (CONTRIBUTING.md, "Updating Python").
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     commit-message:

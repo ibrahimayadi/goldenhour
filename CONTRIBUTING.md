@@ -36,6 +36,20 @@ in `.devcontainer/devcontainer.json` (`pipx install uv==<version>`) and in the `
 every `astral-sh/setup-uv` step in `.github/workflows/`. A policy test fails if they differ. When
 Dependabot bumps the Dockerfile image, update the other places in the same PR.
 
+### Updating Python
+
+`.python-version` pins one patch release of Python 3.12. uv uses it on every machine and on CI, and
+downloads it where it is missing. The Docker image takes its Python from the base image, so the
+`Dockerfile` names the same release (`python:<version>-slim-bookworm@sha256:…`), and the policy
+tests fail if the two differ. The dev container's image has no patch-level tag, so its environment
+comes from uv too.
+
+A Dependabot PR that proposes a newer patch release therefore fails until `.python-version` changes
+in the same PR. Do not merge it on green checks alone. No DVC stage depends on Python's version, so
+nothing reruns locally by itself, and CI does not rerun the two searches (ADR-0015). Ask the owner
+first, then rerun the pipeline as ADR-0021 requires ("Protecting 2023": every output identical).
+The approval of STOP 1 covers Python's version too (ADR-0028).
+
 ### Updating Python dependencies (`uv.lock`)
 
 The stages that draw figures or execute the notebook depend on `uv.lock` (the owner's decision,
@@ -61,8 +75,8 @@ PR, Dependabot stops rebasing it, so update open Dependabot PRs one at a time.
 
 ## Standards
 
-- Python 3.12, `ruff` (lint and format), `mypy --strict`, Google-style docstrings, `logging`
-  rather than `print`. No logic in notebooks.
+- Python 3.12 (`.python-version`), `ruff` (lint and format), `mypy --strict`, Google-style
+  docstrings, `logging` rather than `print`. No logic in notebooks.
 - Parameters live in `params.yaml` and `ml/configs/`; no magic numbers in code.
 - Every bug fix comes with a test that would have caught it.
 - **Leakage control:** only features listed in `ml/configs/features_allowlist.yaml` may reach a
