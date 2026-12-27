@@ -145,9 +145,10 @@ names only, so the builder must make sure that each feature really comes from it
   field that could override a date.
 * The `features` DVC stage runs on the real data, which includes the conversion check.
 * The `feature_checks` stage counts what this ADR quotes from the processed table (#94), and
-  `ml/tests/test_feature_checks.py` checks the counts against `eda.json` and `features.json`. It is
-  not part of the `features` stage, whose module the stages that train models depend on, nor of the
-  EDA, which never reads 2025. Of 2025, it reads the year and the coordinates only.
+  `ml/tests/test_feature_checks.py` checks the counts that `eda.json` and `features.json` also
+  publish, and the figures quoted here. The stage is not part of `features`, whose module the
+  stages that train models depend on, nor of the EDA, which never reads 2025. Of 2025, it reads the
+  year and the coordinates only.
 
 ## More Information
 

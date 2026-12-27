@@ -155,7 +155,7 @@ def test_the_config_accepts_calendar_months_only(tmp_path: Path, months: list[ob
         checks.load_config(path)
 
 
-def test_the_stage_reads_no_outcome_and_nothing_reads_its_output() -> None:
+def test_the_stage_reads_no_outcome_and_no_stage_depends_on_it() -> None:
     outcomes = {"collision_severity", "fatal", "ksi", "ksi_adjusted", "injury_based"}
     assert not outcomes & {*checks.COORDINATES, *checks.RECORDING}
     stages = yaml.safe_load((REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
@@ -180,13 +180,11 @@ def test_main_writes_the_checks_of_the_real_settings(
 
 
 def test_the_committed_checks_agree_with_the_other_reports() -> None:
-    """The counts that ``eda.json`` and ``features.json`` also publish are the same here, and
-    ADR-0011's two statements hold."""
+    """The counts that ``eda.json`` and ``features.json`` also publish are the same here."""
     ours = json.loads(checks.DEFAULT_CHECKS_PATH.read_text(encoding="utf-8"))
     eda = json.loads((REPORTS / "metrics" / "eda.json").read_text(encoding="utf-8"))
     features = json.loads((REPORTS / "data_quality" / "features.json").read_text(encoding="utf-8"))
     assert list(ours["coordinates"]) == list(features["years"])
-    assert {counts["only_some_missing"] for counts in ours["coordinates"].values()} == {0}
     for row in eda["rows_per_year"]:
         assert ours["coordinates"][str(row["collision_year"])]["collisions"] == row["all"]
     (validation,) = [row for row in eda["rows_per_year"] if row["collision_year"] == 2023]
@@ -195,3 +193,17 @@ def test_the_committed_checks_agree_with_the_other_reports() -> None:
     assert change["self_report_coded"]["collisions"] == validation["self_report_coded"]
     share = features["years"]["2023"]["missing_share"]["pedestrian_crossing"]
     assert change["pedestrian_crossing_missing"]["share_of_population"] == share
+
+
+def test_the_committed_checks_are_the_ones_adr_0011_quotes() -> None:
+    """If a new release or a code change moves one of these, ADR-0011 has to be corrected too."""
+    ours = json.loads(checks.DEFAULT_CHECKS_PATH.read_text(encoding="utf-8"))
+    assert {counts["only_some_missing"] for counts in ours["coordinates"].values()} == {0}
+    change = ours["recording_change"]["years"]["2023"]
+    crossing, coded = change["pedestrian_crossing_missing"], change["self_report_coded"]
+    assert crossing["collisions"] == 2098
+    assert round(crossing["share_of_population"], 3) == 0.025
+    assert round(crossing["late_share"], 2) == 0.81
+    assert round(crossing["carriageway_hazards_missing_too_share"], 2) == 0.98
+    assert (coded["in_late_months"], coded["collisions"]) == (467, 557)
+    assert (crossing["forces_in_late_months"], coded["forces_in_late_months"]) == (26, 25)
