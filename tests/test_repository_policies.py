@@ -63,6 +63,7 @@ DVC_YAML = REPO_ROOT / "dvc.yaml"
 PARAMS_YAML = REPO_ROOT / "params.yaml"
 DEVCONTAINER = REPO_ROOT / ".devcontainer" / "devcontainer.json"
 SETUP_UV_ACTION = "astral-sh/setup-uv@"
+SETUP_UV_INPUTS = {"version", "enable-cache"}
 CHECKOUT_ACTION = "actions/checkout@"
 # The pip-audit job, step by step: name and exact command (ADR-0017). Any change to how the
 # dependency audit runs must change this table too, so that it is reviewed as a security change.
@@ -360,7 +361,8 @@ def test_the_docker_image_runs_the_pinned_python() -> None:
 
     Without `UV_PYTHON_DOWNLOADS=never`, a base image with another Python would still build: uv
     would download the pinned release beside it. With it, the build on CI fails, so a digest that
-    is not its tag's is caught too. The image must set it before its first `uv sync`.
+    holds another release than its tag says is caught too. The image must set it before its
+    first `uv sync`.
     """
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     bases = re.findall(r"^FROM\s+(.+)$", dockerfile, flags=re.MULTILINE)
@@ -393,15 +395,26 @@ def test_the_dev_container_gets_the_pinned_python_from_uv() -> None:
     assert "\tuv sync --all-packages\n" in setup.group(1)
 
 
-# Everything that makes uv, or a workflow, use a Python other than `.python-version`'s.
+# The settings and options that make uv, or a workflow, use another Python than
+# `.python-version`'s. An option split over two lines is not seen.
 PYTHON_OVERRIDES = re.compile(
-    r"UV_PYTHON\w*(?:=\w+)?|setup-python|(?<![.\w])python-(?:version|preference|downloads)\s*[:=]"
-    r"|--(?:no-)?(?:managed-)?python\b|\buv (?:run|sync|venv)\b[^&|\n]*\s-p\b"
+    r"UV_PYTHON\w*(?:=\w+)?|setup-python"
+    r"|(?<![.\w])python-(?:version|preference|downloads)[\"']?\s*[:=]"
+    r"|--(?:no-)?(?:managed-)?python\b"
+    r"|\buvx?\b[^&|;\n]*\s-p\s*[\"']?(?:\d|c?python|pypy)"
 )
 
 
 def test_nothing_overrides_the_pinned_python() -> None:
-    """uv follows `.python-version` unless it is told otherwise, so nothing may tell it."""
+    """uv follows `.python-version` unless it is told otherwise, so nothing may tell it.
+
+    The setup-uv action can name a Python too, with `python-version` or with a `version-file`
+    that lists one, so its steps may set only uv's version and the cache.
+    """
+    inputs = _setup_uv_inputs()
+    assert inputs, "no setup-uv step found in .github"
+    others = {step: set(i) for step, i in inputs.items() if set(i) != SETUP_UV_INPUTS}
+    assert not others, f"setup-uv steps with other inputs than {SETUP_UV_INPUTS}: {others}"
     files = [
         *WORKFLOWS.glob("*.y*ml"),
         *LOCAL_ACTIONS.glob("**/action.y*ml"),
@@ -442,16 +455,21 @@ def _step_lists() -> dict[str, list[dict[str, Any]]]:
     return lists
 
 
-def _setup_uv_versions() -> dict[str, str | None]:
-    """Map each setup-uv step (`location:index`) to its pinned `version` input."""
-    versions: dict[str, str | None] = {}
+def _setup_uv_inputs() -> dict[str, dict[str, Any]]:
+    """Map each setup-uv step (`location:index`) to its inputs."""
+    inputs: dict[str, dict[str, Any]] = {}
     for location, steps in _step_lists().items():
         for index, step in enumerate(steps):
             # GitHub resolves owner/repo case-insensitively.
             if str(step.get("uses", "")).lower().startswith(SETUP_UV_ACTION):
-                version = (step.get("with") or {}).get("version")
-                versions[f"{location}:{index}"] = None if version is None else str(version)
-    return versions
+                inputs[f"{location}:{index}"] = step.get("with") or {}
+    return inputs
+
+
+def _setup_uv_versions() -> dict[str, str | None]:
+    """Map each setup-uv step (`location:index`) to its pinned `version` input."""
+    versions = {step: inputs.get("version") for step, inputs in _setup_uv_inputs().items()}
+    return {step: None if v is None else str(v) for step, v in versions.items()}
 
 
 def test_uv_version_is_pinned_and_identical_everywhere() -> None:

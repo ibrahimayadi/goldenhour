@@ -45,10 +45,12 @@ tests fail if the two differ. The dev container's image has no patch-level tag, 
 comes from uv too.
 
 A Dependabot PR that proposes a newer patch release therefore fails until `.python-version` changes
-in the same PR. Do not merge it on green checks alone. No DVC stage depends on Python's version, so
-nothing reruns locally by itself, and CI does not rerun the two searches (ADR-0015). Ask the owner
-first, then rerun the pipeline as ADR-0021 requires ("Protecting 2023": every output identical).
-The approval of STOP 1 covers Python's version too (ADR-0028).
+in the same PR. Do not merge it on green checks alone: CI does not rerun the two searches
+(ADR-0015). No DVC stage depends on Python's version either, so `make repro` reports everything up
+to date, which proves nothing. Ask the owner first, then force the rerun with
+`uv run dvc repro --force`, with `DVC_SITE_CACHE_DIR` set as below. It repeats the download (about
+4.3 GB) and both searches. ADR-0021 accepts the rerun only if every output is identical
+("Protecting 2023"). The approval of STOP 1 covers Python's version too (ADR-0028).
 
 ### Updating Python dependencies (`uv.lock`)
 

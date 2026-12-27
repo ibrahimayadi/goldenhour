@@ -1210,7 +1210,8 @@ M3, in the order of the readiness assessment:
      3.12.3 and the image 3.12.16. It comes before #154, so that the long rerun and STOP 1 use the
      final Python.
      - For the owner: 3.12.7 misses the security fixes of nine later releases, and its base image is
-       two years old. Neither serves anything today. The API's image (M4) needs its own decision.
+       two years old. On CI it replaces Ubuntu's 3.12.3, which still gets security updates. Neither
+       serves anything today. The API's image (M4) needs its own decision.
 4. #21's command, tested on synthetic data, its features and scoring rehearsed on 2023; then STOP 1.
    The run logs the data hash (protocol §10); for the borderline model, that is both tables' hashes. In
    three pull requests, and a fourth for a check of the calibrated risks (ADR-0028):

@@ -174,20 +174,31 @@ outputs, so that no committed result is recomputed on another Python.
 * **CI** has nothing of its own to set: uv follows `.python-version` and downloads that release,
   because the runner's Python is another one. The issue had proposed `UV_PYTHON_PREFERENCE:
   only-managed`. It is not needed, since uv accepts no other patch release from any source.
-* **The Docker image** is built from the `python:3.12.7-slim-bookworm` image. `UV_PYTHON_DOWNLOADS=never`
-  makes the build fail if that image ever has another Python.
+* **The Docker image** is built from the `python:3.12.7-slim-bookworm` image.
+  `UV_PYTHON_DOWNLOADS=never` makes the build fail if that image ever has another Python.
 * **The dev container** keeps its image, because Microsoft publishes no patch-level tag of it
   (checked on 2026-12-27). Its environment is made by `uv sync`, which gets 3.12.7.
 * The policy tests compare the Dockerfile with `.python-version`, check the Python they run on,
-  and refuse any setting that would make uv use another one.
+  and refuse the settings and options by which uv, or the action that installs it, would use
+  another one.
 
 The notebook's kernel version stays outside the comparison: the rule above is unchanged.
 
-The cost is security fixes. 3.12.7 dates from 2024, and nine later patch releases exist. The base
-image is as old, so its system packages miss two years of updates. No service runs on either today:
-the image only reproduces the pipeline and is not published. **The API's image (M4) must not inherit
-this choice without a new decision by the owner.** Dependabot keeps proposing the newer releases,
-and those PRs stay red until the pin moves with them.
+The cost is security fixes. 3.12.7 dates from 2024, and nine later patch releases exist:
+
+* **On CI this is a step back.** The runner's 3.12.3 is Ubuntu's own package, which still gets
+  security updates (the last on 2026-12-16). uv's build of 3.12.7 gets none, nor do the libraries
+  inside it, such as OpenSSL. CI uses it to audit the dependencies and to download DfT's files. The
+  risk is judged low: the jobs that run it have read-only tokens and no secret, and DfT's files are
+  checked against pinned hashes.
+* **The base image** is as old, so its system packages miss two years of updates. It only reproduces
+  the pipeline, and it is not published.
+* pip-audit sees neither the interpreter nor the base image. Dependabot keeps proposing the newer
+  releases, and those PRs stay red until the pin moves with them.
+
+No service runs on either today. **The API's image (M4) must not inherit this choice without a new
+decision by the owner.** Between STOP 1 and the test run, moving the pin, even for a security fix,
+would make the approval invalid, as any other merge to `main` would (ADR-0028).
 
 The option not chosen was 3.12.16, the newest. It has the fixes, but the owner's environment would
 have had to be rebuilt, and every result shown unchanged on it, just before the final test.
