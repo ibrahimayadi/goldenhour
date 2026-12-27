@@ -118,6 +118,26 @@ stages:
     metrics:
       - reports/data_quality/features.json:
           cache: false
+  feature_checks:
+    desc: >-
+      The two checks of the processed table that ADR-0011 quotes: the collisions whose four
+      coordinates are missing together, in every unsealed year, and the missing codes of the
+      validation year's last months. No outcome is read, and no model or feature uses the result.
+    cmd: python -m goldenhour.features.checks
+    deps:
+      - data/processed/collisions.parquet
+      - ml/src/goldenhour/features/checks.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/data/build.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/feature_checks.yaml
+    params:
+      - splits.train_years
+      - splits.validation_years
+      - splits.drift_years
+    metrics:
+      - reports/data_quality/feature_checks.json:
+          cache: false
   borderline_features:
     desc: >-
       The five borderline features, for the "with borderline" sensitivity run only (ADR-0007,
