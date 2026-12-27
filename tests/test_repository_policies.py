@@ -492,7 +492,7 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     for body in stages.values():
         for path in _dvc_paths(body.get("deps", [])):
             if not any(path == out or path.startswith(f"{out}/") for out in written):
-                assert any(fnmatch.fnmatch(path, glob) for glob in filters["pipeline"]), path
+                assert any(fnmatch.fnmatchcase(path, glob) for glob in filters["pipeline"]), path
     assert jobs["changes"]["permissions"] == {"contents": "read", "pull-requests": "read"}
     # The detection reaches the job's condition only through this wiring. A renamed step, a step
     # or job allowed to fail quietly, or another filter option could skip the rerun on every pull
@@ -527,6 +527,10 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert own_steps[0]["uses"].startswith("actions/checkout@")
     assert own_steps[0]["with"]["persist-credentials"] is False
     steps = _with_local_actions(own_steps)
+    # A step allowed to fail lets the job pass on a rerun that stopped or that differs (#120).
+    for step in steps:
+        name = step.get("name") or step.get("uses") or step["run"]
+        assert "continue-on-error" not in step, f"softened: {name}"
     restore = next(s for s in steps if s.get("id") == "raw")
     # An exact key only: a partial match would restore shards for another manifest.
     assert set(restore["with"]) == {"path", "key"}
