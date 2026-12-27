@@ -47,10 +47,17 @@ comes from uv too.
 A Dependabot PR that proposes a newer patch release therefore fails until `.python-version` changes
 in the same PR. Do not merge it on green checks alone: CI does not rerun the two searches
 (ADR-0015). No DVC stage depends on Python's version either, so `make repro` reports everything up
-to date, which proves nothing. Ask the owner first, then force the rerun with
-`uv run dvc repro --force`, with `DVC_SITE_CACHE_DIR` set as below. It repeats the download (about
-4.3 GB) and both searches. ADR-0021 accepts the rerun only if every output is identical
-("Protecting 2023"). The approval of STOP 1 covers Python's version too (ADR-0028).
+to date, which proves nothing. Ask the owner first, then force the rerun, with `DVC_SITE_CACHE_DIR`
+set as below:
+
+```bash
+uv run dvc repro --force --downstream reference reporting_systems build
+```
+
+It reruns every stage except the download, both searches included. The download is left out because
+it would write new retrieval times into `data/manifest.json`. ADR-0021 accepts the rerun only if
+every output is identical ("Protecting 2023"). The approval of STOP 1 covers Python's version too
+(ADR-0028).
 
 ### Updating Python dependencies (`uv.lock`)
 

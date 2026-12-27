@@ -401,7 +401,7 @@ PYTHON_OVERRIDES = re.compile(
     r"UV_PYTHON\w*(?:=\w+)?|setup-python"
     r"|(?<![.\w])python-(?:version|preference|downloads)[\"']?\s*[:=]"
     r"|--(?:no-)?(?:managed-)?python\b"
-    r"|\buvx?\b[^&|;\n]*\s-p\s*[\"']?(?:\d|c?python|pypy)"
+    r"|\buvx?\b[^&|;\n]*\s-p[\s=]*[\"']?(?:[\d<>=~/.]|c?python|pypy)"
 )
 
 
