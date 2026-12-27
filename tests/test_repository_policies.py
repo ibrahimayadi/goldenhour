@@ -547,9 +547,27 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
 
 
+# How the report step turns the reproduction check's exit status into the job's verdict.
+VERDICT = [
+    'if reproduction="$(uv run python -m goldenhour.reproduction)";'
+    " then judged=0; else judged=$?; fi",
+    'if [ "$judged" -ne 0 ]; then echo "reproduced=false" >> "$GITHUB_OUTPUT"; fi',
+]
+
+
 def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
-    """The report step records the verdict; the last step fails the job on it."""
-    fail = _ml_pipeline()["jobs"]["repro"]["steps"][-1]
+    """The report step records the verdict; the last step fails the job on it.
+
+    The last step runs only on a recorded failure, so with no verdict the job would pass (#120).
+    """
+    steps = _ml_pipeline()["jobs"]["repro"]["steps"]
+    # No `ref`: the job judges the commit that triggered it.
+    assert steps[0]["with"] == {**CHECKOUT_INPUTS, "fetch-depth": 2}
+    (report,) = [step for step in steps if step.get("id") == "report"]
+    assert set(report) == {"name", "id", "env", "run"}, "the report step always runs, as written"
+    lines = [line.strip() for line in report["run"].splitlines()]
+    assert [line for line in lines if "judged" in line or "reproduced=" in line] == VERDICT
+    fail = steps[-1]
     assert fail["if"] == "steps.report.outputs.reproduced == 'false'"
     assert fail["run"].rstrip().endswith("exit 1")
 
