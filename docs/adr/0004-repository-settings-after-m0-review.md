@@ -148,10 +148,20 @@ Observed before the ruleset change: the job ran on #102, which changes the pipel
 docs-only draft #103 skipped it (comment on #102), but #103 ran the first version of the condition
 (`needs.changes.outputs.pipeline == 'true'`, at `a6c5bdd`), before the fail-safe clause was added.
 The policy tests pin the condition and the detection's wiring to it. The ruleset change is the
-owner's. Not yet observed: a docs-only pull request skipping the job under the fail-safe condition
-(the first one after #102 merges will show it), a failed detection running it, a docs-only pull
-request merging with the check required, and a release-please pull request, whose runs need a
-maintainer's approval (STATUS).
+owner's.
+
+Observed since, under the fail-safe condition (#120):
+
+* A docs-only pull request skips the job: #166, run 52022230879.
+* A failed detection runs it: #167, run 52096979872. The filter was broken on purpose in one commit
+  of the pull request, which the next commit took back. The detection failed, the job started, and
+  that next commit cancelled it.
+
+Since #120, a policy test also forbids `continue-on-error` on every step of the job, those of the
+shared action included. It covers the release build in the same way.
+
+Not yet observed: a docs-only pull request merging with the check required, and a release-please
+pull request, whose runs need a maintainer's approval (STATUS).
 
 ## Pros and Cons of the Options
 

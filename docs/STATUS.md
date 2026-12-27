@@ -1310,8 +1310,9 @@ With the owner, none of them blocking M3:
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
   Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
   eight groups of tests at once (2026-12-23). It passes alone and on CI. It has no issue yet.
-- "Reproduce the pipeline" as a required check: a ruleset change, the owner's, after #120's
-  observations (ADR-0004).
+- "Reproduce the pipeline" as a required check: a ruleset change, the owner's. #120's two
+  observations are made (ADR-0004): a docs-only pull request skips the job, and a failed change
+  detection runs it. Its policy test (#167) forbids `continue-on-error` on every step of the check.
 - H: the DagsHub account and token, and where the token is kept (#67).
 - #104's two questions:
   - should the build's dependency hashes be judged against the commit, not just listed?
