@@ -1,0 +1,4 @@
+# The checks of the processed table that ADR-0011 quotes (goldenhour.features.checks, issue #94).
+
+# The validation year's last months, where more codes are missing: November and December.
+late_months: [11, 12]

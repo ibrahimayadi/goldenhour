@@ -57,8 +57,8 @@ names only, so the builder must make sure that each feature really comes from it
     read. The feature is in its own allowlist group, `reporting`, so RQ4's expected-risk model
     keeps it when it drops `location` (ADR-0007 amendment).
 * **Coordinates: latitude and longitude only.** The OSGR easting and northing are missing in
-  exactly the same rows (checked on the processed table in 2019–2023 and 2025 for this ADR and
-  in the PR #73 review; not recorded in an artifact yet (issue #94, M3)), so they add nothing.
+  exactly the same rows of the processed table in 2019–2023 and 2025
+  (`reports/data_quality/feature_checks.json` → `coordinates`, #94), so they add nothing.
 * **Report:** `reports/data_quality/features.json` gives, per year, each feature's missing share
   and each categorical feature's shift from the training years (total variation distance
   between the category shares), and the rows where each binary feature is true.
@@ -94,14 +94,14 @@ names only, so the builder must make sure that each feature really comes from it
   sealed 2024 test year, and possibly late 2023: see the next point) use the new one. The M3 test
   and drift results must say so.
 * Bad, because the validation year has more missing codes in two fields. `pedestrian_crossing`
-  is −1 in 2.5% of 2023 rows against at most 0.21% in 2019–2022 (`features.json`). 81% of those
-  rows are from November and December 2023, and 98% of them also lack `carriageway_hazards`. The
+  is −1 in 2.5% of 2023 rows against at most 0.21% in 2019–2022 (`features.json`). Of those 2,098
+  rows, 81% are from November and December 2023, and 98% also lack `carriageway_hazards`. The
   collisions excluded in 2023 for a self-reported code (not the self-completion reports) show the
-  same pattern: 467 of 557 are from November and December. Both come from about 25 forces, so
-  they look like one recording change in late 2023, probably forces moving to the 2024
-  specification. These counts were checked on the processed table in the PR #73 review and are
-  not recorded in an artifact yet (issue #94, M3). Calibration and thresholds are fitted on
-  2023, so the −1 category is over-represented there.
+  same pattern: 467 of 557 are from November and December. In those two months, both come from
+  about 25 forces (26 and 25), so they look like one recording change in late 2023, probably
+  forces moving to the 2024 specification. The counts are in `feature_checks.json` →
+  `recording_change` (#94). Calibration and thresholds are fitted on 2023, so the −1 category is
+  over-represented there.
 * Neutral: `junction_control` is −1 in 44–46% and `trunk_road_flag` in 8–9% of rows,
   stable across years (`features.json`); −1 stays its own category.
 * Bad, because DfT calls its adoption dates indicative. In 2019–2023, 4 of the 6 switchers'
@@ -144,6 +144,11 @@ names only, so the builder must make sure that each feature really comes from it
   injury-based. `test_reporting_systems.py` checks that the config has no
   field that could override a date.
 * The `features` DVC stage runs on the real data, which includes the conversion check.
+* The `feature_checks` stage counts what this ADR quotes from the processed table (#94), and
+  `ml/tests/test_feature_checks.py` checks the counts that `eda.json` and `features.json` also
+  publish, and the figures quoted here. The stage is not part of `features`, whose module the
+  stages that train models depend on, nor of the EDA, which never reads 2025. Of 2025, it reads the
+  year and the coordinates only.
 
 ## More Information
 

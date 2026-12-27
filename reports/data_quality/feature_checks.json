@@ -1,0 +1,62 @@
+{
+  "coordinates": {
+    "2019": {
+      "collisions": 117536,
+      "all_missing": 28,
+      "only_some_missing": 0
+    },
+    "2020": {
+      "collisions": 91199,
+      "all_missing": 14,
+      "only_some_missing": 0
+    },
+    "2021": {
+      "collisions": 101087,
+      "all_missing": 17,
+      "only_some_missing": 0
+    },
+    "2022": {
+      "collisions": 106004,
+      "all_missing": 22,
+      "only_some_missing": 0
+    },
+    "2023": {
+      "collisions": 104258,
+      "all_missing": 12,
+      "only_some_missing": 0
+    },
+    "2025": {
+      "collisions": 101525,
+      "all_missing": 2,
+      "only_some_missing": 0
+    }
+  },
+  "recording_change": {
+    "late_months": [
+      11,
+      12
+    ],
+    "years": {
+      "2023": {
+        "population": 82468,
+        "pedestrian_crossing_missing": {
+          "share_of_population": 0.02544,
+          "collisions": 2098,
+          "in_late_months": 1708,
+          "late_share": 0.814109,
+          "forces": 27,
+          "forces_in_late_months": 26,
+          "carriageway_hazards_missing_too": 2054,
+          "carriageway_hazards_missing_too_share": 0.979028
+        },
+        "self_report_coded": {
+          "collisions": 557,
+          "in_late_months": 467,
+          "late_share": 0.83842,
+          "forces": 30,
+          "forces_in_late_months": 25
+        }
+      }
+    }
+  }
+}

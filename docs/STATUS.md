@@ -1196,7 +1196,11 @@ M3, in the order of the readiness assessment:
          51771252943; 97 min).
      - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
        Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
-   - #94 alongside.
+   - #94 alongside, in review (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
+     the processed table, and every number agrees with the ADR. The four coordinates are always
+     missing together, in 2019 to 2023 and 2025. In 2023, 2,098 collisions of the population have no
+     `pedestrian_crossing` code, 81% of them from November and December. No existing stage's inputs
+     change, so no committed result changes.
 4. #21's command, tested on synthetic data, its features and scoring rehearsed on 2023; then STOP 1.
    The run logs the data hash (protocol §10); for the borderline model, that is both tables' hashes. In
    three pull requests, and a fourth for a check of the calibrated risks (ADR-0028):
