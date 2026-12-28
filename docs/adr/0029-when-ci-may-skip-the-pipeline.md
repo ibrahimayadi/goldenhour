@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-28
-decision-makers: project owner (approved the two changes and their conditions on 2026-12-28); Claude Code (proposed in issue #172)
+decision-makers: project owner (approved the two changes and their conditions, then the merge, on 2026-12-28); Claude Code (proposed in issue #172)
 ---
 
 # When CI may stop or skip the full pipeline
@@ -12,9 +12,12 @@ The pipeline's job takes 72 to 106 minutes on CI, most of it bootstrap resamplin
 December 2026, its 121 finished runs of more than three minutes took 71.1 hours on GitHub's machines.
 More than half of that gave no new evidence:
 
-* **Runs that could not pass.** 18 runs on Dependabot's `uv.lock` updates (16.7 hours) all failed or
-  were cancelled. `dvc.lock` still recorded the old `uv.lock`. A policy test finds that in seconds,
-  and the pull request cannot be merged, but the pipeline carried on.
+* **Runs on a stale lock.** On 21 runs for Dependabot's `uv.lock` updates, `dvc.lock` still recorded
+  the old `uv.lock`. A policy test finds that in seconds, and the pull request cannot be merged, but
+  the pipeline carried on. 18 of these runs (16.7 hours) failed or were cancelled. The other three
+  passed after 5 to 7 minutes each: with the new packages, they still reproduced the committed
+  outputs. (Corrected after the merge: the first version said that such runs could not pass, and left
+  these three out.)
 * **Repeats on `main`.** All 34 runs on `main` (23.1 hours) reran files identical to those that had
   just passed on the pull request.
 
@@ -147,9 +150,16 @@ published. Raising the limit is the owner's decision (STATUS).
   this change name no commit. With the tested commit taken from each run's log, it proved 10. It
   refused the other four: three whose pipeline job had been skipped, and one that changes the
   workflow.
-* Not yet observed: a skip on `main`. The merge of this change gets a full run (rule 1), so the first
-  skip can come only with a later pull request. Nor has the job's own token been seen to read the
-  notice; if it could not, the pipeline would run.
+* The pipeline of this change's own pull request, #173, named the commit that it tested: T is
+  `af7896b`, whose parents are `0c5ff5d` (P) and `706300b` (H). The merged commit M is `0a8deb3`, and
+  the tree of both is `ea9d5ee`. On `main`, the script asked for a full run because of rule 1, and that
+  run passed. Run by hand on the same records with rule 1's list of files set aside, it found a repeat.
+* After the merge, the pipeline ran on five of Dependabot's pull requests with a stale `dvc.lock`. On
+  each, its job failed 12 to 14 seconds after its start, before the raw data, and its log says that the
+  lock is stale and how to update it.
+* Not yet observed: a skip on `main`, which can come only with a later merge that changes a pipeline
+  file; the weekly run, first due on 2027-01-04; and the job's own token reading GitHub's records. If
+  it could not read them, the pipeline would run.
 
 ## Pros and Cons of the Options
 

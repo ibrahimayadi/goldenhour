@@ -4,8 +4,9 @@ _Last updated: 2026-12-28 (#17 complete (#137 to #140; ADR-0023); #18 complete (
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
 part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
-cut-offs: nothing that was compared differs from the pipeline; 2024 still sealed; two advisories
-accepted temporarily (#142); release preparation paused by the owner)_
+cut-offs: nothing that was compared differs from the pipeline; 2024 still sealed; CI stops at once
+on a stale lock and may skip a proven repeat on `main` (#172, #173; ADR-0029); two advisories accepted
+temporarily (#142); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -130,11 +131,22 @@ owner's post-review decisions.
 - Issue #87 (M3): CI, the image and the dev container each had their own Python patch release, and
   only the notebook's kernel version showed it. The owner chose 3.12.7 for all of them on
   2026-12-27; merged the same day in #169 (under "Next", 3).
-- Issue #172 (M3), in review: the owner approved phase 1 of a CI audit on 2026-12-28 (ADR-0029).
+- Issue #172 (M3), complete (#173): phase 1 of a CI audit, approved by the owner on 2026-12-28
+  (ADR-0029, accepted). Phases 2 and 3 of the audit are not approved and not started.
   "Reproduce the pipeline" stops at once on a stale lock file. A push to `main` skips the rerun only
   if the commits and the checks prove that it would repeat its pull request's passed run. The whole
   pipeline also runs every Monday. No stage, tolerance, seed or resample count changes. STOP 1 needs a
   manual full run on the commit to be approved, named in its report.
+  - Merged on 2026-12-28 as `0a8deb3` (#173), with the owner's approval; `main`'s tree is the head's.
+    The full CI (run 52280986859), Security (run 52280986714) and the ML pipeline (run 52280986748;
+    77 min) had passed at `706300b`. After the merge, all five workflows passed on `main`: CI (run
+    52309448942), Security (run 52309448974), Scorecard (run 52309448946), Release (run 52309450256)
+    and the ML pipeline (run 52309448972; the job took 85 min of 120).
+  - Seen on GitHub: five Dependabot pull requests with a stale lock (#122, #143, #144, #171, #174)
+    stopped 12 to 14 seconds after the job's start, before the raw data.
+  - Not yet seen: a skip, the weekly run (first due on 2027-01-04 at 04:41 UTC), and the job's own
+    token reading GitHub's records. The next merge that changes a pipeline file is to be checked by
+    hand.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -1320,13 +1332,14 @@ With the owner, none of them blocking M3:
   not prevent matching; this is not tested.
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
-- Dependabot #117, #122, #143, #144, #146, #148, #170 and #171: left untouched until the owner
-  decides. #170 and #171 replaced #147 and #145 on 2026-12-27. Dependabot
-  itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124, and closed those two on
-  2026-12-23, the day it opened #146 and #148 for the same updates. #122 (scikit-learn
+- Dependabot #117, #122, #143, #144, #146, #170, #171 and #174: left untouched until the owner
+  decides. #170 and #171 replaced #147 and #145 on 2026-12-27, and #174 replaced #148 on 2026-12-28.
+  Dependabot itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124, and closed those
+  two on 2026-12-23, the day it opened #146 and #148 for the same updates. #122 (scikit-learn
   1.10.0) would rerun the search. Since #132's merge, it would also stop
-  `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1; on
-  CI, the reproduction check would flag the version in `baselines_thresholds.json`. Committing
+  `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1. On CI,
+  the job now stops at the stale `dvc.lock`; with an updated lock, the reproduction check would flag
+  the version in `baselines_thresholds.json`. Committing
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
@@ -1504,8 +1517,8 @@ After release-please creates a release:
   before any result, 2026-12-25).
 - ADR-0028: how the single test run is approved, run once and recorded (owner: the plan for #21 and its
   eight choices, 2026-12-25).
-- ADR-0029 (proposed): when CI may stop or skip the full pipeline (owner: the two changes and their
-  conditions, 2026-12-28, #172).
+- ADR-0029: when CI may stop or skip the full pipeline (owner: the two changes and their conditions,
+  2026-12-28, #172; accepted with the merge of #173).
 
 ## Test-set evaluation log
 
