@@ -163,6 +163,11 @@ owner's post-review decisions.
   - The ML pipeline workflow was off from the day's ruling until the merge, except for the starts of
     those two runs. It has been on again since 2026-12-28, 21:38 UTC.
   - Not seen on GitHub: CI's stop without saved raw data, because the saved copy was there.
+  - After the merge, all five workflows passed on `main`: CI (run 52391088863), Security (run
+    52391088903), Scorecard (run 52391088828), Release (run 52391088779) and the ML pipeline (run
+    52391088945; the job took 105 min of 120, a small margin). It took the raw data from GitHub's saved
+    copy, checked it against the manifest and ran none of the three stages. Its log names no DfT
+    address and holds no collision identifier.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
