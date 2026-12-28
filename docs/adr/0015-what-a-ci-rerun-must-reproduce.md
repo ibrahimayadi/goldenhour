@@ -210,13 +210,15 @@ before the raw data are restored. A push to `main` runs the workflow, but skips 
 proven to repeat the pull request's. If the cache in `main`'s scope is missing, the rerun happens and
 saves it. The whole pipeline also runs every week.
 
-One statement above was wrong: CI can finish the search. On Dependabot's `uv.lock` updates, which make
-DVC rerun it, the primary search took 16 to 27 minutes in the four runs timed for this note. Its
-record then differed from the committed one in 8 or 9 trial scores, by up to 1.2e-7 among those the
-report lists (run 49862148874, for example), more than the 1e-9 tolerance. The check failed, as the
-amendments above expect. So the search does not reproduce across platforms within the tolerance.
-Nothing committed changes: CI does not rerun the search while its inputs match, and the development
-machine's two runs were identical.
+One statement above was wrong: CI can finish the search. Dependabot's `uv.lock` updates make DVC rerun
+it, and in the 16 such runs whose logs were read, the primary search took 16 to 27 minutes. Each time,
+its record differed from the committed one in 8 or 9 trial scores, by up to 1.2e-7 among those the
+report lists. That is more than the 1e-9 tolerance, so the check failed, as the amendments above expect.
+
+The updated libraries do not explain it. The same scores differ when only development tools change
+(hypothesis, mypy, ruff and type stubs; run 50348415626), and the pipeline imports none of them. So the
+search does not reproduce on GitHub's machines within the tolerance. Nothing committed changes: CI does
+not rerun the search while its inputs match, and the development machine's two runs were identical.
 
 ## Pros and Cons of the Options
 

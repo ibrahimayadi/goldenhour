@@ -1,7 +1,8 @@
 name: Reproduce the pipeline
 description: >-
-  Install the locked environment, stop if a lock file is stale, restore or download the raw STATS19
-  shards, check them against the committed manifest and run `dvc repro` (ADR-0015, ADR-0029). Used by ml-pipeline.yml and
+  Install the locked environment, stop if a lock file is stale, restore or download the raw
+  STATS19 shards, check them against the committed manifest and run `dvc repro` (ADR-0015,
+  ADR-0029). Used by ml-pipeline.yml and
   release-assets.yml; expects the repository checked out at the revision to reproduce.
 
 inputs:

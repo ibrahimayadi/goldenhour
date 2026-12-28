@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from goldenhour import repeat_run
-from goldenhour.repeat_run import MergedCommit, UnprovenError, describe, main, prove
+import repeat_run
+from repeat_run import MergedCommit, UnprovenError, describe, main, prove
 
 REPOSITORY = "ibrahimayadi/goldenhour"
 # The commits of #169, as git and GitHub record them.
@@ -217,7 +217,7 @@ def test_the_commit_has_exactly_one_pull_request(numbers: list[int], replies: Re
         ({"tree": OTHER}, "are not the merged ones"),
         ({"changed": (".github/workflows/ml-pipeline.yml",)}, "how the pipeline is run"),
         ({"changed": ("a", ".github/actions/reproduce/action.yml")}, "how the pipeline is run"),
-        ({"changed": ("ml/src/goldenhour/repeat_run.py",)}, "how the pipeline is run"),
+        ({"changed": (".github/scripts/repeat_run.py",)}, "how the pipeline is run"),
     ],
 )
 def test_the_merged_commit_itself_can_refuse(
@@ -235,8 +235,10 @@ def test_without_the_raw_data_the_run_on_main_must_save_them(replies: Replies) -
 def test_two_passed_runs_are_judged_on_the_newest(replies: Replies) -> None:
     # Closing and reopening a pull request runs the pipeline again on the same head.
     older = {**replies[RUNS]["workflow_runs"][0], "id": RUN - 1}
-    replies[RUNS] = {"total_count": 2, "workflow_runs": [older, *replies[RUNS]["workflow_runs"]]}
-    assert prove(merged(), REPOSITORY, replies.__getitem__).run == RUN
+    newest = replies[RUNS]["workflow_runs"]
+    for runs in ([*newest, older], [older, *newest]):  # whatever their order
+        replies[RUNS] = {"total_count": 2, "workflow_runs": runs}
+        assert prove(merged(), REPOSITORY, replies.__getitem__).run == RUN
     older["conclusion"] = "failure"
     with pytest.raises(UnprovenError, match=f"run {RUN - 1} did not pass"):
         prove(merged(), REPOSITORY, replies.__getitem__)

@@ -17,8 +17,11 @@ the content of every file. The run is a repeat if the tested commit joins exactl
 commit's parent and the pull request's head, and if its tree is the merged commit's. The head's
 required checks must also have passed.
 
-Run by ``ml-pipeline.yml`` on a push to ``main``, as ``python -m goldenhour.repeat_run``. It prints
-a Markdown report, and names the merged commit in the job's outputs only if the proof is complete.
+Run by ``ml-pipeline.yml`` on a push to ``main``. It prints a Markdown report, and names the merged
+commit in the job's outputs only if the proof is complete.
+
+It is a tool of the repository's CI and stays out of the ``goldenhour`` package on purpose: it asks
+GitHub, and the package may reach the network in one place only (``ml/tests/test_run_scans.py``).
 """
 
 from __future__ import annotations
@@ -34,9 +37,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-from goldenhour.params import DEFAULT_PARAMS_PATH
-
-REPO_ROOT = DEFAULT_PARAMS_PATH.parent
+REPO_ROOT = Path(__file__).resolve().parents[2]
 MAIN_BRANCH = "main"
 WORKFLOW = ".github/workflows/ml-pipeline.yml"
 """The workflow whose run on the pull request counts."""
@@ -48,7 +49,7 @@ REQUIRED_CHECKS = ("CI OK", "pip-audit")
 """The checks that ``main``'s ruleset requires (ADR-0004, ADR-0017)."""
 GITHUB_ACTIONS_APP = 15368
 """The app that writes GitHub Actions' check runs. The ruleset names it too."""
-OWN_FILES = (WORKFLOW, ".github/actions/reproduce/", "ml/src/goldenhour/repeat_run.py")
+OWN_FILES = (WORKFLOW, ".github/actions/reproduce/", ".github/scripts/repeat_run.py")
 """What runs the pipeline and decides whether it runs. The workflow does not do the same on a push
 as on a pull request, so a change here always gets its run on ``main``."""
 PAGE_SIZE = 100

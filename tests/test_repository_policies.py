@@ -38,6 +38,7 @@ import itertools
 import json
 import platform
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -45,7 +46,7 @@ from typing import Any
 import pytest
 import yaml
 
-from goldenhour import repeat_run
+import repeat_run
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SECURITY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "security.yml"
@@ -691,8 +692,8 @@ def test_the_rerun_is_skipped_in_two_cases_only() -> None:
 
 
 def test_only_a_proven_repeat_is_skipped() -> None:
-    """ADR-0029: on main, `goldenhour.repeat_run` proves that the pull request's run passed on the
-    same files. The proof reaches the rerun's condition only through this wiring."""
+    """ADR-0029: on main, `.github/scripts/repeat_run.py` proves that the pull request's run passed
+    on the same files. The proof reaches the rerun's condition only through this wiring."""
     jobs = _ml_pipeline()["jobs"]
     repeat = jobs["repeat"]
     assert set(repeat) == {
@@ -729,7 +730,7 @@ def test_only_a_proven_repeat_is_skipped() -> None:
         "RAW_DATA_SAVED": "${{ steps.raw.outputs.cache-hit }}",
     }
     assert decide["run"] == (
-        'uv run python -m goldenhour.repeat_run --commit "$GITHUB_SHA"'
+        'uv run python .github/scripts/repeat_run.py --commit "$GITHUB_SHA"'
         ' --repository "$GITHUB_REPOSITORY" --raw-data-saved "$RAW_DATA_SAVED"'
         ' --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"'
     )
@@ -751,7 +752,8 @@ def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> Non
     and models are made from single collisions.
 
     Its caches hold DfT's public files only. Its artifact holds the changed files that git tracks
-    or would track, and `.gitignore` keeps the pipeline's data and models out of those.
+    or would track, and `.gitignore` must keep the pipeline's data and models out of those: every
+    output that DVC caches, and any new file beside one.
     """
     kept = set()
     for location, steps in _step_lists().items():
@@ -765,6 +767,21 @@ def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> Non
         ("actions/cache/save", "data/raw"),
         ("actions/upload-artifact", "${{ runner.temp }}/regenerated/"),
     }
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    cached = {
+        path
+        for body in stages.values()
+        for path in _dvc_paths(body.get("outs", []))
+        if path not in _uncached_outs(stages)
+    }
+    private = sorted(cached | {str(Path(path).parent / "invented.json") for path in cached})
+    names = "".join(f"{Path(path).as_posix()}\n" for path in private)
+    command = ["git", "check-ignore", "--no-index", "--stdin"]
+    ignored = subprocess.run(  # noqa: S603
+        command, input=names.encode(), capture_output=True, cwd=REPO_ROOT, check=False
+    ).stdout.decode()
+    assert "data/predictions/invented.json" in names
+    assert ignored.splitlines() == names.splitlines()
 
 
 @pytest.mark.parametrize(
@@ -795,8 +812,12 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
     judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
-    # A stale lock stops the job before it restores or downloads anything (ADR-0029).
+    # A stale lock stops the job before it restores or downloads anything (ADR-0029). The command
+    # names tests of this file: pytest would fail every run on a name that no longer exists.
     assert positions[1] < steps.index(restore)
+    named = re.findall(r"tests/test_repository_policies\.py::(\w+)", PIPELINE_COMMANDS[1])
+    assert len(named) == 2
+    assert all(callable(globals().get(name)) for name in named), named
 
 
 # How the report step turns the reproduction check's exit status into the job's verdict.

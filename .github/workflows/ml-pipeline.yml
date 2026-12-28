@@ -5,8 +5,8 @@ name: ML pipeline
 # main reproduces and they keep the raw-data cache in main's scope, where every pull request can
 # restore it (a cache saved by a pull request is visible to that pull request only).
 #
-# A push to main skips the job only when `goldenhour.repeat_run` proves that it would repeat its
-# pull request's passed run, on exactly the same files (ADR-0029). The weekly run and a manual run
+# A push to main skips the job only when `.github/scripts/repeat_run.py` proves that it would repeat
+# its pull request's passed run, on exactly the same files (ADR-0029). The weekly run and a manual run
 # never skip it. STOP 1 needs a manual run on the commit to be approved; a release rebuilds
 # everything in release-assets.yml.
 #
@@ -113,7 +113,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RAW_DATA_SAVED: ${{ steps.raw.outputs.cache-hit }}
         run: >-
-          uv run python -m goldenhour.repeat_run --commit "$GITHUB_SHA"
+          uv run python .github/scripts/repeat_run.py --commit "$GITHUB_SHA"
           --repository "$GITHUB_REPOSITORY" --raw-data-saved "$RAW_DATA_SAVED"
           --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -213,7 +213,7 @@ jobs:
         run: |
           git status --short
           exit 1
-      # Reached only when every step above passed. `goldenhour.repeat_run` reads this notice.
+      # Reached only when every step above passed. `.github/scripts/repeat_run.py` reads this notice.
       - name: Name the reproduced commit
         run: echo "::notice title=Reproduced commit::$(git rev-parse HEAD)"
 
