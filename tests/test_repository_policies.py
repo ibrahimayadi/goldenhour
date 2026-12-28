@@ -23,7 +23,9 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   the pipeline, fails when the rerun does not reproduce the committed outputs, and gives its only
   write token to a job that runs no repository code (issue #13).
 * "Reproduce the pipeline" reports on every pull request: the workflow has no path filter, and
-  its job is skipped only when a successful change detection found no pipeline file (#98).
+  its job is skipped only when a successful change detection found no pipeline file (#98), or when
+  a push to main is proven to repeat its pull request's run (ADR-0029). The weekly and the manual
+  run never skip it. A stale lock file fails it at once.
 * Every release gets its model, metrics and processed data as assets, built by a read-only job
   that reproduces the pipeline first (issue #14).
 """
@@ -32,6 +34,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import itertools
 import json
 import platform
 import re
@@ -41,6 +44,8 @@ from typing import Any
 
 import pytest
 import yaml
+
+from goldenhour import repeat_run
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SECURITY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "security.yml"
@@ -525,6 +530,9 @@ def test_coverage_badge_job_keeps_its_security_properties() -> None:
 # The data and reproduction commands every pipeline rerun on CI runs, in this order.
 PIPELINE_COMMANDS = (
     "uv sync --all-packages --locked",
+    "uv run pytest"
+    " tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params"
+    " tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git",
     "uv run python -m goldenhour.data.download --verify-only",
     "uv run dvc commit --force download",
     "uv run dvc repro",
@@ -557,14 +565,27 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     The workflow runs on every pull request and only the job is skipped, so "Reproduce the
     pipeline" reports on every pull request and can be a required check (#98): a workflow
     skipped by path filtering would leave it pending for good. The job is skipped only when the
-    detection succeeded and found nothing, so a failed detection cannot pass the check.
+    detection succeeded and found nothing, so a failed detection cannot pass the check. The one
+    other reason to skip it is for pushes to main only (`test_only_a_proven_repeat_is_skipped`).
     """
     workflow = _ml_pipeline()
     triggers = workflow[True]
     # No `pull_request_target`: it would run with a write token on a fork's code.
-    assert set(triggers) == {"pull_request", "push", "workflow_dispatch"}
+    assert set(triggers) == {"pull_request", "push", "schedule", "workflow_dispatch"}
     assert triggers["pull_request"] is None, "no filter may skip the whole workflow"
     assert triggers["push"] == {"branches": ["main"]}
+    ((minute, hour, *days),) = [entry["cron"].split() for entry in triggers["schedule"]]
+    assert minute.isdigit()
+    assert hour.isdigit()
+    assert days == ["*", "*", "1"], "the whole pipeline runs every week"
+    # A run waiting in a shared group is cancelled when another arrives: only the runs of one pull
+    # request replace each other, so no push can cancel the weekly run or main's own.
+    assert workflow["concurrency"] == {
+        "group": (
+            "ml-pipeline-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+        ),
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    }
     jobs = workflow["jobs"]
     (_, step) = jobs["changes"]["steps"]
     assert step["uses"].startswith("dorny/paths-filter@")
@@ -603,7 +624,10 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     # or job allowed to fail quietly, or another filter option could skip the rerun on every pull
     # request while the check still passes.
     changes = jobs["changes"]
-    assert set(changes) == {"name", "runs-on", "timeout-minutes", "permissions", "outputs", "steps"}
+    wiring = {"name", "if", "runs-on", "timeout-minutes", "permissions", "outputs", "steps"}
+    assert set(changes) == wiring
+    # Skipped on the weekly and the manual run, whose rerun does not depend on it.
+    assert changes["if"] == "github.event_name == 'pull_request' || github.event_name == 'push'"
     assert changes["outputs"] == {"pipeline": "${{ steps.filter.outputs.pipeline }}"}
     (checkout, _) = changes["steps"]
     assert set(checkout) == {"uses", "with"}
@@ -615,11 +639,132 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
     repro = jobs["repro"]
     assert "continue-on-error" not in repro, "softened: repro"
     assert repro["name"] == "Reproduce the pipeline"
-    assert repro["needs"] == "changes"
+    assert repro["needs"] == ["changes", "repeat"]
     assert " ".join(repro["if"].split()) == (
-        "${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
-        " || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}"
+        "${{ !cancelled()"
+        " && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+        " || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true')"
+        " && !(github.event_name == 'push' && needs.repeat.result == 'success'"
+        " && needs.repeat.outputs.commit == github.sha) }}"
     )
+
+
+PUSHED = "a" * 40
+
+
+def _rerun_happens(
+    condition: str, event: str, detection: str, pipeline: str, search: str, commit: str
+) -> bool:
+    """What the `repro` job's condition gives for one state of the jobs before it."""
+    python = condition.strip().removeprefix("${{").removesuffix("}}")
+    values = {
+        "cancelled()": "False",
+        "github.event_name": repr(event),
+        "github.sha": repr(PUSHED),
+        "needs.changes.result": repr(detection),
+        "needs.changes.outputs.pipeline": repr(pipeline),
+        "needs.repeat.result": repr(search),
+        "needs.repeat.outputs.commit": repr(commit),
+    }
+    for name, value in values.items():
+        python = python.replace(name, value)
+    python = re.sub(r"!(?!=)", " not ", python).replace("&&", " and ").replace("||", " or ")
+    assert not re.search(r"needs|github", python), python
+    return bool(eval(" ".join(python.split()), {"__builtins__": {}}))  # noqa: S307 - our own file
+
+
+def test_the_rerun_is_skipped_in_two_cases_only() -> None:
+    """Every state of the two jobs before it, on every event: the rerun is the default."""
+    condition = _ml_pipeline()["jobs"]["repro"]["if"]
+    results = ("success", "failure", "cancelled", "skipped")
+    for event in ("pull_request", "push", "schedule", "workflow_dispatch"):
+        for detection, search in itertools.product(results, results):
+            for pipeline, commit in itertools.product(
+                ("true", "false", ""), (PUSHED, "b" * 40, "")
+            ):
+                always = event in {"schedule", "workflow_dispatch"}
+                nothing_changed = not always and detection == "success" and pipeline != "true"
+                repeat = event == "push" and search == "success" and commit == PUSHED
+                state = (event, detection, pipeline, search, commit)
+                skipped = nothing_changed or repeat
+                assert _rerun_happens(condition, *state) is not skipped, state
+
+
+def test_only_a_proven_repeat_is_skipped() -> None:
+    """ADR-0029: on main, `goldenhour.repeat_run` proves that the pull request's run passed on the
+    same files. The proof reaches the rerun's condition only through this wiring."""
+    jobs = _ml_pipeline()["jobs"]
+    repeat = jobs["repeat"]
+    assert set(repeat) == {
+        "name",
+        "needs",
+        "if",
+        "runs-on",
+        "timeout-minutes",
+        "permissions",
+        "outputs",
+        "steps",
+    }
+    assert repeat["needs"] == "changes"
+    assert repeat["if"] == (
+        "github.event_name == 'push' && needs.changes.outputs.pipeline == 'true'"
+    )
+    # It runs the repository's code, so it reads only.
+    assert set(repeat["permissions"].values()) == {"read"}
+    assert repeat["outputs"] == {"commit": "${{ steps.decide.outputs.commit }}"}
+    checkout, _, sync, raw, decide = repeat["steps"]
+    # No `ref`: the pushed commit, and its parent.
+    assert checkout["with"] == {**CHECKOUT_INPUTS, "fetch-depth": 2}
+    assert sync == {"run": "uv sync --all-packages --locked"}
+    # The lookup restores nothing, and asks for the very cache that the rerun restores.
+    action = yaml.safe_load((LOCAL_ACTIONS / "reproduce/action.yml").read_text(encoding="utf-8"))
+    restored = next(step for step in action["runs"]["steps"] if step.get("id") == "raw")
+    assert raw["uses"] == restored["uses"]
+    assert raw["with"] == {**restored["with"], "lookup-only": True}
+    assert set(decide) == {"name", "id", "shell", "env", "run"}
+    assert decide["id"] == "decide"
+    assert decide["shell"] == "bash", "with pipefail, a crash fails the job and the rerun happens"
+    assert decide["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "RAW_DATA_SAVED": "${{ steps.raw.outputs.cache-hit }}",
+    }
+    assert decide["run"] == (
+        'uv run python -m goldenhour.repeat_run --commit "$GITHUB_SHA"'
+        ' --repository "$GITHUB_REPOSITORY" --raw-data-saved "$RAW_DATA_SAVED"'
+        ' --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"'
+    )
+    # What the module looks for is what the workflows write.
+    assert REPO_ROOT / repeat_run.WORKFLOW == ML_PIPELINE_WORKFLOW
+    assert jobs["repro"]["name"] == repeat_run.PIPELINE_JOB
+    for path in repeat_run.OWN_FILES:
+        assert (REPO_ROOT / path).exists(), path
+    names = {
+        job["name"]
+        for workflow in (CI_WORKFLOW, SECURITY_WORKFLOW)
+        for job in yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"].values()
+    }
+    assert set(repeat_run.REQUIRED_CHECKS) <= names
+
+
+def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> None:
+    """Anyone can read the repository's caches and artifacts, and the pipeline's tables, predictions
+    and models are made from single collisions.
+
+    Its caches hold DfT's public files only. Its artifact holds the changed files that git tracks
+    or would track, and `.gitignore` keeps the pipeline's data and models out of those.
+    """
+    kept = set()
+    for location, steps in _step_lists().items():
+        if location.startswith(("ml-pipeline.yml", ".github/actions/")):
+            for step in steps:
+                action = str(step.get("uses", "")).split("@")[0]
+                if action.startswith(("actions/cache", "actions/upload-artifact")):
+                    kept.add((action, step["with"]["path"]))
+    assert kept == {
+        ("actions/cache/restore", "data/raw"),
+        ("actions/cache/save", "data/raw"),
+        ("actions/upload-artifact", "${{ runner.temp }}/regenerated/"),
+    }
 
 
 @pytest.mark.parametrize(
@@ -650,6 +795,8 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
     judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
+    # A stale lock stops the job before it restores or downloads anything (ADR-0029).
+    assert positions[1] < steps.index(restore)
 
 
 # How the report step turns the reproduction check's exit status into the job's verdict.
@@ -672,9 +819,15 @@ def test_the_ml_pipeline_fails_on_a_rerun_that_differs() -> None:
     assert set(report) == {"name", "id", "env", "run"}, "the report step always runs, as written"
     lines = [line.strip() for line in report["run"].splitlines()]
     assert [line for line in lines if "judged" in line or "reproduced=" in line] == VERDICT
-    fail = steps[-1]
+    fail, name_commit = steps[-2:]
     assert fail["if"] == "steps.report.outputs.reproduced == 'false'"
     assert fail["run"].rstrip().endswith("exit 1")
+    # Without an `if`, a step runs only when no step before it failed: a run that did not reproduce
+    # names no commit, and a run on main can then not be taken for its repeat (ADR-0029).
+    assert name_commit == {
+        "name": "Name the reproduced commit",
+        "run": f'echo "::notice title={repeat_run.NOTICE_TITLE}::$(git rev-parse HEAD)"',
+    }
 
 
 def _release_assets() -> dict[Any, Any]:
@@ -990,3 +1143,26 @@ def test_dvc_lock_matches_the_files_in_git() -> None:
         "dvc.lock is stale; run `make repro` and commit dvc.lock (without make, see"
         f" CONTRIBUTING.md, 'Updating Python dependencies'): {stale}"
     )
+
+
+def test_a_stale_lock_is_noticed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The two checks above stop a pipeline run early (ADR-0029), so each must notice its case.
+
+    Three invented states of `dvc.lock`: as committed, with the hash of another `uv.lock`, as in a
+    dependency update without a rerun, and with another value of a parameter.
+    """
+    text = DVC_LOCK.read_text(encoding="utf-8")
+    current = hashlib.md5(UV_LOCK.read_bytes(), usedforsecurity=False).hexdigest()
+    assert current in text
+    assert "bootstrap_resamples: 2000" in text
+    lock = tmp_path / "dvc.lock"
+    monkeypatch.setitem(globals(), "DVC_LOCK", lock)
+    lock.write_text(text.replace(current, "0" * 32), encoding="utf-8")
+    test_dvc_lock_matches_dvc_yaml_and_params()
+    with pytest.raises(AssertionError, match=r"dvc\.lock is stale; run `make repro`.*uv\.lock"):
+        test_dvc_lock_matches_the_files_in_git()
+    changed = text.replace("bootstrap_resamples: 2000", "bootstrap_resamples: 1999")
+    lock.write_text(changed, encoding="utf-8")
+    test_dvc_lock_matches_the_files_in_git()
+    with pytest.raises(AssertionError, match="changed without a re-run"):
+        test_dvc_lock_matches_dvc_yaml_and_params()
