@@ -953,7 +953,13 @@ def test_no_automation_runs_a_download() -> None:
         for location, steps in _step_lists().items()
         for index, step in enumerate(steps)
     }
-    scripts = [path for path in (REPO_ROOT / ".github" / "scripts").rglob("*") if path.is_file()]
+    # Importing a script, as its own tests do, leaves compiled files beside it.
+    scripts = [
+        path
+        for path in (REPO_ROOT / ".github" / "scripts").rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
+    assert "repeat_run.py" in [path.name for path in scripts]
     others = [MAKEFILE, DOCKERFILE, DEVCONTAINER, REPO_ROOT / ".pre-commit-config.yaml"]
     commands |= {path.name: path.read_text(encoding="utf-8") for path in [*scripts, *others]}
     # A stage executes the notebook.
