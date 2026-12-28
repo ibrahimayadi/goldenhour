@@ -147,15 +147,17 @@ owner's post-review decisions.
   - Seen on GitHub: five Dependabot pull requests with a stale lock (#122, #143, #144, #171, #174)
     stopped 12 to 14 seconds after the job's start, before the raw data.
   - Not yet seen: a skip, the weekly run (first due on 2027-01-04 at 04:41 UTC), and the job's own
-    token reading GitHub's records. The next merge that changes a pipeline file is to be checked by
-    hand.
+    token reading GitHub's records. #177 could show neither, because it changed how the pipeline is
+    run. The next merge that changes a pipeline file, but not the workflow, its shared action or its
+    script, is to be checked by hand.
 - Issue #176 (M3), complete (#177): until STOP 2, no rerun of the pipeline downloads DfT's files, which
   hold 2024 beside the other years (ADR-0030, accepted; the owner's ruling is in the test-set log). The
   three stages that download are frozen, git holds the two small files that two of them wrote, and CI
   stops if it has no saved raw data. No result changes.
   - Merged on 2026-12-28 as `db5e0b6` (#177), with the owner's approval; `main`'s tree is the head's.
     CI (run 52369291353), Security (run 52369291330) and the ML pipeline (run 52369291337; the job took
-    94 min of 120) had passed at `2c94dc9`. Every output was reproduced, and none of the three stages ran.
+    94 min of 120) had passed at `2c94dc9`. Every committed output was reproduced by ADR-0015's rules
+    (the two searches were not rerun), and none of the three stages ran.
   - The pull request's first run failed at `85a8365`, on a mistake in a new test, before any data was
     restored. `2c94dc9` corrected the test.
   - The ML pipeline workflow was off from the day's ruling until the merge, except for the starts of
@@ -1335,6 +1337,9 @@ M3, in the order of the readiness assessment:
      manual full run of the pipeline on the exact commit to be approved (ADR-0029).
 
 With the owner, none of them blocking M3:
+- Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
+  that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
+  data more margin before GitHub may delete them (ADR-0030).
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
   that DfT's published adjustments also used 2025 data. S2's outputs name both years; whether to
   amend the protocol's wording is the owner's decision.
