@@ -165,6 +165,9 @@ verdict would pass. Some edits stay unnoticed, for example a step before the rep
 committed files, or an early `exit 0` in the report step or the last step. A reviewer has to see
 those.
 
+Since #172, a push to `main` can skip the job for a second reason: it is proven to repeat its pull
+request's passed run (ADR-0029). Nothing changes for pull requests.
+
 Not yet observed: a docs-only pull request merging with the check required, and a release-please
 pull request, whose runs need a maintainer's approval (STATUS).
 

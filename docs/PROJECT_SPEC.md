@@ -129,7 +129,7 @@ Check Vercel's *current* docs for monorepos and the Python runtime before settin
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | PR, push to main | lint, typecheck, tests + coverage for Python and TS; path filters; uv/pnpm caching |
-| `ml-pipeline.yml` | every PR, pushes to main (the job is skipped when no pipeline file changed; #98, ADR-0004) | `dvc repro`, then posts `dvc metrics diff --md` vs main as a PR comment |
+| `ml-pipeline.yml` | every PR, pushes to main, weekly, by hand (the job is skipped when no pipeline file changed (#98, ADR-0004), or when a push to main is proven to repeat its PR's passed run (#172, ADR-0029); never on the weekly or manual run) | `dvc repro`, then posts `dvc metrics diff --md` vs main as a PR comment |
 | `e2e.yml` | Vercel preview deployment ready | Playwright + axe + Lighthouse CI against the preview URL |
 | `security.yml` | PR, weekly | CodeQL (Python, TS), gitleaks, pip-audit, pnpm audit, OpenSSF Scorecard |
 | `release.yml` | push to main | release-please; on release, dispatch `release-assets.yml` with the new tag |

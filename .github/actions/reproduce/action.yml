@@ -1,7 +1,8 @@
 name: Reproduce the pipeline
 description: >-
-  Install the locked environment, restore or download the raw STATS19 shards, check them against
-  the committed manifest and run `dvc repro` (ADR-0015). Used by ml-pipeline.yml and
+  Install the locked environment, stop if a lock file is stale, restore or download the raw
+  STATS19 shards, check them against the committed manifest and run `dvc repro` (ADR-0015,
+  ADR-0029). Used by ml-pipeline.yml and
   release-assets.yml; expects the repository checked out at the revision to reproduce.
 
 inputs:
@@ -27,6 +28,17 @@ runs:
         enable-cache: true
     - shell: bash
       run: uv sync --all-packages --locked
+
+    # A stale lock cannot be merged (policy tests), so a rerun of an hour or more would prove
+    # nothing. `uv sync --locked` above refuses a stale uv.lock; this refuses a stale dvc.lock. It is
+    # a step of the job, not a job of its own that skips this one: GitHub counts a skipped check as
+    # passed (ADR-0029).
+    - name: Stop if dvc.lock is stale
+      shell: bash
+      run: >-
+        uv run pytest
+        tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params
+        tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git
 
     # The raw shards (unsealed years only) are the one input too large to fetch on every run. The
     # cache key is the committed manifest, which pins every shard's SHA-256.

@@ -65,7 +65,9 @@ The stages that draw figures or execute the notebook depend on `uv.lock` (the ow
 2026-12-10, #97; ADR-0015), and so do the LightGBM stages, the search included (ADR-0018).
 Every change to `uv.lock`, Dependabot's included and even a dev-tool bump that cannot change a
 result, therefore needs a rerun of those stages, about two hours locally, and a new `dvc.lock` in
-the same PR, or `test_dvc_lock_matches_the_files_in_git` fails:
+the same PR, or `test_dvc_lock_matches_the_files_in_git` fails. "Reproduce the pipeline" runs that
+test first and stops there, so it shows nothing about the update until the new `dvc.lock` is pushed
+(ADR-0029):
 
 1. Bring the branch up to date with `main`, then `uv sync --all-packages --locked`.
 2. `make repro`. It reruns the stages whose dependencies changed. Without `make` (on Windows,

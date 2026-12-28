@@ -40,7 +40,7 @@ audit = ["pip-audit>=2.10.1,<3"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["ml/src", "ml/tests", "tests"]
+src = ["ml/src", "ml/tests", "tests", ".github/scripts"]
 
 [tool.ruff.lint]
 select = [
@@ -69,7 +69,7 @@ convention = "google"
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["ml/src"]
+files = ["ml/src", ".github/scripts"]
 
 [[tool.mypy.overrides]]
 # scikit-learn and fairlearn ship no type information; only their imports are untyped, our code
@@ -80,6 +80,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --strict-config"
 testpaths = ["ml/tests", "tests"]
+pythonpath = [".github/scripts"] # the CI tools that tests/ checks
 xfail_strict = true
 
 [tool.coverage.run]

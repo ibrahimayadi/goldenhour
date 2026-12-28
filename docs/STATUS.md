@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-27 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+_Last updated: 2026-12-28 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
 part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
@@ -129,7 +129,12 @@ owner's post-review decisions.
   upload job first runs at v0.2.0.
 - Issue #87 (M3): CI, the image and the dev container each had their own Python patch release, and
   only the notebook's kernel version showed it. The owner chose 3.12.7 for all of them on
-  2026-12-27 (under "Next", 3).
+  2026-12-27; merged the same day in #169 (under "Next", 3).
+- Issue #172 (M3), in review: the owner approved phase 1 of a CI audit on 2026-12-28 (ADR-0029).
+  "Reproduce the pipeline" stops at once on a stale lock file. A push to `main` skips the rerun only
+  if the commits and the checks prove that it would repeat its pull request's passed run. The whole
+  pipeline also runs every Monday. No stage, tolerance, seed or resample count changes. STOP 1 needs a
+  manual full run on the commit to be approved, named in its report.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -1205,13 +1210,18 @@ M3, in the order of the readiness assessment:
        workflows passed on `main`: CI (run 52165718207), Security (run 52165718199), Scorecard (run
        52165718190), Release (run 52165718169) and the ML pipeline (run 52165718215; the job took 94
        min of 120).
-   - #87 alongside, in review: Python 3.12.7, the release that made the committed outputs, is pinned
+   - #87 alongside, complete (#169): Python 3.12.7, the release that made the committed outputs, is pinned
      for CI, the Docker image and the dev container (ADR-0015, amendment of 2026-12-27). Before, CI ran
      3.12.3 and the image 3.12.16. It comes before #154, so that the long rerun and STOP 1 use the
      final Python.
      - For the owner: 3.12.7 misses the security fixes of nine later releases, and its base image is
        two years old. On CI it replaces Ubuntu's 3.12.3, which still gets security updates. Neither
        3.12.7 nor the image serves anything today. The API's image (M4) needs its own decision.
+     - Merged on 2026-12-27 as `0c5ff5d` (#169), with the owner's approval; `main`'s tree is the
+       head's. The full CI (run 52180381669), Security (run 52180381623) and the ML pipeline (run
+       52180381725; 78 min) had passed at `5caaad1`. After the merge, all five workflows passed on
+       `main`: CI (run 52191444574), Security (run 52191444520), Scorecard (run 52191444475), Release
+       (run 52191444483) and the ML pipeline (run 52191444591; the job took 79 min of 120).
 4. #21's command, tested on synthetic data, its features and scoring rehearsed on 2023; then STOP 1.
    The run logs the data hash (protocol §10); for the borderline model, that is both tables' hashes. In
    three pull requests, and a fourth for a check of the calibrated risks (ADR-0028):
@@ -1295,7 +1305,8 @@ M3, in the order of the readiness assessment:
      - Still not covered: S4a and S4b; the approval file, the typed sentence, the log, the download and
        the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
-   - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20.
+   - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20. It names a
+     manual full run of the pipeline on the exact commit to be approved (ADR-0029).
 
 With the owner, none of them blocking M3:
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
@@ -1309,7 +1320,8 @@ With the owner, none of them blocking M3:
   not prevent matching; this is not tested.
 - v0.2.0 (#66, #50): paused by the owner on 2026-12-12. Release-please adds each merge to #50,
   so the first release will hold the M3 work merged by then, still labelled 0.2.0.
-- Dependabot #117, #122 and #143 to #148: left untouched until the owner decides. Dependabot
+- Dependabot #117, #122, #143, #144, #146, #148, #170 and #171: left untouched until the owner
+  decides. #170 and #171 replaced #147 and #145 on 2026-12-27. Dependabot
   itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124, and closed those two on
   2026-12-23, the day it opened #146 and #148 for the same updates. #122 (scikit-learn
   1.10.0) would rerun the search. Since #132's merge, it would also stop
@@ -1320,7 +1332,8 @@ With the owner, none of them blocking M3:
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
   its own. K8 raised only `ml-pipeline.yml`'s. The same 24 of 30 stages took 48 min 29 s on #155 and
   65 min 51 s on `main` just after, so the machine decides, and a run like the second would fail a
-  release build. #61 adds stages too. It needs a decision before the first release.
+  release build. Since then the 12 latest full runs took 72 to 106 min, so a release build cannot
+  finish within its limit. It needs a decision before the first release.
 - A test that can fail on a loaded machine: `test_borderline.py`'s
   `test_each_collision_gets_its_own_rows_whatever_their_order` once took 208.61 ms against
   Hypothesis's 200 ms deadline in a full local run (2026-12-22), and 301.34 ms in another, with
@@ -1491,6 +1504,8 @@ After release-please creates a release:
   before any result, 2026-12-25).
 - ADR-0028: how the single test run is approved, run once and recorded (owner: the plan for #21 and its
   eight choices, 2026-12-25).
+- ADR-0029 (proposed): when CI may stop or skip the full pipeline (owner: the two changes and their
+  conditions, 2026-12-28, #172).
 
 ## Test-set evaluation log
 

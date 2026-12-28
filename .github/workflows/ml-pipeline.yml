@@ -5,6 +5,11 @@ name: ML pipeline
 # main reproduces and they keep the raw-data cache in main's scope, where every pull request can
 # restore it (a cache saved by a pull request is visible to that pull request only).
 #
+# A push to main skips the job only when `.github/scripts/repeat_run.py` proves that it would repeat
+# its pull request's passed run, on exactly the same files (ADR-0029). The weekly run and a manual run
+# never skip it. STOP 1 needs a manual run on the commit to be approved; a release rebuilds
+# everything in release-assets.yml.
+#
 # "Reproduce the pipeline" can be a required check (#98), so the workflow runs on every pull
 # request and only the job is skipped when nothing it covers changed. GitHub leaves a required
 # check pending for good when path filtering skips its whole workflow, but counts a job skipped
@@ -14,14 +19,18 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "41 4 * * 1" # weekly, Monday 04:41 UTC, on main: the whole pipeline
   # A manual run always reruns the pipeline, whatever the last commit changed.
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces its run. Every other run has a group of its own: in a shared
+# one, GitHub cancels a waiting run when another arrives, so a push could cancel the weekly run.
 concurrency:
-  group: ml-pipeline-${{ github.ref }}
+  group: ml-pipeline-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -30,6 +39,8 @@ env:
 jobs:
   changes:
     name: Detect pipeline changes
+    # The weekly and the manual run rerun the pipeline whatever changed.
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -57,18 +68,68 @@ jobs:
               - '.python-version'
               - '.github/workflows/ml-pipeline.yml'
               - '.github/actions/reproduce/**'
+              - '.github/scripts/repeat_run.py'
               - '.dvc/**'
               - '.dvcignore'
               - '.gitattributes'
 
+  # Only on a push to main that changed the pipeline. The job names the pushed commit in its output
+  # only if it proved that the run would be a repeat; anything else runs the pipeline.
+  repeat:
+    name: Look for a passed run on the same files
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.pipeline == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    outputs:
+      commit: ${{ steps.decide.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the pushed commit and its parent
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13" # same as the Dockerfile and dev container (policy test)
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      # Without the raw data in main's scope, every pull request would download them from DfT: the
+      # run on main must then save them. Same key as in the composite action; nothing is restored.
+      - name: Look up the raw data
+        id: raw
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/raw
+          key: stats19-raw-${{ hashFiles('data/manifest.json') }}
+          lookup-only: true
+      - name: Decide
+        id: decide
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAW_DATA_SAVED: ${{ steps.raw.outputs.cache-hit }}
+        run: >-
+          uv run python .github/scripts/repeat_run.py --commit "$GITHUB_SHA"
+          --repository "$GITHUB_REPOSITORY" --raw-data-saved "$RAW_DATA_SAVED"
+          --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
   repro:
     name: Reproduce the pipeline
-    needs: changes
-    # Skipped only when the detection succeeded and found no pipeline change. A failed or timed
-    # out detection runs the job, so a required check never passes without a rerun.
+    needs: [changes, repeat]
+    # Skipped in two cases only: the detection succeeded and found no pipeline change, or, on a push
+    # to main, the job above proved that this very commit's run would be a repeat. A failed or timed
+    # out job runs the pipeline, so a required check never passes without a rerun.
     if: >-
-      ${{ !cancelled() && (github.event_name == 'workflow_dispatch'
-      || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true') }}
+      ${{ !cancelled()
+      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || needs.changes.result != 'success' || needs.changes.outputs.pipeline == 'true')
+      && !(github.event_name == 'push' && needs.repeat.result == 'success'
+      && needs.repeat.outputs.commit == github.sha) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -153,6 +214,9 @@ jobs:
         run: |
           git status --short
           exit 1
+      # Reached only when every step above passed. `.github/scripts/repeat_run.py` reads this notice.
+      - name: Name the reproduced commit
+        run: echo "::notice title=Reproduced commit::$(git rev-parse HEAD)"
 
   # The only job with a write token runs no code from the repository: it posts the text the
   # repro job produced, and edits its own previous comment instead of adding one per push. Pull

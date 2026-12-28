@@ -39,6 +39,7 @@ jobs:
               - 'ml/**'
               - 'api/**'
               - 'tests/**'
+              - '.github/scripts/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - '.python-version'

@@ -291,6 +291,12 @@ about four. This is an estimate, from an invented year of 100,000 collisions wit
 functions of the validation year are used as they are; a faster version would be new code to trust. The
 predictions are saved before, so an interruption costs time and nothing else.
 
+### Note (2026-12-28, #172): a full pipeline run before STOP 1
+
+Since ADR-0029, a push to `main` may skip the pipeline when it repeats a pull request's run. The report
+for STOP 1 therefore names a manual full run of the pipeline on the exact commit to be approved. This is
+a step of the procedure: the command does not check it, and none of the command's checks changes.
+
 ### Consequences
 
 * Good, because a single changed byte in a model, a threshold, a setting or the code stops the run
