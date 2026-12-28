@@ -12,13 +12,11 @@ scored or aggregated here.
 The classes of both maps were set before any severity by hexagon was computed.
 As the project's other figures, they are drawn with matplotlib's default style, so that a rerun on
 another machine gives the same pixels (ADR-0015).
-
-The command that runs :func:`run` as a pipeline stage comes with the H3 library
-(:mod:`goldenhour.spatial.grid`).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import textwrap
@@ -50,8 +48,8 @@ from goldenhour.spatial.authority_report import (
     _table,
 )
 from goldenhour.spatial.expected_risk import REPO_ROOT
-from goldenhour.spatial.grid import Grid
-from goldenhour.spatial.hexagons import DEFAULT_METRICS_PATH, places_of
+from goldenhour.spatial.grid import Grid, H3Grid
+from goldenhour.spatial.hexagons import DEFAULT_METRICS_PATH, load_hexagon_config, places_of
 
 logger = logging.getLogger(__name__)
 
@@ -331,6 +329,7 @@ def _forces(payload: Mapping[str, Any]) -> list[str]:
 def _reading(payload: Mapping[str, Any]) -> list[str]:
     """How to read the maps, and what they cannot show."""
     counts, level = payload["counts"], _level(payload["confidence"])
+    area = payload["area_km2"]
     mapped = payload["collisions"] - payload["without_coordinates"]
     held = sum(payload["hexagons"]["collisions"])
     outside = "; ".join(
@@ -339,8 +338,9 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         for one in payload["funnel_levels"]
     )
     return [
-        f"**The hexagons** are H3's at resolution {payload['resolution']}, about "
-        f"{payload['average_area_km2']} km² each. The {counts['shown']:,} shown with a rate hold "
+        f"**The hexagons** are H3's at resolution {payload['resolution']}, of "
+        f"{area['smallest']} to {area['largest']} km² each. The {counts['shown']:,} shown with a "
+        f"rate hold "
         f"{held:,} of the {mapped:,} collisions mapped ({_percent(held / mapped)}). The other "
         f"{counts['too_small']:,} have fewer than {payload['min_collisions']} collisions and get "
         "no rate. A white one inside the land has no collision in the data.",
@@ -454,3 +454,17 @@ def run(
     table_path.write_text(table_of(payload), encoding="utf-8", newline="\n")
     logger.info("Wrote %s", table_path)
     return maps_path, funnel_path, table_path
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point (the DVC ``report_excess_by_hexagon`` stage)."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    config = load_hexagon_config()
+    run(grid=H3Grid(config.resolution), maps_dpi=config.maps_dpi, config=figures.load_config())
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

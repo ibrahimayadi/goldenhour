@@ -1303,3 +1303,63 @@ stages:
           cache: false
       - reports/tables/excess_by_authority.md:
           cache: false
+  excess_by_hexagon:
+    desc: >-
+      Observed, expected and excess KSI by H3 hexagon, with the reporting regime there (issue #20,
+      ADR-0027): the authorities' statistics and rule, applied to the same expected risks. Also
+      counts the authorities' results by police force. Aggregates the saved expected risks; no model
+      is fitted and no hexagon is ranked. Fails if the file is too large for the website's map.
+    cmd: python -m goldenhour.spatial.hexagons
+    deps:
+      - data/predictions/expected_risk.parquet
+      # Only the coordinates and the police force are used.
+      - data/features/collisions.parquet
+      # Only the forces' codes and labels are read.
+      - data/raw/data-guide.xlsx
+      - reports/metrics/excess_by_authority.json
+      - ml/src/goldenhour/spatial/hexagons.py
+      - ml/src/goldenhour/spatial/grid.py
+      - ml/src/goldenhour/spatial/excess.py
+      - ml/src/goldenhour/spatial/expected_risk.py
+      - ml/src/goldenhour/evaluation/validation.py
+      - ml/src/goldenhour/features/table.py
+      - ml/src/goldenhour/data/codebook.py
+      - ml/src/goldenhour/params.py
+      - ml/configs/hexagons.yaml
+      - ml/configs/spatial.yaml
+      - ml/configs/codebook.yaml
+      # H3's version decides which hexagon holds a point.
+      - uv.lock
+    params:
+      - splits.train_years
+      - splits.validation_years
+      - evaluation.confidence_level
+    outs:
+      # Not under `metrics`, for the same reason as the authorities' values.
+      - reports/metrics/excess_by_hexagon.json:
+          cache: false
+  report_excess_by_hexagon:
+    desc: >-
+      The hexagons' two maps, funnel plot and write-up (issue #20, ADR-0027, protocol section 9),
+      with the authorities' conclusion and wording. Drawn from excess_by_hexagon's file alone.
+    cmd: python -m goldenhour.spatial.hexagon_report
+    deps:
+      - reports/metrics/excess_by_hexagon.json
+      - ml/src/goldenhour/spatial/hexagon_report.py
+      - ml/src/goldenhour/spatial/hexagons.py
+      - ml/src/goldenhour/spatial/grid.py
+      - ml/src/goldenhour/spatial/authority_report.py
+      - ml/src/goldenhour/spatial/excess.py
+      - ml/src/goldenhour/spatial/expected_risk.py
+      - ml/src/goldenhour/evaluation/figures.py
+      - ml/configs/hexagons.yaml
+      - ml/configs/figures.yaml
+      # A figure can change with a library version alone (#97).
+      - uv.lock
+    outs:
+      - reports/figures/excess_by_hexagon_maps.png:
+          cache: false
+      - reports/figures/excess_by_hexagon_funnel.png:
+          cache: false
+      - reports/tables/excess_by_hexagon.md:
+          cache: false

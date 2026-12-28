@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -16,8 +17,15 @@ import pytest
 import yaml
 
 from goldenhour.evaluation import figures
+from goldenhour.features.table import DEFAULT_FEATURES_PATH
 from goldenhour.params import load_params
-from goldenhour.spatial import authority_report, excess, expected_risk
+from goldenhour.spatial import (
+    authority_report,
+    excess,
+    expected_risk,
+    hexagon_report,
+    hexagons,
+)
 from goldenhour.spatial.authority_report import (
     BELOW,
     MORE,
@@ -27,6 +35,7 @@ from goldenhour.spatial.authority_report import (
     table_of,
 )
 from goldenhour.spatial.excess import analyse, between_variance, totals, two_sided
+from goldenhour.spatial.grid import H3Grid
 
 ROOT = Path(__file__).resolve().parents[2]
 PARAMS = load_params()
@@ -34,7 +43,13 @@ SPATIAL = expected_risk.load_spatial_config()
 LEVEL = PARAMS.evaluation.confidence_level
 EPSILON = PARAMS.evaluation.calibration.probability_epsilon
 YEARS = [*PARAMS.splits.train_years, *PARAMS.splits.validation_years]
-STAGES = {"expected_risk_lightgbm", "excess_by_authority", "report_excess_by_authority"}
+STAGES = {
+    "expected_risk_lightgbm",
+    "excess_by_authority",
+    "report_excess_by_authority",
+    "excess_by_hexagon",
+    "report_excess_by_hexagon",
+}
 RISK_METRICS = {
     "train_years": [2019, 2020, 2021, 2022],
     "folds": [{"authorities": 41, "collisions": 1000, "ksi": 224, "expected_ksi": 250.0}],
@@ -542,6 +557,35 @@ def test_the_commands_run_the_project_s_settings(monkeypatch: pytest.MonkeyPatch
     ]
 
 
+def test_the_hexagons_commands_run_the_project_s_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Any] = []
+
+    def record(*paths: Path, **kwargs: Any) -> None:
+        calls.append((paths, kwargs))
+
+    names = SimpleNamespace(field=lambda *field: SimpleNamespace(codes={"1": ".".join(field)}))
+    monkeypatch.setattr(hexagons, "read_codebook", lambda: names)
+    monkeypatch.setattr(hexagons, "run", record)
+    monkeypatch.setattr(hexagon_report, "run", record)
+    assert hexagons.main([]) == 0
+    assert hexagon_report.main([]) == 0
+    config = hexagons.load_hexagon_config()
+    grids = [kwargs.pop("grid") for _, kwargs in calls]
+    assert all(isinstance(grid, H3Grid) and grid.resolution == config.resolution for grid in grids)
+    assert calls == [
+        (
+            (expected_risk.DEFAULT_PREDICTIONS_PATH, DEFAULT_FEATURES_PATH),
+            {
+                "force_names": {"1": "collision.police_force"},
+                "params": PARAMS,
+                "spatial": SPATIAL,
+                "hexagons": config,
+            },
+        ),
+        ((), {"maps_dpi": config.maps_dpi, "config": figures.load_config()}),
+    ]
+
+
 def test_the_default_paths_are_the_ones_dvc_tracks() -> None:
     """A stage that wrote elsewhere would fail only after its single real run."""
     stages = _stages()
@@ -560,10 +604,27 @@ def test_the_default_paths_are_the_ones_dvc_tracks() -> None:
     assert tracked(excess.DEFAULT_METRICS_PATH, authority_report.RISK_METRICS_PATH) <= set(
         stages["report_excess_by_authority"]["deps"]
     )
+    assert _outputs(stages["excess_by_hexagon"]) == tracked(hexagons.DEFAULT_METRICS_PATH)
+    assert _outputs(stages["report_excess_by_hexagon"]) == tracked(
+        hexagon_report.DEFAULT_MAPS_PATH,
+        hexagon_report.DEFAULT_FUNNEL_PATH,
+        hexagon_report.DEFAULT_TABLE_PATH,
+    )
+    assert tracked(
+        expected_risk.DEFAULT_PREDICTIONS_PATH,
+        DEFAULT_FEATURES_PATH,
+        hexagons.AUTHORITIES_PATH,
+        hexagons.DEFAULT_CONFIG_PATH,
+    ) <= set(stages["excess_by_hexagon"]["deps"])
+    assert tracked(hexagons.DEFAULT_METRICS_PATH, hexagons.DEFAULT_CONFIG_PATH) <= set(
+        stages["report_excess_by_hexagon"]["deps"]
+    )
     for name, module in (
         ("expected_risk_lightgbm", expected_risk),
         ("excess_by_authority", excess),
         ("report_excess_by_authority", authority_report),
+        ("excess_by_hexagon", hexagons),
+        ("report_excess_by_hexagon", hexagon_report),
     ):
         assert stages[name]["cmd"] == f"python -m {module.__name__}"
 
@@ -577,6 +638,9 @@ def test_the_values_by_authority_stay_out_of_the_metrics_comparison() -> None:
     """Their comparison is about 2 MB, and GitHub drops a run summary above 1 MiB."""
     stage = _stages()["excess_by_authority"]
     assert stage["outs"] == [{"reports/metrics/excess_by_authority.json": {"cache": False}}]
+    assert "metrics" not in stage
+    stage = _stages()["excess_by_hexagon"]
+    assert stage["outs"] == [{"reports/metrics/excess_by_hexagon.json": {"cache": False}}]
     assert "metrics" not in stage
 
 
@@ -600,9 +664,9 @@ def test_nothing_outside_the_layer_depends_on_its_outputs() -> None:
     stages = _stages()
     assert set(stages) >= STAGES
     outputs = set().union(*(_outputs(stages[name]) for name in STAGES))
-    assert len(outputs) == 5
+    assert len(outputs) == 9
     readers = {name for name, stage in stages.items() if outputs & set(stage["deps"])}
-    assert readers == {"excess_by_authority", "report_excess_by_authority"}
+    assert readers == STAGES - {"expected_risk_lightgbm"}
 
 
 def test_nothing_outside_the_layer_imports_it() -> None:

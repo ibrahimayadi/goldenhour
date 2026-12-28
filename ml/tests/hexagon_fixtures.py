@@ -1,7 +1,8 @@
 """An invented hexagonal grid and invented collisions on it, for the tests of the hexagons.
 
-The grid stands in for H3's, which is not among the dependencies yet: flat hexagons of the same
-average area, on a plane that keeps distances only roughly. Its codes have the length of H3's."""
+The grid stands in for H3's, whose hexagons are not regular: flat hexagons of about the same area,
+on a plane that keeps distances only roughly. Its codes have the length of H3's, whose own grid is
+tested in ``test_hexagon_grid.py``."""
 
 from __future__ import annotations
 
@@ -14,11 +15,13 @@ from goldenhour.params import load_params
 
 PARAMS = load_params()
 YEARS = sorted([*PARAMS.splits.train_years, *PARAMS.splits.validation_years])
-AREA_KM2 = 36.0
+MIDDLE = 54.5
+"""The latitude of the middle of the invented land."""
+AREA_KM2 = 32.0
 SIDE = sqrt(2.0 * AREA_KM2 / (3.0 * sqrt(3.0)))
 """The side of a hexagon in km, which is also its centre's distance to a corner."""
 NORTH = 111.2
-EAST = NORTH * cos(radians(54.5))
+EAST = NORTH * cos(radians(MIDDLE))
 """Kilometres per degree of latitude, and of longitude at the middle of the invented land."""
 FORCES = {"1": "Eastshire", "2": "Northshire", "3": "Northshire", "4": "Westshire"}
 """Invented police forces. Two codes are one force, as for the forces that merged."""
@@ -48,6 +51,10 @@ class InventedGrid:
         q, r = int(cell[3:9]) - 5000, int(cell[9:]) - 5000
         x, y = SIDE * sqrt(3.0) * (q + r / 2.0), SIDE * 1.5 * r
         return y / NORTH, x / EAST
+
+    def area_km2(self, cell: str) -> float:
+        """On the ground, a degree of longitude is shorter in the north than this plane has it."""
+        return AREA_KM2 * cos(radians(self.centre(cell)[0])) / cos(radians(MIDDLE))
 
     def boundary(self, cell: str) -> list[tuple[float, float]]:
         latitude, longitude = self.centre(cell)

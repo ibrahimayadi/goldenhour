@@ -25,7 +25,7 @@ from goldenhour.evaluation import figures
 from goldenhour.spatial import authority_report, excess, hexagon_report, hexagons
 from goldenhour.spatial.expected_risk import load_spatial_config
 from goldenhour.spatial.hexagon_report import EXCESS, NO_RATE, SHARE, class_of, force_pattern
-from hexagon_fixtures import AREA_KM2, FORCES, GRID, PARAMS, YEARS, collisions
+from hexagon_fixtures import FORCES, GRID, PARAMS, YEARS, collisions
 
 SPATIAL = load_spatial_config()
 CONFIG = hexagons.load_hexagon_config()
@@ -113,13 +113,11 @@ def payload(paths: dict[str, Any], tmp_path_factory: pytest.TempPathFactory) -> 
 
 
 def test_the_hexagons_follow_the_rules_fixed_in_advance() -> None:
-    """ADR-0027: H3 resolution 6, about 36 km². Spec §6: at most 2 MB with gzip."""
-    assert (CONFIG.resolution, CONFIG.average_area_km2) == (6, 36)
+    """ADR-0027: H3 resolution 6. Spec §6: at most 2 MB with gzip."""
+    assert CONFIG.resolution == 6
     assert CONFIG.max_gzip_bytes == 2_000_000
     # The minimum, the funnel and the interval are the authorities': there is no second setting.
-    assert set(hexagons.HexagonConfig.model_fields) == {
-        *("resolution", "average_area_km2", "max_gzip_bytes", "maps_dpi")
-    }
+    assert set(hexagons.HexagonConfig.model_fields) == {"resolution", "max_gzip_bytes", "maps_dpi"}
 
 
 @pytest.mark.parametrize(
@@ -145,12 +143,12 @@ def test_the_invented_grid_puts_a_point_in_the_hexagon_around_it(
     assert (side <= 1e-9).all() or (side >= -1e-9).all()
 
 
-def test_the_invented_hexagons_have_the_real_average_area() -> None:
-    corners = np.array([hexagon_report.plane(*point) for point in GRID.boundary(CELLS[0])])
-    x, y = corners.T * 111.2
+@pytest.mark.parametrize("latitude", [50.0, 54.5, 60.0])
+def test_the_invented_areas_are_those_of_the_invented_corners(latitude: float) -> None:
+    cell = GRID.cell(latitude, -2.0)
+    x, y = np.array([hexagon_report.plane(*point) for point in GRID.boundary(cell)]).T * 111.2
     area = abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2.0
-    assert CONFIG.average_area_km2 == AREA_KM2
-    assert area == pytest.approx(AREA_KM2, rel=0.12)
+    assert GRID.area_km2(cell) == pytest.approx(area, rel=0.01)
 
 
 # --- the hexagons' values ------------------------------------------------------------------------
@@ -229,6 +227,16 @@ def test_a_hexagon_at_the_minimum_is_shown(tmp_path: Path) -> None:
     assert counts["collisions"].to_dict() == sizes
     found = excess.analyse(counts, SPATIAL, confidence=LEVEL)
     assert list(found["places"]) == [CELLS[1], CELLS[2]]
+
+
+def test_the_area_stated_covers_every_hexagon_with_a_collision(payload: dict[str, Any]) -> None:
+    codes = [*payload["hexagons"]["hexagon"], *payload["too_small"]["hexagon"]]
+    found = [GRID.area_km2(code) for code in codes]
+    assert payload["area_km2"] == {
+        "smallest": pytest.approx(min(found), abs=0.05),
+        "largest": pytest.approx(max(found), abs=0.05),
+    }
+    assert payload["area_km2"]["smallest"] < payload["area_km2"]["largest"]
 
 
 def test_the_share_of_injury_based_records_is_per_hexagon(payload: dict[str, Any]) -> None:
@@ -366,9 +374,9 @@ def test_a_file_above_the_limit_is_refused_and_not_written(
 
 
 def test_the_whole_country_would_fit_the_limit() -> None:
-    """Great Britain has about 230,000 km²: at most some 8,000 hexagons, coasts included."""
+    """With some to spare: Great Britain's 230,000 km² or so are about 8,000 hexagons of 28 km²."""
     rng = np.random.default_rng(0)
-    count = 8_000
+    count = 10_000
     places = {
         GRID.code(number // 100, number % 100): {
             "expected": float(rng.uniform(5, 500)),
@@ -706,8 +714,9 @@ def test_the_write_up_says_what_the_maps_show(payload: dict[str, Any]) -> None:
     assert hexagon_report.conclusion(payload) in text
     assert f"(../figures/{hexagon_report.DEFAULT_MAPS_PATH.name})" in text
     held, mapped = sum(payload["hexagons"]["collisions"]), payload["collisions"] - NO_COORDINATES
+    area = payload["area_km2"]
     for said in (
-        "H3's at resolution 6, about 36 km² each",
+        f"H3's at resolution 6, of {area['smallest']} to {area['largest']} km² each",
         f"The {counts['shown']} shown with a rate hold {held:,} of the {mapped:,} collisions",
         f"collisions mapped ({held / mapped:.1%})",
         f"The other {len(SMALL)} have fewer than 30 collisions and get no rate",

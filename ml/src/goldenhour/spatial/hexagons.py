@@ -17,17 +17,15 @@ Output: ``reports/metrics/excess_by_hexagon.json``, which is also the website's 
 one list per value, in the order of the hexagons' codes, and no collision. What follows exactly from
 other values is left out: the rates and the excess (:func:`places_of` gives them back), and the
 hexagons' corners, which a code determines. :func:`checked_size` keeps it within the spec's limit.
-
-The command that runs :func:`run` as a pipeline stage comes with the H3 library
-(:mod:`goldenhour.spatial.grid`).
 """
 
 from __future__ import annotations
 
+import argparse
 import gzip
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -36,12 +34,20 @@ import pandas as pd
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from goldenhour.data.codebook import read_codebook
 from goldenhour.evaluation.validation import LABEL, read_years
-from goldenhour.params import Params
+from goldenhour.features.table import DEFAULT_FEATURES_PATH
+from goldenhour.params import Params, load_params
 from goldenhour.spatial.excess import DEFAULT_METRICS_PATH as AUTHORITIES_PATH
 from goldenhour.spatial.excess import MATCHED, analyse, totals
-from goldenhour.spatial.expected_risk import AUTHORITY, REPO_ROOT, SpatialConfig
-from goldenhour.spatial.grid import Grid
+from goldenhour.spatial.expected_risk import (
+    AUTHORITY,
+    DEFAULT_PREDICTIONS_PATH,
+    REPO_ROOT,
+    SpatialConfig,
+    load_spatial_config,
+)
+from goldenhour.spatial.grid import Grid, H3Grid
 
 logger = logging.getLogger(__name__)
 
@@ -55,18 +61,18 @@ FORCE = "police_force"
 COUNTS = ("collisions", "injury_based", "observed")
 VALUES = ("expected", "effective_collisions")
 SHRUNK = ("estimate", "lower", "upper")
+AREA_DECIMALS = 1
 DECIMALS = 10
 """How the file's numbers are rounded, to keep it small. A rerun on another machine can round a last
 bit the other way: that changes a number by a tenth of what the reproduction check tolerates."""
 
 
 class HexagonConfig(BaseModel):
-    """``ml/configs/hexagons.yaml``: the hexagons' size, the largest file and the maps' dpi."""
+    """``ml/configs/hexagons.yaml``: the resolution, the largest file and the maps' dpi."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     resolution: int = Field(ge=0, le=15)
-    average_area_km2: int = Field(ge=1)
     max_gzip_bytes: int = Field(ge=1)
     maps_dpi: int = Field(ge=1)
 
@@ -115,6 +121,18 @@ def cells(frame: pd.DataFrame, grid: Grid) -> pd.Series:
     points = zip(frame["latitude"], frame["longitude"], strict=True)
     codes = [grid.cell(float(latitude), float(longitude)) for latitude, longitude in points]
     return pd.Series(codes, index=frame.index, dtype="string")
+
+
+def areas(codes: Iterable[str], grid: Grid) -> dict[str, float]:
+    """The smallest and the largest hexagon's area on the ground, in km².
+
+    H3's hexagons are not all of one size, and Great Britain's are smaller than the world's average.
+    """
+    found = [grid.area_km2(code) for code in codes]
+    return {
+        "smallest": round(min(found), AREA_DECIMALS),
+        "largest": round(max(found), AREA_DECIMALS),
+    }
 
 
 def by_force(
@@ -279,7 +297,7 @@ def run(
         **whole,
         "without_coordinates": int((~mapped).sum()),
         "resolution": hexagons.resolution,
-        "average_area_km2": hexagons.average_area_km2,
+        "area_km2": areas([*places, *small], grid),
         "min_collisions": spatial.min_collisions,
         "confidence": confidence,
         "funnel_levels": list(spatial.funnel_levels),
@@ -294,3 +312,25 @@ def run(
     metrics_path.write_text(text, encoding="utf-8", newline="\n")
     logger.info("Wrote %s (%d bytes with gzip)", metrics_path, size)
     return payload
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point (the DVC ``excess_by_hexagon`` stage)."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    config = load_hexagon_config()
+    run(
+        DEFAULT_PREDICTIONS_PATH,
+        DEFAULT_FEATURES_PATH,
+        grid=H3Grid(config.resolution),
+        force_names=read_codebook().field("collision", FORCE).codes,
+        params=load_params(),
+        spatial=load_spatial_config(),
+        hexagons=config,
+    )
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

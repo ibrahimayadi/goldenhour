@@ -1,9 +1,8 @@
 # The spatial layer's hexagons (goldenhour.spatial.hexagons, issue #20, ADR-0027).
 # The minimum number of collisions and the funnel's levels are the authorities' own (spatial.yaml).
 
-# H3's resolution, and the average area of its hexagons in km², which the write-up states.
+# H3's resolution. The write-up states the area of the hexagons used, which the stage measures.
 resolution: 6
-average_area_km2: 36
 
 # The file of the hexagons is also the website's map layer. The spec (§6) allows 2 MB once it is
 # compressed with gzip; the stage fails above it.
