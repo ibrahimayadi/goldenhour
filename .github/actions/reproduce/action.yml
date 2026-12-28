@@ -32,7 +32,7 @@ runs:
     # A stale lock cannot be merged (policy tests), so a rerun of an hour or more would prove
     # nothing. `uv sync --locked` above refuses a stale uv.lock; this refuses a stale dvc.lock. It is
     # a step of the job, not a job of its own that skips this one: GitHub counts a skipped check as
-    # passed (ADR-0029). The last two tests stop a revision whose rerun could download DfT's files
+    # passed (ADR-0029). The last two tests stop a revision in which they find a download of DfT's files
     # (ADR-0030): ci.yml runs them too, but this job does not wait for it.
     - name: Stop if dvc.lock is stale or a rerun could download
       shell: bash

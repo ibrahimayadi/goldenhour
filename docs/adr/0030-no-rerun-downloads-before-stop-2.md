@@ -105,8 +105,8 @@ files can stay in git.
 `tests/test_repository_policies.py` checks that:
 
 * the stages that can open an address are exactly the three, all three are frozen, and no other is;
-* no automation runs their modules (except `--verify-only` and `--help`), names a gov.uk address or
-  unfreezes a stage;
+* no automation runs their modules (except `--verify-only` and `--help`), names one of the three gov.uk hosts
+  that they download from, or unfreezes a stage;
 * git tracks the two files and the manifest under `data/`, and nothing else; the two have their
   recorded SHA-256; and the totals are of the unsealed years only;
 * CI's step without saved raw data stops the job.

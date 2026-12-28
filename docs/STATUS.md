@@ -4,7 +4,8 @@ _Last updated: 2026-12-28 (#17 complete (#137 to #140; ADR-0023); #18 complete (
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
 part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
-cut-offs: nothing that was compared differs from the pipeline; 2024 still sealed; CI stops at once
+cut-offs: nothing that was compared differs from the pipeline; no 2024 record stored or evaluated, but
+see the test-set log for the owner's ruling of 2026-12-28 on access; CI stops at once
 on a stale lock and may skip a proven repeat on `main` (#172, #173; ADR-0029); two advisories accepted
 temporarily (#142); release preparation paused by the owner)_
 
@@ -1555,16 +1556,20 @@ were not searched. The sweeps matched files by size and MD5 only; no file's cont
 or displayed.
 
 **The owner's ruling of 2026-12-28.** Streaming and discarding 2024's records also counts as access,
-its national totals included, and is not authorised. The project had accepted it until then, so by this
-definition 2024 had been accessed in passing:
-- its collision, vehicle and casualty records, whenever DfT's complete files were downloaded: locally
-  from 2026-12-02, and on CI when the cache held no raw data;
-- its national totals (RAS0101), whenever the `reference` stage ran: locally, and on every full CI run,
-  the last of which started on 2026-12-28 at 13:55 UTC.
+its national totals included, and is not authorised. By this definition, 2024 had been accessed in
+passing:
+- **Its collision, vehicle and casualty records**, whenever DfT's complete files were downloaded.
+  Locally that was on 2026-12-02 and 2026-12-03. On CI it was last on 2026-12-10, when the cache still
+  in use was saved. The owner had accepted this on 2026-12-02 (ADR-0005).
+- **Its national totals** (RAS0101), whenever the `reference` stage ran. Locally that was until
+  2026-12-08. On CI it was in every full run, the last of which started on 2026-12-28 at 13:55 UTC. The
+  owner had accepted this at the M1 STOP (item E). The M3 GO of 2026-12-12 then said that nothing
+  downloads 2024 before STOP 1. The stage was not changed to match, and it ran in more than 100 CI
+  jobs after that date.
 
-None of it was used for a feature, a model, a threshold or a decision, and apart from the exception
-above none of it was stored. The ML pipeline workflow was paused the same day, and ADR-0030 (proposed)
-stops every rerun from downloading before STOP 2.
+The stages drop 2024's rows in memory and write only the unsealed years, so no later stage, model or
+decision could use them. The ML pipeline workflow was paused on the day of the ruling. Once ADR-0030 is
+merged, no rerun of a commit that has it downloads these files before STOP 2.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

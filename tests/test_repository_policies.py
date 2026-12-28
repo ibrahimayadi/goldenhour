@@ -871,9 +871,11 @@ KEPT_DOWNLOADS = {
 _MODULES = r"(?:download|reference|reporting_systems)"
 DOWNLOAD_COMMAND = re.compile(
     rf"goldenhour[./]data[./]{_MODULES}\b(?!\s+--(?:verify-only|help)\s*$)"
-    rf"|\bgoldenhour\.data\s+import\b.*\b{_MODULES}\b"
+    rf"|\bgoldenhour\.data\s+import\s*(?:\([^)]*|[^\n]*)\b{_MODULES}\b"
     rf"|\b{_MODULES}\.py\b"
-    r"|\bdvc\b[^\n|;&]*\s(?:unfreeze|update|import|import-url|get|get-url)\b"
+    # Between the two words only options, so that a sentence about dvc.lock does not match.
+    r"|\bdvc(?:[ \t]+-\S+(?:[ \t]+[^-\s]\S*)?)*"
+    r"[ \t]+(?:unfreeze|update|import|import-url|get|get-url)\b"
     r"|\b(?:data\.dft|assets\.publishing\.service|www)\.gov\.uk\b",
     re.MULTILINE,
 )
@@ -905,9 +907,14 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
     }
     assert {n for n, c in commands.items() if DOWNLOAD_COMMAND.search(c)} == set(DOWNLOADS)
     # Nor may another stage's code call what those modules run.
-    called = re.compile(rf"\b{_MODULES}\.(?:main|run|fetch_\w+)\(")
+    called = re.compile(
+        rf"\b{_MODULES}\.(?:main|run|(?:fetch|download)_\w+)\("
+        rf"|\bgoldenhour\.data\.{_MODULES}\s+import\s*(?:\([^)]*|[^\n]*)\b(?:main|run|(?:fetch|download)_\w+)\b"
+    )
     others = [path for path in code.rglob("*.py") if path.stem not in DOWNLOADS]
-    assert [p.name for p in others if called.search(p.read_text(encoding="utf-8"))] == []
+    calling = [p for p in others if called.search(p.read_text(encoding="utf-8"))]
+    # The test run's own fetch, under its own approval (ADR-0028).
+    assert calling == [code / "goldenhour" / "test_run" / "fetch.py"]
     assert {name for name, stage in stages.items() if stage.get("frozen")} == set(DOWNLOADS)
 
 
@@ -921,6 +928,8 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
         ("python -m goldenhour.data.reporting_systems && uv run dvc repro", True),
         ("uv run dvc unfreeze download", True),
         ("dvc -q unfreeze reference", True),
+        ("dvc --cd . unfreeze reference", True),
+        ("from goldenhour.data import (\n    build,\n    reference,\n)", True),
         ("cd ml/src/goldenhour/data && python reference.py", True),
         ('python -c "from goldenhour.data import reference; reference.main([])"', True),
         ("curl -O https://data.dft.gov.uk/road-accidents-safety-data/invented.csv", True),
@@ -929,6 +938,8 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
         ("uv run dvc commit --force download", False),
         ("uv run dvc repro", False),
         ("uv run dvc repro --force --downstream build", False),
+        ('echo "dvc.lock is stale: update it with make repro"', False),
+        ("uv run dvc repro  # then get the report", False),
     ],
 )
 def test_a_command_that_downloads_is_noticed(command: str, *, downloads: bool) -> None:
@@ -946,10 +957,12 @@ def test_no_automation_runs_a_download() -> None:
     others = [MAKEFILE, DOCKERFILE, DEVCONTAINER, REPO_ROOT / ".pre-commit-config.yaml"]
     commands |= {path.name: path.read_text(encoding="utf-8") for path in [*scripts, *others]}
     # A stage executes the notebook.
-    for path in (REPO_ROOT / "notebooks").glob("*.ipynb"):
+    notebooks = sorted((REPO_ROOT / "notebooks").glob("*.ipynb"))
+    assert "01_eda.ipynb" in [path.name for path in notebooks]
+    for path in notebooks:
         cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
         code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
-        assert "read_text" in code, path.name
+        assert code.strip(), path.name
         assert "://" not in code, path.name
         commands[path.name] = code
     assert any("goldenhour.data.download --verify-only" in text for text in commands.values())
