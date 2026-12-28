@@ -1337,8 +1337,9 @@ With the owner, none of them blocking M3:
   Dependabot itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124, and closed those
   two on 2026-12-23, the day it opened #146 and #148 for the same updates. #122 (scikit-learn
   1.10.0) would rerun the search. Since #132's merge, it would also stop
-  `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1; on
-  CI, the reproduction check would flag the version in `baselines_thresholds.json`. Committing
+  `freeze_baseline_thresholds` locally, since the frozen baselines were fitted with 1.9.1. On CI,
+  the job now stops at the stale `dvc.lock`; with an updated lock, the reproduction check would flag
+  the version in `baselines_thresholds.json`. Committing
   a rerun of `validate_baselines` (the baselines refit on 2019 to 2022, their calibrators on
   2023) is the owner's decision (ADR-0021's history).
 - `release-assets.yml` builds a release by running the same pipeline, with a 60-minute limit of
