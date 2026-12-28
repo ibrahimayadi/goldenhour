@@ -167,8 +167,8 @@ truth:
 * Raw data is never committed. The pipeline's `download` stage fetched it, and its hashes are pinned;
   until STOP 2 no rerun downloads it again (ADR-0030). Two of DfT's published summaries are in git,
   in `data/reference/`: the national totals of the unsealed years, and the police forces' adoption
-  dates. From v0.2.0,
-  `release-assets.yml` attaches to each milestone release the processed and feature tables, the
+  dates.
+* From v0.2.0, `release-assets.yml` attaches to each milestone release the processed and feature tables, the
   model, the validation predictions, the metrics, the results table and the data-quality
   reports (ADR-0016); no release has run it yet. They all come from one build of the tag on
   GitHub's runner, which first reproduced the committed outputs (ADR-0015). That build's

@@ -99,9 +99,11 @@ The rerun needs the raw data, so it is done locally. Two shortcuts satisfy the t
 rerun and must not be used: `dvc commit` (or editing a hash by hand), and copying `dvc.lock` from
 CI's artifact, whose hashes are the Linux build's (ADR-0015). The one exception is a frozen stage
 ("Raw data" above) whose code changed: `dvc commit --force <stage>` records the change without
-running it. It also records the outputs as they are on disk, so check that only hashes of dependencies
-changed in `dvc.lock`, and say in the PR why the output cannot differ (ADR-0030). Once you commit to a Dependabot
-PR, Dependabot stops rebasing it, so update open Dependabot PRs one at a time.
+running it. It also records the outputs as they are on disk, so check that only hashes of
+dependencies changed in `dvc.lock`, and say in the PR why the output cannot differ (ADR-0030).
+
+Once you commit to a Dependabot PR, Dependabot stops rebasing it, so update open Dependabot PRs one
+at a time.
 
 ## Standards
 

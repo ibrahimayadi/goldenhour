@@ -1407,8 +1407,8 @@ After release-please creates a release:
   - Switching the workflow on affects the whole repository: until the fix is on `main`, any other
     event would run the old code. So, each time with the owner's approval: switch it on, open the
     fix's pull request, and switch it off as soon as that run is in progress (GitHub's documentation
-    says that this does not cancel it). Switch it on for good just before the merge. It must never be on at
-    the weekly run's time (Mondays, 04:41 UTC) while the fix is not merged.
+    says that this does not cancel it). Switch it on for good just before the merge. It must never be
+    on at the weekly run's time (Mondays, 04:41 UTC) while the fix is not merged.
   - Until the fix is on `main`, release-please's pull request (#50) must not be merged and
     `release-assets.yml` must not be started: the release's build runs the same stages.
   - GitHub may delete the saved raw data once they are unused for 7 days. They were last used on
