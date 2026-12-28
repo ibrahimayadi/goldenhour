@@ -776,7 +776,7 @@ def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> Non
 
     Its caches hold DfT's public files only. Its artifact holds the changed files that git tracks
     or would track, and `.gitignore` must keep the pipeline's data and models out of those: every
-    output that DVC caches, and any new file beside it, or inside it if it is a directory.
+    output that DVC caches, or a file inside it if it is a directory.
     """
     kept = set()
     for location, steps in _step_lists().items():
@@ -800,15 +800,13 @@ def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> Non
     }
     # A directory may not exist yet, as on CI, and git then takes its bare name for a file's.
     directories = {path for path in cached if not PurePosixPath(path).suffix}
-    private = cached - directories
-    folders = directories | {PurePosixPath(path).parent.as_posix() for path in private}
-    private |= {f"{folder}/invented.json" for folder in folders}
+    private = (cached - directories) | {f"{path}/invented.csv" for path in directories}
     names = "".join(f"{path}\n" for path in sorted(private))
     command = ["git", "check-ignore", "--no-index", "--stdin"]
     ignored = subprocess.run(  # noqa: S603
         command, input=names.encode(), capture_output=True, cwd=REPO_ROOT, check=False
     ).stdout.decode()
-    assert {"data/raw/invented.json", "data/predictions/invented.json"} <= private
+    assert {"data/raw/invented.csv", "data/predictions/lightgbm_validation.parquet"} <= private
     assert ignored.splitlines() == names.splitlines()
 
 

@@ -124,6 +124,8 @@ sealed year let the package reach the network in one place only, the download (A
 * Bad, because the weekly run depends on GitHub: it can be late or dropped under load, and GitHub
   turns schedules off in a public repository after 60 days without activity.
 * Bad, because the proof trusts GitHub's records and SHA-1, git's hash, as every merge here does.
+* Bad, because the proof has no age limit. A passed run counts for as long as neither the head nor
+  `main` has moved, however old it is. The weekly run is what notices a change that comes with time.
 * Bad, because the script repeats the names of the required checks. A check added to the ruleset later
   must be added to the script too. Until then only the ruleset asks for it, before the merge.
 
@@ -137,7 +139,7 @@ published. Raising the limit is the owner's decision (STATUS).
   turn. Every line and branch is covered, except the one function that calls GitHub.
 * `tests/test_repository_policies.py` pins the wiring, evaluates the job's condition for every state
   of the jobs before it, and checks that each kind of stale lock is noticed.
-* 48 deliberate breaks, one at a time (21 in the script's checks, 27 in its constants, the workflows,
+* 47 deliberate breaks, one at a time (21 in the script's checks, 26 in its constants, the workflows,
   the action, `.gitignore` and the tests), each made a test fail.
 * On copies of the repository, the action's own commands stopped at a stale `dvc.lock` (the lock file
   of a real Dependabot pull request) and at a stale `uv.lock`, before the raw data.
