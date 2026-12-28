@@ -64,8 +64,13 @@ would ever be skipped. `.github/scripts/repeat_run.py` checks three commits agai
 | H, the pull request's head | GitHub's record of the pull request whose merge commit is M |
 | T, tested | the pull request's pipeline checked it out: GitHub's own merge of H into `main`. The run writes T's SHA as a notice on its check, in its last step, reached only if every step before it passed |
 
-A commit's SHA covers its tree and its parents, and a tree's SHA covers the name, the mode and the
-content of every file. The run is a repeat only if all of this holds:
+**T and M are never the same commit.** T is the temporary merge commit that GitHub makes to test a pull
+request. M is the squash commit that lands on `main`. A commit's SHA also covers its parents, author,
+dates and message, so the two SHAs always differ, and the script never compares them. It compares their
+trees and their parents. A tree's SHA covers the name, the mode and the content of every file, so equal
+trees mean the same files. In #169, T is `1adf3e3`, M is `0c5ff5d`, and the tree of both is `cd6b69e`.
+
+The run is a repeat only if all of this holds:
 
 1. M has one parent, and changes neither the workflow, nor the shared action, nor the script. The
    workflow does not do the same on a push as on a pull request, so a change to it gets its run.
@@ -81,8 +86,10 @@ content of every file. The run is a repeat only if all of this holds:
 6. That job names exactly one commit, T. T's parents are exactly P and H, and T's tree is M's tree.
 
 The script then writes M's SHA to the job's outputs, and the pipeline's job is skipped only if that
-SHA is the pushed commit's. A missing, late or unexpected reply proves nothing, so the pipeline runs.
-So does a crash: the condition needs both a success and the right SHA.
+SHA is the pushed commit's. That last comparison is of M with M: it ties the answer to this push, and
+proves nothing about the tests. The proof is the six rules above. A missing, late or unexpected reply
+proves nothing, so the pipeline runs. So does a crash: the condition needs both a success and the right
+SHA.
 
 **A full run every week.** Each Monday the whole pipeline runs on `main`, whatever changed. It shows
 what a skipped run could have shown: a change in GitHub's machines or in what the job downloads. The
