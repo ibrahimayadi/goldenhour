@@ -130,8 +130,8 @@ published. Raising the limit is the owner's decision (STATUS).
   turn. Every line and branch is covered, except the one function that calls GitHub.
 * `tests/test_repository_policies.py` pins the wiring, evaluates the job's condition for every state
   of the jobs before it, and checks that each kind of stale lock is noticed.
-* 41 deliberate breaks, one at a time (21 in the script, 20 in the workflow, the action and the
-  constants), each made a test fail.
+* 48 deliberate breaks, one at a time (21 in the script's checks, 27 in its constants, the workflows,
+  the action, `.gitignore` and the tests), each made a test fail.
 * On copies of the repository, the action's own commands stopped at a stale `dvc.lock` (the lock file
   of a real Dependabot pull request) and at a stale `uv.lock`, before the raw data.
 * On the 14 latest merges, read from GitHub, the script skipped none, because the runs made before
