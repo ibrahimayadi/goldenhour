@@ -68,6 +68,7 @@ jobs:
               - '.python-version'
               - '.github/workflows/ml-pipeline.yml'
               - '.github/actions/reproduce/**'
+              - '.github/scripts/repeat_run.py'
               - '.dvc/**'
               - '.dvcignore'
               - '.gitattributes'

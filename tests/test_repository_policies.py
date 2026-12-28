@@ -40,7 +40,7 @@ import platform
 import re
 import subprocess
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
@@ -385,6 +385,24 @@ def test_the_docker_image_runs_the_pinned_python() -> None:
     assert ".python-version" in yaml.safe_load(filters)["docker"]
 
 
+def test_ci_lints_and_types_every_folder_it_should() -> None:
+    """The job that runs mypy and the coverage gate runs only when a file of its filter changed: the
+    filter covers every folder that mypy and pytest read, `.github/scripts` included (#172)."""
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    folders = {
+        *pyproject["tool"]["mypy"]["files"],
+        *pyproject["tool"]["pytest"]["ini_options"]["testpaths"],
+    }
+    assert {"ml/src", ".github/scripts", "tests"} <= folders
+    jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    (filters,) = (s["with"]["filters"] for s in jobs["changes"]["steps"] if s.get("id") == "filter")
+    watched = yaml.safe_load(filters)["python"]
+    for folder in folders:
+        assert any(fnmatch.fnmatchcase(f"{folder}/any.py", glob) for glob in watched), folder
+    assert jobs["python"]["if"] == "needs.changes.outputs.python == 'true'"
+    assert {"uv run mypy"} <= {step.get("run") for step in jobs["python"]["steps"]}
+
+
 def test_the_dev_container_gets_the_pinned_python_from_uv() -> None:
     """Microsoft publishes no patch-level tag of this image, so the environment comes from uv.
 
@@ -604,6 +622,7 @@ def test_the_ml_pipeline_runs_on_pipeline_changes() -> None:
         ".python-version",
         ".github/workflows/ml-pipeline.yml",
         ".github/actions/reproduce/**",
+        ".github/scripts/repeat_run.py",
         ".dvc/**",
         ".dvcignore",
         ".gitattributes",
@@ -737,8 +756,12 @@ def test_only_a_proven_repeat_is_skipped() -> None:
     # What the module looks for is what the workflows write.
     assert REPO_ROOT / repeat_run.WORKFLOW == ML_PIPELINE_WORKFLOW
     assert jobs["repro"]["name"] == repeat_run.PIPELINE_JOB
+    # A change to what decides gets its run on main (ADR-0029), so the detection must see it.
+    (_, detection) = jobs["changes"]["steps"]
+    watched = yaml.safe_load(detection["with"]["filters"])["pipeline"]
     for path in repeat_run.OWN_FILES:
         assert (REPO_ROOT / path).exists(), path
+        assert (f"{path}**" if path.endswith("/") else path) in watched, path
     names = {
         job["name"]
         for workflow in (CI_WORKFLOW, SECURITY_WORKFLOW)
@@ -753,7 +776,7 @@ def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> Non
 
     Its caches hold DfT's public files only. Its artifact holds the changed files that git tracks
     or would track, and `.gitignore` must keep the pipeline's data and models out of those: every
-    output that DVC caches, and any new file beside one.
+    output that DVC caches, and any new file beside it, or inside it if it is a directory.
     """
     kept = set()
     for location, steps in _step_lists().items():
@@ -771,16 +794,21 @@ def test_no_cache_or_artifact_of_the_pipeline_holds_its_private_outputs() -> Non
     cached = {
         path
         for body in stages.values()
-        for path in _dvc_paths(body.get("outs", []))
+        for kind in ("outs", "metrics", "plots")
+        for path in _dvc_paths(body.get(kind, []))
         if path not in _uncached_outs(stages)
     }
-    private = sorted(cached | {str(Path(path).parent / "invented.json") for path in cached})
-    names = "".join(f"{Path(path).as_posix()}\n" for path in private)
+    # A directory may not exist yet, as on CI, and git then takes its bare name for a file's.
+    directories = {path for path in cached if not PurePosixPath(path).suffix}
+    private = cached - directories
+    folders = directories | {PurePosixPath(path).parent.as_posix() for path in private}
+    private |= {f"{folder}/invented.json" for folder in folders}
+    names = "".join(f"{path}\n" for path in sorted(private))
     command = ["git", "check-ignore", "--no-index", "--stdin"]
     ignored = subprocess.run(  # noqa: S603
         command, input=names.encode(), capture_output=True, cwd=REPO_ROOT, check=False
     ).stdout.decode()
-    assert "data/predictions/invented.json" in names
+    assert {"data/raw/invented.json", "data/predictions/invented.json"} <= private
     assert ignored.splitlines() == names.splitlines()
 
 

@@ -216,7 +216,7 @@ its record differed from the committed one in 8 or 9 trial scores, by up to 1.2e
 report lists. That is more than the 1e-9 tolerance, so the check failed, as the amendments above expect.
 
 The updated libraries do not explain it. The same scores differ when only development tools change
-(hypothesis, mypy, ruff and type stubs; run 50348415626), and the pipeline imports none of them. So the
+(hypothesis, mypy, ruff and type stubs; run 51431814844), and the pipeline imports none of them. So the
 search does not reproduce on GitHub's machines within the tolerance. Nothing committed changes: CI does
 not rerun the search while its inputs match, and the development machine's two runs were identical.
 

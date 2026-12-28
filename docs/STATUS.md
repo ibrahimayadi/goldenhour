@@ -1219,9 +1219,9 @@ M3, in the order of the readiness assessment:
        3.12.7 nor the image serves anything today. The API's image (M4) needs its own decision.
      - Merged on 2026-12-27 as `0c5ff5d` (#169), with the owner's approval; `main`'s tree is the
        head's. The full CI (run 52180381669), Security (run 52180381623) and the ML pipeline (run
-       52180381725; 78 min) had passed at `5caaad1`. After the merge, these passed on `main`: CI (run
-       52191444574), Security (run 52191444520), Scorecard (run 52191444475) and Release (run
-       52191444483).
+       52180381725; 78 min) had passed at `5caaad1`. After the merge, all five workflows passed on
+       `main`: CI (run 52191444574), Security (run 52191444520), Scorecard (run 52191444475), Release
+       (run 52191444483) and the ML pipeline (run 52191444591; the job took 79 min of 120).
 4. #21's command, tested on synthetic data, its features and scoring rehearsed on 2023; then STOP 1.
    The run logs the data hash (protocol §10); for the borderline model, that is both tables' hashes. In
    three pull requests, and a fourth for a check of the calibrated risks (ADR-0028):
