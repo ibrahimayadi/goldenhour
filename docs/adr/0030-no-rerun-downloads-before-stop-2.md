@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-28
-decision-makers: project owner (ruled on 2026-12-28 what counts as access to 2024, and approved building this proposal locally); Claude Code (proposed)
+decision-makers: project owner (ruled on 2026-12-28 what counts as access to 2024, approved building this proposal locally, then the merge); Claude Code (proposed in issue #176)
 ---
 
 # No rerun downloads DfT's files before STOP 2
@@ -10,7 +10,8 @@ decision-makers: project owner (ruled on 2026-12-28 what counts as access to 202
 
 DfT publishes the sealed 2024 in the same files as the other years. The project used to download these
 files and drop the 2024 rows in memory, and the owner had accepted that: for the collision files on
-2026-12-02 (ADR-0005), and for the national totals of RAS0101 at the M1 STOP (item E).
+2026-12-02 (ADR-0005), and for the national totals of RAS0101 at the M1 STOP (item E). The M3 GO of
+2026-12-12 then said that nothing downloads 2024 before STOP 1, but the stages were not changed to match.
 
 On 2026-12-28 the owner ruled that streaming and discarding 2024 records also counts as access, the
 national totals included, and is not authorised. Three stages of the pipeline download:
@@ -68,7 +69,8 @@ stale, and no result is recomputed.
 **What this does not cover:**
 
 * a download command typed by hand, which needs the owner's approval;
-* a rerun of an old commit, or of an old run on GitHub: both use the old code;
+* a rerun of an old commit or of an old run on GitHub, or the approval of a run that has been waiting
+  since before the merge: they use the old code;
 * the test run itself, which has its own fetch and its own approval (ADR-0028).
 
 **After STOP 2** the reason is gone. The `download` stage is then unfrozen, and CI's download restored,
@@ -105,8 +107,8 @@ files can stay in git.
 `tests/test_repository_policies.py` checks that:
 
 * the stages that can open an address are exactly the three, all three are frozen, and no other is;
-* no automation runs their modules (except `--verify-only` and `--help`), names one of the three gov.uk hosts
-  that they download from, or unfreezes a stage;
+* no automation runs their modules (except `--verify-only` and `--help`), names one of the three gov.uk
+  hosts that they download from, or unfreezes a stage;
 * git tracks the two files and the manifest under `data/`, and nothing else; the two have their
   recorded SHA-256; and the totals are of the unsealed years only;
 * CI's step without saved raw data stops the job.
