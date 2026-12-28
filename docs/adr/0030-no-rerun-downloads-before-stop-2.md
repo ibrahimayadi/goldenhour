@@ -69,7 +69,7 @@ stale, and no result is recomputed.
 * the test run itself, which has its own fetch and its own approval (ADR-0028).
 
 **After STOP 2** the reason is gone. The `download` stage is then unfrozen, and CI's download restored,
-so that a fresh clone can rebuild everything with `make repro`, as the spec's §12 asks. The two small
+so that a fresh clone can rebuild everything with `make repro`, as the spec's §10 asks. The two small
 files can stay in git.
 
 ### Consequences
