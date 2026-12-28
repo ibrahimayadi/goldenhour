@@ -7,6 +7,7 @@ license = "MIT"
 dependencies = [
     "defusedxml>=0.7.1",
     "fairlearn>=0.15",
+    "h3>=4.5.1",
     "ipykernel>=6.29",
     "lightgbm>=4.7.0",
     "matplotlib>=3.10",
