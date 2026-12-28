@@ -72,6 +72,9 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
    year before STOP 1, and #154 changes `uv.lock`, which the approval covers. The risk is that DfT
    publishes a new release first: the 2024 rows of the training data's release could then no longer be
    downloaded, and the owner would decide how to go on (protocol §10).
+   *Amended on 2026-12-28:* STOP 1 comes after part 2 of issue #20 only. The owner took #154 out of M3
+   and keeps Pillow 13.0.0, so the approval covers a `uv.lock` with that version. An upgrade between
+   STOP 1 and the run would need a new approval.
 8. **Both years.** Protocol §10 says "for each year"; issue #21 names 2024 only. 2025 stays a
    robustness check.
 

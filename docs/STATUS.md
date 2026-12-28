@@ -224,7 +224,7 @@ owner's post-review decisions.
   - Left untouched, by the owner's decision: Dependabot #117, #118 and #119, and release PR #50.
 - Issue #61 updated for protocol 1.4, with the owner's agreement: S4a's requirements, and the
   rename of `evidence_switch_months` to `flag_switch_months` in S4a's pull request (moved to issue
-  #154 on 2026-12-24).
+  #154 on 2026-12-24, and separated from it on 2026-12-28).
 - #15 (LightGBM) is complete and closed (2026-12-18), in three pull requests, each authorised by
   the owner:
 
@@ -423,7 +423,8 @@ The owner approved the plan for #61 as recommended (ADR-0025):
 - S2 (DfT-adjusted labels) goes ahead with 2024 sealed: it reads no 2024 row, but its labels carry
   some 2024 information, and every S2 result says so (F2, confirmed again);
 - the rename of `evidence_switch_months` moves from S4a's pull request to issue #154, with the
-  Pillow upgrade that is due about 2027-01-02, because `params.py` is now an input of 18 stages;
+  Pillow upgrade that is due about 2027-01-02, because `params.py` is now an input of 18 stages
+  (changed on 2026-12-28, see "Decided on Pillow" below);
 - S2's weighted training goes in its own module, with two more calls on the gate test's approved
   list;
 - S3 gets its own 2023 calibrator and thresholds, frozen for the test run;
@@ -459,7 +460,8 @@ The owner approved the plan for #20 as recommended (ADR-0027):
 - "more severe than expected" means that the shrunk 95% interval is entirely above 0, and no place is
   ranked;
 - two pull requests: the local authorities; then the hexagons and the regime map, with the H3 library
-  and the Pillow upgrade (#154) together, so that both searches rerun once.
+  and the Pillow upgrade (#154) together, so that both searches rerun once (changed on 2026-12-28: the
+  upgrade is no longer part of it).
 
 Two changes followed the reviewer's first reading, approved the same day and before any result: 2023
 is cross-fitted too, and the trunk road flag is left out, because it gives the country away.
@@ -476,8 +478,23 @@ or any access to 2024:
   owner says so;
 - the predictions of 2024 stay private, and only their hash is published;
 - S4b's intervals follow the rule of S3 and S4a;
-- STOP 1 comes after #154 and part 2 of #20;
+- STOP 1 comes after #154 and part 2 of #20 (changed on 2026-12-28: after part 2 of #20 only);
 - the key secondary analysis covers 2024 and 2025.
+
+### Decided on Pillow (2026-12-28)
+
+The owner asked for a technical justification of the upgrade to Pillow 13.1.0 (#154). None was found:
+the one security fix that it was planned for concerns a function that the project never uses, and H3
+does not depend on Pillow. The owner decided:
+- Pillow stays at 13.0.0, and the upgrade leaves M3. It is no longer a prerequisite of part 2 of #20 or
+  of STOP 1 (ADR-0027 and ADR-0028, amended);
+- CVE-2026-137940 stays an accepted risk. SECURITY.md gives the reason and the conditions for coming
+  back to it, and ADR-0017 allows keeping a version that has a fix;
+- the rename of `evidence_switch_months` is separated from #154. It is not necessary for M3 (ADR-0025,
+  amended), and is open with the owner.
+
+The same day, the owner separately approved installing H3 4.5.1 and completing part 2 of #20 with
+Pillow 13.0.0. Both are done (#179).
 
 ### Next
 
@@ -1267,8 +1284,8 @@ M3, in the order of the readiness assessment:
        min of 120).
    - #87 alongside, complete (#169): Python 3.12.7, the release that made the committed outputs, is pinned
      for CI, the Docker image and the dev container (ADR-0015, amendment of 2026-12-27). Before, CI ran
-     3.12.3 and the image 3.12.16. It comes before #154, so that the long rerun and STOP 1 use the
-     final Python.
+     3.12.3 and the image 3.12.16. It came before the long rerun, in the end the one for H3 (#179), so
+     that the rerun and STOP 1 use the final Python.
      - For the owner: 3.12.7 misses the security fixes of nine later releases, and its base image is
        two years old. On CI it replaces Ubuntu's 3.12.3, which still gets security updates. Neither
        3.12.7 nor the image serves anything today. The API's image (M4) needs its own decision.
@@ -1360,10 +1377,12 @@ M3, in the order of the readiness assessment:
      - Still not covered: S4a and S4b; the approval file, the typed sentence, the log, the download and
        the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
-   - Then, with the owner's word: the report for STOP 1, after #154 and part 2 of #20. It names a
+   - Then, with the owner's word: the report for STOP 1, after part 2 of #20. It names a
      manual full run of the pipeline on the exact commit to be approved (ADR-0029).
 
 With the owner, none of them blocking M3:
+- Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
+  comment in `dvc.yaml` still says that the old name lasts "until issue #154".
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
   that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
   data more margin before GitHub may delete them (ADR-0030).
@@ -1473,12 +1492,14 @@ After release-please creates a release:
     it again before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
     every triage request, the vulnerable path) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
-    `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02:
-    upgrade then. Until then, reassess it at every milestone STOP.
+    `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02. The
+    owner keeps 13.0.0 all the same (2026-12-28): the upgrade waits for a technical requirement.
+    SECURITY.md lists the conditions; reassess it at every milestone STOP.
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
   "pip-audit as a required check"):
-  - a fixed version exists: update the package;
+  - a fixed version exists: update the package, unless the owner keeps the locked version for the
+    reasons that ADR-0017 allows;
   - no fix: the owner decides; an accepted advisory gets its ID in `ACCEPTED_ADVISORIES` and a
     section in SECURITY.md, in one PR;
   - a new `orjson` advisory: assess it for `meteorjson` (SECURITY.md, "Advisories inherited from
