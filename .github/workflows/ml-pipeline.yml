@@ -98,8 +98,9 @@ jobs:
           version: "0.13.13" # same as the Dockerfile and dev container (policy test)
           enable-cache: true
       - run: uv sync --all-packages --locked
-      # Without the raw data in main's scope, every pull request would download them from DfT: the
-      # run on main must then save them. Same key as in the composite action; nothing is restored.
+      # Without the raw data in main's scope, no rerun can start (ADR-0030): the run on main is then
+      # not skipped, so that it stops and says so. Same key as in the composite action; nothing is
+      # restored.
       - name: Look up the raw data
         id: raw
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

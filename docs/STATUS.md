@@ -1399,6 +1399,18 @@ After release-please creates a release:
 
 ### Blockers and open items
 
+- **The ML pipeline workflow is paused on GitHub** (2026-12-28, the owner's decision). Every full run
+  downloaded DfT's national totals, whose table has a row for 2024, and dropped that row in memory. The
+  owner had accepted this at the M1 STOP (item E), and ruled on 2026-12-28 that it counts as access.
+  - The fix is ADR-0030, proposed: the three stages that download are frozen until STOP 2, git holds
+    the two small files they wrote, and CI stops if it has no saved raw data. No result changes.
+  - The workflow is switched on again, with the owner's approval, only for this fix's pull request.
+    Until the fix is on `main`, release-please's pull request (#50) must not be merged and
+    `release-assets.yml` must not be started: the release's build runs the same stages.
+  - GitHub deletes the saved raw data after 7 days without use. They were last used on 2026-12-28 at
+    13:55 UTC, so the fix should be merged before the weekly run of 2027-01-04 (04:41 UTC).
+- **Do not run the pipeline at a commit from before ADR-0030, or rerun an old run on GitHub.** Both use
+  the old code, which downloads.
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
   stores RAS0101 as published, 2024's national totals included.
 - **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
@@ -1519,6 +1531,8 @@ After release-please creates a release:
   eight choices, 2026-12-25).
 - ADR-0029: when CI may stop or skip the full pipeline (owner: the two changes and their conditions,
   2026-12-28, #172; accepted with the merge of #173).
+- ADR-0030 (proposed): no rerun downloads DfT's files before STOP 2 (owner: what counts as access to
+  2024, and the local build of the proposal, 2026-12-28).
 
 ## Test-set evaluation log
 

@@ -142,6 +142,13 @@ Related decisions:
   the `reference` stage checks it in memory and writes only the unsealed years' rows, with the
   same second check where data is written (`ml/tests/test_build.py`).
 
+### Amendment (2026-12-28): the download is frozen until STOP 2
+
+On 2026-12-28 the owner ruled that streaming and discarding 2024's rows also counts as access, which
+replaces the acceptance quoted under "Consequences". Until STOP 2 no rerun runs this download: the
+stage is frozen, and CI stops if it has no saved raw data (ADR-0030). The shards already kept, their
+hashes and the filter do not change.
+
 ## Pros and Cons of the Options
 
 ### Filter while streaming
