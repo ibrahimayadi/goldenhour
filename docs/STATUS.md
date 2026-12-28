@@ -1212,8 +1212,10 @@ M3, in the order of the readiness assessment:
          After the merge, all five workflows passed on `main`: CI (run 51771252853), Security (run
          51771252906), Scorecard (run 51771252892), Release (run 51771252895) and the ML pipeline (run
          51771252943; 97 min).
-     - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
-       Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
+     - Part 2, built locally on invented data only (2026-12-28, with the owner's approval): the
+       hexagons, the regime map and the map file. No real hexagon has been computed. The H3 library,
+       the two pipeline stages and the single real run come with the Pillow upgrade (#154, due around
+       2027-01-02), under their own approval. The rules are in ADR-0027.
    - #94 alongside, complete (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
      the processed table, and every number agrees with the ADR. The four coordinates are always
      missing together, in 2019 to 2023 and 2025. In 2023, 2,098 collisions of the population have no

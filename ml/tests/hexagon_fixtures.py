@@ -25,7 +25,7 @@ FORCES = {"1": "Eastshire", "2": "Northshire", "3": "Northshire", "4": "Westshir
 
 
 class InventedGrid:
-    """Hexagons with a corner to the north, numbered by column and row from (0, 0)."""
+    """Hexagons with a corner to the north, numbered by column and row from 0° north, 0° east."""
 
     def cell(self, latitude: float, longitude: float) -> str:
         """The nearest centre's hexagon, by rounding in cube coordinates."""

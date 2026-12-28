@@ -6,8 +6,9 @@ hexagons use the authorities' expected risks, minimum, statistics and rule, from
 
 * **Place:** a collision belongs to the hexagon that contains its coordinates (:func:`with_places`,
   :func:`cells`). Collisions without coordinates are counted, not mapped.
-* **Recording system:** each hexagon's number of collisions recorded under injury-based reporting.
-  Their share is what the regime map shows beside the excess map.
+* **Recording system:** each hexagon's number of collisions under injury-based reporting. It is the
+  model's ``reporting_regime``, so it follows the dates DfT publishes for each police force, not the
+  records (ADR-0006). Their share is what the regime map shows beside the excess map.
 * **Too small:** a hexagon below the minimum keeps its number of collisions and nothing else.
 * **Police forces:** :func:`by_force` counts the authorities' results by force, for the write-up. An
   authority's result does not change.
@@ -30,6 +31,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,7 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from goldenhour.evaluation.validation import LABEL, read_years
 from goldenhour.params import Params
 from goldenhour.spatial.excess import DEFAULT_METRICS_PATH as AUTHORITIES_PATH
-from goldenhour.spatial.excess import analyse, totals
+from goldenhour.spatial.excess import MATCHED, analyse, totals
 from goldenhour.spatial.expected_risk import AUTHORITY, REPO_ROOT, SpatialConfig
 from goldenhour.spatial.grid import Grid
 
@@ -51,25 +53,40 @@ COLLISION = ["collision_year", "collision_index"]
 COORDINATES = ["latitude", "longitude"]
 FORCE = "police_force"
 COUNTS = ("collisions", "injury_based", "observed")
-VALUES = ("expected", "effective_collisions", "more_severe")
-"""What the file takes from each hexagon's statistics, beside its counts and its shrunk excess."""
+VALUES = ("expected", "effective_collisions")
 SHRUNK = ("estimate", "lower", "upper")
+DECIMALS = 10
+"""How the file's numbers are rounded, to keep it small. A rerun on another machine can round a last
+bit the other way: that changes a number by a tenth of what the reproduction check tolerates."""
 
 
 class HexagonConfig(BaseModel):
-    """``ml/configs/hexagons.yaml``: the hexagons' size, and the largest file allowed."""
+    """``ml/configs/hexagons.yaml``: the hexagons' size, the largest file and the maps' dpi."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     resolution: int = Field(ge=0, le=15)
     average_area_km2: int = Field(ge=1)
     max_gzip_bytes: int = Field(ge=1)
+    maps_dpi: int = Field(ge=1)
 
 
 def load_hexagon_config(path: Path = DEFAULT_CONFIG_PATH) -> HexagonConfig:
     """Load and validate ``hexagons.yaml``."""
     with path.open(encoding="utf-8") as handle:
         return HexagonConfig.model_validate(yaml.safe_load(handle))
+
+
+def check_matched(frame: pd.DataFrame) -> None:
+    """Check that each year's expected KSI is its recorded KSI, as the authorities' stage does.
+
+    Raises:
+        RuntimeError: If it is not: every hexagon's excess would then be off by the national gap.
+    """
+    counts = frame.assign(ksi=frame[LABEL].astype(float)).groupby("collision_year")
+    sums = counts[["ksi", "expected"]].sum()
+    if not np.allclose(sums["ksi"], sums["expected"], rtol=MATCHED, atol=0.0):
+        raise RuntimeError("a year's expected KSI is not its recorded KSI")
 
 
 def with_places(risks: pd.DataFrame, features: pd.DataFrame) -> pd.DataFrame:
@@ -145,9 +162,12 @@ def _columns(counts: pd.DataFrame, places: Mapping[str, Mapping[str, Any]]) -> d
     for name in COUNTS:
         columns[name] = counts.loc[list(places), name].tolist()
     for name in VALUES:
-        columns[name] = [place[name] for place in places.values()]
+        columns[name] = [round(place[name], DECIMALS) for place in places.values()]
     for name in SHRUNK:
-        columns[f"shrunk_{name}"] = [place["shrunk"][name] for place in places.values()]
+        columns[f"shrunk_{name}"] = [
+            round(place["shrunk"][name], DECIMALS) for place in places.values()
+        ]
+    columns["more_severe"] = [place["more_severe"] for place in places.values()]
     return columns
 
 
@@ -163,7 +183,7 @@ def places_of(payload: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     columns = payload["hexagons"]
     places = {}
     for i, code in enumerate(columns["hexagon"]):
-        place = {name: columns[name][i] for name in (*COUNTS, *VALUES)}
+        place = {name: columns[name][i] for name in (*COUNTS, *VALUES, "more_severe")}
         count = place["collisions"]
         observed_rate, expected_rate = place["observed"] / count, place["expected"] / count
         places[code] = place | {
@@ -226,14 +246,16 @@ def run(
         The output written.
 
     Raises:
-        RuntimeError: If the predictions are not of exactly the training and validation years, the
-            inputs are not of the same collisions, or the file is too large.
+        RuntimeError: If the predictions are not of exactly the training and validation years or
+            not matched to the recorded KSI, the inputs are not of the same collisions, or the file
+            is too large.
     """
     years = sorted([*params.splits.train_years, *params.splits.validation_years])
     risks = pd.read_parquet(predictions_path)
     found = sorted(risks["collision_year"].unique().tolist())
     if found != years:
         raise RuntimeError(f"expected the years {years}, read {found}")
+    check_matched(risks)
     frame = with_places(risks, read_years(features_path, years))
     whole = {"years": years, "collisions": len(frame), "ksi": int(frame[LABEL].astype(bool).sum())}
     authorities = json.loads(authorities_path.read_text(encoding="utf-8"))
@@ -250,9 +272,9 @@ def run(
             "Observed, expected and excess KSI by H3 hexagon (issue #20, ADR-0027, protocol "
             "section 9). The excess is the observed minus the expected KSI rate. The shrunk excess "
             "is the empirical-Bayes estimate. More severe than expected means that its interval is "
-            "entirely above 0. The injury-based collisions are those recorded in an injury-based "
-            "system. Ordered by code, not ranked. It measures recorded severity once a collision "
-            "has happened, not how likely one is."
+            "entirely above 0. The injury-based collisions are those under injury-based reporting "
+            "by DfT's adoption dates. Ordered by code, not ranked. It measures recorded severity "
+            "once a collision has happened, not how likely one is."
         ),
         **whole,
         "without_coordinates": int((~mapped).sum()),

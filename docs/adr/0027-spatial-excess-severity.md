@@ -229,22 +229,29 @@ recomputed every statistic from the feature table: 21 checks, all in agreement.
 
 Claude Code proposes these details while building the second part on invented data, before any
 severity by hexagon has been computed. They change no rule above. The owner approves them with the
-second pull request.
+second pull request. The authorities' results were already known, their spread of 6.6 points and
+Scotland's average of +12.6 included.
 
-* **The recording system's map** shows, for each hexagon, the share of its collisions recorded in an
-  injury-based system in 2019–2023. The project has no authority or force boundaries, and the
-  hexagons need none. A share between none and all means that a force changed system during these
-  years, or that the hexagon crosses the border of two forces.
+* **The regime map** shows, for each hexagon, the share of its collisions in 2019–2023 under
+  injury-based reporting. It is the model's `reporting_regime`, so it follows DfT's adoption dates and
+  not the records' own flag. The two disagree for the Metropolitan Police, and four forces' dates are
+  off by a month or more (ADR-0006). The project has no authority or force boundaries, and the
+  hexagons need none. A share between none and all usually means that a force changed system during
+  these years. It can also mean that more than one force recorded collisions there.
 * **Both maps are one figure,** so that neither is shown without the other. They draw the same hexagons
   at the same scale, in an equal-area projection. Hexagons below the minimum are pale grey on both.
 * **The classes** are fixed and the same on both sides of 0: within 2 percentage points of 0, 2 to 5,
-  5 to 10, and more than 10. They are round numbers, not chosen from a result. The share's classes
-  are none, four quarters, and all.
+  5 to 10, and more than 10. They are round numbers, not fitted to the authorities' results. The
+  share's classes are none, four quarters, and all.
 * **The mark** of a hexagon that is more severe than expected is a dot, so that its class stays visible.
+  The legend says what no dot means: not shown to be more severe than expected, whatever the colour.
+  Hexagons whose interval is entirely below 0 are marked on the funnel plot only.
 * **The file** `reports/metrics/excess_by_hexagon.json` is also the website's map layer. It gives the
   counts, the expected KSI and the shrunk excess of each hexagon shown, and only the number of
   collisions of the others. H3's code determines a hexagon's corners, so they are not repeated. The
-  stage fails if the file exceeds the spec's 2 MB with gzip.
+  stage fails if the file exceeds the spec's 2 MB with gzip. The hexagons' values are rounded
+  to 10 decimals, a tenth of what the reproduction check tolerates (ADR-0015), so rounding cannot fail
+  a rerun.
 * **The police-force pattern** is counted by the pipeline, from the authorities' published results and
   each collision's force. The counts under "Seen after the result" were made outside it, so the real
   run will check them.
@@ -302,10 +309,12 @@ second pull request.
 
 * each collision counts in the hexagon of its coordinates, and those without coordinates in none;
 * the statistics are the authorities' functions, and a hexagon below the minimum has no rate;
-* a file of another year, or inputs of different collisions, is refused;
-* read from the pixels, each hexagon has its place and its class's colour on both maps, and only the
-  hexagons that meet the rule have a dot;
-* the conclusion has the authorities' wording.
+* a file of another year, risks that do not match the recorded KSI, or inputs of different collisions
+  are refused;
+* north is up, east is right, and read from the pixels, each hexagon has its place and its class's
+  colour on both maps; only the hexagons that meet the rule have a dot;
+* the legends give each class its own colour and count;
+* the conclusion has the authorities' wording, and the write-up's sentences give the right counts.
 
 ## References
 
