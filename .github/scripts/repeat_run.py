@@ -308,8 +308,9 @@ def prove(
         merged: The commit pushed to ``main``.
         repository: ``owner/name``.
         fetch: Reads GitHub's REST API.
-        raw_data_saved: Whether the Actions cache holds the raw data in ``main``'s scope. Only a
-            run on ``main`` can put them where every pull request finds them (ADR-0015).
+        raw_data_saved: Whether the Actions cache holds the raw data in ``main``'s scope, where
+            every pull request finds them (ADR-0015). Without them the run is not skipped: until
+            STOP 2 it then stops and says so (ADR-0030).
 
     Returns:
         The evidence.

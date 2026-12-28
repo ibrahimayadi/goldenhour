@@ -69,8 +69,9 @@ frozen in `dvc.yaml`, so `make repro` never runs them:
   `python -m goldenhour.data.download` by hand needs the owner's approval.
 - CI takes the raw data from GitHub's cache, and stops if they are not there.
 - DfT's totals and adoption dates are read from `data/reference/`, whose two files are in git. Commits
-  from before ADR-0030 do not track them, so checking one out removes them from the working copy.
-  `dvc checkout` or a return to a newer commit brings them back.
+  from before ADR-0030 do not track them, so checking one out removes them from the working copy. A
+  return to a newer commit brings them back. On the older commit, `dvc checkout` does so only if this
+  clone's DVC cache still holds them.
 - Do not rerun the pipeline at a commit from before ADR-0030, or an old run on GitHub: both use the
   old code, which downloads.
 
@@ -98,7 +99,8 @@ The rerun needs the raw data, so it is done locally. Two shortcuts satisfy the t
 rerun and must not be used: `dvc commit` (or editing a hash by hand), and copying `dvc.lock` from
 CI's artifact, whose hashes are the Linux build's (ADR-0015). The one exception is a frozen stage
 ("Raw data" above) whose code changed: `dvc commit --force <stage>` records the change without
-running it, and the PR says why its output cannot differ (ADR-0030). Once you commit to a Dependabot
+running it. It also records the outputs as they are on disk, so check that only hashes of dependencies
+changed in `dvc.lock`, and say in the PR why the output cannot differ (ADR-0030). Once you commit to a Dependabot
 PR, Dependabot stops rebasing it, so update open Dependabot PRs one at a time.
 
 ## Standards

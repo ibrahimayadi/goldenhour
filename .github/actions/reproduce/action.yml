@@ -32,13 +32,16 @@ runs:
     # A stale lock cannot be merged (policy tests), so a rerun of an hour or more would prove
     # nothing. `uv sync --locked` above refuses a stale uv.lock; this refuses a stale dvc.lock. It is
     # a step of the job, not a job of its own that skips this one: GitHub counts a skipped check as
-    # passed (ADR-0029).
-    - name: Stop if dvc.lock is stale
+    # passed (ADR-0029). The last two tests stop a revision whose rerun could download DfT's files
+    # (ADR-0030): ci.yml runs them too, but this job does not wait for it.
+    - name: Stop if dvc.lock is stale or a rerun could download
       shell: bash
       run: >-
         uv run pytest
         tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params
         tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git
+        tests/test_repository_policies.py::test_every_stage_that_downloads_is_frozen_and_no_other
+        tests/test_repository_policies.py::test_no_automation_runs_a_download
 
     # The raw shards (unsealed years only) are the one input too large to fetch on every run. The
     # cache key is the committed manifest, which pins every shard's SHA-256.
@@ -49,7 +52,7 @@ runs:
         path: data/raw
         key: stats19-raw-${{ hashFiles('data/manifest.json') }}
     # DfT's files hold the sealed 2024 too, so until STOP 2 nothing downloads them here (ADR-0030).
-    # GitHub deletes a cache after 7 days without use; the weekly run keeps this one.
+    # GitHub may delete a cache that no run has restored for 7 days.
     - name: Stop if no raw data are saved
       if: steps.raw.outputs.cache-hit != 'true'
       shell: bash
@@ -67,8 +70,8 @@ runs:
         path: data/raw
         key: ${{ steps.raw.outputs.cache-primary-key }}
 
-    # DVC treats an output missing from its own cache as changed, so on a fresh runner it would
-    # rerun the download stage. Committing the checked shards records them as they are.
+    # On a fresh runner DVC's own cache is empty. Committing the checked shards records them as they
+    # are. An unfrozen download stage would otherwise run again.
     - name: Record the raw data in the DVC cache
       shell: bash
       env:

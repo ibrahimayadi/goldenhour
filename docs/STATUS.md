@@ -1404,11 +1404,15 @@ After release-please creates a release:
   owner had accepted this at the M1 STOP (item E), and ruled on 2026-12-28 that it counts as access.
   - The fix is ADR-0030, proposed: the three stages that download are frozen until STOP 2, git holds
     the two small files they wrote, and CI stops if it has no saved raw data. No result changes.
-  - The workflow is switched on again, with the owner's approval, only for this fix's pull request.
-    Until the fix is on `main`, release-please's pull request (#50) must not be merged and
+  - Switching the workflow on affects the whole repository: until the fix is on `main`, any other
+    event would run the old code. So, each time with the owner's approval: switch it on, open the
+    fix's pull request, and switch it off as soon as that run is in progress (GitHub's documentation
+    says that this does not cancel it). Switch it on for good just before the merge. It must never be on at
+    the weekly run's time (Mondays, 04:41 UTC) while the fix is not merged.
+  - Until the fix is on `main`, release-please's pull request (#50) must not be merged and
     `release-assets.yml` must not be started: the release's build runs the same stages.
-  - GitHub deletes the saved raw data after 7 days without use. They were last used on 2026-12-28 at
-    13:55 UTC, so the fix should be merged before the weekly run of 2027-01-04 (04:41 UTC).
+  - GitHub may delete the saved raw data once they are unused for 7 days. They were last used on
+    2026-12-28 at 13:55 UTC, so the fix's run should start before 2027-01-04, 13:55 UTC.
 - **Do not run the pipeline at a commit from before ADR-0030, or rerun an old run on GitHub.** Both use
   the old code, which downloads.
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
@@ -1536,8 +1540,8 @@ After release-please creates a release:
 
 ## Test-set evaluation log
 
-No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows pass
-through the download stream (DfT's only files with 2019-2020 also contain 2024) and are discarded
+No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows passed
+through the download stream (DfT's only files with 2019-2020 also contain 2024) and were discarded
 unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65). Until
 then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
 `data/reference/ras0101.ods` with its DVC cache copy, and in a scratch directory outside the
@@ -1549,6 +1553,18 @@ the scratch copy was deleted on 2026-12-08 with the owner's approval (CLAUDE.md 
 of the C: and D: drives by size and MD5 then found no other copy; folders they could not read
 were not searched. The sweeps matched files by size and MD5 only; no file's content was parsed
 or displayed.
+
+**The owner's ruling of 2026-12-28.** Streaming and discarding 2024's records also counts as access,
+its national totals included, and is not authorised. The project had accepted it until then, so by this
+definition 2024 had been accessed in passing:
+- its collision, vehicle and casualty records, whenever DfT's complete files were downloaded: locally
+  from 2026-12-02, and on CI when the cache held no raw data;
+- its national totals (RAS0101), whenever the `reference` stage ran: locally, and on every full CI run,
+  the last of which started on 2026-12-28 at 13:55 UTC.
+
+None of it was used for a feature, a model, a threshold or a decision, and apart from the exception
+above none of it was stored. The ML pipeline workflow was paused the same day, and ADR-0030 (proposed)
+stops every rerun from downloading before STOP 2.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

@@ -57,7 +57,10 @@ Chosen option: "1", until STOP 2.
 * **CI stops if the Actions cache holds no raw data.** It used to download them. The error names the
   reason.
 * **No other automation starts a download.** A test reads every workflow, action and script, the
-  Makefile, the Dockerfile, the dev container and the pre-commit hooks.
+  Makefile, the Dockerfile, the dev container, the pre-commit hooks and the notebook.
+* **The pipeline's job checks this first.** The two tests that guard it run at the start of the job,
+  beside those on `dvc.lock`. The job does not wait for `ci.yml`, so a test there would report a
+  download only after it had happened.
 
 `dvc.lock` does not change: the two files are the ones it already records. So no other stage becomes
 stale, and no result is recomputed.
@@ -74,30 +77,41 @@ files can stay in git.
 
 ### Consequences
 
-* Good, because no rerun can reach 2024 through DfT's files, on CI or locally.
+* Good, because no rerun of a commit that has this change can reach 2024 through DfT's files, on CI or
+  locally.
 * Good, because CI no longer depends on two gov.uk pages being up.
 * Good, because the checks before the test run need no change: they compare both files with
   `dvc.lock`, whether or not git tracks them.
 * Bad, because until STOP 2 a fresh clone cannot rebuild the pipeline without a download by hand.
-* Bad, because GitHub deletes a cache after 7 days without use. The weekly run keeps it. If the raw
-  data are lost all the same, CI stays stopped until the owner approves one download or another
-  source, such as the DVC remote of #67.
+* Bad, because GitHub's documentation says that it removes a cache not used for over 7 days. Each run
+  that restores the raw data renews them, but the weekly run alone leaves no margin: it can be late
+  (ADR-0029). If they are lost, CI stays stopped until the owner approves one download or another
+  source, such as the DVC remote of #67. (The rule is not applied to the day: on 2026-12-28, caches
+  last used on 2026-12-11 were still there.)
 * Bad, because DVC no longer reports that a frozen stage's code changed. The policy tests still do:
   `dvc.lock` must record the hash of every file the stages depend on. After such a change,
   `dvc commit --force <stage>` updates the record without running the stage. This is the one use of
   `dvc commit` that CONTRIBUTING.md allows, and the pull request says why the output cannot differ.
+* Bad, because DVC records a frozen stage's outputs as they are on disk, even if someone changed them.
+  Other checks stand against that: the raw data must match the manifest, and a test pins the two
+  files' SHA-256.
 * Bad, because switching to a commit from before this change removes the two files from the working
-  copy. `dvc checkout` restores them there.
+  copy. A return to a newer commit brings them back.
+* `docs/EVALUATION_PROTOCOL.md` (§2) still says that 2024's rows pass through the download stream and
+  are discarded. That is how the data were obtained, and this record does not change the protocol.
 
 ### Confirmation
 
 `tests/test_repository_policies.py` checks that:
 
 * the stages that can open an address are exactly the three, all three are frozen, and no other is;
-* no automation runs their modules (except `--verify-only` and `--help`) or unfreezes a stage;
+* no automation runs their modules (except `--verify-only` and `--help`), names a gov.uk address or
+  unfreezes a stage;
 * git tracks the two files and the manifest under `data/`, and nothing else; the two have their
   recorded SHA-256; and the totals are of the unsealed years only;
 * CI's step without saved raw data stops the job.
+
+These tests catch mistakes, not intent: code written to get round them could.
 
 ## Pros and Cons of the Options
 
@@ -110,8 +124,9 @@ files can stay in git.
 ### 2. Remove two stages
 
 * Good, because nothing is left to freeze.
-* Bad, because `dvc.lock` would no longer record the two outputs, and the test run accepts a file only
-  if `dvc.lock` or git vouches for it: its code would have to change just before STOP 1.
+* Bad, because `dvc.lock` would no longer record the national totals as an output, and the rehearsal of
+  the test run takes them only from there (`test_run/rehearse.py`): its code would have to change just
+  before STOP 1.
 * Bad, because the raw-data download would remain.
 
 ### 3. CI only
@@ -128,4 +143,7 @@ files can stay in git.
 
 * ADR-0005 and ADR-0015 (amended on 2026-12-28), ADR-0010, ADR-0028, ADR-0029.
 * DVC's behaviour was measured with the locked version (3.67.1) in an empty project and in a fresh
-  clone with the network blocked, on 2026-12-28.
+  clone with the network blocked, on 2026-12-28. In the clone, `build` gave the committed outputs byte
+  for byte.
+* GitHub Docs, "Disabling and enabling a workflow" and "Dependency caching reference", read on
+  2026-12-28.

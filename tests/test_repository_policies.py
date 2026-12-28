@@ -554,7 +554,9 @@ PIPELINE_COMMANDS = (
     "uv sync --all-packages --locked",
     "uv run pytest"
     " tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params"
-    " tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git",
+    " tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git"
+    " tests/test_repository_policies.py::test_every_stage_that_downloads_is_frozen_and_no_other"
+    " tests/test_repository_policies.py::test_no_automation_runs_a_download",
     "uv run python -m goldenhour.data.download --verify-only",
     "uv run dvc commit --force download",
     "uv run dvc repro",
@@ -841,11 +843,12 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
     judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
-    # A stale lock stops the job before it restores or downloads anything (ADR-0029). The command
+    # A stale lock, or a rerun that could download, stops the job before it restores anything
+    # (ADR-0029, ADR-0030): this job does not wait for the one that runs every test. The command
     # names tests of this file: pytest would fail every run on a name that no longer exists.
     assert positions[1] < steps.index(restore)
     named = re.findall(r"tests/test_repository_policies\.py::(\w+)", PIPELINE_COMMANDS[1])
-    assert len(named) == 2
+    assert len(named) == 4
     assert all(callable(globals().get(name)) for name in named), named
 
 
@@ -864,10 +867,14 @@ KEPT_DOWNLOADS = {
         "599d6171a8304215fa5e428bc2ad965d6ca572c32593aae80fd8e4627aaa6493"
     ),
 }
-# A download started by hand or by a script. `--verify-only` and `--help` open no address.
+# A download that a script or a notebook starts. `--verify-only` and `--help` open no address.
+_MODULES = r"(?:download|reference|reporting_systems)"
 DOWNLOAD_COMMAND = re.compile(
-    r"goldenhour[./]data[./](?:download|reference|reporting_systems)\b(?!\s+--(?:verify-only|help)\s*$)"
-    r"|\bdvc\s+(?:unfreeze|update|import|import-url|get|get-url)\b",
+    rf"goldenhour[./]data[./]{_MODULES}\b(?!\s+--(?:verify-only|help)\s*$)"
+    rf"|\bgoldenhour\.data\s+import\b.*\b{_MODULES}\b"
+    rf"|\b{_MODULES}\.py\b"
+    r"|\bdvc\b[^\n|;&]*\s(?:unfreeze|update|import|import-url|get|get-url)\b"
+    r"|\b(?:data\.dft|assets\.publishing\.service|www)\.gov\.uk\b",
     re.MULTILINE,
 )
 
@@ -877,6 +884,7 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
     discarding it as access (ADR-0030). `dvc repro` never runs a frozen stage, even with --force.
 
     A frozen stage hides that its inputs changed, so no stage that computes a result may be one.
+    Like the scans of the test run's code, this catches mistakes, not intent.
     """
     stages = _load_dvc_file(DVC_YAML)["stages"]
     code = REPO_ROOT / "ml" / "src"
@@ -890,8 +898,16 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
     assert {name: stages[name]["cmd"] for name in DOWNLOADS} == {
         name: f"python -m {module}" for name, module in DOWNLOADS.items()
     }
-    running = {n for n, s in stages.items() if any(m in s["cmd"] for m in opening)}
-    assert running == set(DOWNLOADS)
+    # A stage's command is a text or a list of them.
+    commands = {
+        n: "\n".join([s["cmd"]] if isinstance(s["cmd"], str) else s["cmd"])
+        for n, s in stages.items()
+    }
+    assert {n for n, c in commands.items() if DOWNLOAD_COMMAND.search(c)} == set(DOWNLOADS)
+    # Nor may another stage's code call what those modules run.
+    called = re.compile(rf"\b{_MODULES}\.(?:main|run|fetch_\w+)\(")
+    others = [path for path in code.rglob("*.py") if path.stem not in DOWNLOADS]
+    assert [p.name for p in others if called.search(p.read_text(encoding="utf-8"))] == []
     assert {name for name, stage in stages.items() if stage.get("frozen")} == set(DOWNLOADS)
 
 
@@ -904,10 +920,15 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
         ("python ml/src/goldenhour/data/reference.py", True),
         ("python -m goldenhour.data.reporting_systems && uv run dvc repro", True),
         ("uv run dvc unfreeze download", True),
+        ("dvc -q unfreeze reference", True),
+        ("cd ml/src/goldenhour/data && python reference.py", True),
+        ('python -c "from goldenhour.data import reference; reference.main([])"', True),
+        ("curl -O https://data.dft.gov.uk/road-accidents-safety-data/invented.csv", True),
         ("uv run python -m goldenhour.data.download --verify-only", False),
         ("uv run --no-sync python -m goldenhour.data.download --help\n", False),
         ("uv run dvc commit --force download", False),
         ("uv run dvc repro", False),
+        ("uv run dvc repro --force --downstream build", False),
     ],
 )
 def test_a_command_that_downloads_is_noticed(command: str, *, downloads: bool) -> None:
@@ -924,6 +945,13 @@ def test_no_automation_runs_a_download() -> None:
     scripts = [path for path in (REPO_ROOT / ".github" / "scripts").rglob("*") if path.is_file()]
     others = [MAKEFILE, DOCKERFILE, DEVCONTAINER, REPO_ROOT / ".pre-commit-config.yaml"]
     commands |= {path.name: path.read_text(encoding="utf-8") for path in [*scripts, *others]}
+    # A stage executes the notebook.
+    for path in (REPO_ROOT / "notebooks").glob("*.ipynb"):
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+        assert "read_text" in code, path.name
+        assert "://" not in code, path.name
+        commands[path.name] = code
     assert any("goldenhour.data.download --verify-only" in text for text in commands.values())
     assert [name for name, text in commands.items() if DOWNLOAD_COMMAND.search(text)] == []
 
