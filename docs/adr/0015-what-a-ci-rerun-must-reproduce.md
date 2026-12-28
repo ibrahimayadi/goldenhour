@@ -203,6 +203,21 @@ would make the approval invalid, as any other merge to `main` would (ADR-0028).
 The option not chosen was 3.12.16, the newest. It has the fixes, but the owner's environment would
 have had to be rebuilt, and every result shown unchanged on it, just before the final test.
 
+### Amendment (2026-12-28, #172): when the rerun stops early or is skipped
+
+ADR-0029 changes when the rerun happens, not what it must reproduce. A stale lock file stops the job
+before the raw data are restored. A push to `main` runs the workflow, but skips the rerun if it is
+proven to repeat the pull request's. If the cache in `main`'s scope is missing, the rerun happens and
+saves it. The whole pipeline also runs every week.
+
+One statement above was wrong: CI can finish the search. On Dependabot's `uv.lock` updates, which make
+DVC rerun it, the primary search took 16 to 27 minutes in the four runs timed for this note. Its
+record then differed from the committed one in 8 or 9 trial scores, by up to 1.2e-7 among those the
+report lists (run 49862148874, for example), more than the 1e-9 tolerance. The check failed, as the
+amendments above expect. So the search does not reproduce across platforms within the tolerance.
+Nothing committed changes: CI does not rerun the search while its inputs match, and the development
+machine's two runs were identical.
+
 ## Pros and Cons of the Options
 
 ### 1. Identical bytes
