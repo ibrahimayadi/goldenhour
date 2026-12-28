@@ -1,0 +1,670 @@
+"""Tests for the hexagons' excess, their maps and their write-up (issue #20, ADR-0027).
+
+Invented data on an invented grid only: no collision, no result and no hexagon here is real."""
+
+from __future__ import annotations
+
+import gzip
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from matplotlib.colors import to_rgba
+from matplotlib.figure import Figure
+from pydantic import ValidationError
+
+from goldenhour.evaluation import figures
+from goldenhour.spatial import authority_report, excess, hexagon_report, hexagons
+from goldenhour.spatial.expected_risk import load_spatial_config
+from goldenhour.spatial.hexagon_report import EXCESS, NO_RATE, SHARE, class_of, force_pattern
+from hexagon_fixtures import AREA_KM2, FORCES, GRID, PARAMS, YEARS, collisions
+
+SPATIAL = load_spatial_config()
+CONFIG = hexagons.load_hexagon_config()
+LEVEL = PARAMS.evaluation.confidence_level
+CELLS = [GRID.code(column, row + 1000) for row in range(10) for column in range(10 - row // 2)]
+HIGH, LOW, NO_COORDINATES = CELLS[3], CELLS[40], 7
+SMALL = {CELLS[10]: 29, CELLS[11]: 1}
+"""The minimum is 30 collisions."""
+
+
+def _world(directory: Path) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Both files that the stage reads, the authorities' results from them, and the collisions."""
+    sizes = dict.fromkeys(CELLS, 200) | {HIGH: 900, LOW: 900, CELLS[5]: 30} | SMALL
+    frame = collisions(
+        sizes,
+        true_excess={HIGH: 0.25, LOW: -0.14},
+        regime={CELLS[0]: 0.0, CELLS[1]: 1.0},
+        seed=11,
+    )
+    unplaced = frame.index[frame["hexagon"] == HIGH][:NO_COORDINATES]
+    frame.loc[unplaced, ["latitude", "longitude"]] = np.nan
+    row = frame["hexagon"].str[9:].astype(int) - 6000
+    frame["local_authority"] = "E" + (row // 2).astype(str).str.zfill(8)
+    frame["police_force"] = (row // 4 + 1).astype(str)
+    for year in YEARS:
+        rows = frame["collision_year"] == year
+        scale = frame.loc[rows, "ksi"].sum() / frame.loc[rows, "expected"].sum()
+        frame.loc[rows, "expected"] *= scale
+    risk = ["ksi", "local_authority", "reporting_regime", "expected"]
+    place = ["latitude", "longitude", "police_force"]
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = {name: directory / f"{name}.parquet" for name in ("predictions", "features")}
+    frame[[*hexagons.COLLISION, *risk]].to_parquet(paths["predictions"], index=False)
+    # In another order, and with a year that the layer must not read.
+    other = frame.iloc[:50].assign(collision_year=max(YEARS) + 2)
+    features = pd.concat([other, frame.iloc[::-1]])
+    features[[*hexagons.COLLISION, *place]].to_parquet(paths["features"], index=False)
+    authorities = directory / "authorities.json"
+    excess.run(paths["predictions"], params=PARAMS, spatial=SPATIAL, metrics_path=authorities)
+    return {**paths, "authorities": authorities}, frame
+
+
+def _run(paths: dict[str, Any], directory: Path, **changes: Any) -> dict[str, Any]:
+    arguments: dict[str, Any] = {
+        "grid": GRID,
+        "force_names": FORCES,
+        "params": PARAMS,
+        "spatial": SPATIAL,
+        "hexagons": CONFIG,
+        "authorities_path": paths["authorities"],
+        "metrics_path": directory / "new" / "hexagons.json",
+    } | changes
+    predictions = arguments.pop("predictions", paths["predictions"])
+    features = arguments.pop("features", paths["features"])
+    return hexagons.run(predictions, features, **arguments)
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], pd.DataFrame]:
+    return _world(tmp_path_factory.mktemp("world"))
+
+
+@pytest.fixture(scope="module")
+def paths(inputs: tuple[dict[str, Any], pd.DataFrame]) -> dict[str, Any]:
+    return inputs[0]
+
+
+@pytest.fixture(scope="module")
+def invented(inputs: tuple[dict[str, Any], pd.DataFrame]) -> pd.DataFrame:
+    return inputs[1]
+
+
+@pytest.fixture(scope="module")
+def payload(paths: dict[str, Any], tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    return _run(paths, tmp_path_factory.mktemp("hexagons"))
+
+
+# --- the rules fixed in advance ------------------------------------------------------------------
+
+
+def test_the_hexagons_follow_the_rules_fixed_in_advance() -> None:
+    """ADR-0027: H3 resolution 6, about 36 km². Spec §6: at most 2 MB with gzip."""
+    assert (CONFIG.resolution, CONFIG.average_area_km2) == (6, 36)
+    assert CONFIG.max_gzip_bytes == 2_000_000
+    # The minimum, the funnel and the interval are the authorities': there is no second setting.
+    assert set(hexagons.HexagonConfig.model_fields) == {
+        *("resolution", "average_area_km2", "max_gzip_bytes")
+    }
+
+
+@pytest.mark.parametrize(
+    "change", [{"resolution": 16}, {"max_gzip_bytes": 0}, {"min_collisions": 10}]
+)
+def test_a_wrong_setting_is_refused(change: dict[str, int]) -> None:
+    with pytest.raises(ValidationError):
+        hexagons.HexagonConfig.model_validate(CONFIG.model_dump() | change)
+
+
+# --- the invented grid ---------------------------------------------------------------------------
+
+
+@given(st.floats(50.0, 60.0), st.floats(-7.0, 2.0))
+def test_the_invented_grid_puts_a_point_in_the_hexagon_around_it(
+    latitude: float, longitude: float
+) -> None:
+    """Otherwise the tests below would show nothing about a real grid."""
+    corners = np.array(GRID.boundary(GRID.cell(latitude, longitude)))
+    ahead = np.roll(corners, -1, axis=0) - corners
+    towards = np.array([latitude, longitude]) - corners
+    side = ahead[:, 0] * towards[:, 1] - ahead[:, 1] * towards[:, 0]
+    assert (side <= 1e-9).all() or (side >= -1e-9).all()
+
+
+def test_the_invented_hexagons_have_the_real_average_area() -> None:
+    corners = np.array([hexagon_report.plane(*point) for point in GRID.boundary(CELLS[0])])
+    x, y = corners.T * 111.2
+    area = abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2.0
+    assert CONFIG.average_area_km2 == AREA_KM2
+    assert area == pytest.approx(AREA_KM2, rel=0.12)
+
+
+# --- the hexagons' values ------------------------------------------------------------------------
+
+
+def test_every_collision_counts_in_the_hexagon_of_its_coordinates(
+    payload: dict[str, Any], invented: pd.DataFrame
+) -> None:
+    located = invented.loc[invented["latitude"].notna()]
+    sizes = located["hexagon"].value_counts()
+    ksi = located.loc[located["ksi"], "hexagon"].value_counts()
+    injury = located.loc[located["reporting_regime"], "hexagon"].value_counts()
+    places = hexagons.places_of(payload)
+    small = dict(zip(*payload["too_small"].values(), strict=True))
+    assert set(places) | set(small) == set(sizes.index)
+    assert {code: place["collisions"] for code, place in places.items()} | small == sizes.to_dict()
+    for code, place in places.items():
+        assert place["observed"] == ksi.get(code, 0)
+        assert place["injury_based"] == injury.get(code, 0)
+        assert place["expected"] == pytest.approx(
+            located.loc[located["hexagon"] == code, "expected"].sum()
+        )
+
+
+def test_collisions_without_coordinates_are_counted_and_not_mapped(
+    payload: dict[str, Any], invented: pd.DataFrame
+) -> None:
+    assert payload["without_coordinates"] == NO_COORDINATES
+    assert payload["collisions"] == len(invented)
+    mapped = sum(payload["hexagons"]["collisions"]) + sum(payload["too_small"]["collisions"])
+    assert mapped == len(invented) - NO_COORDINATES
+
+
+def test_the_statistics_are_the_authorities_functions(
+    payload: dict[str, Any], invented: pd.DataFrame
+) -> None:
+    """The same rule and the same shrinkage, with a between-place variance of their own."""
+    located = invented.loc[invented["latitude"].notna()]
+    direct = excess.analyse(excess.totals(located, located["hexagon"]), SPATIAL, confidence=LEVEL)
+    assert payload["counts"] == direct["counts"]
+    assert payload["between_sd"] == pytest.approx(direct["between_sd"], rel=1e-9)
+    places = hexagons.places_of(payload)
+    assert list(places) == list(direct["places"])
+    for code, place in places.items():
+        expected = direct["places"][code]
+        assert place["more_severe"] == expected["more_severe"]
+        assert place["shrunk"] == pytest.approx(expected["shrunk"], rel=1e-9)
+        for name in ("excess", "observed_rate", "expected_rate", "injury_based_share"):
+            assert place[name] == pytest.approx(expected[name], rel=1e-9), name
+        assert place["effective_collisions"] == pytest.approx(expected["effective_collisions"])
+
+
+def test_a_known_excess_is_found_where_it_was_put(payload: dict[str, Any]) -> None:
+    places = hexagons.places_of(payload)
+    assert places[HIGH]["more_severe"]
+    assert places[HIGH]["shrunk"]["lower"] > 0.1
+    assert places[LOW]["shrunk"]["upper"] < 0.0
+    assert not places[LOW]["more_severe"]
+    others = [place["more_severe"] for code, place in places.items() if code != HIGH]
+    assert sum(others) <= 0.1 * len(others)
+
+
+def test_a_hexagon_below_the_minimum_has_a_count_and_no_rate(payload: dict[str, Any]) -> None:
+    assert payload["too_small"] == {
+        "hexagon": sorted(SMALL),
+        "collisions": [SMALL[code] for code in sorted(SMALL)],
+    }
+    assert min(payload["hexagons"]["collisions"]) == SPATIAL.min_collisions == 30
+    assert not set(SMALL) & set(payload["hexagons"]["hexagon"])
+
+
+def test_a_hexagon_at_the_minimum_is_shown(tmp_path: Path) -> None:
+    sizes = {CELLS[0]: 29, CELLS[1]: 30, CELLS[2]: 31}
+    frame = collisions(sizes)
+    counts = excess.totals(frame, hexagons.cells(frame, GRID))
+    assert counts["collisions"].to_dict() == sizes
+    found = excess.analyse(counts, SPATIAL, confidence=LEVEL)
+    assert list(found["places"]) == [CELLS[1], CELLS[2]]
+
+
+def test_the_share_of_injury_based_records_is_per_hexagon(payload: dict[str, Any]) -> None:
+    places = hexagons.places_of(payload)
+    assert places[CELLS[0]]["injury_based_share"] == 0.0
+    assert places[CELLS[1]]["injury_based_share"] == 1.0
+    assert 0.3 < places[CELLS[2]]["injury_based_share"] < 0.7
+
+
+def test_the_file_holds_no_collision_and_ranks_nothing(
+    payload: dict[str, Any], paths: dict[str, Any], tmp_path: Path
+) -> None:
+    _run(paths, tmp_path)
+    text = (tmp_path / "new" / "hexagons.json").read_text(encoding="utf-8")
+    assert "invented" not in text  # the start of every invented collision's identifier
+    for group in ("hexagons", "too_small"):
+        assert payload[group]["hexagon"] == sorted(payload[group]["hexagon"])
+        assert len({len(values) for values in payload[group].values()}) == 1
+    assert "not ranked" in payload["description"]
+
+
+# --- what is read --------------------------------------------------------------------------------
+
+
+def test_another_year_in_the_feature_table_is_not_read(
+    payload: dict[str, Any], paths: dict[str, Any]
+) -> None:
+    """The invented table has 50 collisions of a later year."""
+    assert max(pd.read_parquet(paths["features"])["collision_year"]) > max(YEARS)
+    assert payload["years"] == YEARS == [2019, 2020, 2021, 2022, 2023]
+
+
+@pytest.mark.parametrize("year", [max(YEARS) + 2, None])
+def test_risks_of_other_years_are_refused(
+    paths: dict[str, Any], tmp_path: Path, year: int | None
+) -> None:
+    risks = pd.read_parquet(paths["predictions"])
+    if year is None:
+        risks = risks.loc[risks["collision_year"] != YEARS[0]]
+    else:
+        risks.loc[0, "collision_year"] = year
+    risks.to_parquet(tmp_path / "risks.parquet", index=False)
+    with pytest.raises(RuntimeError, match="expected the years"):
+        _run(paths, tmp_path, predictions=tmp_path / "risks.parquet")
+    assert not (tmp_path / "new").exists()
+
+
+@pytest.mark.parametrize("change", ["missing", "added", "twice"])
+def test_inputs_of_different_collisions_are_refused(
+    paths: dict[str, Any], tmp_path: Path, change: str
+) -> None:
+    features = pd.read_parquet(paths["features"])
+    row = features.index[features["collision_year"] == YEARS[0]][0]
+    changed = {
+        "missing": features.drop(index=row),
+        "added": pd.concat([features, features.loc[[row]].assign(collision_index="another")]),
+        "twice": pd.concat([features, features.loc[[row]]]),
+    }[change]
+    changed.to_parquet(tmp_path / "features.parquet", index=False)
+    with pytest.raises(RuntimeError, match="different collisions"):
+        _run(paths, tmp_path, features=tmp_path / "features.parquet")
+
+
+@pytest.mark.parametrize("name", ["years", "collisions", "ksi"])
+def test_authorities_results_of_other_collisions_are_refused(
+    paths: dict[str, Any], tmp_path: Path, name: str
+) -> None:
+    authorities = json.loads(paths["authorities"].read_text(encoding="utf-8"))
+    authorities[name] = [2019] if name == "years" else authorities[name] + 1
+    changed = tmp_path / "authorities.json"
+    changed.write_text(json.dumps(authorities), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="of other collisions"):
+        _run(paths, tmp_path, authorities_path=changed)
+
+
+# --- the file ------------------------------------------------------------------------------------
+
+
+def test_the_file_is_the_payload_and_the_same_twice(
+    payload: dict[str, Any], paths: dict[str, Any], tmp_path: Path
+) -> None:
+    written = []
+    for name in ("one", "two"):
+        _run(paths, tmp_path, metrics_path=tmp_path / name / "hexagons.json")
+        written.append((tmp_path / name / "hexagons.json").read_bytes())
+    assert written[0] == written[1]
+    assert json.loads(written[0]) == payload
+    assert b"\r" not in written[0]
+    assert written[0].endswith(b"\n}\n")
+
+
+def test_a_file_above_the_limit_is_refused_and_not_written(
+    paths: dict[str, Any], tmp_path: Path
+) -> None:
+    text = "{}\n"
+    size = len(gzip.compress(text.encode(), mtime=0))
+    assert hexagons.checked_size(text, size) == size
+    with pytest.raises(RuntimeError, match="above"):
+        hexagons.checked_size(text, size - 1)
+    small = CONFIG.model_copy(update={"max_gzip_bytes": 100})
+    with pytest.raises(RuntimeError, match="the map layer takes"):
+        _run(paths, tmp_path, hexagons=small)
+    assert not (tmp_path / "new").exists()
+
+
+def test_the_whole_country_would_fit_the_limit() -> None:
+    """Great Britain has about 230,000 km²: at most some 8,000 hexagons, coasts included."""
+    rng = np.random.default_rng(0)
+    count = 8_000
+    places = {
+        GRID.code(number // 100, number % 100): {
+            "expected": float(rng.uniform(5, 500)),
+            "effective_collisions": float(rng.uniform(30, 3000)),
+            "more_severe": bool(rng.random() < 0.3),
+            "shrunk": {name: float(rng.normal(0, 0.1)) for name in hexagons.SHRUNK},
+        }
+        for number in range(count)
+    }
+    counts = pd.DataFrame(
+        rng.integers(30, 9000, (count, 3)), index=list(places), columns=list(hexagons.COUNTS)
+    )
+    text = hexagons._text({"hexagons": hexagons._columns(counts, places)})
+    assert hexagons.checked_size(text, CONFIG.max_gzip_bytes) < CONFIG.max_gzip_bytes / 2
+
+
+# --- the authorities by police force -------------------------------------------------------------
+
+
+def _result(estimate: float) -> dict[str, Any]:
+    return {
+        "more_severe": estimate - 0.1 > 0,
+        "shrunk": {"estimate": estimate, "lower": estimate - 0.1, "upper": estimate + 0.1},
+    }
+
+
+def test_an_authority_is_counted_in_the_force_that_recorded_most_of_it() -> None:
+    recorded = {
+        "A": {"1": 5, "2": 4, "3": 3},  # Northshire has 7, under two codes
+        "B": {"1": 5, "4": 5},  # as many: the first by name
+        "C": {"4": 6},
+        "D": {"1": 9},  # too small: no result
+    }
+    rows = [
+        (authority, code)
+        for authority, forces in recorded.items()
+        for code, count in forces.items()
+        for _ in range(count)
+    ]
+    frame = pd.DataFrame(rows, columns=["local_authority", "police_force"])
+    results = {"A": _result(0.2), "B": _result(0.0), "C": _result(-0.2)}
+    found = hexagons.by_force(frame, results, FORCES)
+    assert list(found) == ["Eastshire", "Northshire", "Westshire"]
+    assert found["Northshire"] == {"authorities": 1, "more_severe": 1, "entirely_below_0": 0}
+    assert found["Eastshire"] == {"authorities": 1, "more_severe": 0, "entirely_below_0": 0}
+    assert found["Westshire"] == {"authorities": 1, "more_severe": 0, "entirely_below_0": 1}
+
+
+def test_a_force_or_an_authority_that_cannot_be_placed_is_refused() -> None:
+    frame = pd.DataFrame({"local_authority": ["A", "A"], "police_force": ["1", "9"]})
+    with pytest.raises(RuntimeError, match=r"without a name: \['9'\]"):
+        hexagons.by_force(frame, {"A": _result(0.0)}, FORCES)
+    with pytest.raises(RuntimeError, match=r"no collision: \['B'\]"):
+        hexagons.by_force(frame.iloc[:1], {"A": _result(0.0), "B": _result(0.0)}, FORCES)
+
+
+def test_every_authority_shown_is_in_one_force(
+    payload: dict[str, Any], paths: dict[str, Any]
+) -> None:
+    authorities = json.loads(paths["authorities"].read_text(encoding="utf-8"))["counts"]
+    forces = payload["authorities_by_force"].values()
+    assert sum(force["authorities"] for force in forces) == authorities["shown"]
+    for name in ("more_severe", "entirely_below_0"):
+        assert sum(force[name] for force in forces) == authorities[name]
+
+
+@pytest.mark.parametrize(
+    ("authorities", "above", "below", "pattern"),
+    [
+        (3, 3, 0, "all_above"),
+        (3, 0, 3, "all_below"),
+        (3, 1, 0, "one_side"),
+        (3, 0, 2, "one_side"),
+        (3, 0, 0, "none"),
+        (3, 1, 1, "both_sides"),
+        (2, 1, 1, "both_sides"),
+        (1, 1, 0, None),
+    ],
+)
+def test_the_pattern_of_a_force(
+    authorities: int, above: int, below: int, pattern: str | None
+) -> None:
+    force = {"authorities": authorities, "more_severe": above, "entirely_below_0": below}
+    found = force_pattern({"Eastshire": force})
+    assert {name for name, count in found.items() if count} == ({pattern} if pattern else set())
+
+
+# --- the classes ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("points", "name"),
+    [
+        (-10.1, "More than 10 below"),
+        (-7.0, "5 to 10 below"),
+        (-3.0, "2 to 5 below"),
+        (-1.9, "Within 2 of 0"),
+        (0.0, "Within 2 of 0"),
+        (1.9, "Within 2 of 0"),
+        (3.0, "2 to 5 above"),
+        (7.0, "5 to 10 above"),
+        (10.1, "More than 10 above"),
+    ],
+)
+def test_the_classes_of_the_excess(points: float, name: str) -> None:
+    assert EXCESS.names[class_of(points, EXCESS)] == name
+
+
+@pytest.mark.parametrize(
+    ("share", "name"),
+    [
+        (0.0, "None"),
+        (1e-9, "Under 25%"),
+        (0.25, "25% to 50%"),
+        (0.5, "50% to 75%"),
+        (0.75, "75% to 100%"),
+        (1.0 - 1e-9, "75% to 100%"),
+        (1.0, "All"),
+    ],
+)
+def test_the_classes_of_the_share(share: float, name: str) -> None:
+    assert SHARE.names[class_of(share, SHARE)] == name
+
+
+@pytest.mark.parametrize("classes", [EXCESS, SHARE])
+def test_each_class_has_a_name_and_a_colour_of_its_own(classes: hexagon_report.Classes) -> None:
+    assert len(classes.names) == len(classes.colours) == len(classes.edges) + 1
+    assert len({*classes.colours, NO_RATE["facecolor"], "#ffffff"}) == len(classes.colours) + 2
+    assert list(classes.edges) == sorted(classes.edges)
+
+
+def test_the_excess_scale_treats_both_sides_alike() -> None:
+    assert list(EXCESS.edges) == [-edge for edge in reversed(EXCESS.edges)]
+
+
+# --- the maps ------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def maps(payload: dict[str, Any]) -> Any:
+    with plt.style.context("default"):
+        figure = hexagon_report.maps_of(payload, GRID)
+        figure.set_dpi(figures.load_config().figure_dpi)
+        figure.canvas.draw()
+        yield figure
+    plt.close(figure)
+
+
+def _pixel(figure: Figure, panel: int, cell: str) -> tuple[int, ...]:
+    """The colour drawn in a hexagon, halfway from its centre to its first corner."""
+    corners = hexagon_report.corners(cell, GRID)
+    point = (corners.mean(axis=0) + corners[0]) / 2.0
+    x, y = figure.axes[panel].transData.transform(point)
+    image = np.asarray(figure.canvas.buffer_rgba())  # type: ignore[attr-defined]
+    return tuple(int(value) for value in image[image.shape[0] - 1 - int(y), int(x)])
+
+
+def _rgba(colour: str) -> tuple[int, ...]:
+    return tuple(round(255 * value) for value in to_rgba(colour))
+
+
+def test_every_hexagon_is_drawn_in_its_place_with_its_colour(
+    maps: Figure, payload: dict[str, Any]
+) -> None:
+    """Read from the pixels: the position, the class and the colour together."""
+    for code, place in hexagons.places_of(payload).items():
+        wanted = EXCESS.colours[class_of(100 * place["shrunk"]["estimate"], EXCESS)]
+        assert _pixel(maps, 0, code) == _rgba(wanted), code
+        wanted = SHARE.colours[class_of(place["injury_based_share"], SHARE)]
+        assert _pixel(maps, 1, code) == _rgba(wanted), code
+    assert payload["too_small"]["hexagon"]
+    for code in payload["too_small"]["hexagon"]:
+        assert _pixel(maps, 0, code) == _pixel(maps, 1, code) == _rgba(NO_RATE["facecolor"])
+
+
+def test_a_place_without_collisions_stays_blank(maps: Figure) -> None:
+    assert _pixel(maps, 0, GRID.code(20, 1004)) == (255, 255, 255, 255)
+
+
+def test_the_map_of_the_recording_system_has_only_the_legend_s_colours(maps: Figure) -> None:
+    axis = maps.axes[1]
+    box = axis.get_window_extent()
+    image = np.asarray(maps.canvas.buffer_rgba())  # type: ignore[attr-defined]
+    height = image.shape[0]
+    area = image[height - int(box.y1) + 1 : height - int(box.y0) - 1, int(box.x0) + 1 :]
+    found = {tuple(map(int, colour)) for colour in np.unique(area.reshape(-1, 4), axis=0)}
+    allowed = {_rgba(colour) for colour in (*SHARE.colours, NO_RATE["facecolor"], "white")}
+    assert found <= allowed
+
+
+def test_the_two_maps_show_the_same_hexagons_side_by_side(maps: Figure) -> None:
+    left, right = maps.axes
+    assert left.get_xlim() == right.get_xlim()
+    assert left.get_ylim() == right.get_ylim()
+    assert left.get_window_extent().x1 <= right.get_window_extent().x0 + 1
+    for one, other in zip(left.collections, right.collections, strict=True):
+        drawn = [[path.vertices for path in item.get_paths()] for item in (one, other)]
+        assert np.array_equal(drawn[0], drawn[1])
+    assert "2019 to 2023" in left.get_title()
+    assert "injury-based system" in right.get_title()
+
+
+def test_a_dot_marks_each_hexagon_that_meets_the_rule_and_no_other(
+    maps: Figure, payload: dict[str, Any]
+) -> None:
+    left, right = maps.axes
+    (dots,) = left.lines
+    drawn = sorted(zip(*dots.get_data(), strict=True))
+    marked = [code for code, place in hexagons.places_of(payload).items() if place["more_severe"]]
+    assert HIGH in marked
+    assert LOW not in marked
+    assert drawn == sorted(tuple(hexagon_report.corners(c, GRID).mean(axis=0)) for c in marked)
+    assert not right.lines
+
+
+def test_the_legends_count_every_hexagon_and_cover_none(
+    maps: Figure, payload: dict[str, Any]
+) -> None:
+    places = hexagons.places_of(payload).values()
+    shares = Counter(class_of(place["injury_based_share"], SHARE) for place in places)
+    small = f"Fewer than 30 collisions, no rate ({len(payload['too_small']['hexagon'])})"
+    texts = []
+    for axis in maps.axes:
+        legend = axis.get_legend()
+        assert legend is not None
+        box, whole = legend.get_window_extent(), maps.bbox
+        assert box.y1 <= axis.get_window_extent().y0 + 1
+        assert min(box.x0, box.y0) >= 0
+        assert box.x1 <= whole.x1
+        texts.append([text.get_text() for text in legend.get_texts()])
+    assert maps.axes[0].get_legend().get_window_extent().x1 <= (
+        maps.axes[1].get_legend().get_window_extent().x0
+    )
+    assert small in texts[0]
+    assert texts[1] == [f"{name} ({shares[i]})" for i, name in enumerate(SHARE.names)] + [small]
+    marked = payload["counts"]["more_severe"]
+    assert texts[0][-1] == f"More severe than expected ({marked})"
+    counted = [int(text.split("(")[-1].rstrip(")")) for text in texts[0][: len(EXCESS.names)]]
+    assert sum(counted) == payload["counts"]["shown"]
+
+
+def test_a_map_without_any_marked_or_small_hexagon_is_drawn(payload: dict[str, Any]) -> None:
+    columns = payload["hexagons"]
+    changed = payload | {
+        "hexagons": columns | {"more_severe": [False] * len(columns["hexagon"])},
+        "too_small": {"hexagon": [], "collisions": []},
+    }
+    figure = hexagon_report.maps_of(changed, GRID)
+    assert [len(line.get_xdata()) for line in figure.axes[0].lines] == [0]
+    plt.close(figure)
+
+
+def test_a_hexagon_takes_the_area_it_has_on_the_ground() -> None:
+    """At any latitude, so that the north does not look larger."""
+
+    def area(cell: str) -> float:
+        x, y = hexagon_report.corners(cell, GRID).T
+        return abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) / 2.0
+
+    south, north = GRID.cell(50.0, -2.0), GRID.cell(60.0, -2.0)
+    # The invented grid keeps the longitudes' width of one latitude, so its own areas shrink by
+    # the cosine. A map that ignored it would give them equal areas.
+    ratio = np.cos(np.radians(60.0)) / np.cos(np.radians(50.0))
+    assert area(north) / area(south) == pytest.approx(ratio, rel=0.01)
+
+
+# --- the funnel and the write-up -----------------------------------------------------------------
+
+
+def test_the_funnel_is_the_authorities_with_every_hexagon(payload: dict[str, Any]) -> None:
+    figure = hexagon_report.funnel_of(payload)
+    (axis,) = figure.axes
+    points = [line for line in axis.lines if line.get_linestyle() == "None"]
+    drawn = sorted(
+        (float(x), float(y))
+        for line in points
+        for x, y in zip(line.get_xdata(), line.get_ydata(), strict=True)
+    )
+    places = hexagons.places_of(payload).values()
+    assert drawn == sorted((p["effective_collisions"], 100 * p["excess"]) for p in places)
+    assert axis.get_title() == "Excess KSI by hexagon, 2019 to 2023"
+    assert "authorit" not in " ".join(text.get_text() for text in axis.get_legend().get_texts())
+    plt.close(figure)
+
+
+def test_the_conclusion_has_the_authorities_wording(
+    payload: dict[str, Any], paths: dict[str, Any]
+) -> None:
+    """ADR-0027 fixed one rule and one wording for both."""
+    authorities = json.loads(paths["authorities"].read_text(encoding="utf-8"))
+    said = authority_report.conclusion(authorities).replace("authorities", "hexagons")
+    assert hexagon_report.conclusion(authorities) == said
+    chance = payload | {"between_sd": 0.0}
+    assert "does not show that the hexagons are alike" in hexagon_report.conclusion(chance)
+
+
+def test_the_write_up_says_what_the_maps_show_and_what_they_cannot(
+    payload: dict[str, Any],
+) -> None:
+    text = hexagon_report.table_of(payload)
+    words = " ".join(text.split())
+    counts = payload["counts"]
+    assert hexagon_report.conclusion(payload) in text
+    assert f"(../figures/{hexagon_report.DEFAULT_MAPS_PATH.name})" in text
+    assert "H3's at resolution 6, about 36 km² each" in words
+    held, mapped = sum(payload["hexagons"]["collisions"]), payload["collisions"] - NO_COORDINATES
+    assert f"hold {held:,} of the {mapped:,} collisions mapped ({held / mapped:.1%})" in words
+    assert f"The other {counts['too_small']} have fewer than 30 collisions" in words
+    assert "can cross an authority's border" in words
+    assert "It is not a ranking" in words
+    assert "An excess is not a cause" in words
+    assert "It is not a collision risk" in words
+    assert "must be read as local danger" in words
+    assert f"not mapped: 7 of {payload['collisions']:,} collisions" in words
+    for name, force in payload["authorities_by_force"].items():
+        rest = force["authorities"] - force["more_severe"] - force["entirely_below_0"]
+        row = f"| {name} | {force['authorities']} | {force['more_severe']} | {rest} | "
+        assert f"{row}{force['entirely_below_0']} |" in text
+
+
+def test_the_report_writes_the_same_files_twice(
+    payload: dict[str, Any], paths: dict[str, Any], tmp_path: Path
+) -> None:
+    _run(paths, tmp_path)
+    written = []
+    for name in ("one", "two"):
+        made = hexagon_report.run(
+            grid=GRID,
+            config=figures.load_config(),
+            metrics_path=tmp_path / "new" / "hexagons.json",
+            maps_path=tmp_path / name / "maps.png",
+            funnel_path=tmp_path / name / "funnel.png",
+            table_path=tmp_path / name / "table.md",
+        )
+        written.append([path.read_bytes() for path in made])
+    assert written[0] == written[1]
+    assert written[0][2].decode("utf-8") == hexagon_report.table_of(payload)

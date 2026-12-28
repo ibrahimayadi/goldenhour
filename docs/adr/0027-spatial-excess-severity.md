@@ -225,6 +225,32 @@ first, and is the owner's decision.
 A separate script, with none of the project's code, assigned the folds, refitted the models and
 recomputed every statistic from the feature table: 21 checks, all in agreement.
 
+### Set for the hexagons (2026-12-28)
+
+Claude Code proposes these details while building the second part on invented data, before any
+severity by hexagon has been computed. They change no rule above. The owner approves them with the
+second pull request.
+
+* **The recording system's map** shows, for each hexagon, the share of its collisions recorded in an
+  injury-based system in 2019–2023. The project has no authority or force boundaries, and the
+  hexagons need none. A share between none and all means that a force changed system during these
+  years, or that the hexagon crosses the border of two forces.
+* **Both maps are one figure,** so that neither is shown without the other. They draw the same hexagons
+  at the same scale, in an equal-area projection. Hexagons below the minimum are pale grey on both.
+* **The classes** are fixed and the same on both sides of 0: within 2 percentage points of 0, 2 to 5,
+  5 to 10, and more than 10. They are round numbers, not chosen from a result. The share's classes
+  are none, four quarters, and all.
+* **The mark** of a hexagon that is more severe than expected is a dot, so that its class stays visible.
+* **The file** `reports/metrics/excess_by_hexagon.json` is also the website's map layer. It gives the
+  counts, the expected KSI and the shrunk excess of each hexagon shown, and only the number of
+  collisions of the others. H3's code determines a hexagon's corners, so they are not repeated. The
+  stage fails if the file exceeds the spec's 2 MB with gzip.
+* **The police-force pattern** is counted by the pipeline, from the authorities' published results and
+  each collision's force. The counts under "Seen after the result" were made outside it, so the real
+  run will check them.
+* **The H3 library is reached through two functions:** the hexagon that contains a point, and a
+  hexagon's corners. The tests use an invented grid, so they need no library.
+
 ### Consequences
 
 * Good, because every rule precedes the first result, and an authority's own outcomes never train the
@@ -272,6 +298,15 @@ recomputed every statistic from the feature table: 21 checks, all in agreement.
 * the statistics agree with a direct calculation, and the rule's wording follows the interval;
 * nothing outside this layer depends on its outputs.
 
+`ml/tests/test_hexagons.py`, on invented collisions and an invented grid:
+
+* each collision counts in the hexagon of its coordinates, and those without coordinates in none;
+* the statistics are the authorities' functions, and a hexagon below the minimum has no rate;
+* a file of another year, or inputs of different collisions, is refused;
+* read from the pixels, each hexagon has its place and its class's colour on both maps, and only the
+  hexagons that meet the rule have a dot;
+* the conclusion has the authorities' wording.
+
 ## References
 
 * Morris CN. Parametric empirical Bayes inference: theory and applications. *Journal of the American
@@ -287,3 +322,5 @@ recomputed every statistic from the feature table: 21 checks, all in agreement.
   was computed.
   Changed the same day, with the owner's approval, after the reviewer subagent's first reading and
   still before any result: decision 2 from (b) to (a), and the trunk road flag left out.
+* **2026-12-28 (#20).** "Set for the hexagons" added while the second part was built on invented data,
+  before any severity by hexagon was computed.
