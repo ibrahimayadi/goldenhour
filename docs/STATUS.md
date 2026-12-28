@@ -4,7 +4,8 @@ _Last updated: 2026-12-28 (#17 complete (#137 to #140; ADR-0023); #18 complete (
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
 part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
-cut-offs: nothing that was compared differs from the pipeline; 2024 still sealed; CI stops at once
+cut-offs: nothing that was compared differs from the pipeline; no 2024 record stored or evaluated, but
+see the test-set log for the owner's ruling of 2026-12-28 on access; CI stops at once
 on a stale lock and may skip a proven repeat on `main` (#172, #173; ADR-0029); two advisories accepted
 temporarily (#142); release preparation paused by the owner)_
 
@@ -1399,6 +1400,22 @@ After release-please creates a release:
 
 ### Blockers and open items
 
+- **The ML pipeline workflow is paused on GitHub** (2026-12-28, the owner's decision). Every full run
+  downloaded DfT's national totals, whose table has a row for 2024, and dropped that row in memory. The
+  owner had accepted this at the M1 STOP (item E), and ruled on 2026-12-28 that it counts as access.
+  - The fix is ADR-0030, proposed: the three stages that download are frozen until STOP 2, git holds
+    the two small files they wrote, and CI stops if it has no saved raw data. No result changes.
+  - Switching the workflow on affects the whole repository: until the fix is on `main`, any other
+    event would run the old code. So, each time with the owner's approval: switch it on, open the
+    fix's pull request, and switch it off as soon as that run is in progress (GitHub's documentation
+    says that this does not cancel it). Switch it on for good just before the merge. It must never be
+    on at the weekly run's time (Mondays, 04:41 UTC) while the fix is not merged.
+  - Until the fix is on `main`, release-please's pull request (#50) must not be merged and
+    `release-assets.yml` must not be started: the release's build runs the same stages.
+  - GitHub may delete the saved raw data once they are unused for 7 days. They were last used on
+    2026-12-28 at 13:55 UTC, so the fix's run should start before 2027-01-04, 13:55 UTC.
+- **Do not run the pipeline at a commit from before ADR-0030, or rerun an old run on GitHub.** Both use
+  the old code, which downloads.
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
   stores RAS0101 as published, 2024's national totals included.
 - **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
@@ -1519,11 +1536,13 @@ After release-please creates a release:
   eight choices, 2026-12-25).
 - ADR-0029: when CI may stop or skip the full pipeline (owner: the two changes and their conditions,
   2026-12-28, #172; accepted with the merge of #173).
+- ADR-0030 (proposed): no rerun downloads DfT's files before STOP 2 (owner: what counts as access to
+  2024, and the local build of the proposal, 2026-12-28).
 
 ## Test-set evaluation log
 
-No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows pass
-through the download stream (DfT's only files with 2019-2020 also contain 2024) and are discarded
+No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows passed
+through the download stream (DfT's only files with 2019-2020 also contain 2024) and were discarded
 unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65). Until
 then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
 `data/reference/ras0101.ods` with its DVC cache copy, and in a scratch directory outside the
@@ -1535,6 +1554,22 @@ the scratch copy was deleted on 2026-12-08 with the owner's approval (CLAUDE.md 
 of the C: and D: drives by size and MD5 then found no other copy; folders they could not read
 were not searched. The sweeps matched files by size and MD5 only; no file's content was parsed
 or displayed.
+
+**The owner's ruling of 2026-12-28.** Streaming and discarding 2024's records also counts as access,
+its national totals included, and is not authorised. By this definition, 2024 had been accessed in
+passing:
+- **Its collision, vehicle and casualty records**, whenever DfT's complete files were downloaded.
+  Locally that was on 2026-12-02 and 2026-12-03. On CI it was last on 2026-12-10, when the cache still
+  in use was saved. The owner had accepted this on 2026-12-02 (ADR-0005).
+- **Its national totals** (RAS0101), whenever the `reference` stage ran. Locally that was until
+  2026-12-08. On CI it was in every full run, the last of which started on 2026-12-28 at 13:55 UTC. The
+  owner had accepted this at the M1 STOP (item E). The M3 GO of 2026-12-12 then said that nothing
+  downloads 2024 before STOP 1. The stage was not changed to match, and it ran in more than 100 CI
+  jobs after that date.
+
+The stages drop 2024's rows in memory and write only the unsealed years, so no later stage, model or
+decision could use them. The ML pipeline workflow was paused on the day of the ruling. Once ADR-0030 is
+merged, no rerun of a commit that has it downloads these files before STOP 2.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

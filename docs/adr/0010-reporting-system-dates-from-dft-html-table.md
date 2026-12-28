@@ -96,6 +96,11 @@ only inside that analysis.
   pinned table, the force mapping, and a real-data test over all 44 forces.
 * The owner accepted this ADR at the M1 STOP (2026-12-07), rather than the hand-copied option.
 
+### Amendment (2026-12-28): the table is kept in git
+
+Until STOP 2 no rerun reads the page (ADR-0030). The stage is frozen, and git holds the table that it
+wrote, whose SHA-256 is the pinned one.
+
 ## Pros and Cons of the Options
 
 ### Copy the rows by hand

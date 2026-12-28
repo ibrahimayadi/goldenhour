@@ -26,12 +26,15 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   its job is skipped only when a successful change detection found no pipeline file (#98), or when
   a push to main is proven to repeat its pull request's run (ADR-0029). The weekly and the manual
   run never skip it. A stale lock file fails it at once.
+* Until STOP 2, no rerun can download DfT's files, which hold the sealed 2024 too: the stages that
+  download are frozen, no automation runs them, and CI stops without its saved raw data (ADR-0030).
 * Every release gets its model, metrics and processed data as assets, built by a read-only job
   that reproduces the pipeline first (issue #14).
 """
 
 from __future__ import annotations
 
+import csv
 import fnmatch
 import hashlib
 import itertools
@@ -551,7 +554,9 @@ PIPELINE_COMMANDS = (
     "uv sync --all-packages --locked",
     "uv run pytest"
     " tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params"
-    " tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git",
+    " tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git"
+    " tests/test_repository_policies.py::test_every_stage_that_downloads_is_frozen_and_no_other"
+    " tests/test_repository_policies.py::test_no_automation_runs_a_download",
     "uv run python -m goldenhour.data.download --verify-only",
     "uv run dvc commit --force download",
     "uv run dvc repro",
@@ -838,12 +843,176 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
     judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
-    # A stale lock stops the job before it restores or downloads anything (ADR-0029). The command
+    # A stale lock, or a rerun that could download, stops the job before it restores anything
+    # (ADR-0029, ADR-0030): this job does not wait for the one that runs every test. The command
     # names tests of this file: pytest would fail every run on a name that no longer exists.
     assert positions[1] < steps.index(restore)
     named = re.findall(r"tests/test_repository_policies\.py::(\w+)", PIPELINE_COMMANDS[1])
-    assert len(named) == 2
+    assert len(named) == 4
     assert all(callable(globals().get(name)) for name in named), named
+
+
+# The stages that download from DfT and gov.uk, and what each one's module is called.
+DOWNLOADS = {
+    "download": "goldenhour.data.download",
+    "reference": "goldenhour.data.reference",
+    "reporting_systems": "goldenhour.data.reporting_systems",
+}
+# What two of them wrote, by SHA-256. Git holds these files, so no rerun needs the download.
+KEPT_DOWNLOADS = {
+    "data/reference/ras0101_unsealed.csv": (
+        "f3eb639a6f56f3d7e711a7bdf4ec30dc1f58789b68a3d2158b5c8b5adf535e95"
+    ),
+    "data/reference/reporting_systems.csv": (
+        "599d6171a8304215fa5e428bc2ad965d6ca572c32593aae80fd8e4627aaa6493"
+    ),
+}
+# A download that a script or a notebook starts. `--verify-only` and `--help` open no address.
+_MODULES = r"(?:download|reference|reporting_systems)"
+DOWNLOAD_COMMAND = re.compile(
+    rf"goldenhour[./]data[./]{_MODULES}\b(?!\s+--(?:verify-only|help)\s*$)"
+    rf"|\bgoldenhour\.data\s+import\s*(?:\([^)]*|[^\n]*)\b{_MODULES}\b"
+    rf"|\b{_MODULES}\.py\b"
+    # Between the two words only options, so that a sentence about dvc.lock does not match.
+    r"|\bdvc(?:[ \t]+-\S+(?:[ \t]+[^-\s]\S*)?)*"
+    r"[ \t]+(?:unfreeze|update|import|import-url|get|get-url)\b"
+    r"|\b(?:data\.dft|assets\.publishing\.service|www)\.gov\.uk\b",
+    re.MULTILINE,
+)
+
+
+def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
+    """DfT's files hold the sealed 2024 beside the other years, and the owner counts streaming and
+    discarding it as access (ADR-0030). `dvc repro` never runs a frozen stage, even with --force.
+
+    A frozen stage hides that its inputs changed, so no stage that computes a result may be one.
+    Like the scans of the test run's code, this catches mistakes, not intent.
+    """
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    code = REPO_ROOT / "ml" / "src"
+    # Only the test run's own command also opens addresses: outside DVC, under its own approval.
+    opening = {
+        ".".join(path.relative_to(code).with_suffix("").parts)
+        for path in code.rglob("*.py")
+        if re.search(r"\bmake_fetch\b|\burlopen\b", path.read_text(encoding="utf-8"))
+    }
+    assert opening == {*DOWNLOADS.values(), "goldenhour.test_run.__main__"}
+    assert {name: stages[name]["cmd"] for name in DOWNLOADS} == {
+        name: f"python -m {module}" for name, module in DOWNLOADS.items()
+    }
+    # A stage's command is a text or a list of them.
+    commands = {
+        n: "\n".join([s["cmd"]] if isinstance(s["cmd"], str) else s["cmd"])
+        for n, s in stages.items()
+    }
+    assert {n for n, c in commands.items() if DOWNLOAD_COMMAND.search(c)} == set(DOWNLOADS)
+    # Nor may another stage's code call what those modules run.
+    called = re.compile(
+        rf"\b{_MODULES}\.(?:main|run|(?:fetch|download)_\w+)\("
+        rf"|\bgoldenhour\.data\.{_MODULES}\s+import\s*(?:\([^)]*|[^\n]*)\b(?:main|run|(?:fetch|download)_\w+)\b"
+    )
+    others = [path for path in code.rglob("*.py") if path.stem not in DOWNLOADS]
+    calling = [p for p in others if called.search(p.read_text(encoding="utf-8"))]
+    # The test run's own fetch, under its own approval (ADR-0028).
+    assert calling == [code / "goldenhour" / "test_run" / "fetch.py"]
+    assert {name for name, stage in stages.items() if stage.get("frozen")} == set(DOWNLOADS)
+
+
+@pytest.mark.parametrize(
+    ("command", "downloads"),
+    [
+        ("uv run python -m goldenhour.data.download", True),
+        ('uv run python -m goldenhour.data.download --manifest "$RUNNER_TEMP/manifest.json"', True),
+        ("uv run python -m goldenhour.data.download --verify-only --allow-new-release", True),
+        ("python ml/src/goldenhour/data/reference.py", True),
+        ("python -m goldenhour.data.reporting_systems && uv run dvc repro", True),
+        ("uv run dvc unfreeze download", True),
+        ("dvc -q unfreeze reference", True),
+        ("dvc --cd . unfreeze reference", True),
+        ("from goldenhour.data import (\n    build,\n    reference,\n)", True),
+        ("cd ml/src/goldenhour/data && python reference.py", True),
+        ('python -c "from goldenhour.data import reference; reference.main([])"', True),
+        ("curl -O https://data.dft.gov.uk/road-accidents-safety-data/invented.csv", True),
+        ("uv run python -m goldenhour.data.download --verify-only", False),
+        ("uv run --no-sync python -m goldenhour.data.download --help\n", False),
+        ("uv run dvc commit --force download", False),
+        ("uv run dvc repro", False),
+        ("uv run dvc repro --force --downstream build", False),
+        ('echo "dvc.lock is stale: update it with make repro"', False),
+        ("uv run dvc repro  # then get the report", False),
+    ],
+)
+def test_a_command_that_downloads_is_noticed(command: str, *, downloads: bool) -> None:
+    assert bool(DOWNLOAD_COMMAND.search(command)) is downloads
+
+
+def test_no_automation_runs_a_download() -> None:
+    """Freezing stops `dvc repro` only, so nothing else may start a download either (ADR-0030)."""
+    commands = {
+        f"{location}:{index}": str(step.get("run", ""))
+        for location, steps in _step_lists().items()
+        for index, step in enumerate(steps)
+    }
+    # Importing a script, as its own tests do, leaves compiled files beside it.
+    scripts = [
+        path
+        for path in (REPO_ROOT / ".github" / "scripts").rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
+    assert "repeat_run.py" in [path.name for path in scripts]
+    others = [MAKEFILE, DOCKERFILE, DEVCONTAINER, REPO_ROOT / ".pre-commit-config.yaml"]
+    commands |= {path.name: path.read_text(encoding="utf-8") for path in [*scripts, *others]}
+    # A stage executes the notebook.
+    notebooks = sorted((REPO_ROOT / "notebooks").glob("*.ipynb"))
+    assert "01_eda.ipynb" in [path.name for path in notebooks]
+    for path in notebooks:
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+        assert code.strip(), path.name
+        assert "://" not in code, path.name
+        commands[path.name] = code
+    assert any("goldenhour.data.download --verify-only" in text for text in commands.values())
+    assert [name for name, text in commands.items() if DOWNLOAD_COMMAND.search(text)] == []
+
+
+def test_git_holds_what_the_frozen_stages_wrote() -> None:
+    """Else a clone could not rerun the pipeline without the downloads (ADR-0030)."""
+    stages = _load_dvc_file(DVC_YAML)["stages"]
+    kept = [
+        path
+        for name in ("reference", "reporting_systems")
+        for path in _dvc_paths(stages[name]["outs"])
+    ]
+    assert kept == list(KEPT_DOWNLOADS)
+    assert set(kept) <= _uncached_outs(stages)
+    command = ["git", "ls-files", "--", "data"]
+    tracked = subprocess.run(  # noqa: S603
+        command, capture_output=True, text=True, cwd=REPO_ROOT, check=True
+    ).stdout
+    # Every other file under data/ comes from single collisions, or would be raw data.
+    assert set(tracked.split()) == {"data/manifest.json", *KEPT_DOWNLOADS}
+    found = {path: hashlib.sha256((REPO_ROOT / path).read_bytes()).hexdigest() for path in kept}
+    assert found == KEPT_DOWNLOADS
+    splits = _load_dvc_file(PARAMS_YAML)["splits"]
+    years = {*splits["train_years"], *splits["validation_years"], *splits["drift_years"]}
+    with (REPO_ROOT / kept[0]).open(encoding="utf-8", newline="") as handle:
+        rows = [int(row["year"]) for row in csv.DictReader(handle)]
+    assert rows == sorted(years)
+    assert not set(rows) & set(splits["test_years"])
+
+
+def test_a_pipeline_rerun_stops_without_saved_raw_data() -> None:
+    """GitHub deletes a cache after 7 days without use. The rerun then stops instead of downloading
+    DfT's files (ADR-0030)."""
+    steps = _with_local_actions([{"uses": "./.github/actions/reproduce"}])
+    restored = next(i for i, step in enumerate(steps) if step.get("id") == "raw")
+    stop = steps[restored + 1]
+    assert set(stop) == {"name", "if", "shell", "run"}
+    assert stop["if"] == "steps.raw.outputs.cache-hit != 'true'"
+    assert stop["shell"] == "bash"
+    message, last = stop["run"].strip().splitlines()
+    assert message.startswith('echo "::error title=No raw data::')
+    assert last == "exit 1"
 
 
 # How the report step turns the reproduction check's exit status into the job's verdict.
@@ -941,8 +1110,6 @@ COLLECT_ASSETS = [
 # such as test-year predictions needs a decision here before it can ship.
 NOT_RELEASED = {
     "data/raw": "DfT's files, which DfT publishes and data/manifest.json pins by hash",
-    "data/reference/ras0101_unsealed.csv": "DfT's published table, rebuilt by its stage",
-    "data/reference/reporting_systems.csv": "DfT's published adoption dates, rebuilt by its stage",
     "data/predictions/expected_risk.parquet": "the spatial layer's risk per collision, rebuilt by"
     " its stage; publishing collision-level scores is the owner's decision (ADR-0027)",
 }

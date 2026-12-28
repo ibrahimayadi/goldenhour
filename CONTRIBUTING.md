@@ -51,13 +51,29 @@ to date, which proves nothing. Ask the owner first, then force the rerun, with `
 set as below:
 
 ```bash
-uv run dvc repro --force --downstream reference reporting_systems build
+uv run dvc repro --force --downstream build
 ```
 
-It reruns every stage except the download, both searches included. The download is left out because
-it would write new retrieval times into `data/manifest.json`. ADR-0021 accepts the rerun only if
+It reruns every stage except the three that download, both searches included. Those three are frozen
+until STOP 2 ("Raw data" below). ADR-0021 accepts the rerun only if
 every output is identical ("Protecting 2023"). The approval of STOP 1 covers Python's version too
 (ADR-0028).
+
+### Raw data
+
+DfT's files hold the sealed 2024 beside the other years. Until STOP 2, no rerun may download them, on
+CI or locally (the owner's decision, 2026-12-28; ADR-0030). The three stages that download are
+frozen in `dvc.yaml`, so `make repro` never runs them:
+
+- In a clone without `data/raw`, `make repro` stops with "missing data". Within this project, running
+  `python -m goldenhour.data.download` by hand needs the owner's approval.
+- CI takes the raw data from GitHub's cache, and stops if they are not there.
+- DfT's totals and adoption dates are read from `data/reference/`, whose two files are in git. Commits
+  from before ADR-0030 do not track them, so checking one out removes them from the working copy. A
+  return to a newer commit brings them back. On the older commit, `dvc checkout` does so only if this
+  clone's DVC cache still holds them.
+- Do not rerun the pipeline at a commit from before ADR-0030, or an old run on GitHub: both use the
+  old code, which downloads.
 
 ### Updating Python dependencies (`uv.lock`)
 
@@ -81,8 +97,13 @@ test first and stops there, so it shows nothing about the update until the new `
 
 The rerun needs the raw data, so it is done locally. Two shortcuts satisfy the test without a
 rerun and must not be used: `dvc commit` (or editing a hash by hand), and copying `dvc.lock` from
-CI's artifact, whose hashes are the Linux build's (ADR-0015). Once you commit to a Dependabot
-PR, Dependabot stops rebasing it, so update open Dependabot PRs one at a time.
+CI's artifact, whose hashes are the Linux build's (ADR-0015). The one exception is a frozen stage
+("Raw data" above) whose code changed: `dvc commit --force <stage>` records the change without
+running it. It also records the outputs as they are on disk, so check that only hashes of
+dependencies changed in `dvc.lock`, and say in the PR why the output cannot differ (ADR-0030).
+
+Once you commit to a Dependabot PR, Dependabot stops rebasing it, so update open Dependabot PRs one
+at a time.
 
 ## Standards
 

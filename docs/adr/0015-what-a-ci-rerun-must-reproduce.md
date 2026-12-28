@@ -210,6 +210,12 @@ before the raw data are restored. A push to `main` runs the workflow, but skips 
 proven to repeat the pull request's. If the cache in `main`'s scope is missing, the rerun happens and
 saves it. The whole pipeline also runs every week.
 
+### Amendment (2026-12-28): CI no longer downloads the raw data
+
+Until STOP 2, a run that finds no raw data in the cache stops, instead of running the download stage
+(ADR-0030). The `reference` and `reporting_systems` stages are frozen too: a rerun reads their two files
+from git and does not regenerate them.
+
 ## Pros and Cons of the Options
 
 ### 1. Identical bytes
