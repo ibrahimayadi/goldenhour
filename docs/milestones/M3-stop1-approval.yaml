@@ -4,8 +4,8 @@
 # Do you say "go" for test-2024-run-2, with the contract of ADR-0031, for one evaluation on 2024?
 run_id: test-2024-run-2
 replaces: test-2024-run-1
-approved_on:
-statement:
+approved_on: 2026-12-30
+statement: "Go for run 2"
 commit: abb316e428792f4e980ad4f7f1c9bc7c406985be
 python: 3.12.7
 files:
