@@ -5,13 +5,23 @@ quotes the generated baselines table's notes, and six of its sections one headin
 section is its heading and every line up to the next heading. Its limitations quote rates from
 `eda.json`, rounded to one decimal of a percent, and the diagnostics before calibration, each in
 a phrase that fixes its year, direction or model.
+
+The report for STOP 1 quotes four sections and three notes of the generated LightGBM table. Its
+table of analyses gives each number as the generated tables that the row links to print it. It names
+exactly the files that the test run checks. What a number describes, and the values of the hashes,
+are not tested.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+
+import pytest
+
+from goldenhour.test_run.approval import FILES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 M2_REPORT = REPO_ROOT / "docs" / "milestones" / "M2-report.md"
@@ -26,6 +36,23 @@ QUOTED_SECTIONS = (
     "Rule heuristic: score distribution",
     "Descriptive comparison (paired bootstrap; not the protocol's primary comparison)",
 )
+STOP_1_REPORT = REPO_ROOT / "docs" / "milestones" / "M3-stop1-report.md"
+LIGHTGBM_TABLE = REPO_ROOT / "reports" / "tables" / "lightgbm_validation.md"
+STOP_1_SECTIONS = (
+    "Ranking (uncalibrated score)",
+    "Alerts at matched budgets (the model flags its top share of the year)",
+    "Probability and calibration (cross-fitted calibrated predictions)",
+    "Descriptive comparisons with the baselines (first seed, paired bootstrap)",
+)
+STOP_1_NOTES = (
+    "82,468 collisions, of which ",
+    "The search (on 2022) and the refit used the first seed",
+    "These results are slightly optimistic",
+)
+ANALYSES = "What each analysis found"
+NUMBER = r"-?\d[\d,]*(?:\.\d+)?%?"
+ESTIMATE = re.compile(rf"(?<![\w.]){NUMBER}(?: \({NUMBER} to {NUMBER}\))?")
+"""A number, with its interval if it has one, but not the digit of a name such as S2."""
 FIRST_YEAR, LAST_TRAINING_YEAR, VALIDATION_YEAR = 2019, 2022, 2023
 
 
@@ -120,3 +147,60 @@ def test_the_m2_report_quotes_the_eda_rates_in_its_limitations() -> None:
     ]
     for phrase in expected:
         assert phrase in prose, f"§5 does not say: {phrase}"
+
+
+def _analyses(report: str) -> list[tuple[str, str]]:
+    """Each row of the STOP 1 report's table of analyses: its finding, and its links."""
+    rows = [
+        line.strip("|").split(" | ")
+        for line in _sections(report, "###")[ANALYSES].splitlines()
+        if line.startswith("| ")
+    ]
+    return [(finding, links) for _, finding, links in rows[1:]]
+
+
+def _missing(finding: str, links: str) -> list[str]:
+    """The numbers of a finding that none of the generated tables it links to prints."""
+    paths = re.findall(r"\]\(\.\./\.\./(reports/tables/\w+\.md)\)", links)
+    assert paths, f"no generated table is linked: {finding[:60]}"
+    printed = "\n".join((REPO_ROOT / path).read_text(encoding="utf-8") for path in paths)
+    return [
+        number
+        for number in ESTIMATE.findall(finding)
+        if not re.search(rf"(?<![\w.,-]){re.escape(number)}(?![\d%]|[.,]\d)", printed)
+    ]
+
+
+def test_the_stop_1_report_quotes_the_generated_lightgbm_table_unchanged() -> None:
+    report = STOP_1_REPORT.read_text(encoding="utf-8")
+    generated = LIGHTGBM_TABLE.read_text(encoding="utf-8")
+    quoted, source = _sections(report, "###"), _sections(generated, "##")
+    for title in STOP_1_SECTIONS:
+        assert quoted.get(title) == source[title], f"differs from the generated table: {title}"
+    for start in STOP_1_NOTES:
+        (note,) = [note for note in _notes(generated) if note.startswith(start)]
+        assert note in report.splitlines(), f"note not quoted unchanged: {start}"
+
+
+def test_the_stop_1_report_takes_each_finding_from_the_table_it_links_to() -> None:
+    analyses = _analyses(STOP_1_REPORT.read_text(encoding="utf-8"))
+    assert analyses
+    for finding, links in analyses:
+        assert ESTIMATE.search(finding), f"no number: {finding[:60]}"
+        assert not _missing(finding, links), f"not in the linked table: {_missing(finding, links)}"
+
+
+@pytest.mark.parametrize(
+    "wrong", ["0.0847", "-0.0846", "0.084", "0.08", "0.0846 (0.0801 to 0.0893)"]
+)
+def test_a_finding_with_another_number_is_found(wrong: str) -> None:
+    links = "[table](../../reports/tables/lightgbm_key_secondary.md)"
+    assert not _missing("The gain is 0.0846 (0.0801 to 0.0892).", links)
+    assert _missing(f"The gain is {wrong}.", links) == [wrong]
+
+
+def test_the_stop_1_report_lists_exactly_the_files_that_the_run_checks() -> None:
+    report = STOP_1_REPORT.read_text(encoding="utf-8")
+    section = report.split("## 5. The files to approve", 1)[1].split("\n## ", 1)[0]
+    listed = re.findall(r"^\| `(\S+)` \| `[0-9a-f]{64}` \|$", section, flags=re.MULTILINE)
+    assert listed == list(FILES)

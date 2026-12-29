@@ -11,9 +11,12 @@
 **Predicting, at the moment a road collision is first reported, the probability that it is fatal
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 
-> **Status: milestone M1 (data and evaluation protocol), in progress.** There is no model or
-> website yet, so this README contains **no results**. Results will appear here only when they
-> are produced by code from artifacts in `reports/`. Progress is tracked in
+> **Status: milestone M3 (model and analysis), in progress.** The model is trained and frozen, and
+> every analysis planned before the test is done, on the validation year, 2023 (the maps use 2019 to
+> 2023). The test year, 2024, is sealed: the
+> model has not been evaluated on it, so this README gives **no final results** yet. The 2023 results
+> are in the [report for STOP 1](docs/milestones/M3-stop1-report.md) and in
+> [`reports/tables/`](reports/tables/). There is no website yet. Progress is tracked in
 > [`docs/STATUS.md`](docs/STATUS.md).
 
 > **Research prototype, not for operational use.** GoldenHour is a research demo and

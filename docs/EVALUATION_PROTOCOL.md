@@ -70,6 +70,11 @@ unnoticed:
   * **2024:** nothing. Its rows were never stored. Until #65, DfT's RAS0101 table was stored
     as published, 2024's national totals included; the code dropped that row on reading and
     never printed, logged or used it. Since #65 only the unsealed years' rows are written.
+    * _Note of 2026-12-29._ On 2026-12-28 the owner ruled that streaming and discarding 2024's
+      rows also counts as access. By that definition 2024 had been accessed in passing: its
+      records in DfT's complete files, last on 2026-12-10, and its national totals, last on
+      2026-12-28. None of it was printed, logged or used. The full account is in
+      `docs/STATUS.md`, "Test-set evaluation log".
 
   None of these informed a modelling decision, and none may.
 
@@ -85,6 +90,7 @@ unnoticed:
   * DfT's severity adjustments are another model's outputs.
   * DfT revises the whole back series each time new data is added, so the published
     adjustments for 2019–2023 come from a model updated with the sealed 2024.
+    _Note of 2026-12-29:_ and with 2025 (ADR-0006).
   * Training or evaluating on them would bring test-year information in through the labels.
 * **Reporting regime.** Police forces recorded severity under two regimes (injury-based or
   officer-judged) during the development years, and recorded KSI differs strongly between them
@@ -148,7 +154,8 @@ unnoticed:
     * **The caveat, stated with every S2 result.** DfT revises the adjustments of the whole
       back series with each release, so the 2019–2023 adjusted labels come from a model updated
       with 2024 data. S2's training and validation labels therefore carry information from the
-      sealed test year.
+      sealed test year. _Note of 2026-12-29:_ the model was updated with 2025 data as well
+      (ADR-0006), so these labels also carry information from the drift year.
     * **No test-set leakage.** Beyond the rule above, S2's model and outputs are kept apart
       from the primary pipeline and the test run, and no 2024 or 2025 row is ever passed to it.
       The 2024 information in its labels therefore stays inside S2's own reported result.
@@ -504,3 +511,8 @@ Each metric is computed on one evaluation year at a time.
   rules on how S4a's months are named, fixed and reported, so this is a new version. The list of
   `params.yaml` values and §10 use the same name; the key keeps its name, `evidence_switch_months`.
   The analysis, its months and its data are unchanged. No detail of the M1 report's list is pending.
+* **1.4, notes (2026-12-29, #21).** Before STOP 1, after the results on 2023 and before any model
+  has seen the test year, the owner approved a dated note on wording that no longer matched the
+  record. It stands beside each of the three passages, whose own text is unchanged: §2, on what
+  had been seen of 2024, and §3, twice, on the data behind DfT's adjusted labels. No rule,
+  parameter or analysis changed, so the version is unchanged.
