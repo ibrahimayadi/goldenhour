@@ -1224,12 +1224,18 @@ M3, in the order of the readiness assessment:
          173 of the 2,271 hexagons shown are more severe than expected, and 132 have an interval entirely
          below 0. Another 3,852 have fewer than 30 collisions and get no rate.
        - Chance does not explain the spread: 526 hexagons are outside the funnel's 95% limits, against
-         about 114 by chance. 40 of the 173 are in Scotland, which has 121 of the hexagons shown. The 173
-         are not separate findings, and none is to be read as local danger.
+         about 114 by chance. 40 of the 173 are in Scotland, which has 121 of the hexagons shown (counted
+         once, outside the pipeline). The 173 are not separate findings, and none is to be read as local
+         danger.
        - The pipeline's count of the authorities' results by police force is the one made by hand in
          part 1.
        - A separate script, with none of the project's code, recomputed every hexagon: all in agreement.
        - The map layer is 313,858 bytes, about 100 KB with gzip, against the limit of 2 MB.
+       - After the run, the reviewer subagent found that another machine could draw some letters' edges in
+         the maps' titles and legends in a slightly different shade, which would fail the reproduction
+         check. The corners are now rounded, and the maps were redrawn from the same numbers. No pixel of
+         the maps themselves changed.
+       - Every test passes: 2,220, and 2 skipped (symbolic links, on Windows).
    - #94 alongside, complete (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
      the processed table, and every number agrees with the ADR. The four coordinates are always
      missing together, in 2019 to 2023 and 2025. In 2023, 2,098 collisions of the population have no

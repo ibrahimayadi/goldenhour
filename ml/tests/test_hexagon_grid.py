@@ -81,7 +81,7 @@ class NoisyGrid(H3Grid):
         return [(float(latitude), float(longitude)) for latitude, longitude in noisy]
 
 
-# Before the corners were rounded, these two seeds moved the titles' and the legends' text.
+# Before the corners were rounded, these two seeds changed the titles' and the legends' pixels.
 @pytest.mark.parametrize("grid", [GRID, NoisyGrid(3), NoisyGrid(4)], ids=["exact", "3", "4"])
 def test_the_committed_figures_are_the_committed_file_s_on_any_machine(
     grid: H3Grid, tmp_path: Path
