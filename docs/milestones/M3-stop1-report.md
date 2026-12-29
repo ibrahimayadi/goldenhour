@@ -271,9 +271,9 @@ calibrators; the LightGBM files hold their thresholds too. The baselines' thresh
   counts have been seen, and the KSI rate of one subgroup. None was used for a decision (protocol §2, STATUS).
 
 **The protocol's wording.** Three places no longer matched what is recorded elsewhere:
-- §2 says of 2024: "nothing", under the data already seen. It says itself that the rows passed through the
+- §2 said of 2024: "nothing", under the data already seen. It said itself that the rows passed through the
   download, but not that this counts as access.
-- §3 says twice, on the choice of label and on S2, that DfT's adjusted labels come from a model updated with
+- §3 said twice, on the choice of label and on S2, that DfT's adjusted labels come from a model updated with
   2024. ADR-0006 and every S2 result say 2024 and 2025.
 
 You decided on 2026-12-29 to add a dated note. It stands beside each of the three, and the original text is
