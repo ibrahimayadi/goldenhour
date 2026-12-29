@@ -1,10 +1,12 @@
-# The owner's approval at STOP 1 of the single evaluation of the test year (issue #21, ADR-0028).
+# The owner's approval of a second run of the single evaluation of the test year (issue #21, ADR-0028).
+# The first run stopped at a data contract, before any model saw the test year (ADR-0031).
 # `statement` is the owner's answer, word for word, to this question of 2026-12-29:
-# Do you say "go" at STOP 1, for one evaluation on 2024?
-run_id: test-2024-run-1
-approved_on: 2026-12-29
-statement: Go at STOP 1
-commit: 68745a8724dd1789ce88707408ed83b4e0350a06
+# Do you say "go" for test-2024-run-2, replacing test-2024-run-1, for one evaluation on 2024?
+run_id: test-2024-run-2
+replaces: test-2024-run-1
+approved_on:
+statement:
+commit: abb316e428792f4e980ad4f7f1c9bc7c406985be
 python: 3.12.7
 files:
   models/baselines.pkl: d02afcf4ae9a722d83b87e5a2c62435586132b4a4157b1b181751dc6a42ed36b
@@ -16,7 +18,7 @@ files:
   docs/EVALUATION_PROTOCOL.md: 874b6c4dbf0a9109b6b989a3de32dfff42c093e6e2aa21c42d60938e4f2ff556
   ml/configs/features_allowlist.yaml: 318e29d53790f6bd5af4e21b53224b6e2f272e109aca66593ee089426f820c9a
   params.yaml: 2885324f7a5005a330b19fe41118d08231756176ca5aa004fd16397dbc48ed2b
-  dvc.lock: 14d6b64251259bd37652cd42d6559e76490c6f746e3d6d23e167b4e9b43ae17b
+  dvc.lock: dad48dd51baa4b5de488f7eb1f78c75ef56f70afae88e7121bd9a7229f2b4aa3
   uv.lock: c4e87f3a872d243616c2aead6387d826232745ecfb4d624e76eeb27afbe9680c
   data/manifest.json: 4230005b1f9c0408ae31062d1b17c8c8297a8c046efc24e44ef6b2b705b945ed
   data/raw/data-guide.xlsx: 51b08606ef3dad1ae5d4c8726241b022fc8e4bbdc910ef0e5cc2fb92b054fc12
