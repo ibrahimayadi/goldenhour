@@ -82,6 +82,16 @@ class FloatRange(BaseModel):
     nullable: bool = False
 
 
+class AcceptedValue(BaseModel):
+    """A reviewed exception to an integer range (ADR-0031)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    years: tuple[int, ...] = Field(min_length=1)
+    """The only years in which the value passes."""
+    reason: str = Field(min_length=1)
+
+
 class ContractsConfig(BaseModel):
     """``ml/configs/contracts.yaml``."""
 
@@ -91,11 +101,22 @@ class ContractsConfig(BaseModel):
     float_ranges: dict[str, dict[str, FloatRange]] = Field(default_factory=dict)
     accepted_unlisted_codes: dict[str, dict[str, dict[str, str]]] = Field(default_factory=dict)
     """table -> column -> code -> reason it is accepted although the guide omits it."""
+    accepted_out_of_range_values: dict[str, dict[str, dict[str, AcceptedValue]]] = Field(
+        default_factory=dict
+    )
+    """table -> column -> exact text -> the years in which it passes although it is out of range."""
     code_patterns: dict[str, dict[str, str]] = Field(default_factory=dict)
     """table -> column -> regex, for coded columns the guide gives no code list for: a value
     passes if the guide lists it or it matches the pattern."""
     casualty_type_requires_vehicle_type: dict[str, str] = Field(default_factory=dict)
     """casualty_type code -> the vehicle_type its casualty's vehicle must have."""
+
+    @model_validator(mode="after")
+    def _exceptions_have_a_range(self) -> ContractsConfig:
+        for table, columns in self.accepted_out_of_range_values.items():
+            if unknown := sorted(set(columns) - set(self.integer_ranges.get(table, {}))):
+                raise ValueError(f"{table}: {unknown} have no integer range to be an exception to")
+        return self
 
 
 @dataclass(frozen=True)
@@ -154,7 +175,7 @@ def read_shard(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False)
 
 
-def _integers_in(rule: IntegerRange) -> pa.Check:
+def _integers_in(rule: IntegerRange, accepted: frozenset[str]) -> pa.Check:
     def check(series: pd.Series) -> pd.Series:
         empty = series == ""
         number = pd.to_numeric(series, errors="coerce")
@@ -165,7 +186,7 @@ def _integers_in(rule: IntegerRange) -> pa.Check:
             valid = whole & number.between(rule.min, rule.max)
         else:  # pragma: no cover - IntegerRange's validator requires one of the two forms
             raise ValueError("integer range without bounds")
-        return valid | (empty & rule.nullable)
+        return valid | (empty & rule.nullable) | series.isin(accepted)
 
     return pa.Check(check, name="integer_in_range")
 
@@ -222,6 +243,7 @@ def raw_schema(
     integer_rules = config.integer_ranges.get(table, {})
     float_rules = config.float_ranges.get(table, {})
     accepted = config.accepted_unlisted_codes.get(table, {})
+    out_of_range = config.accepted_out_of_range_values.get(table, {})
     patterns = config.code_patterns.get(table, {})
     schema_columns: dict[str, pa.Column] = {}
     for name in columns:
@@ -232,7 +254,9 @@ def raw_schema(
         elif spec.kind == "categorical":
             checks.append(_codes_in(frozenset(spec.codes) | frozenset(accepted.get(name, {}))))
         if name in integer_rules:
-            checks.append(_integers_in(integer_rules[name]))
+            exceptions = out_of_range.get(name, {}).items()
+            this_year = frozenset(value for value, rule in exceptions if year in rule.years)
+            checks.append(_integers_in(integer_rules[name], this_year))
         if name in float_rules:
             checks.append(_floats_in(float_rules[name]))
         if name == "collision_year":
@@ -425,13 +449,21 @@ def accepted_exceptions(
     """Count the rows that pass only through a reviewed exception (issue #4: surfaced, not hidden).
 
     Returns:
-        ``{"table.column": {code: rows}}`` for each accepted unlisted code, and
+        ``{"table.column": {code: rows}}`` for each accepted unlisted code,
+        ``{"table.column": {value: rows}}`` for each accepted out-of-range value, only in a table
+        of one of its years, and
         ``{"table.column": {"rows": n, "distinct": k}}`` for values passing by pattern only.
     """
     counts: dict[str, dict[str, int]] = {}
     for column, codes in config.accepted_unlisted_codes.get(table, {}).items():
         found = frame[column].value_counts()
         counts[f"{table}.{column}"] = {code: int(found.get(code, 0)) for code in sorted(codes)}
+    years = frozenset(frame["collision_year"].unique())
+    for column, values in config.accepted_out_of_range_values.get(table, {}).items():
+        for value, rule in values.items():
+            if not years.isdisjoint(map(str, rule.years)):
+                rows = int((frame[column] == value).sum())
+                counts.setdefault(f"{table}.{column}", {})[value] = rows
     for column in config.code_patterns.get(table, {}):
         by_pattern = frame.loc[
             ~frame[column].isin(frozenset(codebook.field(table, column).codes)), column
