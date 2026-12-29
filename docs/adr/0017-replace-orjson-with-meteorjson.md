@@ -106,10 +106,10 @@ A pull request whose own audit fails cannot merge until the cause is handled:
 1. **A fixed version exists.** Update the package in `uv.lock`, in a pull request of its own if
    the failing one is unrelated. If another package's bounds keep the fix out of the lock, it is
    item 2.
-   *Amended on 2026-12-28:* the owner may instead keep the locked version, if the vulnerable code is
-   not used and the update would only force a rerun of the pipeline. The advisory then stays
-   accepted as in item 2, and its section in SECURITY.md gives the reason and the conditions for
-   coming back to it. The first case is Pillow 13.0.0 (CVE-2026-137940).
+   *One exception, decided by the owner on 2026-12-28:* Pillow stays at 13.0.0 even once the version
+   that fixes CVE-2026-137940 is released. The advisory stays accepted as in item 2, and its section
+   in SECURITY.md gives the reason and the conditions for coming back to it. This is no general rule:
+   any other case is a new decision of the owner.
 2. **No fix in the lock.** The owner decides whether to accept the advisory.
    - If accepted, one pull request adds the ID to `ACCEPTED_ADVISORIES` in `security.yml` and a
      section to SECURITY.md's "Accepted advisories", every field filled in, the revisit condition

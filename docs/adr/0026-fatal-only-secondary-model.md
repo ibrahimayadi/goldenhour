@@ -290,3 +290,5 @@ primary model does not change.
   was corrected: ECE cannot be read against the prior rate's, which has none. No rule changed.
 * 2026-12-24: the evaluation ran once, and its result was added. No rule and no wording of the report
   changed after it.
+* 2026-12-28: the consequence about `uv.lock` no longer names the Pillow upgrade, which the owner took out
+  of M3. No decision changed.

@@ -74,7 +74,9 @@ Chosen: (a) for each, approved by the owner on 2026-12-25.
    downloaded, and the owner would decide how to go on (protocol §10).
    *Amended on 2026-12-28:* STOP 1 comes after part 2 of issue #20 only. The owner took #154 out of M3
    and keeps Pillow 13.0.0, so the approval covers a `uv.lock` with that version. An upgrade between
-   STOP 1 and the run would need a new approval.
+   STOP 1 and the run would need a new approval. So would accepting a new advisory against 13.0.0 in
+   that time, because it changes `main`. Until it is handled, `pip-audit` would also block the approval's
+   own pull request.
 8. **Both years.** Protocol §10 says "for each year"; issue #21 names 2024 only. 2025 stays a
    robustness check.
 

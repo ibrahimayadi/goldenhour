@@ -17,8 +17,8 @@ On 2026-12-28 the owner ruled that streaming and discarding 2024 records also co
 national totals included, and is not authorised. Three stages of the pipeline download:
 
 * **`reference`** reads RAS0101, whose table has a row for 2024. It ran on every full CI run, because
-  a fresh runner has none of DVC's cached outputs. Locally, the change planned in #154 would have
-  made it stale.
+  a fresh runner has none of DVC's cached outputs. Locally, the rename then planned in #154
+  (`evidence_switch_months`, separated from that issue on 2026-12-28) would have made it stale.
 * **`download`** streams the complete collision files. It ran on CI whenever the Actions cache held no
   raw data. Locally, it runs if `data/raw` is missing, if its code or the splits change, or with
   `dvc repro --force`.

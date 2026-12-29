@@ -494,7 +494,7 @@ does not depend on Pillow. The owner decided:
 - Pillow stays at 13.0.0, and the upgrade leaves M3. It is no longer a prerequisite of part 2 of #20 or
   of STOP 1 (ADR-0027 and ADR-0028, amended);
 - CVE-2026-137940 stays an accepted risk. SECURITY.md gives the reason and the conditions for coming
-  back to it, and ADR-0017 allows keeping a version that has a fix;
+  back to it, and ADR-0017 records the exception, for Pillow only;
 - the rename of `evidence_switch_months` is separated from #154. It is not necessary for M3 (ADR-0025,
   amended), and is open with the owner.
 
@@ -1511,8 +1511,8 @@ After release-please creates a release:
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
   "pip-audit as a required check"):
-  - a fixed version exists: update the package, unless the owner keeps the locked version for the
-    reasons that ADR-0017 allows;
+  - a fixed version exists: update the package (one exception since 2026-12-28, decided by the owner:
+    Pillow stays at 13.0.0);
   - no fix: the owner decides; an accepted advisory gets its ID in `ACCEPTED_ADVISORIES` and a
     section in SECURITY.md, in one PR;
   - a new `orjson` advisory: assess it for `meteorjson` (SECURITY.md, "Advisories inherited from
@@ -1584,7 +1584,8 @@ After release-please creates a release:
 - ADR-0017: `orjson` replaced by `meteorjson`, and pip-audit run on exactly the locked set
   (owner: chose the replacement on 2026-12-11, accepted on 2026-12-12; merged in #110).
   `pip-audit` is a required check (owner, 2026-12-11), with an exception process for advisories
-  without a fix and for outages.
+  without a fix and for outages. On 2026-12-28 the owner added one exception: Pillow stays at 13.0.0
+  even once a fix is released.
 - ADR-0018: LightGBM as the main model, with a fixed search space (owner: no CatBoost and no
   optional enrichment at the M3 GO; accepted on 2026-12-16, #121).
 - ADR-0019: one search, then refits with and without class weighting, chosen on 2023 (owner:

@@ -64,9 +64,9 @@ Chosen: (a) for each, approved by the owner on 2026-12-24.
    but changes no result, and the outputs, the comment beside the key and the protocol (§3) already
    say what the months are. It would touch `params.py`, an input of 28 of the 43 stages since part 2 of
    issue #20. Five of them run and do not depend on `uv.lock`, so the rerun for H3 did not cover
-   them: `build`, `features`, `borderline_features`, `feature_checks` and `validate_baselines`. The
-   protocol also names the key, and would need an editorial change. Whether and when to rename is
-   open with the owner; until then the parameter keeps its name.
+   them: `build`, `features`, `borderline_features`, `feature_checks` and `validate_baselines`. (A sixth,
+   `reference`, is frozen.) The protocol also names the key, and would need an editorial change. Whether
+   and when to rename is open with the owner; until then the parameter keeps its name.
 3. **S2's training is in S2's own module.** Its features pass the allowlist's check as in every other
    fit. The gate test's list of approved calls gains two, weighted training and weighted
    calibration, with a dated note in ADR-0007. This is done in S2's pull request.
