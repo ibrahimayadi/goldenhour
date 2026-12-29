@@ -12,7 +12,8 @@
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 
 > **Status: milestone M3 (model and analysis), in progress.** The model is trained and frozen, and
-> every planned analysis is done on the validation year, 2023. The test year, 2024, is sealed: the
+> every analysis planned before the test is done, on the validation year, 2023 (the maps use 2019 to
+> 2023). The test year, 2024, is sealed: the
 > model has not been evaluated on it, so this README gives **no final results** yet. The 2023 results
 > are in the [report for STOP 1](docs/milestones/M3-stop1-report.md) and in
 > [`reports/tables/`](reports/tables/). There is no website yet. Progress is tracked in

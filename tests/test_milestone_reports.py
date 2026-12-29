@@ -6,9 +6,10 @@ section is its heading and every line up to the next heading. Its limitations qu
 `eda.json`, rounded to one decimal of a percent, and the diagnostics before calibration, each in
 a phrase that fixes its year, direction or model.
 
-The report for STOP 1 quotes four sections and two notes of the generated LightGBM table. Its table
-of analyses gives each number as the generated tables that the row links to print it. It names
-exactly the files that the test run checks.
+The report for STOP 1 quotes four sections and three notes of the generated LightGBM table. Its
+table of analyses gives each number as the generated tables that the row links to print it. It names
+exactly the files that the test run checks. What a number describes, and the values of the hashes,
+are not tested.
 """
 
 from __future__ import annotations
@@ -43,7 +44,11 @@ STOP_1_SECTIONS = (
     "Probability and calibration (cross-fitted calibrated predictions)",
     "Descriptive comparisons with the baselines (first seed, paired bootstrap)",
 )
-STOP_1_NOTES = ("82,468 collisions, of which ", "These results are slightly optimistic")
+STOP_1_NOTES = (
+    "82,468 collisions, of which ",
+    "The search (on 2022) and the refit used the first seed",
+    "These results are slightly optimistic",
+)
 ANALYSES = "What each analysis found"
 NUMBER = r"-?\d[\d,]*(?:\.\d+)?%?"
 ESTIMATE = re.compile(rf"(?<![\w.]){NUMBER}(?: \({NUMBER} to {NUMBER}\))?")

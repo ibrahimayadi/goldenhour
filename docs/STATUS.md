@@ -1399,23 +1399,27 @@ M3, in the order of the readiness assessment:
      [`M3-stop1-report.md`](milestones/M3-stop1-report.md). **STOP 1 is not approved, and 2024 stays
      sealed.** The report lists the 16 files that the command checks, with their SHA-256.
      - Two decisions come before STOP 1, because the approval names one commit: when to update DVC, and
-       whether to add a dated note to two outdated sentences of the protocol.
+       whether to add a dated note to the protocol, whose wording is outdated in three places.
      - Then a full run of the pipeline is started by hand on `main`, on the exact commit to be approved
        (ADR-0029). The report cannot name that run, since it is part of the commit. The run's result comes
-       with the request for STOP 1 and is recorded here.
+       with the request for STOP 1. It is recorded here only after the test run, with the results: any
+       change to `main` before then would make the approval invalid.
+     - The reviewer subagent recomputed the 16 hashes and found them right. It found four statements that
+       were false or incomplete, on the past access to 2024's totals, on what CI reproduces, on the
+       untried scoring of 2025 and on the years of the maps. They were corrected before the pull request.
      - The files' list came from `python -m goldenhour.test_run files`, run once with the network
        blocked. It hashes files; it opened no model and changed nothing. A second program agreed on every
        hash.
 
-With the owner, none of them blocking M3:
+With the owner, none of them blocking M3 except the protocol's wording, which is to be decided before STOP 1:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154".
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
   that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
   data more margin before GitHub may delete them (ADR-0030).
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
-  that DfT's published adjustments also used 2025 data. S2's outputs name both years; whether to
-  amend the protocol's wording is the owner's decision.
+  that DfT's published adjustments also used 2025 data. S2's outputs name both years. Whether to
+  add a note to the protocol is decision 3 of the report for STOP 1.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.
