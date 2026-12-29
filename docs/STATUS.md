@@ -1398,8 +1398,10 @@ M3, in the order of the readiness assessment:
    - The report for STOP 1, written on 2026-12-29 at the owner's request:
      [`M3-stop1-report.md`](milestones/M3-stop1-report.md). **STOP 1 is not approved, and 2024 stays
      sealed.** The report lists the 16 files that the command checks, with their SHA-256.
-     - Two decisions come before STOP 1, because the approval names one commit: when to update DVC, and
-       whether to add a dated note to the protocol, whose wording is outdated in three places.
+     - Two decisions had to come before STOP 1, because the approval names one commit. The owner took both
+       on 2026-12-29 ("Accept both"): update DVC after STOP 2, and add a dated note to the protocol, whose
+       wording was outdated in three places. The note stands beside each of them (§2, and §3 twice), the
+       original text is unchanged, and no rule changed, so the protocol is still version 1.4.
      - Then a full run of the pipeline is started by hand on `main`, on the exact commit to be approved
        (ADR-0029). The report cannot name that run, since it is part of the commit. The run's result comes
        with the request for STOP 1. It is recorded here only after the test run, with the results: any
@@ -1412,17 +1414,14 @@ M3, in the order of the readiness assessment:
        nothing.
      - The files' list came from `python -m goldenhour.test_run files`, run once with the network
        blocked. It hashes files; it opened no model and changed nothing. A second program agreed on every
-       hash.
+       hash. The protocol's hash was then replaced by that of the file with the note.
 
-With the owner, none of them blocking M3 except the protocol's wording, which is to be decided before STOP 1:
+With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154".
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
   that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
   data more margin before GitHub may delete them (ADR-0030).
-- The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
-  that DfT's published adjustments also used 2025 data. S2's outputs name both years. Whether to
-  add a note to the protocol is decision 3 of the report for STOP 1.
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.
@@ -1514,8 +1513,8 @@ After release-please creates a release:
   - no patched version in the advisory, last updated 2026-02-12 (checked 2026-12-29). `diskcache` 5.6.4
     (2026-12-15) would silence the alert but fixes nothing. The real fix is in `dvc-data` 3.18.5, with
     DVC 3.68.0 (2026-12-25), which also fix a second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md);
-  - proposed to the owner in the report for STOP 1: update DVC after STOP 2. If the second flaw enters
-    pip-audit's databases first, `pip-audit` fails on every pull request until it is handled;
+  - the owner decided on 2026-12-29 to update DVC after STOP 2. If the second flaw enters pip-audit's
+    databases first, `pip-audit` fails on every pull request until it is handled;
   - set up no DVC remote (#67) before that update;
   - the owner's decision (item I): keep it open and reassess it at every milestone STOP
     (#68, moved to M3; reassessed for STOP 1 on 2026-12-29, next at STOP 2).

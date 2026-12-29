@@ -15,18 +15,25 @@ review of its results.
 from the generated [`lightgbm_validation.md`](../../reports/tables/lightgbm_validation.md), and each number
 in the table of analyses is in the generated table that its row links to. `tests/test_milestone_reports.py`
 fails if one of them is not, or if §5 does not name exactly the files that the test run checks. It does not
-check what a number describes, nor the values of the hashes. The rest of the text is not tested. The evidence on CI comes from GitHub's runs.
+check what a number describes, nor the values of the hashes. The rest of the text is not tested. The evidence
+on CI comes from GitHub's runs.
 
 ## 1. What you are asked to decide
 
-| | Decision | My recommendation | When |
-|---|---|---|---|
-| 1 | **STOP 1**: may 2024 be evaluated, once, as §4 describes? | **Go, if** the full pipeline run on the exact commit passes (§6). Every analysis planned before the test is done, and waiting raises the risk that DfT replaces the data (§9). Against it: the download, the scoring of 2025 and the metrics have run on invented data only (§4). | After that run |
-| 2 | **DVC's update** (§8): two flaws in the locked version now have a real fix. Update before the test run, or after STOP 2? | After STOP 2. Neither flaw can be reached here today, and M4 changes the same lock file anyway. | Before STOP 1 |
-| 3 | **Outdated wording in the protocol**, in three places (§7): add a dated note that changes no rule, or leave the text as it is? | Add the note. The approval freezes the file, so it is now or after the run. | Before STOP 1 |
+**STOP 1: may 2024 be evaluated, once, as §4 describes?** The decision comes after the full pipeline run on
+the exact commit to approve (§6).
 
-Decisions 2 and 3 come first because the approval names one commit. Anything merged between STOP 1 and
-the run makes the approval invalid.
+**My recommendation: go, if that run passes.** Every analysis planned before the test is done, and waiting
+raises the risk that DfT replaces the data (§9). Against it: the download, the scoring of 2025 and the metrics
+have run on invented data only (§4).
+
+You took two other decisions on 2026-12-29, before STOP 1, because the approval names one commit and anything
+merged between STOP 1 and the run makes it invalid:
+
+| Question | Your decision |
+|---|---|
+| Two flaws in the locked version of DVC now have a real fix (§8). Update before the test run, or after STOP 2? | After STOP 2. |
+| The protocol's wording was outdated in three places (§7). Add a dated note that changes no rule, or leave the text? | Add the note. It is in the same pull request as this report. |
 
 ## 2. Results on the validation year (2023)
 
@@ -194,13 +201,13 @@ text: it holds their hash, which the log records only once 2025 is scored.
 
 ## 5. The files to approve
 
-These are the 16 files that the command checks, with their SHA-256, as printed by its own list on
-2026-12-29 at `e4ba3b8`, on the owner's computer, and confirmed by a second program. Python is 3.12.7. Each
-file written by the pipeline has the MD5 that `dvc.lock` records.
+These are the 16 files that the command checks, with their SHA-256. Its own list printed them on 2026-12-29 at
+`e4ba3b8`, on the owner's computer, and a second program confirmed them. The protocol's hash is newer: it is
+that of the file with the note of §7, from the second program. Python is 3.12.7. Each file written by the
+pipeline has the MD5 that `dvc.lock` records.
 
-The approval names a later commit: the one that `main` has after decisions 2 and 3. The list is printed
-again there. Only a change you have decided may alter it: the protocol's hash if you choose the note, and
-`uv.lock`, `dvc.lock` and possibly others if you choose to update DVC now.
+The approval names a later commit, the one that `main` has once this report is merged. The list is printed
+again there, and every hash must equal the one below.
 
 | File | SHA-256 |
 |---|---|
@@ -210,7 +217,7 @@ again there. Only a change you have decided may alter it: the protocol's hash if
 | `models/lightgbm_no_regime_frozen.pkl` | `98e81607d760e12c726f4e93d96bb41c80a1793a58928b4d6205eb984fdd677c` |
 | `models/lightgbm_flag_months_frozen.pkl` | `551bb943c29d41057d9a021a5da9cf909c2db96f770211703abde451ab8b485d` |
 | `reports/metrics/baselines_thresholds.json` | `49392759226cc719e1acedfbdc3793ccf45a101fae3fb3c8f67d0c03eddd621a` |
-| `docs/EVALUATION_PROTOCOL.md` | `d11de03271bc10504ff6d45adcb1c3567008f58d77a6228c02eab08c08575645` |
+| `docs/EVALUATION_PROTOCOL.md` | `874b6c4dbf0a9109b6b989a3de32dfff42c093e6e2aa21c42d60938e4f2ff556` |
 | `ml/configs/features_allowlist.yaml` | `318e29d53790f6bd5af4e21b53224b6e2f272e109aca66593ee089426f820c9a` |
 | `params.yaml` | `2885324f7a5005a330b19fe41118d08231756176ca5aa004fd16397dbc48ed2b` |
 | `dvc.lock` | `14d6b64251259bd37652cd42d6559e76490c6f746e3d6d23e167b4e9b43ae17b` |
@@ -233,9 +240,9 @@ calibrators; the LightGBM files hold their thresholds too. The baselines' thresh
   four tables whose inputs had not changed, and the two hyperparameter searches. The files of the pipeline
   have not changed since.
 - **Still to do, on the exact commit to approve.** ADR-0028 and ADR-0029 ask for a full run started by hand
-  on `main`. A report cannot name the run of the commit that contains it, so it starts after this report and
-  decisions 2 and 3 are merged. Its result comes with the request for STOP 1. It goes into STATUS
-  with the test results, because any earlier change to `main` would change the commit.
+  on `main`. A report cannot name the run of the commit that contains it, so it starts after this report is
+  merged. Its result comes with the request for STOP 1. It goes into STATUS with the test results, because any
+  earlier change to `main` would change the commit.
 - **What that run can and cannot show.** It shows that the code and the data give the committed results on
   another machine. It does not make the model files of §5: those are the ones made on the owner's computer,
   because the last digits differ between machines. Their hashes tie them to `dvc.lock`. Nor does it rerun
@@ -258,21 +265,21 @@ calibrators; the LightGBM files hold their thresholds too. The baselines' thresh
   downloads 2024 before STOP 1: the stage had not been changed to match. The code dropped the row each time, and
   never printed or used it. [STATUS](../STATUS.md) has the full log ("Test-set evaluation log").
 - **Since 2026-12-28 no rerun of the current code can download DfT's files** (ADR-0030, #177). A full run uses
-  the raw data that CI saved, which hold no 2024 row. Old code can still download them: do not rerun an old run or commit,
-  and do not approve a run that has been waiting since before that date.
+  the raw data that CI saved, which hold no 2024 row. Old code can still download them: do not rerun an old run
+  or commit, and do not approve a run that has been waiting since before that date.
 - **2025, the drift year:** no model has scored it. Its row counts, label totals, code counts and missing-value
   counts have been seen, and the KSI rate of one subgroup. None was used for a decision (protocol §2, STATUS).
 
-**The protocol's wording (decision 3).** Three places no longer match what is recorded elsewhere:
+**The protocol's wording.** Three places no longer matched what is recorded elsewhere:
 - §2 says of 2024: "nothing", under the data already seen. It says itself that the rows passed through the
   download, but not that this counts as access.
 - §3 says twice, on the choice of label and on S2, that DfT's adjusted labels come from a model updated with
   2024. ADR-0006 and every S2 result say 2024 and 2025.
 
-A dated note would point to the log and add 2025. It changes no rule, no parameter and no analysis. The
-argument against it: an edit to the protocol just before the test can look like a late change of the rules,
-and STATUS already holds the correction. I still recommend it, because a reader of the protocol alone would be
-misled, and the git history will show that only a note was added.
+You decided on 2026-12-29 to add a dated note. It stands beside each of the three, and the original text is
+unchanged. It points to the log and adds 2025. It changes no rule, no parameter and no analysis, so the
+protocol is still version 1.4. An edit just before the test can look like a late change of the rules. The
+protocol's history therefore says when it was made, and that the results on 2023 were already known.
 
 ## 8. Security, reassessed on 2026-12-29
 
@@ -280,27 +287,27 @@ Issue #68 and SECURITY.md ask for this at every milestone STOP. `pip-audit` pass
 
 | Advisory | What changed | Position |
 |---|---|---|
-| `diskcache`, CVE-2025-69872 (alert #1) | **A real fix exists, but not where the scanners look.** `diskcache` 5.6.4 (2026-12-15) changes no library code but its version number, so it only silences the alert. The fix is in `dvc-data` 3.18.5 (2026-12-25), which refuses to load anything but plain data. | Decision 2 |
-| DVC, GHSA-q99v-x3gx-qh5f | **New (2026-12-25), medium.** `dvc pull` from a tampered remote can write files outside the project. Fixed in DVC 3.68.0. Not yet in the databases that `pip-audit` reads. | Decision 2 |
-| `orjson`, replaced by `meteorjson` (ADR-0017) | `dvc-data` 3.18.4 and `sqltrie` 0.13.0 now use `meteorjson` themselves. Updating DVC lets the project drop the import hook, but `meteorjson` stays, and its maintenance still ends on 2027-05-31. | With decision 2 |
+| `diskcache`, CVE-2025-69872 (alert #1) | **A real fix exists, but not where the scanners look.** `diskcache` 5.6.4 (2026-12-15) changes no library code but its version number, so it only silences the alert. The fix is in `dvc-data` 3.18.5 (2026-12-25), which refuses to load anything but plain data. | Update after STOP 2, as you decided |
+| DVC, GHSA-q99v-x3gx-qh5f | **New (2026-12-25), medium.** `dvc pull` from a tampered remote can write files outside the project. Fixed in DVC 3.68.0. Not yet in the databases that `pip-audit` reads. | Update after STOP 2, as you decided |
+| `orjson`, replaced by `meteorjson` (ADR-0017) | `dvc-data` 3.18.4 and `sqltrie` 0.13.0 now use `meteorjson` themselves. Updating DVC lets the project drop the import hook, but `meteorjson` stays, and its maintenance still ends on 2027-05-31. | With DVC's update |
 | LightGBM, CVE-2026-92786 (alert #2) | Rated high. No fixed release: the proposed fix is still open. The project loads only models that it trained, after checking their hash; the test run checks MD5 and SHA-256. | Unchanged |
 | Pillow, CVE-2026-137940 (alert #3) | No fixed release yet. The search for `ImageMath` was repeated: of 13,652 installed Python files, only Pillow's own module names it, and none of the project's does. | Unchanged, as you decided |
 
-**Decision 2, in detail.** Neither DVC flaw can be reached today. The first needs someone else who can
-write to DVC's cache folder. Your computer has one user, each CI machine is used once, and with
-`DVC_SITE_CACHE_DIR` set, as `make repro` does, the folder stays inside the project. The second needs a DVC remote, and none is configured. The test run does
-not use DVC at all.
+**DVC: you decided on 2026-12-29 to update after STOP 2.** Neither flaw can be reached today. The first needs
+someone else who can write to DVC's cache folder. Your computer has one user, each CI machine is used once,
+and with `DVC_SITE_CACHE_DIR` set, as `make repro` does, the folder stays inside the project. The second needs
+a DVC remote, and none is configured. The test run does not use DVC at all. This is what was weighed:
 
-| | Before the test run | After STOP 2 (recommended) |
+| | Before the test run | After STOP 2 (decided) |
 |---|---|---|
 | Work | `uv.lock` is an input of 35 of the 43 stages. They are rerun on your computer (the last time, 33 stages took 2 h 49 min), and every output must be byte for byte identical. Then a pull request with its full CI run. | The same rerun, which M4 needs anyway, because the API adds packages to the same file. |
 | Benefit | Both flaws are gone before the run. | No new version in the environment just before an evaluation that cannot be repeated. |
 | Risk | If an output differs, work stops just before STOP 1. | If the second flaw enters the databases between STOP 1 and the run, `pip-audit` blocks the pull request that records your approval. Handling it changes `main`, so STOP 1 has to be given again. The pull request with the results could be blocked too. |
 | If an output differs | It can still be examined before the test. | It is harder to handle, since nothing about a model may change after the test (protocol §10). DVC runs the stages and computes none of the numbers, so this is unlikely. |
 
-A third way is to accept the second flaw in SECURITY.md before STOP 1, without changing `uv.lock`. It goes
+A third way was to accept the second flaw in SECURITY.md before STOP 1, without changing `uv.lock`. It goes
 against the project's rule of updating when a fix exists, and I have not tested that `pip-audit` takes an
-advisory it does not know yet. Whichever you choose, no DVC remote (#67) should be set up before the update.
+advisory it does not know yet. No DVC remote (#67) is to be set up before the update.
 
 ## 9. Limits and risks to accept with STOP 1
 
@@ -308,6 +315,8 @@ advisory it does not know yet. Whichever you choose, no DVC remote (#67) should 
   the run. If it has, the run stops before anything is scored. The 2024 rows of the training data's release
   could then no longer be downloaded, and the evaluation as planned might not be possible (ADR-0028). The
   longer STOP 1 waits, the greater this risk.
+- **DVC stays at its locked version until after STOP 2** (§8). If the second flaw enters the databases of
+  `pip-audit` before the run, STOP 1 may have to be given again.
 - **2024 was recorded under a new specification.** 2023 cannot show problems that this causes (protocol §4).
 - **The share of KSI has risen every year,** so calibration fitted on 2023 may be off on 2024. This is
   reported, and nothing is recalibrated.
