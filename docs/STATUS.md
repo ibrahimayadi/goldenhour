@@ -7,8 +7,9 @@ ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; A
 cut-offs: nothing that was compared differs from the pipeline; no 2024 record stored or evaluated, but
 see the test-set log for the owner's ruling of 2026-12-28 on access; CI stops at once
 on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on 2026-12-29;
-no rerun downloads DfT's files before STOP 2 (#176, #177; ADR-0030); two advisories accepted (#142),
-Pillow kept at 13.0.0 and its upgrade out of M3 (#154); release preparation paused by the owner)_
+no rerun downloads DfT's files before STOP 2 (#176, #177; ADR-0030); the report for STOP 1 written, and
+STOP 1 not approved; two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3
+(#154); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -500,6 +501,11 @@ does not depend on Pillow. The owner decided:
 
 The same day, the owner separately approved installing H3 4.5.1 and completing part 2 of #20 with
 Pillow 13.0.0. Both are done (#179).
+
+The decision was recorded in #180, merged on 2026-12-29 as `e4ba3b8` with the owner's approval; `main`'s
+tree is the approved one. All five workflows passed on `main`: CI (run 52493876726), Security (run
+52493877117), Scorecard (run 52493876773), Release (run 52493876646) and the ML pipeline (run
+52493876809), whose job was skipped because no pipeline file had changed.
 
 ### Next
 
@@ -1389,9 +1395,17 @@ M3, in the order of the readiness assessment:
      - Still not covered: S4a and S4b; the approval file, the typed sentence, the log, the download and
        the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
-   - Then, with the owner's word: the report for STOP 1. Part 2 of #20, for which it waited, is merged
-     (#179). The report names a manual full run of the pipeline on the exact commit to be approved
-     (ADR-0029).
+   - The report for STOP 1, written on 2026-12-29 at the owner's request:
+     [`M3-stop1-report.md`](milestones/M3-stop1-report.md). **STOP 1 is not approved, and 2024 stays
+     sealed.** The report lists the 16 files that the command checks, with their SHA-256.
+     - Two decisions come before STOP 1, because the approval names one commit: when to update DVC, and
+       whether to add a dated note to two outdated sentences of the protocol.
+     - Then a full run of the pipeline is started by hand on `main`, on the exact commit to be approved
+       (ADR-0029). The report cannot name that run, since it is part of the commit. The run's result comes
+       with the request for STOP 1 and is recorded here.
+     - The files' list came from `python -m goldenhour.test_run files`, run once with the network
+       blocked. It hashes files; it opened no model and changed nothing. A second program agreed on every
+       hash.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1490,10 +1504,14 @@ After release-please creates a release:
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
   - severity: medium (CVSS v4 5.2);
-  - no patched version (checked 2026-12-10: `diskcache` 5.6.3, released 2023-08-31, is still
-    the latest release, and the advisory was last updated 2026-02-12);
+  - no patched version in the advisory, last updated 2026-02-12 (checked 2026-12-29). `diskcache` 5.6.4
+    (2026-12-15) would silence the alert but fixes nothing. The real fix is in `dvc-data` 3.18.5, with
+    DVC 3.68.0 (2026-12-25), which also fix a second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md);
+  - proposed to the owner in the report for STOP 1: update DVC after STOP 2. If the second flaw enters
+    pip-audit's databases first, `pip-audit` fails on every pull request until it is handled;
+  - set up no DVC remote (#67) before that update;
   - the owner's decision (item I): keep it open and reassess it at every milestone STOP
-    (#68, moved to M3; next at the M3 STOP).
+    (#68, moved to M3; reassessed for STOP 1 on 2026-12-29, next at STOP 2).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Accepted risks (owner, 2026-12-22, #141):** two advisories with no fixed release, documented
@@ -1507,7 +1525,8 @@ After release-please creates a release:
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02. The
     owner keeps 13.0.0 all the same (2026-12-28): the upgrade waits for a technical requirement.
-    SECURITY.md lists the conditions; reassess it at every milestone STOP.
+    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2026-12-29: no
+    release yet, and `ImageMath` is still named by Pillow's own module only).
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
   "pip-audit as a required check"):
