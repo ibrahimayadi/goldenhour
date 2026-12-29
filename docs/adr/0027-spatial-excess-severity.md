@@ -88,6 +88,11 @@ reviewer subagent showed its weakness before any result existed, and the owner a
    adds the hexagons and the regime map. It needs the H3 library, which changes `uv.lock`, an input of
    30 of the pipeline's 37 stages, both searches included. #154 forces nearly the same rerun, so the
    two changes are made together.
+   *Amended on 2026-12-28:* the second pull request no longer includes the Pillow upgrade, and does not
+   wait for it. The owner keeps Pillow 13.0.0 until a technical requirement exists (SECURITY.md,
+   CVE-2026-137940). The two were paired only to share one rerun: H3 4.5.1 does not depend on Pillow.
+   H3 still changed `uv.lock`, by then an input of 33 of the 41 stages, so both searches were rerun once
+   for it. If Pillow is upgraded later, they rerun again.
 
 ### Set in #20
 
@@ -380,6 +385,7 @@ force, whether recorded or real.
   was computed.
   Changed the same day, with the owner's approval, after the reviewer subagent's first reading and
   still before any result: decision 2 from (b) to (a), and the trunk road flag left out.
+* **2026-12-28.** Decision 7 amended by the owner: the hexagons no longer come with the Pillow upgrade.
 * **2026-12-28 (#20).** "Set for the hexagons" added while the second part was built on invented data,
   before any severity by hexagon was computed. H3 4.5.1 was then added to `uv.lock` with Pillow kept
   at 13.0.0, as the owner decided that day. The reviewer subagent read the code again before the run on

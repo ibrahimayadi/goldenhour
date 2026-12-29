@@ -28,7 +28,8 @@ path filter, and fail if:
   `security.yml` that could skip a step, change what it audits or ignore its failure.
 
 Accepted advisories are temporary: each one is removed as soon as its revisit condition is
-met.
+met. Pillow's is the exception: the owner decided on 2026-12-28 to keep the locked version even once a
+fixed one is released, and a condition that is met brings the question back to the owner.
 
 ### PYSEC-2026-2447
 
@@ -68,13 +69,13 @@ met.
 | Advisory | [CVE-2026-137940](https://nvd.nist.gov/vuln/detail/CVE-2026-137940) (alias [GHSA-rr9w-vmjp-9cg9](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9)) |
 | Package | `pillow` (PyPI) |
 | Affected versions | All releases up to and including 13.0.0 (OSV range: introduced 0, last affected 13.0.0) |
-| Version in `uv.lock` | 13.0.0 (the latest release on PyPI on 2026-12-22; no fixed version exists) |
+| Version in `uv.lock` | 13.0.0 (the latest release on PyPI on 2026-12-28; no fixed version exists yet) |
 | Dependency path | Direct dependency of `goldenhour` (`ml/pyproject.toml`), whose reproduction check compares figures pixel by pixel, and of `matplotlib`. It is installed in development environments, CI and the Docker image. |
 | Issue | Rated medium (CVSS v4 5.7). `ImageMath`'s integer division and modulo do not guard against the smallest 32-bit integer divided by -1. On a crafted image, that crashes the process. It gives no access to data and runs no code. |
-| Exposure in this repo | None found. On 2026-12-22, a search found no use of `ImageMath` in the repository, nor in any package of the development environment except Pillow itself. The reproduction check (`goldenhour.reproduction`) opens only `.png` files and the PNG images embedded in notebooks, from the checked-out commit and from its own rerun. |
-| Why it is accepted | No fixed release exists, the vulnerable function is not used, and the worst outcome is a crash of a development or CI process. |
-| Accepted | 2026-12-22 by the owner (issue #141), temporarily |
-| Revisit when | Pillow 13.1.0 is released: NVD's record names it as the first fixed version, and its milestone is due on 2027-01-02 (the fix was merged on 2026-11-27, [python-pillow/Pillow#10641](https://github.com/python-pillow/Pillow/pull/10641)). Signals: Dependabot alert #3 shows a patched version, Dependabot opens a security-update pull request, or the locked-version policy test fails because `uv.lock` moved. Also revisit if the project or a dependency starts to use `ImageMath`: repeat the search at every milestone STOP. |
+| Exposure in this repo | None found. On 2026-12-28, no Python file of the repository, and none of the 13,639 in the development environment's installed packages, named `ImageMath`, except Pillow's own module. (A first search on 2026-12-22 found the same, and none of the Python files of H3, added since, names it.) The flaw itself is real: calling `ImageMath` directly on 13.0.0, with the smallest 32-bit integer and -1, ended the process. What the project uses is PNG only: Matplotlib writes the figures through Pillow, and the reproduction check (`goldenhour.reproduction`) opens `.png` files and the PNG images embedded in notebooks, from the checked-out commit and from its own rerun. |
+| Why it is accepted | The vulnerable function is not used, and the worst outcome is a crash of a development or CI process. Nothing else in the project needs a later Pillow: Matplotlib asks for 9 or later, the project for 11 or later, and H3 (part 2 of issue #20) does not depend on Pillow. An upgrade is not meant to change any result, but it changes `uv.lock`, an input of 35 of the pipeline's 43 stages, both model searches included, so it would force a long rerun. The owner therefore keeps 13.0.0 even once a fixed version is released, until a technical requirement exists. |
+| Accepted | 2026-12-22 by the owner (issue #141), temporarily. Kept on 2026-12-28 by the owner, who took the upgrade (issue #154) out of M3 |
+| Revisit when | One of these holds: (1) the project or a dependency starts to use `ImageMath`; (2) an advisory against 13.0.0 reaches what the project does with Pillow, which is to write and read PNG files; (3) a package the project needs requires a later Pillow; (4) the project is to open images that it did not make, to be checked before the M4 API in any case. Repeat the search for `ImageMath` at every milestone STOP. The release of 13.1.0 alone is not a reason: NVD's record names it as the first fixed version, and its milestone is due on 2027-01-02 (the fix was merged on 2026-11-27, [python-pillow/Pillow#10641](https://github.com/python-pillow/Pillow/pull/10641)). If Dependabot opens a pull request for it, it is left for the owner. Expect new advisories: within three weeks of each of the last three quarterly releases (12.2.0, 12.3.0 and 13.0.0), advisories against older versions were published. A new one that matches 13.0.0 fails `pip-audit` until the owner accepts it in a section of its own, or upgrades. |
 
 ## Advisories inherited from orjson
 
