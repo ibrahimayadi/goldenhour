@@ -265,6 +265,34 @@ Scotland's average of +12.6 included.
   whole world, but its hexagons are not all of one size. In Great Britain they take about 28 to
   35 km², so the write-up states the smallest and the largest of the hexagons used.
 
+### Result for the hexagons (2026-12-29)
+
+The two stages ran once each, at `dc6d0e1`, in 35 seconds together. No rule and no wording changed
+afterwards. The rerun that H3 forced came first: all 79 recorded outputs of the 41 existing stages, the
+authorities' results included, kept their bytes.
+
+* **173 of the 2,271 hexagons shown are more severe than expected** by the rule. The other 2,098 are not
+  shown to be: 1,966 have an interval that contains 0, and 132 one entirely below it. The hexagons shown
+  hold 91.4% of the collisions mapped, close to the 92% estimated beforehand. The other 3,852 are too
+  small.
+* **Chance does not explain the spread.** 526 hexagons are outside the funnel's 95% limits, where chance
+  alone would put about 114, and 172 are outside the 99.8% limits, where it would put about 5. The true
+  excess has an estimated standard deviation of 4.9 percentage points. The authorities' was 6.6, partly
+  because Scotland is 32 of the 206 authorities shown, but only 121 of the 2,271 hexagons.
+* **The police-force pattern is the one counted by hand** after the authorities' result: 9, 7, 16, 3 and 1
+  of the 36 forces, with Gwent's 5 authorities all above 0 and South Wales's 7 all below. A test had
+  fixed these numbers before the run.
+* **The map layer** is 313,858 bytes, about 100 KB with gzip, against the spec's limit of 2 MB.
+
+A separate script, with none of the project's code, put each collision in its hexagon and recomputed
+every hexagon's values and every count above. All agree, to within the file's rounding.
+
+**Seen after the result, and not planned** (counted once by that script, outside the pipeline): 40 of the
+173 are in Scotland, which has 121 of the hexagons shown. England has 120 of its 2,020, and Wales 13 of its
+130. (A hexagon is counted in the country of most of its collisions.) So the hexagons repeat what the
+authorities showed: part of the excess is shared by a whole country or force, whether recorded or real.
+**The 173 are not 173 separate findings, and none is to be read as local danger.** This changes no rule.
+
 ### Consequences
 
 * Good, because every rule precedes the first result, and an authority's own outcomes never train the
@@ -348,3 +376,4 @@ Scotland's average of +12.6 included.
   before any severity by hexagon was computed. H3 4.5.1 was then added to `uv.lock` with Pillow kept
   at 13.0.0, as the owner decided that day. The reviewer subagent read the code again before the run on
   the real data.
+* **2026-12-29 (#20).** The hexagon stages ran once, and their result was added. No rule changed.
