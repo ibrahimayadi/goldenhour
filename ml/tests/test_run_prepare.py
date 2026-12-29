@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -188,6 +189,32 @@ def test_a_broken_contract_stops_the_run_and_names_no_collision(
     kept = json.loads((world.path / prepare.FAILURES).read_text(encoding="utf-8"))
     assert column in {failure["column"] for failure in kept}
     assert world.repo.git("status", "--porcelain", "-uall").split() == ["??", PUBLIC_LOG]
+
+
+def of_age(age: str) -> Callable[[Rows], None]:
+    """A release whose first vehicle of the test year has this age."""
+
+    def change(rows: Rows) -> None:
+        first = next(r for r in rows["vehicle"] if r["collision_year"] == str(TEST_YEAR))
+        first["age_of_vehicle"] = age
+
+    return change
+
+
+def test_the_accepted_vehicle_age_changes_nothing_that_is_scored(
+    world: World, here: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0031: the value that stopped the first run passes, and no model's input depends on it."""
+    plain = prepare.prepare(fetched(here))
+    other = world.own(tmp_path / "other", monkeypatch).changed(of_age("2023"))
+    accepted = prepare.prepare(fetched(other))
+    assert accepted == plain
+
+
+def test_another_impossible_vehicle_age_still_stops_the_run(here: World) -> None:
+    given = fetched(here.changed(of_age("2022")))
+    with pytest.raises(prepare.ContractsFailedError, match=r"age_of_vehicle: .*, 1 rows"):
+        prepare.prepare(given)
 
 
 def test_examples_that_are_identifiers_stay_private(here: World) -> None:

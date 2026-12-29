@@ -26,12 +26,17 @@ def config() -> ContractsConfig:
 
 
 def _check(
-    table: str, frame: pd.DataFrame, codebook: Codebook, config: ContractsConfig
+    table: str,
+    frame: pd.DataFrame,
+    codebook: Codebook,
+    config: ContractsConfig,
+    *,
+    year: int = YEAR,
 ) -> list[Failure]:
     schema = contracts.raw_schema(
-        table, YEAR, columns=fx.COLUMNS[table], codebook=codebook, config=config
+        table, year, columns=fx.COLUMNS[table], codebook=codebook, config=config
     )
-    return contracts.validate(frame, schema, table=table, year=YEAR)
+    return contracts.validate(frame, schema, table=table, year=year)
 
 
 def _valid_tables() -> dict[str, pd.DataFrame]:
@@ -227,6 +232,79 @@ def test_accepted_exceptions_are_counted(codebook: Codebook, config: ContractsCo
     assert counts["collision.collision_severity"] == {"8": 1}
     # The fixture guide lists no highway codes, so every value passes by pattern only.
     assert counts["collision.local_authority_highway_current"] == {"rows": 2, "distinct": 1}
+
+
+# --- a reviewed value outside its range (ADR-0031) ----------------------------------------------
+
+
+def _one_vehicle(year: int, **values: str) -> pd.DataFrame:
+    row = fx.vehicle_row(fx.collision_row(year, 1), 1)
+    return fx.frame("vehicle", [{**row, **values}])
+
+
+def test_the_repository_accepts_one_out_of_range_value_in_one_year(config: ContractsConfig) -> None:
+    accepted = config.accepted_out_of_range_values
+    assert {
+        (table, column, value, rule.years)
+        for table, columns in accepted.items()
+        for column, values in columns.items()
+        for value, rule in values.items()
+    } == {("vehicle", "age_of_vehicle", "2023", (2024,))}
+    assert accepted["vehicle"]["age_of_vehicle"]["2023"].reason.strip()
+    # The range itself is the one in force before the exception.
+    age = config.integer_ranges["vehicle"]["age_of_vehicle"]
+    assert (age.min, age.max, age.nullable) == (-1, 150, False)
+
+
+@pytest.mark.parametrize(
+    ("year", "column", "value", "ok"),
+    [
+        (2024, "age_of_vehicle", "2023", True),
+        (2024, "age_of_vehicle", "2023.0", False),
+        (2024, "age_of_vehicle", " 2023", False),
+        (2024, "age_of_vehicle", "2022", False),
+        (2024, "age_of_vehicle", "2024", False),
+        (2024, "age_of_vehicle", "151", False),
+        (2024, "age_of_vehicle", "-2", False),
+        (2024, "age_of_vehicle", "", False),
+        (2024, "age_of_driver", "2023", False),
+        (2019, "age_of_vehicle", "2023", False),
+        (2022, "age_of_vehicle", "2023", False),
+        (2023, "age_of_vehicle", "2023", False),
+        (2025, "age_of_vehicle", "2023", False),
+    ],
+)
+def test_the_exception_covers_nothing_else(
+    codebook: Codebook, config: ContractsConfig, year: int, column: str, value: str, ok: bool
+) -> None:
+    failures = _check("vehicle", _one_vehicle(year, **{column: value}), codebook, config, year=year)
+    expected = set() if ok else {(column, "integer_in_range")}
+    assert {(f.column, f.check) for f in failures} == expected
+
+
+def test_an_accepted_value_is_counted_in_its_year_only(
+    codebook: Codebook, config: ContractsConfig
+) -> None:
+    def counted(year: int) -> dict[str, dict[str, int]]:
+        frame = _one_vehicle(year, age_of_vehicle="2023")
+        return contracts.accepted_exceptions(frame, "vehicle", codebook=codebook, config=config)
+
+    assert counted(2024) == {"vehicle.age_of_vehicle": {"2023": 1}}
+    assert counted(2023) == {}
+
+
+def test_an_exception_needs_a_range_a_year_and_a_reason() -> None:
+    value = {"years": [2024], "reason": "reviewed"}
+    ranges = {"vehicle": {"age_of_vehicle": {"min": -1, "max": 150}}}
+    good = {"vehicle": {"age_of_vehicle": {"2023": value}}}
+    contracts.ContractsConfig.model_validate(
+        {"integer_ranges": ranges, "accepted_out_of_range_values": good}
+    )
+    with pytest.raises(ValueError, match="no integer range"):
+        contracts.ContractsConfig.model_validate({"accepted_out_of_range_values": good})
+    for incomplete in ({**value, "years": []}, {**value, "reason": ""}):
+        with pytest.raises(ValueError, match="at least 1"):
+            contracts.AcceptedValue.model_validate(incomplete)
 
 
 # --- cross-table invariants ----------------------------------------------------------------------

@@ -4,12 +4,12 @@ _Last updated: 2026-12-29 (#17 complete (#137 to #140; ADR-0023); #18 complete (
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
 (#160 and #179; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
-cut-offs: nothing that was compared differs from the pipeline; no 2024 record stored or evaluated, but
-see the test-set log for the owner's ruling of 2026-12-28 on access; CI stops at once
-on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on 2026-12-29;
-no rerun downloads DfT's files before STOP 2 (#176, #177; ADR-0030); the report for STOP 1 written, and
-STOP 1 not approved; two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3
-(#154); release preparation paused by the owner)_
+cut-offs: nothing that was compared differs from the pipeline; STOP 1 approved on 2026-12-29, and the
+first test run stopped the same day at a data contract, before any model saw 2024 (ADR-0031, and the
+test-set log); CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173;
+ADR-0029), first seen on 2026-12-29; no rerun downloads DfT's files before STOP 2 (#176, #177;
+ADR-0030); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
+release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -1396,16 +1396,16 @@ M3, in the order of the readiness assessment:
        the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
    - The report for STOP 1, written on 2026-12-29 at the owner's request:
-     [`M3-stop1-report.md`](milestones/M3-stop1-report.md). **STOP 1 is not approved, and 2024 stays
-     sealed.** The report lists the 16 files that the command checks, with their SHA-256.
+     [`M3-stop1-report.md`](milestones/M3-stop1-report.md). It was merged as `68745a8` (#181), before
+     STOP 1 was approved. The report lists the 16 files that the command checks, with their SHA-256.
      - Two decisions had to come before STOP 1, because the approval names one commit. The owner took both
        on 2026-12-29 ("Accept both"): update DVC after STOP 2, and add a dated note to the protocol, whose
        wording was outdated in three places. The note stands beside each of them (§2, and §3 twice), the
        original text is unchanged, and no rule changed, so the protocol is still version 1.4.
      - Then a full run of the pipeline is started by hand on `main`, on the exact commit to be approved
        (ADR-0029). The report cannot name that run, since it is part of the commit. The run's result comes
-       with the request for STOP 1. It is recorded here only after the test run, with the results: any
-       change to `main` before then would make the approval invalid.
+       with the request for STOP 1. It could be recorded here only once the approved run had ended,
+       because any change to `main` before then would have made the approval invalid.
      - The reviewer subagent recomputed the 16 hashes and found them right. It found four statements that
        were false or incomplete, on the past access to 2024's totals, on what CI reproduces, on the
        untried scoring of 2025 and on the years of the maps. They were corrected before the pull request,
@@ -1415,6 +1415,13 @@ M3, in the order of the readiness assessment:
      - The files' list came from `python -m goldenhour.test_run files`, run once with the network
        blocked. It hashes files; it opened no model and changed nothing. A second program agreed on every
        hash. The protocol's hash was then replaced by that of the file with the note.
+   - The full run of the pipeline on `68745a8` passed on 2026-12-29 (run 52527071794): it reproduced
+     every committed output. The owner then approved STOP 1 ("Go at STOP 1"), recorded by #182
+     (`f57d7d7`).
+   - The owner started `test-2024-run-1` the same day. **It stopped at a data contract, before any model
+     saw 2024**: 26 vehicle rows have an age of 2023. ADR-0031 proposes to accept that exact value for
+     2024 only. To go on after its merge: a full run of the pipeline on the commit to be approved, then the
+     owner's approval of a new run that replaces the first. Details: the test-set log.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1634,10 +1641,13 @@ After release-please creates a release:
   2026-12-28, #172; accepted with the merge of #173).
 - ADR-0030: no rerun downloads DfT's files before STOP 2 (owner: what counts as access to 2024, and the
   local build of the proposal, 2026-12-28; accepted with the merge of #177).
+- ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (proposed; the owner asked for it
+  on 2026-12-29, and merging it accepts it).
 
 ## Test-set evaluation log
 
-No 2024 collision, vehicle or casualty record has been stored, analysed or evaluated. Its rows passed
+**No model has seen 2024, and no result on it exists.** Until the test run of 2026-12-29 (at the end of
+this section), no 2024 collision, vehicle or casualty record had been stored or analysed. Its rows passed
 through the download stream (DfT's only files with 2019-2020 also contain 2024) and were discarded
 unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65). Until
 then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
@@ -1671,3 +1681,19 @@ that has it downloads these files before STOP 2.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
+
+**`test-2024-run-1`, 2026-12-29: stopped before scoring.** The owner approved it at STOP 1 and started it,
+on commit `f57d7d7`.
+- It started at 15:02 UTC and fetched the three tables of 2024: 100,927 collisions, 183,514 vehicles and
+  128,272 casualties. The SHA-256 of DfT's files are those of the training data's release. The rows are
+  stored in `data/test_run`, which git ignores.
+- It stopped at 16:51 UTC, because one contract failed: `vehicle.age_of_vehicle: integer_in_range, 26 rows`.
+  Nothing was scored, so the single evaluation is not used up.
+- With the owner's permission, Claude Code then opened one private file, the list of failures. All 26 rows
+  have the value 2023, which is no vehicle's age and almost certainly an error in DfT's published file. No
+  other 2024 record was opened.
+- **Deviation from the protocol (§10):** ADR-0031 changes a contract after 2024 was fetched. It accepts this
+  exact value, in this column, for 2024 only. No model, label or exclusion rule reads the column. The ADR
+  lists what was learned about 2024, and the checks that have not run yet.
+- The run's log is committed with the results, not before: the command takes a committed log as a finished
+  run (ADR-0028).

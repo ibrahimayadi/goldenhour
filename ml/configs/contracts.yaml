@@ -67,6 +67,18 @@ accepted_unlisted_codes:
       E08000038: Barnsley's new code (see local_authority_ons_district). From 2025.
       E08000039: Sheffield's new code (see local_authority_ons_district). From 2025.
 
+# Values outside a range above, accepted after review (ADR-0031): the exact text, in the years named
+# and no other. The rows stay and the value is not altered.
+accepted_out_of_range_values:
+  vehicle:
+    age_of_vehicle:
+      "2023":
+        years: [2024]
+        reason: >-
+          No vehicle's age, and almost certainly an error in DfT's published file: 26 rows of 2024,
+          all with this value (first test run, 2026-12-29). Probably 2024 minus a placeholder year
+          of 1; DfT has not confirmed it. No feature, label or exclusion rule reads this column.
+
 # Coded columns for which the guide gives no code list. A value passes if it matches the pattern:
 # an English local authority code (E06 to E10), a Scottish council area (S12), a Welsh unitary
 # authority (W06), or -1 for missing. Every value of the 2026-12-03 build matches.
