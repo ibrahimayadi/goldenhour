@@ -6,8 +6,9 @@ part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
 cut-offs: nothing that was compared differs from the pipeline; no 2024 record stored or evaluated, but
 see the test-set log for the owner's ruling of 2026-12-28 on access; CI stops at once
-on a stale lock and may skip a proven repeat on `main` (#172, #173; ADR-0029); two advisories accepted
-temporarily (#142); release preparation paused by the owner)_
+on a stale lock and may skip a proven repeat on `main` (#172, #173; ADR-0029); no rerun downloads
+DfT's files before STOP 2 (#176, #177; ADR-0030); two advisories accepted temporarily (#142); release
+preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -146,8 +147,27 @@ owner's post-review decisions.
   - Seen on GitHub: five Dependabot pull requests with a stale lock (#122, #143, #144, #171, #174)
     stopped 12 to 14 seconds after the job's start, before the raw data.
   - Not yet seen: a skip, the weekly run (first due on 2027-01-04 at 04:41 UTC), and the job's own
-    token reading GitHub's records. The next merge that changes a pipeline file is to be checked by
-    hand.
+    token reading GitHub's records. #177 could show neither, because it changed how the pipeline is
+    run. The next merge that changes a pipeline file, but not the workflow, its shared action or its
+    script, is to be checked by hand.
+- Issue #176 (M3), complete (#177): until STOP 2, no rerun of the pipeline downloads DfT's files, which
+  hold 2024 beside the other years (ADR-0030, accepted; the owner's ruling is in the test-set log). The
+  three stages that download are frozen, git holds the two small files that two of them wrote, and CI
+  stops if it has no saved raw data. No result changes.
+  - Merged on 2026-12-28 as `db5e0b6` (#177), with the owner's approval; `main`'s tree is the head's.
+    CI (run 52369291353), Security (run 52369291330) and the ML pipeline (run 52369291337; the job took
+    94 min of 120) had passed at `2c94dc9`. Every committed output was reproduced by ADR-0015's rules
+    (the two searches were not rerun), and none of the three stages ran.
+  - The pull request's first run failed at `85a8365`, on a mistake in a new test, before any data was
+    restored. `2c94dc9` corrected the test.
+  - The ML pipeline workflow was off from the day's ruling until the merge, except for the starts of
+    those two runs. It has been on again since 2026-12-28, 21:38 UTC.
+  - Not seen on GitHub: CI's stop without saved raw data, because the saved copy was there.
+  - After the merge, all five workflows passed on `main`: CI (run 52391088863), Security (run
+    52391088903), Scorecard (run 52391088828), Release (run 52391088779) and the ML pipeline (run
+    52391088945; the job took 105 min of 120, a small margin). It took the raw data from GitHub's saved
+    copy, checked it against the manifest and ran none of the three stages. Its log names no DfT
+    address and holds no collision identifier.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -1344,6 +1364,9 @@ M3, in the order of the readiness assessment:
      manual full run of the pipeline on the exact commit to be approved (ADR-0029).
 
 With the owner, none of them blocking M3:
+- Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
+  that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
+  data more margin before GitHub may delete them (ADR-0030).
 - The protocol's caveat on S2 (§3) says the adjusted labels carry 2024 information. ADR-0006 records
   that DfT's published adjustments also used 2025 data. S2's outputs name both years; whether to
   amend the protocol's wording is the owner's decision.
@@ -1422,22 +1445,13 @@ After release-please creates a release:
 
 ### Blockers and open items
 
-- **The ML pipeline workflow is paused on GitHub** (2026-12-28, the owner's decision). Every full run
-  downloaded DfT's national totals, whose table has a row for 2024, and dropped that row in memory. The
-  owner had accepted this at the M1 STOP (item E), and ruled on 2026-12-28 that it counts as access.
-  - The fix is ADR-0030, proposed: the three stages that download are frozen until STOP 2, git holds
-    the two small files they wrote, and CI stops if it has no saved raw data. No result changes.
-  - Switching the workflow on affects the whole repository: until the fix is on `main`, any other
-    event would run the old code. So, each time with the owner's approval: switch it on, open the
-    fix's pull request, and switch it off as soon as that run is in progress (GitHub's documentation
-    says that this does not cancel it). Switch it on for good just before the merge. It must never be
-    on at the weekly run's time (Mondays, 04:41 UTC) while the fix is not merged.
-  - Until the fix is on `main`, release-please's pull request (#50) must not be merged and
-    `release-assets.yml` must not be started: the release's build runs the same stages.
-  - GitHub may delete the saved raw data once they are unused for 7 days. They were last used on
-    2026-12-28 at 13:55 UTC, so the fix's run should start before 2027-01-04, 13:55 UTC.
-- **Do not run the pipeline at a commit from before ADR-0030, or rerun an old run on GitHub.** Both use
-  the old code, which downloads.
+- **CI depends on its saved raw data until STOP 2** (ADR-0030). GitHub may delete them once they are
+  unused for 7 days, and each pipeline run that restores them renews them. If they are lost, the
+  pipeline stops until the owner approves one download or another source.
+- **Do not run the pipeline at a commit from before ADR-0030, rerun an old run on GitHub, or approve one
+  that has been waiting since before the merge of #177** (2026-12-28, 21:38 UTC). They use the old code,
+  which downloads. For the waiting runs this is inferred, not tested: a run keeps the commit it was
+  created for. On that day there were 42 of them, all on release-please's branch (#50).
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
   stores RAS0101 as published, 2024's national totals included.
 - **Dependabot alert #1 (owner decision):** GHSA-w8v5-vhqr-4h9v / CVE-2025-69872 (the same
@@ -1558,8 +1572,8 @@ After release-please creates a release:
   eight choices, 2026-12-25).
 - ADR-0029: when CI may stop or skip the full pipeline (owner: the two changes and their conditions,
   2026-12-28, #172; accepted with the merge of #173).
-- ADR-0030 (proposed): no rerun downloads DfT's files before STOP 2 (owner: what counts as access to
-  2024, and the local build of the proposal, 2026-12-28).
+- ADR-0030: no rerun downloads DfT's files before STOP 2 (owner: what counts as access to 2024, and the
+  local build of the proposal, 2026-12-28; accepted with the merge of #177).
 
 ## Test-set evaluation log
 
@@ -1584,14 +1598,16 @@ passing:
   Locally that was on 2026-12-02 and 2026-12-03. On CI it was last on 2026-12-10, when the cache still
   in use was saved. The owner had accepted this on 2026-12-02 (ADR-0005).
 - **Its national totals** (RAS0101), whenever the `reference` stage ran. Locally that was until
-  2026-12-08. On CI it was in every full run, the last of which started on 2026-12-28 at 13:55 UTC. The
-  owner had accepted this at the M1 STOP (item E). The M3 GO of 2026-12-12 then said that nothing
-  downloads 2024 before STOP 1. The stage was not changed to match, and it ran in more than 100 CI
-  jobs after that date.
+  2026-12-08. On CI it was in every full run from before ADR-0030, the last of which started on
+  2026-12-28 at 13:55 UTC. The owner had accepted this at the M1 STOP (item E). The M3 GO of 2026-12-12
+  then said that nothing downloads 2024 before STOP 1. The stage was not changed to match, and it ran in
+  more than 100 CI jobs after that date.
 
-The stages drop 2024's rows in memory and write only the unsealed years, so no later stage, model or
-decision could use them. The ML pipeline workflow was paused on the day of the ruling. Once ADR-0030 is
-merged, no rerun of a commit that has it downloads these files before STOP 2.
+The stages dropped the rows of 2024's collisions, vehicles and casualties in memory and wrote only the
+unsealed years. For the national totals, this holds since #65. Before that, the stored RAS0101 table
+still held 2024's totals (above), and the code that read it dropped that row. The ML pipeline workflow
+was paused on the day of the ruling, until ADR-0030 was merged the same day (#177). No rerun of a commit
+that has it downloads these files before STOP 2.
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.

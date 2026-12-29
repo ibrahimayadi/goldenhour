@@ -72,8 +72,9 @@ frozen in `dvc.yaml`, so `make repro` never runs them:
   from before ADR-0030 do not track them, so checking one out removes them from the working copy. A
   return to a newer commit brings them back. On the older commit, `dvc checkout` does so only if this
   clone's DVC cache still holds them.
-- Do not rerun the pipeline at a commit from before ADR-0030, or an old run on GitHub: both use the
-  old code, which downloads.
+- Do not rerun the pipeline at a commit from before ADR-0030, or an old run on GitHub, and do not
+  approve a run that has been waiting since before ADR-0030 was merged (#177): they use the old code,
+  which downloads.
 
 ### Updating Python dependencies (`uv.lock`)
 
