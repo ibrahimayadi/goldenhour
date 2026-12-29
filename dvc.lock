@@ -3357,3 +3357,145 @@ stages:
       hash: md5
       md5: bbdd29ae8b804e81d814121f66ebbbbd
       size: 1356
+  excess_by_hexagon:
+    cmd: python -m goldenhour.spatial.hexagons
+    deps:
+    - path: data/features/collisions.parquet
+      hash: md5
+      md5: 32d5b0acdbde1c80e1667d0118221a97
+      size: 18294972
+    - path: data/predictions/expected_risk.parquet
+      hash: md5
+      md5: 66570b150c86c7019016199e5b48cc03
+      size: 10551268
+    - path: data/raw/data-guide.xlsx
+      hash: md5
+      md5: 966ba6bb3a016e6fefcb4e45b1730201
+      size: 85112
+    - path: ml/configs/codebook.yaml
+      hash: md5
+      md5: b252a19a1008d2d589fda56b39238945
+      size: 2092
+    - path: ml/configs/hexagons.yaml
+      hash: md5
+      md5: 8df4c11bb8312b8cc3d407a8d4dde14e
+      size: 664
+    - path: ml/configs/spatial.yaml
+      hash: md5
+      md5: b04961998448c52a04b22c95c6f144ab
+      size: 617
+    - path: ml/src/goldenhour/data/codebook.py
+      hash: md5
+      md5: 4a9475fb81ea9fcae21a396990d089f1
+      size: 19483
+    - path: ml/src/goldenhour/evaluation/validation.py
+      hash: md5
+      md5: a1bee2ce61e00b7af303fe0b560416ca
+      size: 22185
+    - path: ml/src/goldenhour/features/table.py
+      hash: md5
+      md5: 332d1b7f0739638d9c0b5e8e509e5719
+      size: 20210
+    - path: ml/src/goldenhour/params.py
+      hash: md5
+      md5: 8f8f7678f4ad8d274263bcd24db44042
+      size: 10958
+    - path: ml/src/goldenhour/spatial/excess.py
+      hash: md5
+      md5: 52169b1119490e94b38d6d5aa979dd94
+      size: 12187
+    - path: ml/src/goldenhour/spatial/expected_risk.py
+      hash: md5
+      md5: 168da695d0e2420de5a00896bd181580
+      size: 13300
+    - path: ml/src/goldenhour/spatial/grid.py
+      hash: md5
+      md5: fc8232308fcb39286d0a53eb28c523cd
+      size: 1723
+    - path: ml/src/goldenhour/spatial/hexagons.py
+      hash: md5
+      md5: ede0888187a12f3eaf2de5b454b09feb
+      size: 14823
+    - path: reports/metrics/excess_by_authority.json
+      hash: md5
+      md5: 5bc5631a3e21e67741610689174a756d
+      size: 123999
+    - path: uv.lock
+      hash: md5
+      md5: fc637571e9364011cf1f44afe8cad1f0
+      size: 361556
+    params:
+      params.yaml:
+        evaluation.confidence_level: 0.95
+        splits.train_years:
+        - 2019
+        - 2020
+        - 2021
+        - 2022
+        splits.validation_years:
+        - 2023
+    outs:
+    - path: reports/metrics/excess_by_hexagon.json
+      hash: md5
+      md5: 5d821e9d3c0efb75bdab718be254fb1a
+      size: 313858
+  report_excess_by_hexagon:
+    cmd: python -m goldenhour.spatial.hexagon_report
+    deps:
+    - path: ml/configs/figures.yaml
+      hash: md5
+      md5: 855b26285d83cd406aa3afbf93a27e66
+      size: 665
+    - path: ml/configs/hexagons.yaml
+      hash: md5
+      md5: 8df4c11bb8312b8cc3d407a8d4dde14e
+      size: 664
+    - path: ml/src/goldenhour/evaluation/figures.py
+      hash: md5
+      md5: 76585f5c9ac0be79d77cfff97dd0428b
+      size: 13082
+    - path: ml/src/goldenhour/spatial/authority_report.py
+      hash: md5
+      md5: f46bf6a6c481e563fa78d1a7965759b7
+      size: 16353
+    - path: ml/src/goldenhour/spatial/excess.py
+      hash: md5
+      md5: 52169b1119490e94b38d6d5aa979dd94
+      size: 12187
+    - path: ml/src/goldenhour/spatial/expected_risk.py
+      hash: md5
+      md5: 168da695d0e2420de5a00896bd181580
+      size: 13300
+    - path: ml/src/goldenhour/spatial/grid.py
+      hash: md5
+      md5: fc8232308fcb39286d0a53eb28c523cd
+      size: 1723
+    - path: ml/src/goldenhour/spatial/hexagon_report.py
+      hash: md5
+      md5: 91983282d69e486a9a864f004e88f04f
+      size: 20309
+    - path: ml/src/goldenhour/spatial/hexagons.py
+      hash: md5
+      md5: ede0888187a12f3eaf2de5b454b09feb
+      size: 14823
+    - path: reports/metrics/excess_by_hexagon.json
+      hash: md5
+      md5: 5d821e9d3c0efb75bdab718be254fb1a
+      size: 313858
+    - path: uv.lock
+      hash: md5
+      md5: fc637571e9364011cf1f44afe8cad1f0
+      size: 361556
+    outs:
+    - path: reports/figures/excess_by_hexagon_funnel.png
+      hash: md5
+      md5: 652c341d667497b01dc6e4a61a0f3dd4
+      size: 128705
+    - path: reports/figures/excess_by_hexagon_maps.png
+      hash: md5
+      md5: ae8085cd8bdf5fde024d7269c60638cd
+      size: 290965
+    - path: reports/tables/excess_by_hexagon.md
+      hash: md5
+      md5: 98e527860f6ae04a67ab451fc8115b4b
+      size: 6551
