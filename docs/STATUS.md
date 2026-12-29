@@ -1687,7 +1687,8 @@ on commit `f57d7d7`.
 - It started at 15:02 UTC and fetched the three tables of 2024: 100,927 collisions, 183,514 vehicles and
   128,272 casualties. It also fetched DfT's national totals for 2024 (RAS0101). The SHA-256 of DfT's files
   are those of the training data's release. The rows and the totals are stored in `data/test_run`, which
-  git ignores. The totals have not been displayed, nor compared with the rows.
+  git ignores. The run stopped before comparing the totals with the rows. It did not display them, and
+  Claude Code has not opened them.
 - It stopped at 16:51 UTC, because one contract failed: `vehicle.age_of_vehicle: integer_in_range, 26 rows`.
   Nothing was scored, so the single evaluation is not used up.
 - With the owner's permission, Claude Code then opened one private file, the list of failures. All 26 rows

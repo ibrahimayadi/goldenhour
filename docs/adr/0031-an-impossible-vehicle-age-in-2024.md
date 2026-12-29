@@ -75,9 +75,9 @@ reported as one here, in `docs/STATUS.md` and with the final results.
   of 2024, and that every casualty belongs to a vehicle, since the run reported one failed check only.
 
 No outcome, feature or prediction was seen. The run also stored DfT's national totals for 2024 beside the
-rows. They count outcomes, and nobody has displayed them or compared them with the rows. Nothing else in
-the protocol changes: the models, the thresholds, the features, the population and the primary comparison
-are the same.
+rows. They count outcomes. The run stopped before comparing them with the rows and did not display them,
+and Claude Code has not opened them. Nothing else in the protocol changes: the models, the thresholds, the
+features, the population and the primary comparison are the same.
 
 **What must happen next.** The pipeline runs in full, started by hand, on the exact commit to be approved
 (ADR-0028). The owner then approves a new run that names the one it replaces, in a pull request that
