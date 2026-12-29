@@ -1,0 +1,13 @@
+# The spatial layer's hexagons (goldenhour.spatial.hexagons, issue #20, ADR-0027).
+# The minimum number of collisions and the funnel's levels are the authorities' own (spatial.yaml).
+
+# H3's resolution. The write-up states the area of the hexagons used, which the stage measures.
+resolution: 6
+
+# The file of the hexagons is also the website's map layer. The spec (§6) allows 2 MB once it is
+# compressed with gzip; the stage fails above it.
+max_gzip_bytes: 2000000
+
+# The maps' resolution, finer than the other figures' (figures.yaml): a hexagon is about 6 pixels wide
+# at 120 dots per inch, too few to see the mark and the colour of one hexagon.
+maps_dpi: 200
