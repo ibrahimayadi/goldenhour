@@ -1,14 +1,14 @@
 # Project status
 
-_Last updated: 2026-12-28 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
-ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20's first
-part merged (#160; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
+_Last updated: 2026-12-29 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
+(#160 and #179; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
 cut-offs: nothing that was compared differs from the pipeline; no 2024 record stored or evaluated, but
 see the test-set log for the owner's ruling of 2026-12-28 on access; CI stops at once
-on a stale lock and may skip a proven repeat on `main` (#172, #173; ADR-0029); no rerun downloads
-DfT's files before STOP 2 (#176, #177; ADR-0030); two advisories accepted temporarily (#142); release
-preparation paused by the owner)_
+on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on 2026-12-29;
+no rerun downloads DfT's files before STOP 2 (#176, #177; ADR-0030); two advisories accepted (#142),
+Pillow kept at 13.0.0 and its upgrade out of M3 (#154); release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
 
@@ -146,10 +146,13 @@ owner's post-review decisions.
     and the ML pipeline (run 52309448972; the job took 85 min of 120).
   - Seen on GitHub: five Dependabot pull requests with a stale lock (#122, #143, #144, #171, #174)
     stopped 12 to 14 seconds after the job's start, before the raw data.
-  - Not yet seen: a skip, the weekly run (first due on 2027-01-04 at 04:41 UTC), and the job's own
-    token reading GitHub's records. #177 could show neither, because it changed how the pipeline is
-    run. The next merge that changes a pipeline file, but not the workflow, its shared action or its
-    script, is to be checked by hand.
+  - The first skip on `main` came with the merge of #179 (2026-12-29, run 52488081101). With the
+    workflow's own token, the job read GitHub's records and decided in 19 seconds not to repeat run
+    52426619000, whose pipeline job took 77 min. Checked by hand: the merged commit, `a5bd376`, and the
+    commit that this run tested, `90f4351`, have the same tree (`ae2ff47`), and the tested commit's
+    parents are `db5e0b6`, `main` before the merge, and `1edf37d`, the pull request's head. The raw data
+    were looked up in GitHub's cache, not restored.
+  - Not yet seen: the weekly run, first due on 2027-01-04 at 04:41 UTC.
 - Issue #176 (M3), complete (#177): until STOP 2, no rerun of the pipeline downloads DfT's files, which
   hold 2024 beside the other years (ADR-0030, accepted; the owner's ruling is in the test-set log). The
   three stages that download are frozen, git holds the two small files that two of them wrote, and CI
@@ -168,6 +171,8 @@ owner's post-review decisions.
     52391088945; the job took 105 min of 120, a small margin). It took the raw data from GitHub's saved
     copy, checked it against the manifest and ran none of the three stages. Its log names no DfT
     address and holds no collision identifier.
+  - The test-set log's correction was merged on 2026-12-29 as `4ce858a` (#178, documentation only), with
+    the owner's approval. All five workflows passed on `main`.
 - Merges authorised by the owner on 2026-12-08 (item G): #70 and #71 are merged (`2b650f2`,
   `593a2b7`). #69 (item B's reconciliation) was merged earlier, on 2026-12-07, on a
   narrower reading of item G's condition, that it covered the release only.
@@ -1243,14 +1248,14 @@ M3, in the order of the readiness assessment:
          statistic: 21 checks, all in agreement.
        - Every test passes: 1,475, and 2 skipped (symbolic links, on Windows).
        - Merged on 2026-12-25 as `ba962f4`, with the owner's approval; `main`'s tree is the head's, and
-         #20 stays open for part 2. The full CI (run 51704909796), Security (run 51704909806) and the
+         #20 stayed open for part 2. The full CI (run 51704909796), Security (run 51704909806) and the
          ML pipeline (run 51704909937; the job took 104 min 45 s of 120, on a slower machine) had
          passed at `480df5e`. The pipeline ran 33 of the 40 stages and reproduced their outputs.
          After the merge, all five workflows passed on `main`: CI (run 51771252853), Security (run
          51771252906), Scorecard (run 51771252892), Release (run 51771252895) and the ML pipeline (run
          51771252943; 97 min).
-     - Part 2, the hexagons, the regime map and the map file: the stages `excess_by_hexagon` and
-       `report_excess_by_hexagon`. Built on invented data first (2026-12-28), then completed with H3
+     - Part 2, PR #179, the hexagons, the regime map and the map file: the stages `excess_by_hexagon`
+       and `report_excess_by_hexagon`. Built on invented data first (2026-12-28), then completed with H3
        4.5.1 and Pillow 13.0.0, as the owner approved the same day. H3 is the only package added.
        - H3 changes `uv.lock`, an input of 33 of the 41 existing stages. They were rerun first, both
          searches included, in 2 h 49 min: all 79 recorded outputs kept their bytes.
@@ -1273,6 +1278,13 @@ M3, in the order of the readiness assessment:
          check. The corners are now rounded, and the maps were redrawn from the same numbers. No pixel of
          the maps themselves changed.
        - Every test passes: 2,220, and 2 skipped (symbolic links, on Windows).
+       - Merged on 2026-12-29 as `a5bd376`, with the owner's approval; `main`'s tree is the head's, and
+         #20 is closed. The full CI (run 52426619220), Security (run 52426619076) and the ML pipeline (run
+         52426619000; the job took 77 min of 120) had passed at `1edf37d`. The pipeline ran 34 of the 43
+         stages and reproduced their outputs. On GitHub's Linux machine, both figures had the committed
+         pixels. After the merge, all five workflows passed on `main`: CI (run 52488081138), Security (run
+         52488081232), Scorecard (run 52488081182), Release (run 52488080993) and the ML pipeline (run
+         52488081101), which skipped the rerun (#172, above).
    - #94 alongside, complete (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
      the processed table, and every number agrees with the ADR. The four coordinates are always
      missing together, in 2019 to 2023 and 2025. In 2023, 2,098 collisions of the population have no
@@ -1377,8 +1389,8 @@ M3, in the order of the readiness assessment:
      - Still not covered: S4a and S4b; the approval file, the typed sentence, the log, the download and
        the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
-   - Then, with the owner's word: the report for STOP 1, after part 2 of #20. It names a
-     manual full run of the pipeline on the exact commit to be approved (ADR-0029).
+   - Then, with the owner's word: the report for STOP 1. Part 2 of #20, for which it waited, is merged
+     (#179). The report names a manual full run of the pipeline on the exact commit to be approved (ADR-0029).
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A

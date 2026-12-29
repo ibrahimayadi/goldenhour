@@ -160,6 +160,9 @@ published. Raising the limit is the owner's decision (STATUS).
 * Not yet observed: a skip on `main`, which can come only with a later merge that changes a pipeline
   file; the weekly run, first due on 2027-01-04; and the job's own token reading GitHub's records. If
   it could not read them, the pipeline would run.
+  *Added on 2026-12-29:* the merge of #179 gave the first skip (run 52488081101), decided with the job's
+  own token. T is `90f4351`, whose parents are `db5e0b6` (P) and `1edf37d` (H). M is `a5bd376`, and the
+  tree of both is `ae2ff47`. Only the weekly run is still to be observed.
 
 ### Amendment (2026-12-28): no run downloads the raw data
 
