@@ -66,6 +66,10 @@ LINE = 100
 """The longest line of the write-up's lists."""
 CENTRAL_MERIDIAN = -2.0
 """The longitude drawn vertical, in degrees: the British National Grid's."""
+CORNER_DECIMALS = 9
+"""The corners' decimals, in degrees: about 0.1 mm. Two machines can differ in the last digit of a
+cosine, and the titles are centred on the outermost corners. Without rounding, that digit can move a
+title's letter by a pixel, and the reproduction check allows none (ADR-0015)."""
 
 
 class Classes(NamedTuple):
@@ -128,7 +132,8 @@ def plane(latitude: float, longitude: float) -> tuple[float, float]:
 
 def corners(cell: str, grid: Grid) -> Array:
     """A hexagon's corners on the maps, one per row."""
-    return np.array([plane(latitude, longitude) for latitude, longitude in grid.boundary(cell)])
+    exact = [plane(latitude, longitude) for latitude, longitude in grid.boundary(cell)]
+    return np.round(np.array(exact), CORNER_DECIMALS)
 
 
 def _key(classes: Classes, chosen: Sequence[int]) -> list[Patch]:

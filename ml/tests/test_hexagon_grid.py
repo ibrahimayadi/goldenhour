@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from goldenhour import reproduction
 from goldenhour.evaluation import figures
 from goldenhour.spatial import excess, hexagon_report, hexagons
 from goldenhour.spatial.expected_risk import load_spatial_config
@@ -65,6 +66,38 @@ def test_the_hexagons_of_great_britain_are_smaller_than_the_world_s_average() ->
     points = [(50.07, -5.71), (51.51, -0.13), (55.95, -3.19), (60.80, -0.80)]
     found = hexagons.areas([GRID.cell(*point) for point in points], GRID)
     assert 27.0 < found["smallest"] < found["largest"] < 36.0
+
+
+class NoisyGrid(H3Grid):
+    """H3's hexagons, with corners off by one unit in their last digit, as on another machine."""
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(CONFIG.resolution)
+        self._random = np.random.default_rng(seed)
+
+    def boundary(self, cell: str) -> list[tuple[float, float]]:
+        exact = np.array(super().boundary(cell))
+        noisy = np.nextafter(exact, exact + self._random.integers(-1, 2, exact.shape))
+        return [(float(latitude), float(longitude)) for latitude, longitude in noisy]
+
+
+# Before the corners were rounded, these two seeds moved the titles' and the legends' text.
+@pytest.mark.parametrize("grid", [GRID, NoisyGrid(3), NoisyGrid(4)], ids=["exact", "3", "4"])
+def test_the_committed_figures_are_the_committed_file_s_on_any_machine(
+    grid: H3Grid, tmp_path: Path
+) -> None:
+    """CI compares the figures pixel by pixel, on another system than theirs (ADR-0015)."""
+    made = hexagon_report.run(
+        grid=grid,
+        maps_dpi=CONFIG.maps_dpi,
+        config=figures.load_config(),
+        maps_path=tmp_path / "maps.png",
+        funnel_path=tmp_path / "funnel.png",
+        table_path=tmp_path / "table.md",
+    )
+    committed = (hexagon_report.DEFAULT_MAPS_PATH, hexagon_report.DEFAULT_FUNNEL_PATH)
+    for path, drawn in zip(committed, made, strict=False):
+        assert reproduction.same_pixels(path.read_bytes(), drawn.read_bytes()), path.name
 
 
 def test_the_layer_runs_on_h3_s_hexagons(tmp_path: Path) -> None:
