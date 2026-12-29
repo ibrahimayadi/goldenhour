@@ -1232,8 +1232,30 @@ M3, in the order of the readiness assessment:
          After the merge, all five workflows passed on `main`: CI (run 51771252853), Security (run
          51771252906), Scorecard (run 51771252892), Release (run 51771252895) and the ML pipeline (run
          51771252943; 97 min).
-     - Part 2, not started: the hexagons, the regime map and the map file, with the H3 library and the
-       Pillow upgrade (#154, due around 2027-01-02). Its rules are already in ADR-0027.
+     - Part 2, the hexagons, the regime map and the map file: the stages `excess_by_hexagon` and
+       `report_excess_by_hexagon`. Built on invented data first (2026-12-28), then completed with H3
+       4.5.1 and Pillow 13.0.0, as the owner approved the same day. H3 is the only package added.
+       - H3 changes `uv.lock`, an input of 33 of the 41 existing stages. They were rerun first, both
+         searches included, in 2 h 49 min: all 79 recorded outputs kept their bytes.
+       - The reviewer subagent read the code before the run and found no computation error. Its findings
+         on the labels, the stages' declared inputs and the tests were fixed first. The tests catch each
+         of the 14 mistakes planted on purpose, one of them only after a test was sharpened.
+       - The two stages ran once, at `dc6d0e1`, in 35 seconds (2026-12-29). By the rule fixed in advance,
+         173 of the 2,271 hexagons shown are more severe than expected, and 132 have an interval entirely
+         below 0. Another 3,852 have fewer than 30 collisions and get no rate.
+       - Chance does not explain the spread: 526 hexagons are outside the funnel's 95% limits, against
+         about 114 by chance. 40 of the 173 are in Scotland, which has 121 of the hexagons shown (counted
+         once, outside the pipeline). The 173 are not separate findings, and none is to be read as local
+         danger.
+       - The pipeline's count of the authorities' results by police force is the one made by hand in
+         part 1.
+       - A separate script, with none of the project's code, recomputed every hexagon: all in agreement.
+       - The map layer is 313,858 bytes, about 100 KB with gzip, against the limit of 2 MB.
+       - After the run, the reviewer subagent found that another machine could draw some letters' edges in
+         the maps' titles and legends in a slightly different shade, which would fail the reproduction
+         check. The corners are now rounded, and the maps were redrawn from the same numbers. No pixel of
+         the maps themselves changed.
+       - Every test passes: 2,220, and 2 skipped (symbolic links, on Windows).
    - #94 alongside, complete (#168): a new stage, `feature_checks`, counts what ADR-0011 quotes from
      the processed table, and every number agrees with the ADR. The four coordinates are always
      missing together, in 2019 to 2023 and 2025. In 2023, 2,098 collisions of the population have no

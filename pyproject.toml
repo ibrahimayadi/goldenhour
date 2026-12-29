@@ -72,9 +72,8 @@ plugins = ["pydantic.mypy"]
 files = ["ml/src", ".github/scripts"]
 
 [[tool.mypy.overrides]]
-# scikit-learn and fairlearn ship no type information; only their imports are untyped, our code
-# stays strict.
-module = ["sklearn", "sklearn.*", "fairlearn", "fairlearn.*"]
+# These packages ship no type information; only their imports are untyped, our code stays strict.
+module = ["sklearn", "sklearn.*", "fairlearn", "fairlearn.*", "h3"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

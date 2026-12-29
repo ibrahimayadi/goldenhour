@@ -225,6 +225,82 @@ first, and is the owner's decision.
 A separate script, with none of the project's code, assigned the folds, refitted the models and
 recomputed every statistic from the feature table: 21 checks, all in agreement.
 
+### Set for the hexagons (2026-12-28)
+
+Claude Code proposes these details while building the second part on invented data, before any
+severity by hexagon has been computed. They change no rule above. The owner approves them with the
+second pull request. The authorities' results were already known, their spread of 6.6 points and
+Scotland's average of +12.6 included.
+
+* **The regime map** shows, for each hexagon, the share of its collisions in 2019–2023 under
+  injury-based reporting. It is the model's `reporting_regime`, so it follows DfT's adoption dates and
+  not the records' own flag. The two disagree for the Metropolitan Police, and four forces' dates are
+  off by a month or more (ADR-0006). The project has no authority or force boundaries, and the
+  hexagons need none. A share between none and all can mean that a force changed system during these
+  years, or that more than one force recorded collisions there.
+* **The collisions counted** are the modelling population's (ADR-0008). A hexagon with no other
+  collision than those reported later by the public is left white, and the legend says "no collision
+  analysed".
+* **Both maps are one figure,** so that neither is shown without the other. They draw the same hexagons
+  at the same scale, in an equal-area projection. Hexagons below the minimum are pale grey on both.
+* **The classes** are fixed and the same on both sides of 0: within 2 percentage points of 0, 2 to 5,
+  5 to 10, and more than 10. They are round numbers, not fitted to the authorities' results. The
+  share's classes are none, four quarters, and all.
+* **The mark** of a hexagon that is more severe than expected is a dot, so that its class stays visible.
+  The legend says what no dot means: not shown to be more severe than expected, whatever the colour.
+  Hexagons whose interval is entirely below 0 are marked on the funnel plot only.
+* **The file** `reports/metrics/excess_by_hexagon.json` is also the website's map layer. It gives the
+  counts, the expected KSI and the shrunk excess of each hexagon shown, and only the number of
+  collisions of the others. H3's code determines a hexagon's corners, so they are not repeated. The
+  stage fails if the file exceeds the spec's 2 MB with gzip. The hexagons' values are rounded
+  to 10 decimals, a tenth of what the reproduction check tolerates (ADR-0015), so rounding cannot fail
+  a rerun.
+* **The police-force pattern** is counted by the pipeline, from the authorities' published results and
+  each collision's force. The counts under "Seen after the result" were made outside it, so the real
+  run will check them.
+* **The H3 library** (4.5.1) is reached through three functions: the hexagon that contains a point, a
+  hexagon's corners, and its area. Most tests use an invented grid, whose hexagons can be checked by
+  hand. The library's own grid is checked against two examples that H3 publishes.
+* **The hexagons' area is measured,** not quoted. H3's average at resolution 6 is 36.1 km² over the
+  whole world, but its hexagons are not all of one size. In Great Britain they take about 28 to
+  35 km², so the write-up states the smallest and the largest of the hexagons used.
+
+### Result for the hexagons (2026-12-29)
+
+The two stages ran once each, at `dc6d0e1`, in 35 seconds together. No rule and no wording changed
+afterwards. The rerun that H3 forced came first: all 79 recorded outputs of the 41 existing stages, the
+authorities' results included, kept their bytes.
+
+The maps were redrawn afterwards, from the same numbers. The reviewer subagent had found that one unit in
+the last digit of a hexagon's corner, as another machine can give, changed the shade of some letters'
+edges in the titles and legends, by at most 4 of 255 levels. The reproduction check allows no difference
+(ADR-0015). The corners are now rounded to 9 decimals of a degree, about 0.1 mm. No pixel of the maps
+themselves changed, and neither did the funnel plot or the write-up.
+
+* **173 of the 2,271 hexagons shown are more severe than expected** by the rule. The other 2,098 are not
+  shown to be: 1,966 have an interval that contains 0, and 132 one entirely below it. The hexagons shown
+  hold 91.4% of the collisions mapped, close to the 92% estimated beforehand. The other 3,852 are too
+  small.
+* **Chance does not explain the spread.** 526 hexagons are outside the funnel's 95% limits, where chance
+  alone would put about 114, and 172 are outside the 99.8% limits, where it would put about 5. The true
+  excess has an estimated standard deviation of 4.9 percentage points, against 6.6 for the authorities.
+  Scotland explains most of the gap: it has 32 of the 206 authorities shown, but only 121 of the 2,271
+  hexagons. Without it, the two are 4.6 for the authorities and 4.3 for the hexagons.
+* **The police-force pattern is the one counted by hand** after the authorities' result: 9, 7, 16, 3 and 1
+  of the 36 forces, with Gwent's 5 authorities all above 0 and South Wales's 7 all below. A test had
+  fixed these numbers before the run.
+* **The map layer** is 313,858 bytes, about 100 KB with gzip, against the spec's limit of 2 MB.
+
+A separate script, with none of the project's code, put each collision in its hexagon and recomputed
+every hexagon's values and every count above. All agree, to within the file's rounding.
+
+**Seen after the result, and not planned** (counted once by that script, outside the pipeline, as are the
+figures by country above): 40 of the 173 are in Scotland, which has 121 of the hexagons shown. England has
+120 of its 2,020, and Wales 13 of its 130. (A hexagon is counted in the country of most of its collisions.)
+So the hexagons repeat what the authorities showed: part of the excess is shared by a whole country or
+force, whether recorded or real.
+**The 173 are not 173 separate findings, and none is to be read as local danger.** This changes no rule.
+
 ### Consequences
 
 * Good, because every rule precedes the first result, and an authority's own outcomes never train the
@@ -272,6 +348,23 @@ recomputed every statistic from the feature table: 21 checks, all in agreement.
 * the statistics agree with a direct calculation, and the rule's wording follows the interval;
 * nothing outside this layer depends on its outputs.
 
+`ml/tests/test_hexagons.py`, on invented collisions and an invented grid:
+
+* each collision counts in the hexagon of its coordinates, and those without coordinates in none;
+* the statistics are the authorities' functions, and a hexagon below the minimum has no rate;
+* a file of another year, risks that do not match the recorded KSI, or inputs of different collisions
+  are refused;
+* north is up, east is right, and read from the pixels, each hexagon has its place and its class's
+  colour on both maps; only the hexagons that meet the rule have a dot;
+* the legends give each class its own colour and count;
+* the conclusion has the authorities' wording, and the write-up's sentences give the right counts.
+
+`ml/tests/test_hexagon_grid.py`, on H3's own grid:
+
+* the codes are those that H3 publishes for two points;
+* over all of Great Britain, a point is inside the hexagon that holds it;
+* the maps give a hexagon the area that H3 gives it.
+
 ## References
 
 * Morris CN. Parametric empirical Bayes inference: theory and applications. *Journal of the American
@@ -287,3 +380,9 @@ recomputed every statistic from the feature table: 21 checks, all in agreement.
   was computed.
   Changed the same day, with the owner's approval, after the reviewer subagent's first reading and
   still before any result: decision 2 from (b) to (a), and the trunk road flag left out.
+* **2026-12-28 (#20).** "Set for the hexagons" added while the second part was built on invented data,
+  before any severity by hexagon was computed. H3 4.5.1 was then added to `uv.lock` with Pillow kept
+  at 13.0.0, as the owner decided that day. The reviewer subagent read the code again before the run on
+  the real data.
+* **2026-12-29 (#20).** The hexagon stages ran once, and their result was added. No rule changed. The maps
+  were redrawn with rounded corners after the reviewer subagent read the result.
