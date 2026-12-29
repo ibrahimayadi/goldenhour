@@ -144,7 +144,7 @@ secondary analysis and the borderline model have tables only. Two examples, the 
 | The fatal-only model's decision curve covers other thresholds than the KSI model's, because fatal collisions are rarer. | ADR-0026 |
 | The model behind the maps leaves out the trunk road flag as well as the location, and scores every authority with a model that has not seen its outcomes. Decided before any result. | ADR-0027 |
 | Issue #21 planned to try the test run's code on invented data only. With your approval it also ran on the real 2023, twice. | ADR-0028 |
-| The severity of places was also compared by police force, after the result was seen. It is labelled as not planned. | ADR-0027 |
+| The authorities' results were also counted by police force, after they were seen. It is labelled as not planned. | ADR-0027 |
 
 ## 4. The test run
 
@@ -189,7 +189,8 @@ have their locked version, no earlier result exists, and you type a sentence. Th
 So the run itself is the first real download of 2024, the first real scoring of 2025, S4a and S4b, and the
 first real computation of these metrics. The predictions are saved before any metric is computed, so a fault
 in the metrics can be repaired without asking a model again. A fault while scoring 2025 cannot: the command
-would publish nothing, and you would decide what to do with 2024's saved predictions.
+would publish nothing, and you would decide what to do with 2024's saved predictions. So keep the window's
+text: it holds their hash, which the log records only once 2025 is scored.
 
 ## 5. The files to approve
 
@@ -257,10 +258,10 @@ calibrators; the LightGBM files hold their thresholds too. The baselines' thresh
   downloads 2024 before STOP 1: the stage had not been changed to match. The code dropped the row each time, and
   never printed or used it. [STATUS](../STATUS.md) has the full log ("Test-set evaluation log").
 - **Since 2026-12-28 no rerun of the current code can download DfT's files** (ADR-0030, #177). A full run uses
-  the raw data that CI saved, which hold no 2024 row. Old code still can: do not rerun an old run or commit,
+  the raw data that CI saved, which hold no 2024 row. Old code can still download them: do not rerun an old run or commit,
   and do not approve a run that has been waiting since before that date.
-- **2025, the drift year:** no model has scored it. Its row counts, label totals and missing-value counts have
-  been seen, and used for no decision (protocol §2, STATUS).
+- **2025, the drift year:** no model has scored it. Its row counts, label totals, code counts and missing-value
+  counts have been seen, and the KSI rate of one subgroup. None was used for a decision (protocol §2, STATUS).
 
 **The protocol's wording (decision 3).** Three places no longer match what is recorded elsewhere:
 - §2 says of 2024: "nothing", under the data already seen. It says itself that the rows passed through the
@@ -281,7 +282,7 @@ Issue #68 and SECURITY.md ask for this at every milestone STOP. `pip-audit` pass
 |---|---|---|
 | `diskcache`, CVE-2025-69872 (alert #1) | **A real fix exists, but not where the scanners look.** `diskcache` 5.6.4 (2026-12-15) changes no library code but its version number, so it only silences the alert. The fix is in `dvc-data` 3.18.5 (2026-12-25), which refuses to load anything but plain data. | Decision 2 |
 | DVC, GHSA-q99v-x3gx-qh5f | **New (2026-12-25), medium.** `dvc pull` from a tampered remote can write files outside the project. Fixed in DVC 3.68.0. Not yet in the databases that `pip-audit` reads. | Decision 2 |
-| `orjson`, replaced by `meteorjson` (ADR-0017) | `dvc-data` 3.18.4 and `sqltrie` 0.13.0 no longer need `orjson`. Updating DVC therefore lets the project drop its replacement for `orjson`, as ADR-0017 planned. | With decision 2 |
+| `orjson`, replaced by `meteorjson` (ADR-0017) | `dvc-data` 3.18.4 and `sqltrie` 0.13.0 now use `meteorjson` themselves. Updating DVC lets the project drop the import hook, but `meteorjson` stays, and its maintenance still ends on 2027-05-31. | With decision 2 |
 | LightGBM, CVE-2026-92786 (alert #2) | Rated high. No fixed release: the proposed fix is still open. The project loads only models that it trained, after checking their hash; the test run checks MD5 and SHA-256. | Unchanged |
 | Pillow, CVE-2026-137940 (alert #3) | No fixed release yet. The search for `ImageMath` was repeated: of 13,652 installed Python files, only Pillow's own module names it, and none of the project's does. | Unchanged, as you decided |
 
@@ -315,7 +316,8 @@ advisory it does not know yet. Whichever you choose, no DVC remote (#67) should 
 - **The safeguards stop accidents,** not someone who sets out to go round them. DfT's data is public.
 - **CI's saved raw data** may be deleted after 7 days without use (ADR-0030). They were last used on 2026-12-29.
   The weekly run is due for the first time on 2027-01-04, and alone it leaves no margin. If the data are lost,
-  the full run before STOP 1 needs a new download, which is access to 2024 and needs your approval.
+  the full run before STOP 1 needs a new download, which is access to 2024, or another source. Either needs
+  your approval.
 
 ## 10. What happens after a "go"
 
@@ -333,6 +335,7 @@ advisory it does not know yet. Whichever you choose, no DVC remote (#67) should 
 
    Keep the computer awake and online. The download should take about an hour. Computing the metrics twice
    should take about four hours; that is an estimate from invented data. If something stops it, the command
-   says what is still possible: `continue` before the scoring, or `measure` after it, in place of `run`.
+   says what is still possible: `continue` before the scoring, or `measure` after it, in place of `run`. If a
+   check stopped the run, or the scoring was cut short, neither works, and you decide.
 5. You make a private backup of `data/test_run`, which holds the predictions. It is never published.
 6. The results go into a pull request, and I present them at STOP 2, with every number generated.

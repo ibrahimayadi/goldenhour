@@ -90,7 +90,8 @@ environment (ADR-0017, issue #109). Excluding `orjson` without a replacement bre
 
 *Reassessed on 2026-12-29:* `orjson` 3.13.0 and `meteorjson` 3.13.0 are still the latest releases.
 `dvc-data` since 3.18.4 and `sqltrie` since 0.13.0 (both 2026-12-24) use `meteorjson` themselves, so
-updating DVC opens the exit below. That update is the owner's decision (`diskcache`'s section above).
+updating DVC lets the project drop the import hook. `meteorjson` itself would stay, as a dependency of
+DVC, so the decision due by 2027-05-01 remains. That update is the owner's decision (`diskcache`'s section above).
 
 | Field | Value |
 |---|---|

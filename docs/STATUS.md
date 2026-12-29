@@ -1406,7 +1406,10 @@ M3, in the order of the readiness assessment:
        change to `main` before then would make the approval invalid.
      - The reviewer subagent recomputed the 16 hashes and found them right. It found four statements that
        were false or incomplete, on the past access to 2024's totals, on what CI reproduces, on the
-       untried scoring of 2025 and on the years of the maps. They were corrected before the pull request.
+       untried scoring of 2025 and on the years of the maps. They were corrected before the pull request,
+       and a second reading confirmed it. Both this session and the reviewer read §2 of the protocol,
+       which quotes two KSI rates of 2025. They have been public there since 2026-12-03, and were used for
+       nothing.
      - The files' list came from `python -m goldenhour.test_run files`, run once with the network
        blocked. It hashes files; it opened no model and changed nothing. A second program agreed on every
        hash.
