@@ -1641,8 +1641,8 @@ After release-please creates a release:
   2026-12-28, #172; accepted with the merge of #173).
 - ADR-0030: no rerun downloads DfT's files before STOP 2 (owner: what counts as access to 2024, and the
   local build of the proposal, 2026-12-28; accepted with the merge of #177).
-- ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (proposed; the owner asked for it
-  on 2026-12-29, and merging it accepts it).
+- ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (proposed; the owner asked for the
+  correction to be prepared on 2026-12-29, and merging it accepts it).
 
 ## Test-set evaluation log
 
@@ -1685,8 +1685,9 @@ logged here.
 **`test-2024-run-1`, 2026-12-29: stopped before scoring.** The owner approved it at STOP 1 and started it,
 on commit `f57d7d7`.
 - It started at 15:02 UTC and fetched the three tables of 2024: 100,927 collisions, 183,514 vehicles and
-  128,272 casualties. The SHA-256 of DfT's files are those of the training data's release. The rows are
-  stored in `data/test_run`, which git ignores.
+  128,272 casualties. It also fetched DfT's national totals for 2024 (RAS0101). The SHA-256 of DfT's files
+  are those of the training data's release. The rows and the totals are stored in `data/test_run`, which
+  git ignores. The totals have not been displayed, nor compared with the rows.
 - It stopped at 16:51 UTC, because one contract failed: `vehicle.age_of_vehicle: integer_in_range, 26 rows`.
   Nothing was scored, so the single evaluation is not used up.
 - With the owner's permission, Claude Code then opened one private file, the list of failures. All 26 rows
