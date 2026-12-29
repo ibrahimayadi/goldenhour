@@ -1390,7 +1390,8 @@ M3, in the order of the readiness assessment:
        the private files; the scoring of 2025; the metrics, the tables and the publication.
      - It produced no new number and changed no file of the repository. It did not read 2024.
    - Then, with the owner's word: the report for STOP 1. Part 2 of #20, for which it waited, is merged
-     (#179). The report names a manual full run of the pipeline on the exact commit to be approved (ADR-0029).
+     (#179). The report names a manual full run of the pipeline on the exact commit to be approved
+     (ADR-0029).
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
