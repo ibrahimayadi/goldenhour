@@ -3472,8 +3472,8 @@ stages:
       size: 1723
     - path: ml/src/goldenhour/spatial/hexagon_report.py
       hash: md5
-      md5: 91983282d69e486a9a864f004e88f04f
-      size: 20309
+      md5: 3290f3acb080561a922bb760c697b4b4
+      size: 20655
     - path: ml/src/goldenhour/spatial/hexagons.py
       hash: md5
       md5: ede0888187a12f3eaf2de5b454b09feb
@@ -3493,8 +3493,8 @@ stages:
       size: 128705
     - path: reports/figures/excess_by_hexagon_maps.png
       hash: md5
-      md5: ae8085cd8bdf5fde024d7269c60638cd
-      size: 290965
+      md5: 91d260d55d05d391a5a4910698225128
+      size: 290956
     - path: reports/tables/excess_by_hexagon.md
       hash: md5
       md5: 98e527860f6ae04a67ab451fc8115b4b
