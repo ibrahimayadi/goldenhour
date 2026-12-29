@@ -1,7 +1,7 @@
 # The owner's approval of a second run of the single evaluation of the test year (issue #21, ADR-0028).
 # The first run stopped at a data contract, before any model saw the test year (ADR-0031).
-# `statement` is the owner's answer, word for word, to this question of 2026-12-29:
-# Do you say "go" for test-2024-run-2, replacing test-2024-run-1, for one evaluation on 2024?
+# `statement` is the owner's answer, word for word, to this question of 2026-12-30:
+# Do you say "go" for test-2024-run-2, with the contract of ADR-0031, for one evaluation on 2024?
 run_id: test-2024-run-2
 replaces: test-2024-run-1
 approved_on:
