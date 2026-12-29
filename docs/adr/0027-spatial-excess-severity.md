@@ -236,8 +236,11 @@ Scotland's average of +12.6 included.
   injury-based reporting. It is the model's `reporting_regime`, so it follows DfT's adoption dates and
   not the records' own flag. The two disagree for the Metropolitan Police, and four forces' dates are
   off by a month or more (ADR-0006). The project has no authority or force boundaries, and the
-  hexagons need none. A share between none and all usually means that a force changed system during
-  these years. It can also mean that more than one force recorded collisions there.
+  hexagons need none. A share between none and all can mean that a force changed system during these
+  years, or that more than one force recorded collisions there.
+* **The collisions counted** are the modelling population's (ADR-0008). A hexagon with no other
+  collision than those reported later by the public is left white, and the legend says "no collision
+  analysed".
 * **Both maps are one figure,** so that neither is shown without the other. They draw the same hexagons
   at the same scale, in an equal-area projection. Hexagons below the minimum are pale grey on both.
 * **The classes** are fixed and the same on both sides of 0: within 2 percentage points of 0, 2 to 5,
@@ -255,8 +258,12 @@ Scotland's average of +12.6 included.
 * **The police-force pattern** is counted by the pipeline, from the authorities' published results and
   each collision's force. The counts under "Seen after the result" were made outside it, so the real
   run will check them.
-* **The H3 library is reached through two functions:** the hexagon that contains a point, and a
-  hexagon's corners. The tests use an invented grid, so they need no library.
+* **The H3 library** (4.5.1) is reached through three functions: the hexagon that contains a point, a
+  hexagon's corners, and its area. Most tests use an invented grid, whose hexagons can be checked by
+  hand. The library's own grid is checked against two examples that H3 publishes.
+* **The hexagons' area is measured,** not quoted. H3's average at resolution 6 is 36.1 km² over the
+  whole world, but its hexagons are not all of one size. In Great Britain they take about 28 to
+  35 km², so the write-up states the smallest and the largest of the hexagons used.
 
 ### Consequences
 
@@ -316,6 +323,12 @@ Scotland's average of +12.6 included.
 * the legends give each class its own colour and count;
 * the conclusion has the authorities' wording, and the write-up's sentences give the right counts.
 
+`ml/tests/test_hexagon_grid.py`, on H3's own grid:
+
+* the codes are those that H3 publishes for two points;
+* over all of Great Britain, a point is inside the hexagon that holds it;
+* the maps give a hexagon the area that H3 gives it.
+
 ## References
 
 * Morris CN. Parametric empirical Bayes inference: theory and applications. *Journal of the American
@@ -332,4 +345,6 @@ Scotland's average of +12.6 included.
   Changed the same day, with the owner's approval, after the reviewer subagent's first reading and
   still before any result: decision 2 from (b) to (a), and the trunk road flag left out.
 * **2026-12-28 (#20).** "Set for the hexagons" added while the second part was built on invented data,
-  before any severity by hexagon was computed.
+  before any severity by hexagon was computed. H3 4.5.1 was then added to `uv.lock` with Pillow kept
+  at 13.0.0, as the owner decided that day. The reviewer subagent read the code again before the run on
+  the real data.

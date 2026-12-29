@@ -1,6 +1,6 @@
 """Tests for the hexagons' excess, their maps and their write-up (issue #20, ADR-0027).
 
-Invented data on an invented grid only: no collision, no result and no hexagon here is real."""
+Invented data on an invented grid only, but for the tests of the committed outputs."""
 
 from __future__ import annotations
 
@@ -22,10 +22,11 @@ from pydantic import ValidationError
 
 from goldenhour import reproduction
 from goldenhour.evaluation import figures
+from goldenhour.evaluation.validation import read_years
 from goldenhour.spatial import authority_report, excess, hexagon_report, hexagons
 from goldenhour.spatial.expected_risk import load_spatial_config
 from goldenhour.spatial.hexagon_report import EXCESS, NO_RATE, SHARE, class_of, force_pattern
-from hexagon_fixtures import FORCES, GRID, PARAMS, YEARS, collisions
+from hexagon_fixtures import FORCES, GRID, PARAMS, YEARS, InventedGrid, collisions
 
 SPATIAL = load_spatial_config()
 CONFIG = hexagons.load_hexagon_config()
@@ -229,14 +230,17 @@ def test_a_hexagon_at_the_minimum_is_shown(tmp_path: Path) -> None:
     assert list(found["places"]) == [CELLS[1], CELLS[2]]
 
 
-def test_the_area_stated_covers_every_hexagon_with_a_collision(payload: dict[str, Any]) -> None:
-    codes = [*payload["hexagons"]["hexagon"], *payload["too_small"]["hexagon"]]
-    found = [GRID.area_km2(code) for code in codes]
-    assert payload["area_km2"] == {
-        "smallest": pytest.approx(min(found), abs=0.05),
-        "largest": pytest.approx(max(found), abs=0.05),
-    }
-    assert payload["area_km2"]["smallest"] < payload["area_km2"]["largest"]
+def test_the_area_stated_covers_every_hexagon_with_a_collision(
+    paths: dict[str, Any], tmp_path: Path
+) -> None:
+    """One below the minimum is on the map too. Here it is the largest."""
+
+    class Uneven(InventedGrid):
+        def area_km2(self, cell: str) -> float:
+            return {HIGH: 21.04, next(iter(SMALL)): 43.21}.get(cell, 32.0)
+
+    payload = _run(paths, tmp_path, grid=Uneven())
+    assert payload["area_km2"] == {"smallest": 21.0, "largest": 43.2}
 
 
 def test_the_share_of_injury_based_records_is_per_hexagon(payload: dict[str, Any]) -> None:
@@ -262,11 +266,23 @@ def test_the_file_holds_no_collision_and_ranks_nothing(
 
 
 def test_another_year_in_the_feature_table_is_not_read(
-    payload: dict[str, Any], paths: dict[str, Any]
+    payload: dict[str, Any],
+    paths: dict[str, Any],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The invented table has 50 collisions of a later year."""
+    """The invented table has 50 collisions of a later year, which must not even be loaded."""
     assert max(pd.read_parquet(paths["features"])["collision_year"]) > max(YEARS)
     assert payload["years"] == YEARS == [2019, 2020, 2021, 2022, 2023]
+    asked = []
+
+    def record(path: Path, years: list[int]) -> pd.DataFrame:
+        asked.append((path, years))
+        return read_years(path, years)
+
+    monkeypatch.setattr(hexagons, "read_years", record)
+    _run(paths, tmp_path)
+    assert asked == [(paths["features"], YEARS)]
 
 
 @pytest.mark.parametrize("year", [max(YEARS) + 2, None])
@@ -433,6 +449,22 @@ def test_a_force_or_an_authority_that_cannot_be_placed_is_refused() -> None:
         hexagons.by_force(frame.iloc[:1], {"A": _result(0.0), "B": _result(0.0)}, FORCES)
 
 
+def test_an_authority_without_coordinates_still_counts_in_its_force(
+    payload: dict[str, Any], paths: dict[str, Any], invented: pd.DataFrame, tmp_path: Path
+) -> None:
+    """The authorities' results include the collisions that no hexagon can take."""
+    lost = invented["local_authority"].iloc[0]
+    features = pd.read_parquet(paths["features"])
+    rows = features["collision_index"].isin(
+        invented.loc[invented["local_authority"] == lost, "collision_index"]
+    )
+    features.loc[rows, hexagons.COORDINATES] = np.nan
+    features.to_parquet(tmp_path / "features.parquet", index=False)
+    found = _run(paths, tmp_path, features=tmp_path / "features.parquet")
+    assert found["without_coordinates"] > payload["without_coordinates"]
+    assert found["authorities_by_force"] == payload["authorities_by_force"]
+
+
 def test_every_authority_shown_is_in_one_force(
     payload: dict[str, Any], paths: dict[str, Any]
 ) -> None:
@@ -525,10 +557,13 @@ def maps(payload: dict[str, Any]) -> Any:
     plt.close(figure)
 
 
-def _pixel(figure: Figure, panel: int, cell: str) -> tuple[int, ...]:
-    """The colour drawn in a hexagon, halfway from its centre to its first corner."""
+def _pixel(
+    figure: Figure, panel: int, cell: str, *, towards_corner: float = 0.5
+) -> tuple[int, ...]:
+    """The colour drawn in a hexagon, on the way from its centre to its first corner."""
     corners = hexagon_report.corners(cell, GRID)
-    point = (corners.mean(axis=0) + corners[0]) / 2.0
+    centre = corners.mean(axis=0)
+    point = centre + towards_corner * (corners[0] - centre)
     x, y = figure.axes[panel].transData.transform(point)
     image = np.asarray(figure.canvas.buffer_rgba())  # type: ignore[attr-defined]
     return tuple(int(value) for value in image[image.shape[0] - 1 - int(y), int(x)])
@@ -617,6 +652,10 @@ def test_a_dot_marks_each_hexagon_that_meets_the_rule_and_no_other(
     assert LOW not in marked
     assert drawn == sorted(tuple(hexagon_report.corners(c, GRID).mean(axis=0)) for c in marked)
     assert not right.lines
+    for code, place in hexagons.places_of(payload).items():
+        colour = EXCESS.colours[class_of(100 * place["shrunk"]["estimate"], EXCESS)]
+        wanted = "black" if place["more_severe"] else colour
+        assert _pixel(maps, 0, code, towards_corner=0.0) == _rgba(wanted), code
 
 
 def test_the_legends_are_inside_the_figure_and_cover_no_map(maps: Figure) -> None:
@@ -643,7 +682,7 @@ def test_the_legends_give_each_class_its_colour_and_its_count(
         legend = axis.get_legend()
         texts = [text.get_text() for text in legend.get_texts()]
         expected = [f"{name} ({counts[i]})" for i, name in enumerate(classes.names)]
-        expected += [f"Fewer than 30 collisions, no rate ({small})", "No collision in the data"]
+        expected += [f"Fewer than 30 collisions, no rate ({small})", "No collision analysed"]
         colours = [*classes.colours, NO_RATE["facecolor"], "white"]
         assert texts[: len(expected)] == expected
         drawn = [patch.get_facecolor() for patch in legend.get_patches()]
@@ -738,7 +777,10 @@ def test_the_write_up_says_what_the_maps_cannot_show(payload: dict[str, Any]) ->
         # ADR-0006: the regime follows DfT's dates, which are known to be wrong for some forces.
         "follows the dates that DfT publishes for each police force, not the records",
         "some are known to be off by a month or more",
-        "usually means that the force changed system",
+        "can mean that the force changed system during these years, or that more than one force",
+        # ADR-0008: the counts are of the modelling population.
+        "a member of the public reported later are left out",
+        "is rough for hexagons with few more than 30 collisions",
         # ADR-0027's limits.
         "can cross an authority's border",
         "Neighbouring hexagons are not separate findings",
@@ -796,3 +838,63 @@ def test_the_report_writes_the_same_files_twice(
         written.append([path.read_bytes() for path in made])
     assert written[0] == written[1]
     assert written[0][2].decode("utf-8") == hexagon_report.table_of(payload)
+    width, height = (round(side * CONFIG.maps_dpi) for side in hexagon_report.MAPS_SIZE)
+    assert plt.imread(tmp_path / "one" / "maps.png").shape[:2] == (height, width)
+
+
+# --- the committed outputs ----------------------------------------------------------------------
+
+
+def _committed(path: Path) -> dict[str, Any]:
+    content: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return content
+
+
+def test_the_committed_write_up_is_the_committed_file() -> None:
+    payload = _committed(hexagons.DEFAULT_METRICS_PATH)
+    text = hexagon_report.DEFAULT_TABLE_PATH.read_text(encoding="utf-8")
+    assert text == hexagon_report.table_of(payload)
+
+
+def test_the_committed_hexagons_follow_the_rules_fixed_in_advance() -> None:
+    payload = _committed(hexagons.DEFAULT_METRICS_PATH)
+    assert payload["years"] == YEARS
+    assert payload["resolution"] == CONFIG.resolution
+    assert payload["min_collisions"] == SPATIAL.min_collisions
+    assert payload["funnel_levels"] == list(SPATIAL.funnel_levels)
+    assert payload["confidence"] == LEVEL
+    places, small = hexagons.places_of(payload), payload["too_small"]
+    for codes in (list(places), small["hexagon"]):
+        assert codes == sorted(set(codes))
+        assert all(len(code) == 15 and code[1] == str(CONFIG.resolution) for code in codes)
+    assert not set(places) & set(small["hexagon"])
+    for place in places.values():
+        assert place["collisions"] >= SPATIAL.min_collisions
+        assert place["more_severe"] == (place["shrunk"]["lower"] > 0)
+    assert 0 < max(small["collisions"]) < SPATIAL.min_collisions
+    size = len(gzip.compress(hexagons.DEFAULT_METRICS_PATH.read_bytes(), mtime=0))
+    assert size <= CONFIG.max_gzip_bytes
+
+
+def test_the_committed_hexagons_hold_the_authorities_collisions() -> None:
+    payload, authorities = (
+        _committed(path) for path in (hexagons.DEFAULT_METRICS_PATH, hexagons.AUTHORITIES_PATH)
+    )
+    for name in ("years", "collisions", "ksi"):
+        assert payload[name] == authorities[name]
+    mapped = sum(payload["hexagons"]["collisions"]) + sum(payload["too_small"]["collisions"])
+    assert mapped + payload["without_coordinates"] == payload["collisions"]
+    # ADR-0027: 90 collisions have neither coordinates nor an authority.
+    assert payload["without_coordinates"] == authorities["without_authority"] == 90
+    shown = [force["authorities"] for force in payload["authorities_by_force"].values()]
+    assert sum(shown) == authorities["counts"]["shown"]
+
+
+def test_the_committed_pattern_by_force_is_the_one_first_counted_by_hand() -> None:
+    """ADR-0027's counts of 2026-12-25, made outside the pipeline and before this code."""
+    forces = _committed(hexagons.DEFAULT_METRICS_PATH)["authorities_by_force"]
+    pattern = force_pattern(forces)
+    assert sum(pattern.values()) == 36
+    assert pattern == {"all_above": 9, "all_below": 7, "one_side": 16, "none": 3, "both_sides": 1}
+    assert forces["Gwent"] == {"authorities": 5, "more_severe": 5, "entirely_below_0": 0}
+    assert forces["South Wales"] == {"authorities": 7, "more_severe": 0, "entirely_below_0": 7}

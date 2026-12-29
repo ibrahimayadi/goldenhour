@@ -629,6 +629,40 @@ def test_the_default_paths_are_the_ones_dvc_tracks() -> None:
         assert stages[name]["cmd"] == f"python -m {module.__name__}"
 
 
+def test_the_hexagons_stages_declare_what_they_use() -> None:
+    """Without one of these, DVC would keep old maps after a change, and give no warning."""
+    stages, source = _stages(), "ml/src/goldenhour/"
+    shared = {
+        "ml/configs/hexagons.yaml",
+        *(f"{source}spatial/{name}.py" for name in ("hexagons", "grid", "excess", "expected_risk")),
+        "uv.lock",
+    }
+    assert set(stages["excess_by_hexagon"]["deps"]) == shared | {
+        "data/predictions/expected_risk.parquet",
+        "data/features/collisions.parquet",
+        "data/raw/data-guide.xlsx",
+        "reports/metrics/excess_by_authority.json",
+        f"{source}evaluation/validation.py",
+        f"{source}features/table.py",
+        f"{source}data/codebook.py",
+        f"{source}params.py",
+        "ml/configs/spatial.yaml",
+        "ml/configs/codebook.yaml",
+    }
+    assert set(stages["excess_by_hexagon"]["params"]) == {
+        "splits.train_years",
+        "splits.validation_years",
+        "evaluation.confidence_level",
+    }
+    assert set(stages["report_excess_by_hexagon"]["deps"]) == shared | {
+        "reports/metrics/excess_by_hexagon.json",
+        f"{source}spatial/hexagon_report.py",
+        f"{source}spatial/authority_report.py",
+        f"{source}evaluation/figures.py",
+        "ml/configs/figures.yaml",
+    }
+
+
 def test_the_risk_per_collision_is_never_pushed() -> None:
     (out,) = _stages()["expected_risk_lightgbm"]["outs"]
     assert out == {"data/predictions/expected_risk.parquet": {"push": False}}

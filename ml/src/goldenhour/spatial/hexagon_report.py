@@ -101,7 +101,7 @@ map, grey is a result."""
 NO_RATE: Mapping[str, Any] = {"facecolor": "#ececec", "edgecolor": "#ececec", "linewidth": 0.3}
 """A hexagon below the minimum."""
 EMPTY: Mapping[str, Any] = {"facecolor": "white", "edgecolor": "#8a8f98", "linewidth": 0.5}
-"""The legend's entry for a hexagon without any collision, which is not drawn."""
+"""The legend's entry for a hexagon without any collision analysed, which is not drawn."""
 DOT: Mapping[str, Any] = {
     "color": "black",
     "markeredgecolor": "white",
@@ -194,7 +194,7 @@ def maps_of(payload: Mapping[str, Any], grid: Grid) -> Figure:
         **NO_RATE,
         label=f"Fewer than {payload['min_collisions']} collisions, no rate ({len(small):,})",
     )
-    white = Patch(**EMPTY, label="No collision in the data")
+    white = Patch(**EMPTY, label="No collision analysed")
     meaning = (
         f"Dot: {MORE.lower()} ({len(dots):,})\n"
         f"No dot: not shown to be ({len(shapes) - len(dots):,})"
@@ -343,7 +343,10 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         f"rate hold "
         f"{held:,} of the {mapped:,} collisions mapped ({_percent(held / mapped)}). The other "
         f"{counts['too_small']:,} have fewer than {payload['min_collisions']} collisions and get "
-        "no rate. A white one inside the land has no collision in the data.",
+        "no rate. A white one inside the land has no collision analysed.",
+        "**The collisions analysed** are those that the KSI model is about. The ones that a member "
+        "of the public reported later are left out (ADR-0008), so a hexagon can have more "
+        "collisions on record than are counted here.",
         "**Left:** the shrunk excess, the observed minus the expected KSI rate, pulled towards 0 "
         "where there are few collisions. A dot marks a hexagon that is more severe than expected: "
         f"its {level} interval is entirely above 0. **Without a dot, a hexagon is not shown to be "
@@ -353,8 +356,8 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         "**Right:** the share of the hexagon's collisions under injury-based reporting. It "
         "follows the dates that DfT publishes for each police force, not the records. DfT calls "
         "them indicative, and some are known to be off by a month or more (ADR-0006). A share "
-        "between none and all usually means that the force changed system during these years. It "
-        "can also mean that more than one force recorded collisions in the hexagon. The expected "
+        "between none and all can mean that the force changed system during these years, or that "
+        "more than one force recorded collisions in the hexagon. The expected "
         "risk uses the same dates, so an excess can still come from how severity is recorded.",
         "**The maps show land, not collisions.** A city's many collisions fill only a few "
         "hexagons.",
@@ -377,7 +380,9 @@ def _reading(payload: Mapping[str, Any]) -> list[str]:
         "differ from it, they are pulled too far.",
         f"**Funnel:** of the {counts['shown']:,} hexagons, {outside} "
         f"(`reports/figures/{DEFAULT_FUNNEL_PATH.name}`).",
-        "The intervals take the expected risks as known, so they are somewhat too narrow.",
+        "The intervals take the expected risks as known, so they are somewhat too narrow. The "
+        "normal approximation behind them, and behind the funnel's limits, is rough for hexagons "
+        f"with few more than {payload['min_collisions']} collisions.",
     ]
 
 

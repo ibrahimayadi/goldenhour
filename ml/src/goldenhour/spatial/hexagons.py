@@ -291,8 +291,9 @@ def run(
             "section 9). The excess is the observed minus the expected KSI rate. The shrunk excess "
             "is the empirical-Bayes estimate. More severe than expected means that its interval is "
             "entirely above 0. The injury-based collisions are those under injury-based reporting "
-            "by DfT's adoption dates. Ordered by code, not ranked. It measures recorded severity "
-            "once a collision has happened, not how likely one is."
+            "by DfT's adoption dates. Collisions that a member of the public reported later are "
+            "left out (ADR-0008). Ordered by code, not ranked. It measures recorded severity once "
+            "a collision has happened, not how likely one is."
         ),
         **whole,
         "without_coordinates": int((~mapped).sum()),
