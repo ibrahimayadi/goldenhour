@@ -14,7 +14,7 @@ are not tested.
 The report for STOP 2 quotes the test run's primary paragraph and one of its tables. Its table of
 three years holds the generated tables' cells, each checked against its own row and column. Its
 table of findings names, in each row, the years and sections that must print the row's numbers. What
-a number describes is not tested there.
+a number describes is not tested there, nor which year it belongs to if the row names both.
 """
 
 from __future__ import annotations
@@ -259,6 +259,7 @@ def _three_years() -> list[list[str]]:
     by_rule = "Rule heuristic, recall at 20%"
     models = "Every model"
     return [
+        ["Measure", "2023, validation", "2024, the test", "2025, robustness check"],
         ["KSI rate", _cell(comparison, "KSI rate", whole), *rates],
         [
             "Recall at 20%: LightGBM",
@@ -318,7 +319,7 @@ def test_the_stop_2_report_quotes_the_test_run_unchanged() -> None:
     assert primary in report.splitlines()
     quoted = _sections(report, "###")
     assert _rows(quoted["Every model on 2024"]) == _rows(_results_of("2024")["Every model"])
-    assert _rows(quoted["Three years side by side"])[1:] == _three_years()
+    assert _rows(quoted["Three years side by side"]) == _three_years()
 
 
 def test_the_stop_2_report_takes_each_finding_from_the_section_it_names() -> None:
