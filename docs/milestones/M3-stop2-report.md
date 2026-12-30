@@ -6,9 +6,11 @@ The one evaluation on 2024 is done. By the rule fixed in advance, the model beat
 report gives the evidence for deciding whether these are the final results of M3.
 
 **Words used.** KSI: killed or seriously injured. Recall at 20%: the share of the KSI collisions that are
-among the 20% flagged. ECE: the mean gap between predicted risks and observed rates. The rule heuristic: a
-score from 0 to 3 for a pedestrian or motorcycle involved, a speed limit of at least 60 mph, and unlit
-darkness.
+among the 20% flagged. PR-AUC and ROC-AUC: how well the model ranks the collisions; higher is better. ECE: the
+mean gap between predicted risks and observed rates. Calibration intercept: above 0, the risks are too low.
+Calibration slope: below 1, they are too spread out. Net benefit: the KSI collisions found, less a penalty for
+false alerts that grows with the threshold. The rule heuristic: a score from 0 to 3 for a pedestrian or
+motorcycle involved, a speed limit of at least 60 mph, and unlit darkness.
 
 **Where the numbers come from.** Only from files that are already public:
 [`results.md`](../../reports/test_run/results.md), which the test run generated, and the 2023 tables in
@@ -31,8 +33,8 @@ the model is ready for use: §3 says what speaks against that.
   repeat the evaluation: 2024 is used up.
 
 **If you doubt a number, please say so now.** The metrics can be computed again from the saved predictions,
-but only while `params.yaml` stays as approved and `data/test_run` exists. That folder is on your computer
-only, so please make a private backup before the next step (ADR-0028).
+but only while, among other conditions, `params.yaml` stays as approved and `data/test_run` exists. That
+folder is on your computer only, so please make a private backup before the next step (ADR-0028).
 
 ### Decision 2, which can wait: the model registry
 
@@ -113,9 +115,9 @@ after the results were known; `results.md` has them all. They are descriptive, a
 | Can the risks be read as probabilities? | Roughly. In 2024 they are slightly too low, with an intercept of 0.064 (0.049 to 0.081), and slightly too spread out, with a slope of 0.923 (0.899 to 0.946). ECE is 0.013 (0.011 to 0.016), against 0.021 (0.018 to 0.024) for the logistic regression. In 2025 that advantage is gone: 0.019 (0.016 to 0.022) against 0.018 (0.015 to 0.021). | 2024, 2025: "Every model" |
 | Is it better than prioritising every collision, or none? | Mostly. In 2024, LightGBM has the highest net benefit of the four strategies at every threshold shown from 10%, by very little at 10% itself: 0.2091 against 0.2087. At 5% it has not: 0.2503 against 0.2504. In 2025, prioritising every collision is best at 10%: 0.2271 against 0.2262. The curve has no interval, and it ignores that ambulances are limited. | 2024, 2025: "Decision curve" |
 | Does the gain come only from telling the two kinds of recording system apart? | No. When each flags 20% of the collisions under injury-based reporting alone, the gain is 0.0708 (0.0661 to 0.0759) in 2024 and 0.0689 (0.0644 to 0.0736) in 2025. This does not show that the gain is all about severity: forces with the same kind of system may still record differently, and the model knows the force. | 2024, 2025: "Key secondary analysis: collisions under injury-based reporting only" |
-| Does it treat both kinds of recording system alike? | No. In 2024, forces with an injury-based system get an alert for 0.212 (0.210 to 0.213) of their collisions, the others for 0.160 (0.155 to 0.165). Recorded KSI rates are 30.1% and 24.4%. Part of the gap can come from how forces record severity, not from how severe their collisions are. That is an equity risk. | 2024: "Subgroups of LightGBM" |
+| Does it treat both kinds of recording system alike? | No. In 2024, forces with an injury-based system get an alert for 0.212 (0.210 to 0.213) of their collisions, the others for 0.160 (0.155 to 0.165). Recorded KSI rates are 30.1% and 24.4%. Part of the gap can come from how forces record severity, not from how severe their collisions are. So areas whose force has no injury-based system may get fewer alerts for collisions that are just as severe. | 2024: "Subgroups of LightGBM" |
 | Does it rank equally well for every road user? | No. In 2024, ROC-AUC is 0.617 (0.608 to 0.627) with a pedestrian and 0.624 (0.612 to 0.636) with a cyclist, against 0.666 (0.657 to 0.676) with a motorcycle and 0.646 (0.641 to 0.653) with none of them. Collisions with a cyclist are KSI in 30.9% of cases, more than the year's average, but get an alert in 0.185 (0.177 to 0.192). | 2024: "Subgroups of LightGBM" |
-| By area and light? | It differs less. In 2024, ROC-AUC is 0.666 (0.660 to 0.671) in urban and 0.682 (0.675 to 0.689) in rural areas, 0.677 (0.672 to 0.681) in daylight and 0.665 (0.657 to 0.672) in darkness. | 2024: "Subgroups of LightGBM" |
+| Does it rank equally well by area and light? | Nearly. In 2024, ROC-AUC is 0.666 (0.660 to 0.671) in urban and 0.682 (0.675 to 0.689) in rural areas, 0.677 (0.672 to 0.681) in daylight and 0.665 (0.657 to 0.672) in darkness. | 2024: "Subgroups of LightGBM" |
 | Are alerts spread evenly? | No. In 2024, 0.570 (0.555 to 0.584) of Scotland's collisions get one and 0.178 (0.176 to 0.179) of England's, but only 0.059 (0.057 to 0.061) of those without a pedestrian, cyclist or motorcycle. Their KSI rates differ too: 44.5%, 27.7% and 22.2%. | 2024: "Subgroups of LightGBM" |
 | Where is the calibration worst? | In 2024, in Wales: ECE is 0.049 (0.038 to 0.067), and the risks are too low, with an intercept of 0.208 (0.123 to 0.290). ECE runs high in small groups, and Wales has 2,903 collisions, but the intercept points the same way. In 2025, for recording systems that no training year holds: ECE is 0.060 (0.053 to 0.069), the intercept 0.321 (0.274 to 0.366) and the slope 0.664 (0.606 to 0.719). These systems grew from 3,166 collisions in 2024 to 9,993 in 2025. | 2024, 2025: "Subgroups of LightGBM" |
 | Does the random seed matter? | Hardly: over the five seeds, recall at 20% is 0.343 ± 0.0007 in 2024 and 0.336 ± 0.0005 in 2025. | 2024, 2025: "Every model" |
@@ -134,8 +136,9 @@ training with them changes (protocol §3).
 - **The gain is clear but modest.** At this budget the model finds about a third of the KSI collisions, so it
   misses about two thirds. About half of its alerts are for collisions recorded as slight.
 - **When each model flags the same 20%, a simpler one gives most of the gain.** In 2024 the rule finds 0.266,
-  the logistic regression 0.323 and LightGBM 0.343. At the thresholds fixed on 2023 this does not hold: the
-  regression then raises fewer alerts and finds 0.290, against 0.273 for the rule and 0.339 for LightGBM.
+  the logistic regression 0.323 and LightGBM 0.343. At the thresholds fixed on 2023 this does not hold in
+  2024: the regression then raises fewer alerts and finds 0.290, against 0.273 for the rule and 0.339 for
+  LightGBM.
 - **The gain over the rule is smaller in each later year.** 2023 flatters the model, DfT changed its form in
   2024, and recording systems and KSI rates moved. Each may contribute, and so may chance: the change from
   year to year has no interval.
@@ -219,7 +222,7 @@ nothing has changed since STOP 1.
 
 ## 7. What happens after a "go"
 
-Each step is a separate pull request, and none is merged without your approval.
+Each change is a separate pull request, and none is merged without your approval.
 
 1. This report is published with your words and the date. STATUS and SECURITY.md are updated. Issue #21 can
    then be closed.
