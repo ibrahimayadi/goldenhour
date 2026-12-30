@@ -1460,7 +1460,8 @@ Left in M3, each in a pull request of its own and none started:
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
-  comment in `dvc.yaml` still says that the old name lasts "until issue #154".
+  comment in `dvc.yaml` still says that the old name lasts "until issue #154". The rename changes
+  `params.yaml`, after which the metrics of 2024 cannot be computed again (ADR-0028).
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
   that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
   data more margin before GitHub may delete them (ADR-0030).
