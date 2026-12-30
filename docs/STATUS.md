@@ -1493,9 +1493,10 @@ or a protection of 2024 would be weakened beyond what the owner allowed at STOP 
   also used the saved raw data.
 
 **Everything M3 had to deliver is merged, except its release, which is paused.** On 2026-12-30 the
-owner asked for the pull request that closes the milestone ("Prepare it"). It holds
-[`M3-closing.md`](milestones/M3-closing.md) and this update. The private backup, the boxes of #21 and #68, both
-issues, the milestone and the go for M4 are the owner's.
+owner asked for the pull request that closes the milestone ("Prepare it"). It added
+[`M3-closing.md`](milestones/M3-closing.md), and the owner approved its merge the same day (#191, `5042014`;
+documents only, so the pipeline did not run). The private backup, the boxes of #21 and #68, both issues, the
+milestone and the go for M4 are the owner's.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1602,10 +1603,10 @@ After release-please creates a release:
   `diskcache` 5.6.4 is only outside the advisory's range. `tests/test_dvc_cache_pickles.py` checks the fix. The
   same releases fix a second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md), so a DVC remote (#67) no longer has to wait
   for them. #68 stays open until the owner closes it.
-- **For the owner:** the ignore of PYSEC-2026-2447 in `security.yml` covers nothing today. Removing it, with
-  its section in SECURITY.md, needs their word. Without it, `pip-audit` fails on every pull request if the
-  advisory is extended to 5.6.4; with it, that would pass unnoticed. Still use `make repro` (or set
-  `DVC_SITE_CACHE_DIR`).
+- **The exception for PYSEC-2026-2447 is removed** from `security.yml` (owner, 2026-12-30: "Remove it"). It
+  covered nothing any more. If the advisory is extended to 5.6.4, `pip-audit` now fails on every pull request
+  until it is assessed again. SECURITY.md keeps the reasons and the protection that stays, in "DVC's cache
+  folder": still use `make repro` (or set `DVC_SITE_CACHE_DIR`).
 - **Accepted risks (owner, 2026-12-22, #141):** two advisories with no fixed release, documented
   in SECURITY.md. They failed `pip-audit` on #140 and would have on every pull request.
   - CVE-2026-92786, `lightgbm` 4.7.0 (Dependabot alert #2, high): a crafted model file can

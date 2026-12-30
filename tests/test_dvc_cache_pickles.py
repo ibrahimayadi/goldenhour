@@ -1,4 +1,4 @@
-"""DVC loads only plain data from its own caches (SECURITY.md, PYSEC-2026-2447).
+"""DVC loads only plain data from its own caches (SECURITY.md, "DVC's cache folder").
 
 diskcache stores Python pickles, and loading a pickle can run any function it names. diskcache has
 no fixed release: `dvc-data` closes the hole since 3.18.5 by refusing every class and function. A

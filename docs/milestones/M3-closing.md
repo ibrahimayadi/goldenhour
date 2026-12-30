@@ -90,10 +90,12 @@ showed none of their content. [STATUS](../STATUS.md) gives the details ("Test-se
    PYSEC-2026-2447, which matches nothing today. `diskcache` 5.6.4 has the same code as the version before it, so
    the advisory could be extended to it. Without the exception, the check would then fail on every pull request,
    and nothing could be merged until the advisory was handled. With it, the change would pass unnoticed. Removing
-   it is recommended, in a pull request of its own, with its section in SECURITY.md.
+   it is recommended, in a pull request of its own, with its section in SECURITY.md. **Decided the same day:**
+   the owner chose to remove it, and it is removed. SECURITY.md keeps the reasons, in "DVC's cache folder".
 4. **Issue #68.** Keep it open until the exception is decided, because SECURITY.md refers that decision to this
    issue, and the pull request can be linked to it. Then close it. This differs from the plan in the STOP 2
-   report, which was to close it with the alert.
+   report, which was to close it with the alert. The exception is now decided, so nothing in SECURITY.md waits for
+   this issue any more.
 5. **The five tables of box 18.** Add the sentence to them, or leave them as they are. It is not needed to close
    M3.
 6. **The M3 milestone.** Close it once both issues are closed.
