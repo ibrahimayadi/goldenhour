@@ -124,9 +124,10 @@ planned.
 **What changes:**
 
 * `download` is no longer frozen. `dvc repro` runs it if `data/raw` is missing, or if its code, its
-  configuration or the splits change. A fresh clone can then rebuild everything.
-* When the Actions cache holds no raw data, CI downloads them, with the same command as before #177. The
-  run's report says so.
+  configuration or the splits change, and `dvc repro --force` always does. A fresh clone can then rebuild
+  everything.
+* When the Actions cache holds no raw data for the committed manifest, CI downloads them, with the same
+  command as before #177. The run's report says so.
 * Each such download streams 2024's rows and drops them. By the owner's definition that is access to
   2024. It is now allowed for this stage.
 
@@ -140,8 +141,17 @@ planned.
 * 2024 is still sealed in `params.yaml`. The checks that refuse it in the data and in the models are
   untouched, and so are the test run's own fetch, approval and record (ADR-0028). 2024 stays evaluated
   once.
+* Running the command of any of the three stages by hand still needs the owner's approval, and so does
+  accepting a new release. The owner's words are about the pipeline's downloads, so they are not read as
+  covering more.
 * No other automation may download. The policy tests now accept one step only, in the composite action,
-  with its exact command and condition. They still run before CI restores or downloads anything.
+  with its exact command and condition. The pipeline's job still runs them before it restores or downloads
+  anything.
+
+**What is new.** The freeze made any rerun of the pipeline harmless. Without it, a second `dvc repro`
+somewhere else in the automation could download too. So the tests also refuse a second rerun, `make repro`
+and a container started with the image's default command included, and any setting of the `download` stage
+that is not there today, such as `always_changed`. Like the others, they catch mistakes, not intent.
 
 The advice against rerunning old commits, old runs on GitHub or runs that wait since before #177 stays:
 their code would also read the table with 2024's national totals.

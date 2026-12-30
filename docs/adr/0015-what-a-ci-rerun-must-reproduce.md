@@ -89,7 +89,9 @@ can restore.
   measured platform noise.
 * Good, because every committed output is regenerated on each run. The processed Parquet file
   differs in bytes between platforms, so DVC reruns every stage after `download`.
-* Good, because no 2024 row and no secret reaches the runner, and nothing costs money.
+* Good, because no 2024 row and no secret reaches the runner, and nothing costs money. *Corrected on
+  2026-12-30:* when the raw data are not saved, 2024's rows stream through the runner and are dropped,
+  which the owner counts as access to 2024 and allowed at STOP 2 (ADR-0030, amended).
 * Bad, because `dvc.lock` and the notebook's kernel version are outside the comparison.
 * Bad, because the runner's Python (3.12.3) is not the owner's (3.12.7): `.python-version` pins
   only the minor version. Pinning the patch version for CI, the Docker image and the dev

@@ -1,6 +1,7 @@
 # `reference` and `reporting_systems` are frozen (ADR-0030): `dvc repro` never runs them, whatever
 # changed and even with --force. Git holds their two small files. `download` is not frozen since STOP 2:
 # it runs if the raw data are missing, and 2024's rows then pass through the stream and are dropped.
+# Running the command of any of the three by hand still needs the owner's approval.
 stages:
   download:
     desc: >-

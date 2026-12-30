@@ -1466,15 +1466,15 @@ or a protection of 2024 would be weakened beyond what the owner allowed at STOP 
 - DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
 - The `download` stage and CI's download are restored (ADR-0030, whose amendment lists what changes and what
   stays). The stages of DfT's two small tables stay frozen. ADR-0030's own policy tests required the freeze of
-  all three, so they changed: they now accept this one stage and CI's one step, and nothing else.
+  all three, so they changed: they now accept this one stage and CI's one step. They also refuse a second rerun
+  of the pipeline in the automation. Running a download by hand still needs the owner's approval.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154". The rename changes
   `params.yaml`, after which the metrics of 2024 cannot be computed again (ADR-0028).
-- Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
-  that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
-  data more margin before GitHub may delete them (ADR-0030).
+- One point left open by #177: a second weekly pipeline run would give the saved raw data more margin before
+  GitHub may delete them (ADR-0030).
 - **Before the first release:** `release-assets.yml` would publish every 2023 collision's index,
   outcome and scores (`lightgbm_validation_predictions.parquet`, and the baselines' file). Anyone
   can rebuild them from the public code and data, but a release would hand them over ready-made.
@@ -1554,9 +1554,12 @@ After release-please creates a release:
   predictions of 2024. A private backup is the owner's to make (ADR-0028), and is not confirmed yet. It should
   also hold the run's private log, `.git/goldenhour-test-run`, without which the metrics cannot be computed
   again. Never publish, change or delete either folder.
-- **CI's restored download has not run yet** (ADR-0030, amended). It runs only if GitHub has deleted the
-  saved raw data, which it may do once they are unused for 7 days. The run's report then says "downloaded from
-  DfT".
+- **CI's restored download has not run yet** (ADR-0030, amended). It runs only if no raw data are saved for the
+  committed manifest: GitHub may delete them once they are unused for 7 days, and any change to
+  `data/manifest.json` asks for new ones. The run's report then says "downloaded from DfT". How long the
+  download takes there is not known. The pipeline's job has taken up to 106 of its 120 minutes without it, so
+  such a run could be stopped by the limit. The data are saved before `dvc repro`, so the next run would find
+  them.
 - **Do not run the pipeline at a commit from before ADR-0030, rerun an old run on GitHub, or approve one
   that has been waiting since before the merge of #177** (2026-12-28, 21:38 UTC). They use the old code,
   which also reads DfT's table with 2024's national totals. For the waiting runs this is inferred, not tested: a run keeps the commit it was
@@ -1690,7 +1693,8 @@ After release-please creates a release:
 - ADR-0029: when CI may stop or skip the full pipeline (owner: the two changes and their conditions,
   2026-12-28, #172; accepted with the merge of #173).
 - ADR-0030: no rerun downloads DfT's files before STOP 2 (owner: what counts as access to 2024, and the
-  local build of the proposal, 2026-12-28; accepted with the merge of #177).
+  local build of the proposal, 2026-12-28; accepted with the merge of #177). Amended on 2026-12-30: the raw
+  data may be downloaded again (owner, STOP 2).
 - ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (owner; accepted with the merge of
   #183, 2026-12-29). It is a deviation from the protocol, reported with the results.
 

@@ -32,8 +32,9 @@ runs:
     # A stale lock cannot be merged (policy tests), so a rerun of an hour or more would prove
     # nothing. `uv sync --locked` above refuses a stale uv.lock; this refuses a stale dvc.lock. It is
     # a step of the job, not a job of its own that skips this one: GitHub counts a skipped check as
-    # passed (ADR-0029). The last two tests stop a revision in which they find another download than
-    # the one below (ADR-0030): ci.yml runs them too, but this job does not wait for it.
+    # passed (ADR-0029). The last three tests stop a revision in which they find another download than
+    # the one below, or that one with another condition (ADR-0030): ci.yml runs them too, but this job
+    # does not wait for it.
     - name: Stop if dvc.lock is stale or something else could download
       shell: bash
       run: >-
@@ -42,6 +43,7 @@ runs:
         tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git
         tests/test_repository_policies.py::test_every_stage_that_downloads_is_known_and_dfts_tables_stay_frozen
         tests/test_repository_policies.py::test_no_automation_downloads_but_the_pipelines_own_step
+        tests/test_repository_policies.py::test_a_pipeline_rerun_downloads_only_without_saved_raw_data
 
     # The raw shards (unsealed years only) are the one input too large to fetch on every run. The
     # cache key is the committed manifest, which pins every shard's SHA-256.
@@ -51,8 +53,8 @@ runs:
       with:
         path: data/raw
         key: stats19-raw-${{ hashFiles('data/manifest.json') }}
-    # GitHub may delete a cache that no run has restored for 7 days. Only then, the download stage
-    # streams DfT's files, checks them against the pinned hashes and writes only the unsealed years, as
+    # GitHub may delete a cache that no run has restored for 7 days, and a new manifest has none yet.
+    # Only then, the download stage streams DfT's files, checks them against the pinned hashes and writes only the unsealed years, as
     # it does locally. 2024's rows pass through and are dropped, which the owner allowed at STOP 2
     # (ADR-0030). Its new manifest goes to a temporary file: the committed one is what the shards are
     # checked against.

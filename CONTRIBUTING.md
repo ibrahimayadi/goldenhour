@@ -65,9 +65,15 @@ DfT's files hold 2024 beside the other years. The owner allowed the pipeline to 
 STOP 2 (ADR-0030, amended). 2024's rows are dropped while they stream, and never stored:
 
 - In a clone without `data/raw`, `make repro` downloads them. It also does if the download's code, its
-  configuration or the splits change. A new release of DfT's stops the stage (ADR-0005).
-- CI takes the raw data from GitHub's cache, and downloads them only if they are not there. No other
-  automation may (policy tests).
+  configuration or the splits change, and `dvc repro --force` always does, unless it is limited to
+  `--downstream build` as above. A new release of DfT's stops the stage (ADR-0005).
+- Within this project, running `python -m goldenhour.data.download`, `goldenhour.data.reference` or
+  `goldenhour.data.reporting_systems` by hand still needs the owner's approval, and so does accepting a
+  new release. `--verify-only` and `--help` open no address and need none.
+- A download writes new retrieval times into `data/manifest.json`. Do not commit a manifest in which only
+  the times changed: CI's saved raw data are found by that file's hash, so CI would download them again.
+- CI takes the raw data from GitHub's cache, and downloads them only if none are saved for this manifest.
+  The policy tests look for any other automation that would download, or rerun the pipeline.
 - `reference` and `reporting_systems` stay frozen in `dvc.yaml`, so `make repro` never runs them. DfT's
   totals and adoption dates are read from `data/reference/`, whose two files are in git. Commits
   from before ADR-0030 do not track them, so checking one out removes them from the working copy. A
