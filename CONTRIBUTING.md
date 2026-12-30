@@ -61,9 +61,10 @@ every output is identical ("Protecting 2023"). The approval of STOP 1 covers Pyt
 
 ### Raw data
 
-DfT's files hold the sealed 2024 beside the other years. Until STOP 2, no rerun may download them, on
-CI or locally (the owner's decision, 2026-12-28; ADR-0030). The three stages that download are
-frozen in `dvc.yaml`, so `make repro` never runs them:
+DfT's files hold the sealed 2024 beside the other years. Until a pull request restores the download
+(allowed on conditions at STOP 2, not done yet), no rerun may download them, on CI or locally (the
+owner's decision, 2026-12-28; ADR-0030). The three stages that download are frozen in `dvc.yaml`, so
+`make repro` never runs them:
 
 - In a clone without `data/raw`, `make repro` stops with "missing data". Within this project, running
   `python -m goldenhour.data.download` by hand needs the owner's approval.

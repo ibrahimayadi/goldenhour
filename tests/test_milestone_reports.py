@@ -10,6 +10,11 @@ The report for STOP 1 quotes four sections and three notes of the generated Ligh
 table of analyses gives each number as the generated tables that the row links to print it. It names
 exactly the files that the test run checks. What a number describes, and the values of the hashes,
 are not tested.
+
+The report for STOP 2 quotes the test run's primary paragraph and one of its tables. Its table of
+three years holds the generated tables' cells, each checked against its own row and column. Its
+table of findings names, in each row, the years and sections that must print the row's numbers. What
+a number describes is not tested there, nor which year it belongs to if the row names both.
 """
 
 from __future__ import annotations
@@ -53,6 +58,11 @@ ANALYSES = "What each analysis found"
 NUMBER = r"-?\d[\d,]*(?:\.\d+)?%?"
 ESTIMATE = re.compile(rf"(?<![\w.]){NUMBER}(?: \({NUMBER} to {NUMBER}\))?")
 """A number, with its interval if it has one, but not the digit of a name such as S2."""
+STOP_2_REPORT = REPO_ROOT / "docs" / "milestones" / "M3-stop2-report.md"
+RESULTS = REPO_ROOT / "reports" / "test_run" / "results.md"
+KEY_SECONDARY = REPO_ROOT / "reports" / "tables" / "lightgbm_key_secondary.md"
+INJURY_BASED = "Key secondary analysis: collisions under injury-based reporting only"
+FIRST_SEED = "LightGBM (first seed)"
 FIRST_YEAR, LAST_TRAINING_YEAR, VALIDATION_YEAR = 2019, 2022, 2023
 
 
@@ -204,3 +214,132 @@ def test_the_stop_1_report_lists_exactly_the_files_that_the_run_checks() -> None
     section = report.split("## 5. The files to approve", 1)[1].split("\n## ", 1)[0]
     listed = re.findall(r"^\| `(\S+)` \| `[0-9a-f]{64}` \|$", section, flags=re.MULTILINE)
     assert listed == list(FILES)
+
+
+def _results_of(year: str) -> dict[str, str]:
+    """The sections of one year in the test run's generated report, keyed by their titles.
+
+    A section here runs to the next one of its level, its own subsections included.
+    """
+    (text,) = re.findall(
+        rf"^## {year}, .*?(?=^## )", RESULTS.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL
+    )
+    head, *parts = re.split(r"^### ", text, flags=re.MULTILINE)
+    return {"": head, **dict(part.split("\n", 1) for part in parts)}
+
+
+def _rows(section: str) -> list[list[str]]:
+    lines = [line for line in section.splitlines() if line.startswith("| ")]
+    return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+
+
+def _cell(section: str, column: str, *row: str) -> str:
+    """The cell of a section's first table in this column, on the row that starts with ``row``."""
+    header, *rows = _rows(section)
+    (found,) = [cells for cells in rows if cells[: len(row)] == list(row)]
+    return found[header.index(column)]
+
+
+def _three_years() -> list[list[str]]:
+    """The STOP 2 report's table of three years, from the generated tables."""
+    validation = _sections(LIGHTGBM_TABLE.read_text(encoding="utf-8"), "##")
+    ranking, _, calibration, differences = (validation[title] for title in STOP_1_SECTIONS)
+    comparison = _sections(KEY_SECONDARY.read_text(encoding="utf-8"), "##")["The comparison"]
+    years = [_results_of("2024"), _results_of("2025")]
+    whole, injury_based = "All of 2023 (the primary comparison)", "Injury-based periods only"
+    rule, regression = "LightGBM minus rule heuristic", "LightGBM minus logistic regression"
+    at_20, estimate = "Recall at 20%", "First seed (95% CI)"
+
+    def later(section: str, column: str, *row: str) -> list[str]:
+        return [_cell(year[section], column, *row) for year in years]
+
+    rates = [re.findall(r"of which [\d,]+ KSI \((\d+\.\d%)\)", year[""])[0] for year in years]
+    injury_later = [_rows(year[INJURY_BASED])[1][-1] for year in years]
+    found = "LightGBM, recall at 20%"
+    by_rule = "Rule heuristic, recall at 20%"
+    models = "Every model"
+    return [
+        ["Measure", "2023, validation", "2024, the test", "2025, robustness check"],
+        ["KSI rate", _cell(comparison, "KSI rate", whole), *rates],
+        [
+            "Recall at 20%: LightGBM",
+            _cell(comparison, found, whole),
+            *later(models, FIRST_SEED, at_20),
+        ],
+        [
+            "Recall at 20%: rule heuristic",
+            _cell(comparison, by_rule, whole),
+            *later(models, "Rule heuristic", at_20),
+        ],
+        [
+            "**LightGBM minus the rule**",
+            _cell(comparison, "Difference", whole),
+            *later("Differences", "Difference", rule, at_20),
+        ],
+        [
+            "The same, injury-based reporting only",
+            _cell(comparison, "Difference", injury_based),
+            *injury_later,
+        ],
+        [
+            "LightGBM minus the logistic regression",
+            _cell(differences, "Estimate", regression, at_20),
+            *later("Differences", "Difference", regression, at_20),
+        ],
+        *(
+            [metric, _cell(source, estimate, metric), *later(models, FIRST_SEED, metric)]
+            for metric, source in (("PR-AUC", ranking), ("ROC-AUC", ranking), ("ECE", calibration))
+        ),
+    ]
+
+
+def _unprinted(finding: str, source: str) -> list[str]:
+    """The numbers of a finding that none of the sections its row names prints.
+
+    The years 2024 and 2025 are left out: the row's source names them.
+    """
+    years, _, titles = source.partition(": ")
+    title = titles.strip('"')
+    printed = "\n".join(_results_of(year)[title] for year in years.split(", "))
+    numbers = ESTIMATE.findall(re.sub(r"\b202[45]\b", "", finding))
+    return [
+        number
+        for number in numbers
+        if not re.search(rf"(?<![\w.,-]){re.escape(number)}(?![\d%]|[.,]\d)", printed)
+    ]
+
+
+def test_the_stop_2_report_quotes_the_test_run_unchanged() -> None:
+    report = STOP_2_REPORT.read_text(encoding="utf-8")
+    (primary,) = [
+        line
+        for line in RESULTS.read_text(encoding="utf-8").splitlines()
+        if line.startswith("**The primary comparison (protocol §7).**")
+    ]
+    assert primary in report.splitlines()
+    quoted = _sections(report, "###")
+    assert _rows(quoted["Every model on 2024"]) == _rows(_results_of("2024")["Every model"])
+    assert _rows(quoted["Three years side by side"]) == _three_years()
+
+
+def test_the_stop_2_report_takes_each_finding_from_the_section_it_names() -> None:
+    section = STOP_2_REPORT.read_text(encoding="utf-8").split("## 3. What the planned analyses", 1)
+    _, *findings = _rows(section[1].split("\n### ", 1)[0])
+    assert findings
+    for _, finding, source in findings:
+        assert ESTIMATE.search(finding), f"no number: {finding[:60]}"
+        assert not _unprinted(finding, source), f"not printed: {_unprinted(finding, source)}"
+
+
+@pytest.mark.parametrize(
+    ("finding", "source", "wrong"),
+    [
+        ("In 2025 the gain is 0.0689.", f'2024: "{INJURY_BASED}"', "0.0689"),
+        ("ECE is 0.013 (0.011 to 0.017).", '2024: "Every model"', "0.013 (0.011 to 0.017)"),
+        ("Of 9,993 collisions,", '2024: "Subgroups of LightGBM"', "9,993"),
+    ],
+)
+def test_a_finding_from_another_year_or_with_another_number_is_found(
+    finding: str, source: str, wrong: str
+) -> None:
+    assert _unprinted(finding, source) == [wrong]

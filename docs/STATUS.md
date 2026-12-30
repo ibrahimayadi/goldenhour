@@ -7,8 +7,9 @@ ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; A
 cut-offs: nothing that was compared differs from the pipeline; STOP 1 approved on 2026-12-29, and the
 first test run stopped the same day at a data contract, before any model saw 2024 (ADR-0031); the single
 evaluation on 2024 finished on 2026-12-30, in a second approved run: the model beats the rule heuristic by the
-protocol's rule (README and the test-set log); STOP 2 not started; CI stops at once on a stale lock and
-skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on 2026-12-29; no rerun downloads DfT's files before STOP 2 (#176, #177;
+protocol's rule (README and the test-set log); STOP 2 approved the same day, so these are M3's final results;
+CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on
+2026-12-29; no rerun downloads DfT's files until a pull request restores the download (#176, #177;
 ADR-0030); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
 release preparation paused by the owner)_
 
@@ -19,7 +20,8 @@ six boundaries ("Decided at the M3 GO" below). M3 delivers (spec §9) the tuning
 calibration, five seeds and every analysis of spec §4 on the validation year, then stops before
 the test set (STOP 1). The single test evaluation runs only with the owner's separate approval
 at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gates. The evaluation ran on
-2026-12-30 ("Test-set evaluation log" below). STOP 2 has not started: it needs the owner's word.
+2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
+STOP 2" below). What is left of M3 is listed under "Next".
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -508,6 +510,17 @@ The decision was recorded in #180, merged on 2026-12-29 as `e4ba3b8` with the ow
 tree is the approved one. All five workflows passed on `main`: CI (run 52493876726), Security (run
 52493877117), Scorecard (run 52493876773), Release (run 52493876646) and the ML pipeline (run
 52493876809), whose job was skipped because no pipeline file had changed.
+
+### Decided at STOP 2 (2026-12-30)
+
+The owner's answer to the [report](milestones/M3-stop2-report.md), which quotes it word for word:
+- the results of 2024 are the final results of M3, "with all documented protocol deviations, limitations
+  and unfavourable findings retained transparently";
+- the model registry: adding the final test results is approved (ADR-0020);
+- DfT's downloads: future pipeline downloads are allowed, "including releases containing 2024, provided the
+  sealed-test protections and existing approval controls remain intact". The ruling of 2026-12-28 had not
+  authorised them (ADR-0030);
+- the pull request with the report is merged only with the owner's separate approval, and M4 does not start.
 
 ### Next
 
@@ -1430,16 +1443,25 @@ M3, in the order of the readiness assessment:
    - **The owner's second run, `test-2024-run-2`, finished on 2026-12-30.** It is the single evaluation on
      2024. Its results are in [`reports/test_run/`](../reports/test_run/results.md) and the README, and its
      record is in the test-set log.
-   - Next: STOP 2, the owner's review of the results. It starts only when the owner says so.
+   - **STOP 2 was approved on 2026-12-30** ("Go at STOP 2"), on the report
+     [`M3-stop2-report.md`](milestones/M3-stop2-report.md), written from the published files only. The
+     reviewer subagent checked it twice before it was put to the owner. It found no wrong number, but claims
+     that were too strong and unfavourable results that were missing; they were corrected.
+   - The boxes of issue #21 are the owner's to tick. Its first one cannot be ticked as written (the report,
+     §4).
+
+Left in M3, each in a pull request of its own and none started:
+- The registry gets the test metrics of the five scored files and the status `evaluated`. Its check lets a
+  merged entry change its status only, so that code and its tests change too (ADR-0020).
+- DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
+- The `download` stage and CI's download are restored (ADR-0030). The stages of DfT's two small tables stay
+  frozen. Until then nothing downloads. ADR-0030's own policy tests require the freeze, so that pull request
+  has to change them. It must say exactly which protections stay and which change, for the owner to approve.
 
 With the owner, none of them blocking M3:
-- The model registry (ADR-0020). It says that the test evaluation fills the test metrics in
-  `models/registry.json` and adds the status `evaluated`. Neither is done: the entries of the five scored
-  files still say `null` and `frozen`. The owner asked that the results' pull request preserve all existing
-  model configurations, thresholds and approved results. Claude Code read this as covering the registry, so
-  the update waits for the owner's decision.
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
-  comment in `dvc.yaml` still says that the old name lasts "until issue #154".
+  comment in `dvc.yaml` still says that the old name lasts "until issue #154". The rename changes
+  `params.yaml`, after which the metrics of 2024 cannot be computed again (ADR-0028).
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
   that a full `dvc repro` streams DfT's files, and a second weekly pipeline run would give the saved raw
   data more margin before GitHub may delete them (ADR-0030).
@@ -1519,11 +1541,12 @@ After release-please creates a release:
 ### Blockers and open items
 
 - **The run's private folder, `data/test_run`,** is on the owner's computer only, and holds the only saved
-  predictions of 2024. A private backup is the owner's to make (ADR-0028). Never publish, change or delete the
-  folder.
-- **CI depends on its saved raw data until STOP 2** (ADR-0030). GitHub may delete them once they are
-  unused for 7 days, and each pipeline run that restores them renews them. If they are lost, the
-  pipeline stops until the owner approves one download or another source.
+  predictions of 2024. A private backup is the owner's to make (ADR-0028), and is not confirmed yet. It should
+  also hold the run's private log, `.git/goldenhour-test-run`, without which the metrics cannot be computed
+  again. Never publish, change or delete either folder.
+- **CI depends on its saved raw data until its download is restored** (ADR-0030; "Next" above). GitHub
+  may delete them once they are unused for 7 days, and each pipeline run that restores them renews them.
+  If they are lost, the pipeline stops until the owner approves one download or another source.
 - **Do not run the pipeline at a commit from before ADR-0030, rerun an old run on GitHub, or approve one
   that has been waiting since before the merge of #177** (2026-12-28, 21:38 UTC). They use the old code,
   which downloads. For the waiting runs this is inferred, not tested: a run keeps the commit it was
@@ -1534,14 +1557,14 @@ After release-please creates a release:
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
   - severity: medium (CVSS v4 5.2);
-  - no patched version in the advisory, last updated 2026-02-12 (checked 2026-12-29). `diskcache` 5.6.4
+  - no patched version in the advisory, last updated 2026-02-12 (checked 2026-12-30). `diskcache` 5.6.4
     (2026-12-15) would silence the alert but fixes nothing. The real fix is in `dvc-data` 3.18.5, with
     DVC 3.68.0 (2026-12-25), which also fix a second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md);
-  - the owner decided on 2026-12-29 to update DVC after STOP 2. If the second flaw enters pip-audit's
-    databases first, `pip-audit` fails on every pull request until it is handled;
+  - the owner decided on 2026-12-29 to update DVC after STOP 2. It is not done yet. If the second flaw
+    enters pip-audit's databases first, `pip-audit` fails on every pull request until it is handled;
   - set up no DVC remote (#67) before that update;
   - the owner's decision (item I): keep it open and reassess it at every milestone STOP
-    (#68, moved to M3; reassessed for STOP 1 on 2026-12-29, next at STOP 2).
+    (#68, moved to M3; reassessed for STOP 1 on 2026-12-29 and for STOP 2 on 2026-12-30, with no change).
 - **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Accepted risks (owner, 2026-12-22, #141):** two advisories with no fixed release, documented
@@ -1555,7 +1578,7 @@ After release-please creates a release:
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02. The
     owner keeps 13.0.0 all the same (2026-12-28): the upgrade waits for a technical requirement.
-    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2026-12-29: no
+    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2026-12-30: no
     release yet, and `ImageMath` is still named by Pillow's own module only).
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
@@ -1695,7 +1718,8 @@ The stages dropped the rows of 2024's collisions, vehicles and casualties in mem
 unsealed years. For the national totals, this holds since #65. Before that, the stored RAS0101 table
 still held 2024's totals (above), and the code that read it dropped that row. The ML pipeline workflow
 was paused on the day of the ruling, until ADR-0030 was merged the same day (#177). No rerun of a commit
-that has it downloads these files before STOP 2.
+that has it downloads these files before STOP 2. On 2026-12-30, at STOP 2, the owner allowed future pipeline
+downloads on conditions ("Decided at STOP 2" above).
 
 The test set is evaluated exactly once, at the M3 final evaluation STOP, and that run is
 logged here.
