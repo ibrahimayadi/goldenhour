@@ -151,6 +151,10 @@ jobs:
         run: docker run --rm goldenhour:ci uv run --no-sync dvc dag
       - name: Stage entry points start
         run: docker run --rm goldenhour:ci uv run --no-sync python -m goldenhour.data.download --help
+      # Neither command above loads LightGBM, which needs an OpenMP library that Python's packages do
+      # not install (issue #194). Its own tests train and predict on made-up data.
+      - name: LightGBM trains and predicts
+        run: docker run --rm --network none goldenhour:ci uv run --no-sync pytest ml/tests/test_boosting.py
 
   # Publishes the coverage badge from this run's own coverage total (ADR-0004). Pushes to main
   # only, and only when the Python job ran and passed: otherwise the last measured badge stays.
