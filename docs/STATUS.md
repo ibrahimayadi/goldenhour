@@ -1450,9 +1450,18 @@ M3, in the order of the readiness assessment:
    - The boxes of issue #21 are the owner's to tick. Its first one cannot be ticked as written (the report,
      §4).
 
-Left in M3, each in a pull request of its own and none started:
-- The registry gets the test metrics of the five scored files and the status `evaluated`. Its check lets a
-  merged entry change its status only, so that code and its tests change too (ADR-0020).
+The report's own pull request, #186, was merged on 2026-12-30 as `6cbbef8`, with the owner's separate
+approval; `main`'s tree is the approved one. All five workflows passed on `main`: CI (run 52777445912),
+Security (run 52777445995), Scorecard (run 52777445925), Release (run 52777446086) and the ML pipeline (run
+52777446072), whose job was skipped because no pipeline file had changed. The same day the owner asked for
+the three pull requests below to be completed without further approval, merges included. Claude Code merges
+each one only if every check and the full pipeline pass, the outputs are reproduced and the reviewer
+subagent approves. Otherwise it stays open for the owner.
+
+Left in M3, each in a pull request of its own:
+- The registry has the test metrics of the five scored files and the status `evaluated`, copied by code
+  from `reports/test_run/metrics.json`. A merged entry's test metrics can be filled once and never change
+  after that (ADR-0020, amended).
 - DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
 - The `download` stage and CI's download are restored (ADR-0030). The stages of DfT's two small tables stay
   frozen. Until then nothing downloads. ADR-0030's own policy tests require the freeze, so that pull request
