@@ -169,7 +169,8 @@ published. Raising the limit is the owner's decision (STATUS).
 Until STOP 2, a run that finds no raw data in the cache stops instead of downloading them, on `main`
 too (ADR-0030). Condition 2 still keeps such a run from being skipped, so the missing data are
 noticed, but it no longer repairs the cache. The step that refuses a stale `dvc.lock` also refuses a
-revision in which ADR-0030's tests find a download.
+revision in which ADR-0030's tests find a download. *Added on 2026-12-30:* since STOP 2, such a run
+downloads the raw data again, and on `main` it saves them (ADR-0030, amended).
 
 ## Pros and Cons of the Options
 

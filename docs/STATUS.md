@@ -9,8 +9,8 @@ first test run stopped the same day at a data contract, before any model saw 202
 evaluation on 2024 finished on 2026-12-30, in a second approved run: the model beats the rule heuristic by the
 protocol's rule (README and the test-set log); STOP 2 approved the same day, so these are M3's final results;
 CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on
-2026-12-29; no rerun downloads DfT's files until a pull request restores the download (#176, #177;
-ADR-0030); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
+2026-12-29; the pipeline may download its raw data again, while DfT's two small tables stay frozen
+(ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
 release preparation paused by the owner)_
 
 ## Current milestone: M3 (Model & analysis): **in progress**
@@ -1464,9 +1464,9 @@ or a protection of 2024 would be weakened beyond what the owner allowed at STOP 
   code from `reports/test_run/metrics.json`. A merged entry's test metrics can be filled once and never
   change after that (ADR-0020, amended).
 - DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
-- The `download` stage and CI's download are restored (ADR-0030). The stages of DfT's two small tables stay
-  frozen. Until then nothing downloads. ADR-0030's own policy tests require the freeze, so that pull request
-  has to change them. It must say exactly which protections stay and which change.
+- The `download` stage and CI's download are restored (ADR-0030, whose amendment lists what changes and what
+  stays). The stages of DfT's two small tables stay frozen. ADR-0030's own policy tests required the freeze of
+  all three, so they changed: they now accept this one stage and CI's one step, and nothing else.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1554,12 +1554,12 @@ After release-please creates a release:
   predictions of 2024. A private backup is the owner's to make (ADR-0028), and is not confirmed yet. It should
   also hold the run's private log, `.git/goldenhour-test-run`, without which the metrics cannot be computed
   again. Never publish, change or delete either folder.
-- **CI depends on its saved raw data until its download is restored** (ADR-0030; "Next" above). GitHub
-  may delete them once they are unused for 7 days, and each pipeline run that restores them renews them.
-  If they are lost, the pipeline stops until the owner approves one download or another source.
+- **CI's restored download has not run yet** (ADR-0030, amended). It runs only if GitHub has deleted the
+  saved raw data, which it may do once they are unused for 7 days. The run's report then says "downloaded from
+  DfT".
 - **Do not run the pipeline at a commit from before ADR-0030, rerun an old run on GitHub, or approve one
   that has been waiting since before the merge of #177** (2026-12-28, 21:38 UTC). They use the old code,
-  which downloads. For the waiting runs this is inferred, not tested: a run keeps the commit it was
+  which also reads DfT's table with 2024's national totals. For the waiting runs this is inferred, not tested: a run keeps the commit it was
   created for. On that day there were 42 of them, all on release-please's branch (#50).
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
   stores RAS0101 as published, 2024's national totals included.

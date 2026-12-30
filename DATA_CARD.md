@@ -168,10 +168,10 @@ truth:
 * **Licence.** STATS19 is published by DfT under the Open Government Licence v3.0. It "contains
   public sector information licensed under the Open Government Licence v3.0" (see
   `DATA_LICENSE.md`).
-* Raw data is never committed. The pipeline's `download` stage fetched it, and its hashes are pinned;
-  until STOP 2 no rerun downloads it again (ADR-0030). Two of DfT's published summaries are in git,
-  in `data/reference/`: the national totals of the unsealed years, and the police forces' adoption
-  dates.
+* Raw data is never committed. The pipeline's `download` stage fetches it if it is missing, and its
+  hashes are pinned. DfT's files also hold 2024, whose rows are dropped while they stream (ADR-0005,
+  ADR-0030). Two of DfT's published summaries are in git, in `data/reference/`: the national totals of
+  the unsealed years, and the police forces' adoption dates.
 * From v0.2.0, `release-assets.yml` attaches to each milestone release the processed and feature
   tables, the model, the validation predictions, the metrics, the results table and the data-quality
   reports (ADR-0016); no release has run it yet. They all come from one build of the tag on

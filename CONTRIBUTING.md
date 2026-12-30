@@ -54,28 +54,28 @@ set as below:
 uv run dvc repro --force --downstream build
 ```
 
-It reruns every stage except the three that download, both searches included. Those three are frozen
-until STOP 2 ("Raw data" below). ADR-0021 accepts the rerun only if
-every output is identical ("Protecting 2023"). The approval of STOP 1 covers Python's version too
-(ADR-0028).
+It reruns every stage except the three that download, both searches included. `download` is left out
+because it would write new retrieval times into `data/manifest.json`; the two others are frozen ("Raw
+data" below). ADR-0021 accepts the rerun only if every output is identical ("Protecting 2023"). The
+approval of STOP 1 covers Python's version too (ADR-0028).
 
 ### Raw data
 
-DfT's files hold the sealed 2024 beside the other years. Until a pull request restores the download
-(allowed on conditions at STOP 2, not done yet), no rerun may download them, on CI or locally (the
-owner's decision, 2026-12-28; ADR-0030). The three stages that download are frozen in `dvc.yaml`, so
-`make repro` never runs them:
+DfT's files hold 2024 beside the other years. The owner allowed the pipeline to download them again at
+STOP 2 (ADR-0030, amended). 2024's rows are dropped while they stream, and never stored:
 
-- In a clone without `data/raw`, `make repro` stops with "missing data". Within this project, running
-  `python -m goldenhour.data.download` by hand needs the owner's approval.
-- CI takes the raw data from GitHub's cache, and stops if they are not there.
-- DfT's totals and adoption dates are read from `data/reference/`, whose two files are in git. Commits
+- In a clone without `data/raw`, `make repro` downloads them. It also does if the download's code, its
+  configuration or the splits change. A new release of DfT's stops the stage (ADR-0005).
+- CI takes the raw data from GitHub's cache, and downloads them only if they are not there. No other
+  automation may (policy tests).
+- `reference` and `reporting_systems` stay frozen in `dvc.yaml`, so `make repro` never runs them. DfT's
+  totals and adoption dates are read from `data/reference/`, whose two files are in git. Commits
   from before ADR-0030 do not track them, so checking one out removes them from the working copy. A
   return to a newer commit brings them back. On the older commit, `dvc checkout` does so only if this
   clone's DVC cache still holds them.
 - Do not rerun the pipeline at a commit from before ADR-0030, or an old run on GitHub, and do not
   approve a run that has been waiting since before ADR-0030 was merged (#177): they use the old code,
-  which downloads.
+  which also reads DfT's table with 2024's national totals.
 
 ### Updating Python dependencies (`uv.lock`)
 

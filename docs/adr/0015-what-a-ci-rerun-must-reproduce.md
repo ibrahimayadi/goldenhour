@@ -214,7 +214,8 @@ saves it. The whole pipeline also runs every week.
 
 Until STOP 2, a run that finds no raw data in the cache stops, instead of running the download stage
 (ADR-0030). The `reference` and `reporting_systems` stages are frozen too: a rerun reads their two files
-from git and does not regenerate them.
+from git and does not regenerate them. *Added on 2026-12-30:* since STOP 2, such a run downloads the raw
+data again (ADR-0030, amended). The two other stages stay frozen.
 
 ## Pros and Cons of the Options
 

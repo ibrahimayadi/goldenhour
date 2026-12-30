@@ -149,6 +149,11 @@ replaces the acceptance quoted under "Consequences". Until STOP 2 no rerun runs 
 stage is frozen, and CI stops if it has no saved raw data (ADR-0030). The shards already kept, their
 hashes and the filter do not change.
 
+### Amendment (2026-12-30): the download is allowed again
+
+At STOP 2 the owner allowed future pipeline downloads, on conditions (ADR-0030, amended). The stage is no
+longer frozen. It still drops 2024's rows while they stream, and writes, counts and logs none of them.
+
 ## Pros and Cons of the Options
 
 ### Filter while streaming

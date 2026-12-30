@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-28
-decision-makers: project owner (ruled on 2026-12-28 what counts as access to 2024, approved building this proposal locally, then the merge); Claude Code (proposed in issue #176)
+decision-makers: project owner (ruled on 2026-12-28 what counts as access to 2024, approved building this proposal locally, then the merge; allowed the raw data's download again at STOP 2, 2026-12-30); Claude Code (proposed in issue #176)
 ---
 
 # No rerun downloads DfT's files before STOP 2
@@ -114,6 +114,40 @@ files can stay in git.
 * CI's step without saved raw data stops the job.
 
 These tests catch mistakes, not intent: code written to get round them could.
+
+### Amendment (2026-12-30, issue #21): the raw data can be downloaded again
+
+At STOP 2 the owner allowed "future pipeline downloads, including releases containing 2024, provided the
+sealed-test protections and existing approval controls remain intact". This does what "After STOP 2" above
+planned.
+
+**What changes:**
+
+* `download` is no longer frozen. `dvc repro` runs it if `data/raw` is missing, or if its code, its
+  configuration or the splits change. A fresh clone can then rebuild everything.
+* When the Actions cache holds no raw data, CI downloads them, with the same command as before #177. The
+  run's report says so.
+* Each such download streams 2024's rows and drops them. By the owner's definition that is access to
+  2024. It is now allowed for this stage.
+
+**What stays:**
+
+* `reference` and `reporting_systems` stay frozen, and git holds their two files. No rerun reads the
+  table with 2024's national totals.
+* The download stage itself does not change. It writes no row of a sealed year, checks the release
+  against its pinned hashes, and stops on a new release or a badly formed record (ADR-0005). In CI, the
+  committed manifest is then checked against the files kept.
+* 2024 is still sealed in `params.yaml`. The checks that refuse it in the data and in the models are
+  untouched, and so are the test run's own fetch, approval and record (ADR-0028). 2024 stays evaluated
+  once.
+* No other automation may download. The policy tests now accept one step only, in the composite action,
+  with its exact command and condition. They still run before CI restores or downloads anything.
+
+The advice against rerunning old commits, old runs on GitHub or runs that wait since before #177 stays:
+their code would also read the table with 2024's national totals.
+
+The restored CI step has not run in this form: no run has lacked the saved data since #177. Before #177
+the same command last downloaded them on CI on 2026-12-10.
 
 ## Pros and Cons of the Options
 

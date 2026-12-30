@@ -1,7 +1,7 @@
 name: Reproduce the pipeline
 description: >-
-  Install the locked environment, stop if a lock file is stale, restore the raw STATS19 shards or
-  stop if none are saved, check them against the committed manifest and run `dvc repro` (ADR-0015,
+  Install the locked environment, stop if a lock file is stale, restore or download the raw
+  STATS19 shards, check them against the committed manifest and run `dvc repro` (ADR-0015,
   ADR-0029, ADR-0030). Used by ml-pipeline.yml and release-assets.yml; expects the repository
   checked out at the revision to reproduce.
 
@@ -17,7 +17,7 @@ inputs:
 outputs:
   raw-data:
     description: Where the raw shards came from, for the run's report.
-    value: ${{ steps.raw.outputs.cache-hit == 'true' && 'restored from the Actions cache' || 'not saved' }}
+    value: ${{ steps.raw.outputs.cache-hit == 'true' && 'restored from the Actions cache' || 'downloaded from DfT' }}
 
 runs:
   using: composite
@@ -32,16 +32,16 @@ runs:
     # A stale lock cannot be merged (policy tests), so a rerun of an hour or more would prove
     # nothing. `uv sync --locked` above refuses a stale uv.lock; this refuses a stale dvc.lock. It is
     # a step of the job, not a job of its own that skips this one: GitHub counts a skipped check as
-    # passed (ADR-0029). The last two tests stop a revision in which they find a download of DfT's files
-    # (ADR-0030): ci.yml runs them too, but this job does not wait for it.
-    - name: Stop if dvc.lock is stale or a rerun could download
+    # passed (ADR-0029). The last two tests stop a revision in which they find another download than
+    # the one below (ADR-0030): ci.yml runs them too, but this job does not wait for it.
+    - name: Stop if dvc.lock is stale or something else could download
       shell: bash
       run: >-
         uv run pytest
         tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params
         tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git
-        tests/test_repository_policies.py::test_every_stage_that_downloads_is_frozen_and_no_other
-        tests/test_repository_policies.py::test_no_automation_runs_a_download
+        tests/test_repository_policies.py::test_every_stage_that_downloads_is_known_and_dfts_tables_stay_frozen
+        tests/test_repository_policies.py::test_no_automation_downloads_but_the_pipelines_own_step
 
     # The raw shards (unsealed years only) are the one input too large to fetch on every run. The
     # cache key is the committed manifest, which pins every shard's SHA-256.
@@ -51,18 +51,18 @@ runs:
       with:
         path: data/raw
         key: stats19-raw-${{ hashFiles('data/manifest.json') }}
-    # DfT's files hold the sealed 2024 too, so until STOP 2 nothing downloads them here (ADR-0030).
-    # GitHub may delete a cache that no run has restored for 7 days.
-    - name: Stop if no raw data are saved
+    # GitHub may delete a cache that no run has restored for 7 days. Only then, the download stage
+    # streams DfT's files, checks them against the pinned hashes and writes only the unsealed years, as
+    # it does locally. 2024's rows pass through and are dropped, which the owner allowed at STOP 2
+    # (ADR-0030). Its new manifest goes to a temporary file: the committed one is what the shards are
+    # checked against.
+    - name: Download the raw data
       if: steps.raw.outputs.cache-hit != 'true'
       shell: bash
-      run: |
-        echo "::error title=No raw data::The Actions cache holds no raw data for this manifest. Downloading DfT's files needs the owner's approval until STOP 2 (ADR-0030)."
-        exit 1
+      run: uv run python -m goldenhour.data.download --manifest "$RUNNER_TEMP/manifest.json"
     - name: Check the raw data against the committed manifest
       shell: bash
       run: uv run python -m goldenhour.data.download --verify-only
-    # Not reached until the download is back, after STOP 2: the step above stops a run without data.
     - name: Save the raw data
       if: steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -70,8 +70,8 @@ runs:
         path: data/raw
         key: ${{ steps.raw.outputs.cache-primary-key }}
 
-    # On a fresh runner DVC's own cache is empty. Committing the checked shards records them as they
-    # are. An unfrozen download stage would otherwise run again.
+    # DVC treats an output missing from its own cache as changed, so on a fresh runner it would
+    # rerun the download stage. Committing the checked shards records them as they are.
     - name: Record the raw data in the DVC cache
       shell: bash
       env:
