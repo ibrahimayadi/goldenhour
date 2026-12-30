@@ -1433,6 +1433,9 @@ M3, in the order of the readiness assessment:
    - Next: STOP 2, the owner's review of the results. It starts only when the owner says so.
 
 With the owner, none of them blocking M3:
+- The model registry (ADR-0020). It says that the test evaluation fills the test metrics in
+  `models/registry.json` and adds the status `evaluated`. Neither is done: the entries still say `null` and
+  `frozen`. The owner asked that the results' pull request leave every model file and configuration as it is.
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154".
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
@@ -1709,7 +1712,7 @@ on commit `f57d7d7`.
   other 2024 record was opened.
 - **Deviation from the protocol (§10):** ADR-0031 changes a contract after 2024 was fetched. It accepts this
   exact value, in this column, for 2024 only. No model, label or exclusion rule reads the column. The ADR
-  lists what was learned about 2024, and the checks that have not run yet.
+  lists what was learned about 2024, and the checks that had not run then.
 - The run's log was committed with the results of the second run, not before: the command takes a committed
   log as a finished run (ADR-0028).
 
@@ -1735,13 +1738,18 @@ threshold frozen from 2023. The single evaluation is used up: no model is ever a
   at 02:14.
 - **Checks in the run.** Every contract passed, those that the first run had not reached included, and the
   counts equalled DfT's totals for the year; the run stops otherwise. The metrics were computed twice with the
-  same result, and an independent implementation agreed with 5,409 numbers, by the command's own output.
+  same result. By the command's own output, an independent implementation agreed with 5,409 numbers: the
+  estimates, the sizes and the interval of the primary comparison. It did not compute the other intervals, and
+  it started from the same loaded files (ADR-0028).
 - **Checks after it.** Claude Code checked the published files against the log's hashes, without running or
   opening anything private. They hold summaries only, and no collision identifier.
 - **Deviation from the protocol (§10):** one data contract had been changed after 2024 was fetched. The value
   2023, an impossible vehicle age, is accepted in 26 vehicle rows of the 2024 data (ADR-0031, accepted with
   the merge of #183). The rows belong to collisions of 2024. No model, label or exclusion rule reads the
   column. The generated tables do not mention it, because they are made from the metrics only.
+- **How to read it.** Recorded KSI reflects both injury severity and how each police force records it, so a
+  better score is not automatically a better identification of severe injuries (protocol §3). The README and
+  the generated report give the other limits.
 - **Not reproducible by CI,** because a second evaluation is what the protocol forbids (ADR-0028). The
   predictions stay private, and their hashes above let a later copy be checked.
 - **From now on,** nothing about a model may change, and any later analysis of 2024 is post hoc (protocol §10).
