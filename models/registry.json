@@ -1,9 +1,9 @@
 {
-  "description": "The model registry (spec section 4, ADR-0020): one entry per model version, read from the files at its source, the squash commit on main whose dvc.lock first records the model's hash.",
+  "description": "The model registry (spec section 4, ADR-0020): one entry per model version, read from the files at its source, the squash commit on main whose dvc.lock first records the model's hash. The test metrics are copied from the published record of the single test evaluation, for the files that it scored.",
   "models": [
     {
       "name": "baselines",
-      "status": "frozen",
+      "status": "evaluated",
       "stage": "validate_baselines",
       "model": {
         "path": "models/baselines.pkl",
@@ -47,7 +47,38 @@
             }
           }
         },
-        "test": null
+        "test": {
+          "record": "reports/test_run/metrics.json",
+          "run": "test-2024-run-2",
+          "commit": "dcb6456211ba1679ffa3c160d491e9af2dd4aa75",
+          "year": 2024,
+          "results": {
+            "prior_rate": {
+              "pr_auc": {
+                "estimate": 0.2879631179138306,
+                "lower": 0.2849785473196121,
+                "upper": 0.2911489984898912
+              },
+              "calibrated": true
+            },
+            "heuristic": {
+              "pr_auc": {
+                "estimate": 0.3687488371546335,
+                "lower": 0.3634920116475091,
+                "upper": 0.37449338673848226
+              },
+              "calibrated": false
+            },
+            "logistic_regression": {
+              "pr_auc": {
+                "estimate": 0.42890815842588903,
+                "lower": 0.42231026088993856,
+                "upper": 0.43570384221888925
+              },
+              "calibrated": true
+            }
+          }
+        }
       }
     },
     {
@@ -101,7 +132,7 @@
     },
     {
       "name": "lightgbm_frozen",
-      "status": "frozen",
+      "status": "evaluated",
       "stage": "validate_lightgbm",
       "model": {
         "path": "models/lightgbm_frozen.pkl",
@@ -258,12 +289,30 @@
           "calibrated": false,
           "chosen_on_this_year": true
         },
-        "test": null
+        "test": {
+          "record": "reports/test_run/metrics.json",
+          "run": "test-2024-run-2",
+          "commit": "dcb6456211ba1679ffa3c160d491e9af2dd4aa75",
+          "year": 2024,
+          "results": {
+            "pr_auc": {
+              "estimate": 0.4638666895142914,
+              "lower": 0.4572281760458442,
+              "upper": 0.47061149675988456
+            },
+            "pr_auc_across_seeds": {
+              "mean": 0.46333303831601863,
+              "sd": 0.00031461169220359285
+            },
+            "calibrated": true,
+            "chosen_on_this_year": false
+          }
+        }
       }
     },
     {
       "name": "lightgbm_borderline_frozen",
-      "status": "frozen",
+      "status": "evaluated",
       "stage": "borderline_lightgbm",
       "model": {
         "path": "models/lightgbm_borderline_frozen.pkl",
@@ -346,12 +395,26 @@
           "calibrated": false,
           "chosen_on_this_year": true
         },
-        "test": null
+        "test": {
+          "record": "reports/test_run/metrics.json",
+          "run": "test-2024-run-2",
+          "commit": "dcb6456211ba1679ffa3c160d491e9af2dd4aa75",
+          "year": 2024,
+          "results": {
+            "pr_auc": {
+              "estimate": 0.5100945281309629,
+              "lower": 0.503180966137078,
+              "upper": 0.5170142071355982
+            },
+            "calibrated": true,
+            "chosen_on_this_year": false
+          }
+        }
       }
     },
     {
       "name": "lightgbm_no_regime_frozen",
-      "status": "frozen",
+      "status": "evaluated",
       "stage": "regime_variants_lightgbm",
       "model": {
         "path": "models/lightgbm_no_regime_frozen.pkl",
@@ -425,12 +488,26 @@
           "calibrated": false,
           "chosen_on_this_year": true
         },
-        "test": null
+        "test": {
+          "record": "reports/test_run/metrics.json",
+          "run": "test-2024-run-2",
+          "commit": "dcb6456211ba1679ffa3c160d491e9af2dd4aa75",
+          "year": 2024,
+          "results": {
+            "pr_auc": {
+              "estimate": 0.4618069335477319,
+              "lower": 0.45540655625260223,
+              "upper": 0.4686418009842091
+            },
+            "calibrated": true,
+            "chosen_on_this_year": false
+          }
+        }
       }
     },
     {
       "name": "lightgbm_flag_months_frozen",
-      "status": "frozen",
+      "status": "evaluated",
       "stage": "regime_variants_lightgbm",
       "model": {
         "path": "models/lightgbm_flag_months_frozen.pkl",
@@ -511,7 +588,21 @@
           "calibrated": false,
           "chosen_on_this_year": true
         },
-        "test": null
+        "test": {
+          "record": "reports/test_run/metrics.json",
+          "run": "test-2024-run-2",
+          "commit": "dcb6456211ba1679ffa3c160d491e9af2dd4aa75",
+          "year": 2024,
+          "results": {
+            "pr_auc": {
+              "estimate": 0.46407056843839667,
+              "lower": 0.45751156839286766,
+              "upper": 0.47074801265632993
+            },
+            "calibrated": true,
+            "chosen_on_this_year": false
+          }
+        }
       }
     }
   ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -14,6 +15,7 @@ import yaml
 from goldenhour.evaluation import regime_variants
 from goldenhour.models import registry
 from goldenhour.models.registry import Registered, RegistryConfig, RegistryError
+from goldenhour.test_run import approval, measure
 
 FIXED = {"objective": "binary", "seed_free": True}
 CONFIG = RegistryConfig.model_validate(
@@ -769,7 +771,10 @@ def test_entries_on_main_stay_unchanged_but_for_their_status(repo: Repo) -> None
     dropped = [item for item in entries if item["model"]["md5"] != "m1"]
     changed = json.loads(json.dumps(entries))
     changed[0]["params"]["seed"] = 1
-    kept = "lightgbm m1: main's registry holds it, so it stays, unchanged"
+    kept = (
+        "lightgbm m1: main's registry holds it, so it stays, unchanged but for its status and the "
+        "published test metrics"
+    )
 
     # m1 became superseded: a status change, allowed.
     assert _check(repo, entries, "m2") == []
@@ -861,3 +866,283 @@ def test_the_regime_entries_name_the_stage_record_and_inputs_the_pipeline_uses()
         record = regime_variants.DEFAULT_METRICS_PATH.relative_to(registry.REPO_ROOT)
         assert models[name].record == record.as_posix()
     assert registry.REPORTING_SYSTEMS in stages[registry.REGIME_STAGE]["deps"]
+
+
+MODELS = {
+    "lightgbm_frozen": FROZEN,
+    "lightgbm_borderline_frozen": BORDERLINE,
+    **REGIME,
+    "baselines": CONFIG.models["baselines"],
+    "lightgbm": LIGHTGBM,
+}
+"""Every model of the real registry, on the invented files."""
+SCORED = [name for name in MODELS if name != "lightgbm"]
+TEST_RECORD = "reports/published.json"
+
+
+def _all_locked(baselines: str = "b1") -> str:
+    """A lock with every model."""
+    stages: dict[str, Any] = {}
+    for text in (
+        _lock(baselines=baselines, lightgbm="m1"),
+        _frozen_lock(),
+        _borderline_lock(),
+        _regime_lock(),
+    ):
+        stages |= yaml.safe_load(text)["stages"]
+    return yaml.safe_dump({"stages": stages})
+
+
+def _pr_auc(estimate: float) -> dict[str, Any]:
+    return {"metrics": {"pr_auc": {"estimate": estimate}, "roc_auc": {"estimate": 0.9}}}
+
+
+def _evaluation(commit: str, lock_text: str, files: list[str]) -> dict[str, Any]:
+    """The published record of a run at ``commit``, with another value for every model and year."""
+    year = {
+        "role": "test",
+        "models": {
+            "prior_rate": _pr_auc(0.28),
+            "heuristic": _pr_auc(0.36),
+            "logistic_regression": _pr_auc(0.42),
+            "lightgbm": _pr_auc(0.46),
+        },
+        "across_seeds": {"pr_auc": {"mean": 0.461, "sd": 0.002}, "roc_auc": {"mean": 0.9}},
+        "variants": {
+            "borderline": _pr_auc(0.51),
+            "without_regime": _pr_auc(0.45),
+            "flag_switch_months": _pr_auc(0.47),
+        },
+    }
+    drift = {**year, "role": "drift", "models": {"lightgbm": _pr_auc(0.1)}, "variants": {}}
+    approved = {
+        **{path: "a" * 64 for path in files},
+        registry.LOCK: hashlib.sha256(lock_text.encode("utf-8")).hexdigest(),
+    }
+    run = {"id": "run-2", "commit": commit, "approved_files": approved}
+    return {"run": run, "years": {"2031": drift, "2030": year}}
+
+
+def _merge_every_model(repo: Repo) -> str:
+    """One commit on main with every model; returns its lock."""
+    lock_text = _all_locked()
+    repo.commit(
+        "feat: every model (#20)",
+        {
+            registry.LOCK: lock_text,
+            registry.REFIT_RECORD: _lightgbm_record(0.47),
+            CONFIG.models["baselines"].record: _baselines_record(0.44),
+            FROZEN.record: _frozen_record(),
+            BORDERLINE.record: _borderline_record(),
+            REGIME_RECORD: _regime_record(),
+        },
+    )
+    return lock_text
+
+
+def _config(status: str, record: str | None = TEST_RECORD) -> RegistryConfig:
+    """Every model, those that a run scores with ``status``, and the published record."""
+    models = {
+        name: model.model_copy(update={"status": status}) if name in SCORED else model
+        for name, model in MODELS.items()
+    }
+    return RegistryConfig(models=models, test_record=record)
+
+
+def _publish(repo: Repo, lock_text: str) -> str:
+    """Publish the record of a run at main's head; returns the run's commit."""
+    commit = repo.git("rev-parse", "HEAD").strip()
+    record = _evaluation(commit, lock_text, [MODELS[name].path for name in SCORED])
+    repo.commit("docs: results (#22)", {TEST_RECORD: json.dumps(record)})
+    return commit
+
+
+def _evaluated(repo: Repo) -> tuple[str, str]:
+    """Merge every model, register them, then publish the test run; returns its lock and commit."""
+    lock_text = _merge_every_model(repo)
+    config = _config("frozen", None)
+    before = registry.build(config, repo=repo.path, lock_text=lock_text, ref="main")
+    assert {item["metrics"]["test"] for item in before} == {None}
+    _merge_registry(repo, before, 21)
+    return lock_text, _publish(repo, lock_text)
+
+
+EVALUATED = _config("evaluated")
+
+
+def _build(
+    repo: Repo, lock_text: str, config: RegistryConfig = EVALUATED
+) -> dict[str, dict[str, Any]]:
+    built = registry.build(config, repo=repo.path, lock_text=lock_text, ref="main")
+    return {item["name"]: item for item in built}
+
+
+def _problems(
+    repo: Repo,
+    entries: dict[str, dict[str, Any]],
+    lock_text: str,
+    config: RegistryConfig = EVALUATED,
+) -> list[str]:
+    models = {"models": list(entries.values())}
+    return registry.check(models, config, repo=repo.path, lock_text=lock_text, ref="main")
+
+
+def test_the_scored_models_get_their_own_test_metrics(repo: Repo) -> None:
+    lock_text, commit = _evaluated(repo)
+
+    built = _build(repo, lock_text)
+
+    on_the_test_year = {"calibrated": True, "chosen_on_this_year": False}
+    results = {
+        "lightgbm_frozen": {
+            "pr_auc": {"estimate": 0.46},
+            "pr_auc_across_seeds": {"mean": 0.461, "sd": 0.002},
+            **on_the_test_year,
+        },
+        "lightgbm_borderline_frozen": {"pr_auc": {"estimate": 0.51}, **on_the_test_year},
+        "lightgbm_no_regime_frozen": {"pr_auc": {"estimate": 0.45}, **on_the_test_year},
+        "lightgbm_flag_months_frozen": {"pr_auc": {"estimate": 0.47}, **on_the_test_year},
+        "baselines": {
+            "prior_rate": {"pr_auc": {"estimate": 0.28}, "calibrated": True},
+            "heuristic": {"pr_auc": {"estimate": 0.36}, "calibrated": False},
+            "logistic_regression": {"pr_auc": {"estimate": 0.42}, "calibrated": True},
+        },
+    }
+    run = {"record": TEST_RECORD, "run": "run-2", "commit": commit, "year": 2030}
+    for name, expected in results.items():
+        assert built[name]["metrics"]["test"] == {**run, "results": expected}, name
+        assert built[name]["status"] == "evaluated", name
+    # The run never opened the candidate's file.
+    assert built["lightgbm"]["metrics"]["test"] is None
+    assert built["lightgbm"]["status"] == "candidate"
+    assert _problems(repo, built, lock_text) == []
+
+
+def test_test_metrics_are_filled_once_with_what_the_record_gives(repo: Repo) -> None:
+    """The only change that an entry on main may take besides its status."""
+    lock_text, _ = _evaluated(repo)
+    built = _build(repo, lock_text)
+    name = "lightgbm_frozen"
+    label = f"{name} z1: main's registry holds it, so it stays, unchanged but for its status and"
+
+    wrong = json.loads(json.dumps(built))
+    wrong[name]["metrics"]["test"]["results"]["pr_auc"]["estimate"] = 0.99
+    empty = json.loads(json.dumps(built))
+    empty[name]["metrics"]["test"] = None
+    invented = json.loads(json.dumps(built))
+    invented["lightgbm"]["metrics"]["test"] = built[name]["metrics"]["test"]
+    # The right test metrics do not let anything else change with them.
+    more = json.loads(json.dumps(built))
+    more[name]["metrics"]["validation"]["pr_auc"] = {"estimate": 0.99}
+
+    assert _problems(repo, wrong, lock_text)[0].startswith(label)
+    assert _problems(repo, empty, lock_text)[0].startswith(label)
+    assert _problems(repo, more, lock_text)[0].startswith(label)
+    assert _problems(repo, invented, lock_text)[0].startswith("lightgbm m1: main's registry holds")
+
+
+def test_filled_test_metrics_never_change_again(repo: Repo) -> None:
+    lock_text, _ = _evaluated(repo)
+    built = _build(repo, lock_text)
+    _merge_registry(repo, list(built.values()), 23)
+    kept = "lightgbm_frozen z1: main's registry holds it, so it stays, unchanged but for its status"
+    # Someone empties them, with the status that the version had before.
+    frozen = _config("frozen")
+    emptied = json.loads(json.dumps(built))
+    emptied["lightgbm_frozen"]["metrics"]["test"] = None
+    emptied["lightgbm_frozen"]["status"] = "frozen"
+    assert kept in _problems(repo, emptied, lock_text, frozen)
+    # Someone edits the published record, and rebuilds the registry from it.
+    record = json.loads((repo.path / TEST_RECORD).read_text(encoding="utf-8"))
+    record["years"]["2030"]["models"]["lightgbm"] = _pr_auc(0.99)
+    repo.write(TEST_RECORD, json.dumps(record))
+
+    changed = _build(repo, lock_text)
+
+    assert changed["lightgbm_frozen"]["metrics"]["test"]["results"]["pr_auc"]["estimate"] == 0.99
+    # Neither the new values nor the old ones pass: the registry and its record never part unseen.
+    parted = (
+        "lightgbm_frozen z1: the published record does not give the test metrics that main's "
+        "registry holds"
+    )
+    assert _problems(repo, changed, lock_text) == [kept, parted]
+    assert _problems(repo, built, lock_text) == [parted]
+
+
+def test_evaluated_is_for_the_versions_that_the_run_scored_only(repo: Repo) -> None:
+    lock_text = _merge_every_model(repo)
+    message = "evaluated is for the versions that the test run scored, only"
+
+    too_early = _config("evaluated", None)
+    unscored = _problems(repo, _build(repo, lock_text, too_early), lock_text, too_early)
+    _publish(repo, lock_text)
+    frozen = _config("frozen")
+    still_frozen = _problems(repo, _build(repo, lock_text, frozen), lock_text, frozen)
+
+    assert unscored == still_frozen == [f"{name}: {message}" for name in SCORED]
+
+
+def test_a_version_after_the_run_has_no_test_metrics(repo: Repo) -> None:
+    lock_text, _ = _evaluated(repo)
+    _merge_registry(repo, list(_build(repo, lock_text).values()), 23)
+    refitted = _all_locked(baselines="b2")
+    repo.commit("feat: other baselines (#24)", {registry.LOCK: refitted})
+
+    built = registry.build(
+        EVALUATED,
+        repo=repo.path,
+        lock_text=refitted,
+        previous=registry.registry_at(repo.path, "main"),
+        ref="main",
+    )
+
+    old, new = (item for item in built if item["name"] == "baselines")
+    assert (old["status"], new["model"]["md5"]) == ("superseded", "b2")
+    # The scored version keeps its metrics, and the new one claims none.
+    assert old["metrics"]["test"]["results"]["heuristic"]["pr_auc"] == {"estimate": 0.36}
+    assert new["metrics"]["test"] is None
+    # So it cannot be called evaluated either.
+    problems = registry.check(
+        {"models": built}, EVALUATED, repo=repo.path, lock_text=refitted, ref="main"
+    )
+    assert problems == ["baselines: evaluated is for the versions that the test run scored, only"]
+
+
+def test_a_record_whose_lock_was_not_the_approved_one_is_refused(repo: Repo) -> None:
+    lock_text, commit = _evaluated(repo)
+    record = _evaluation(commit, lock_text + "\n", [FROZEN.path])
+    repo.write(TEST_RECORD, json.dumps(record))
+
+    with pytest.raises(RegistryError, match="is not the one that run-2 was approved with"):
+        registry.evaluation(repo.path, TEST_RECORD)
+
+
+def test_a_record_that_the_config_names_must_exist(repo: Repo) -> None:
+    """Else a lost record would empty the test metrics without a word."""
+    with pytest.raises(FileNotFoundError):
+        registry.evaluation(repo.path, TEST_RECORD)
+
+
+def test_a_scored_model_without_a_description_is_refused(repo: Repo) -> None:
+    lock_text, commit = _evaluated(repo)
+    record = _evaluation(commit, lock_text, [LIGHTGBM.path])
+    repo.write(TEST_RECORD, json.dumps(record))
+
+    with pytest.raises(RegistryError, match="no description of lightgbm's test metrics"):
+        _build(repo, lock_text)
+
+
+def test_the_registry_knows_the_test_runs_files_and_names() -> None:
+    """The names in the published record are the test run's own."""
+    config = registry.load_config()
+    models = config.models
+    assert config.test_record == approval.METRICS
+    assert {models[name].path: models[name].stage for name in registry._TESTED} == dict(
+        approval.MODEL_STAGES
+    )
+    assert (registry.WITH_BORDERLINE, registry.WITHOUT_REGIME, registry.FLAG_SWITCH_MONTHS) == (
+        measure.VARIANTS
+    )
+    ranked_by_risk = {name for name, calibrated in registry._TESTED_BASELINES.items() if calibrated}
+    assert ranked_by_risk == set(measure.CALIBRATED_BASELINES)
+    assert set(registry._TESTED_BASELINES) - ranked_by_risk == {measure.HEURISTIC}

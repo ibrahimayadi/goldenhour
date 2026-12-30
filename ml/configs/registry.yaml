@@ -2,19 +2,25 @@
 # status of its current registered version. A promotion is a reviewed change to `status` here,
 # then `make registry`, in the pull request that registers the version: a pull request that
 # changes a model cannot promote it too. Every other field of an entry comes from dvc.lock, the
-# stage's record, params.yaml and main's history.
+# stage's record, params.yaml, main's history and the published record of the test evaluation.
 #
-# Statuses: candidate (fitted, not frozen); frozen (frozen with its calibrator and thresholds for
-# the test run). `evaluated` comes with the single test evaluation, after STOP 1. A version
+# Statuses: candidate (fitted, not frozen); frozen (frozen with its calibrator and thresholds);
+# evaluated (frozen, then scored in the single evaluation on the test year; its test metrics are
+# in the registry). None of them says which model is primary: that is lightgbm_frozen. A new
+# version starts again as candidate or frozen, since the test run never scored it. A version
 # dvc.lock no longer holds is kept in the registry as superseded.
+
+# What the single evaluation on the test year published (ADR-0028): the registry copies its test
+# metrics from this file, for the model files that the run scored.
+test_record: reports/test_run/metrics.json
 models:
   baselines:
     stage: validate_baselines
     path: models/baselines.pkl
     record: reports/metrics/baselines.json
-    status: frozen
+    status: evaluated
   # The uncalibrated first-seed refit stays a candidate: the primary model is lightgbm_frozen, which
-  # holds this fit with its calibrator and thresholds.
+  # holds this fit with its calibrator and thresholds. The test run scored that file, not this one.
   lightgbm:
     stage: refit_lightgbm
     path: models/lightgbm.pkl
@@ -25,7 +31,7 @@ models:
     stage: validate_lightgbm
     path: models/lightgbm_frozen.pkl
     record: reports/metrics/lightgbm_validation.json
-    status: frozen
+    status: evaluated
   # The sensitivity model with the borderline tier, its calibrator and thresholds from 2023
   # (ADR-0023, E7). It is frozen for the test run only: its extra features are not reliably known
   # on the call (ADR-0007), so lightgbm_frozen stays the primary model whatever this one scores.
@@ -33,7 +39,7 @@ models:
     stage: borderline_lightgbm
     path: models/lightgbm_borderline_frozen.pkl
     record: reports/metrics/lightgbm_borderline.json
-    status: frozen
+    status: evaluated
   # The label sensitivity models of issue #61 (ADR-0025), each with its calibrator and thresholds from
   # 2023: S3 without the reporting regime, and S4a with it built from the flag-derived switch months
   # of four forces. They are frozen for the test run only; neither can replace lightgbm_frozen.
@@ -41,9 +47,9 @@ models:
     stage: regime_variants_lightgbm
     path: models/lightgbm_no_regime_frozen.pkl
     record: reports/metrics/lightgbm_regime_variants.json
-    status: frozen
+    status: evaluated
   lightgbm_flag_months_frozen:
     stage: regime_variants_lightgbm
     path: models/lightgbm_flag_months_frozen.pkl
     record: reports/metrics/lightgbm_regime_variants.json
-    status: frozen
+    status: evaluated

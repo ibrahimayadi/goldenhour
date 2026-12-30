@@ -3,8 +3,10 @@
 Every entry of ``models/registry.json`` must be what the files at its source give: the squash
 commit on ``main`` whose ``dvc.lock`` first records the model's hash, with its pull request. Each
 model in ``ml/configs/registry.yaml`` must have one current entry, with the config's status, that
-trails the model's newest version by at most one. This needs ``main``'s history: CI's jobs that
-run it check out with ``fetch-depth: 0``.
+trails the model's newest version by at most one. The test metrics must be those that
+``reports/test_run/metrics.json`` holds for the files that the test run scored: if the two ever
+differ, this fails until the owner decides (ADR-0020, amendment of 2026-12-30). This needs
+``main``'s history: CI's jobs that run it check out with ``fetch-depth: 0``.
 """
 
 from __future__ import annotations

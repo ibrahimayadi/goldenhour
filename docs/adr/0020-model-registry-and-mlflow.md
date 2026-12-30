@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-16
-decision-makers: project owner (MLflow minimal and local at the M3 GO, 2026-12-12; no hosted service, and a git reference to the final merged model and its source, 2026-12-16; accepted on 2026-12-18 after the review, #126); Claude Code (proposed in #15)
+decision-makers: project owner (MLflow minimal and local at the M3 GO, 2026-12-12; no hosted service, and a git reference to the final merged model and its source, 2026-12-16; accepted on 2026-12-18 after the review, #126; the test metrics added after STOP 2, 2026-12-30); Claude Code (proposed in #15)
 ---
 
 # The model registry and MLflow: the merged source commit, and a local SQLite store
@@ -80,20 +80,21 @@ the run. One entry per model version:
   trial's hyperparameters, the seed, the rounds and the class weighting. For the baselines:
   `params.yaml`'s `baselines` section;
 * **metrics**: on validation, PR-AUC on 2023 copied from the stage's record, which the entry
-  names. On test: null until the single test evaluation, after STOP 1;
+  names. On test: null until the single test evaluation, after STOP 1, and filled since STOP 2
+  (amendment of 2026-12-30 below);
 * **status**: one of
   * `candidate`: fitted, not frozen;
   * `frozen`: frozen with its calibrator and thresholds for the test run. It does not mean
     primary: the baselines and the sensitivity models are frozen too, and the sensitivity models'
     params say `role: sensitivity` (ADR-0023, ADR-0025);
   * `superseded`: a later version replaced it;
-  * `evaluated`, scored once on the test year, is added with the test evaluation, which also
-    fills the test metrics. Until then no entry can claim it.
+  * `evaluated`: frozen, then scored in the single evaluation on the test year. Added after STOP 2,
+    with the test metrics (amendment of 2026-12-30 below).
 
-Every field but the status is read from the files at the source commit, so an entry describes
-the run that produced the model even after a later pull request edits its record or config. For
-LightGBM the entry says its PR-AUC is uncalibrated and was chosen on that same year, so it is an
-optimistic estimate (ADR-0019).
+Every field but the status and the test metrics is read from the files at the source commit, so an
+entry describes the run that produced the model even after a later pull request edits its record or
+config. For LightGBM the entry says its validation PR-AUC is uncalibrated and was chosen on that same
+year, so it is an optimistic estimate (ADR-0019).
 
 `ml/configs/registry.yaml` gives the status of each model's current *registered* version, so a
 promotion is a reviewed one-line change, made in the pull request that registers the version: a
@@ -101,7 +102,8 @@ pull request that changes a model cannot also promote it, since its version is n
 yet. A version that `dvc.lock` no longer holds stays listed as superseded.
 
 The check that guards the registry:
-* an entry that `main`'s registry holds stays, unchanged but for its status. It was checked
+* an entry that `main`'s registry holds stays, unchanged but for its status and, once, its test
+  metrics (amendment of 2026-12-30 below). It was checked
   against its source when it reached `main`, so a later change to how records are read never
   rewrites history;
 * every other entry is what the files at its source give;
@@ -211,6 +213,48 @@ each entry's params give the model's one change: the dropped feature group, or t
 switch months with the md5 of the reporting systems' dates.
 
 The rest is as first proposed.
+
+### Amendment (2026-12-30, issue #21): the test metrics
+
+The owner approved it at STOP 2: "Model registry: I approve adding the final test results." No model,
+threshold or published result changes, and nothing is computed: the values are copied by code.
+
+* **Where they come from.** `reports/test_run/metrics.json`, which the single evaluation published.
+  `ml/configs/registry.yaml` names it, like every other record: no module but the test run's own may name
+  `test_run`, and the test that says so is unchanged (ADR-0028). As on validation, an entry holds the
+  PR-AUC only, with its 95% interval, and for the primary model its mean and standard deviation across the
+  seeds. It names the record, which has everything else, and the run, its commit and the year. The drift
+  year is left to the record.
+* **Not like for like with validation.** On the test year the calibrated risk ranks the collisions
+  (ADR-0014) and nothing was chosen, so LightGBM's entries say `calibrated: true` and
+  `chosen_on_this_year: false`. Their validation metrics say the opposite on both points. Each baseline
+  also says whether its calibrated risk ranked the collisions: the heuristic has none.
+* **Which versions get them.** Only the five files that the run scored. The record names each approved
+  file by its SHA-256, and the registry names models by their md5. The approved `dvc.lock` links the
+  two: the code reads it at the run's commit, checks its SHA-256 against the record and takes the md5s
+  from it. The candidate `lightgbm` keeps null, because the run never opened that file, although the
+  primary model holds the same fit. A version fitted later keeps null too.
+* **The check.** An entry on `main` could change its status only. It may now also go, once, from null to
+  exactly the test metrics that the record gives for its version; it must do so, and they can never change
+  or disappear after that, even if someone edits the record. The status is `evaluated` if, and only if,
+  the current version has test metrics.
+* **If a metric turns out to be wrong.** Protocol §10 and ADR-0028 allow the metrics to be computed again
+  from the saved predictions, as a reported deviation. The record would then change, and the check fails
+  whichever values the registry holds: the old ones no longer match the record, and new ones may not
+  replace them. That is meant. The registry follows only through a change to the check that the owner
+  approves, so no published test metric is ever replaced silently.
+* **`evaluated` does not mean chosen.** The primary model stays `lightgbm_frozen`, whatever the others
+  scored (ADR-0023, ADR-0025).
+* **MLflow.** `goldenhour.tracking` does not change. The status tag follows the registry, so it becomes
+  `evaluated`. A run already logged is not logged again, so MLflow holds the validation metrics only, and
+  the registry stays the source for the test year.
+
+`ml/tests/test_registry.py` covers each rule on invented files: every model gets its own values and the
+candidate none; a wrong, missing or invented value fails the check, and so does any other change made
+with the fill; filled values never change or go, and a record that differs from them is reported; a later
+version has none; a record whose `dvc.lock` is not the approved one is refused. Another test compares the
+registry's files, stages and names with the test run's own. `tests/test_model_registry.py` runs the check
+on the committed registry.
 
 ## More Information
 
