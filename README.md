@@ -11,10 +11,10 @@
 **Predicting, at the moment a road collision is first reported, the probability that it is fatal
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 
-> **Status: milestone M3 (model and analysis), in progress.** The model is trained and frozen, and it was
+> **Status: the work of milestone M3 (model and analysis) is done.** The model is trained and frozen, and it was
 > evaluated once on the test year, 2024: see [Results](#results). The owner accepted these results as final on
-> 2026-12-30 ([report](docs/milestones/M3-stop2-report.md)). There is no website yet. Progress is tracked in
-> [`docs/STATUS.md`](docs/STATUS.md).
+> 2026-12-30 ([report](docs/milestones/M3-stop2-report.md)). There is no API, website or release yet.
+> Progress is tracked in [`docs/STATUS.md`](docs/STATUS.md).
 
 > **Research prototype, not for operational use.** GoldenHour is a research demo and
 > decision-support prototype. It is not a dispatch system, and it must not be used to make

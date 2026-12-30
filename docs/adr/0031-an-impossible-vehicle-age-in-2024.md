@@ -120,6 +120,10 @@ If one fails, nothing is scored. This exception does not cover it, and the owner
 settle" passed, since the run stops otherwise. The deviation is reported with the results in the README and in
 `docs/STATUS.md`. The generated tables do not mention it, because they are made from the metrics only.
 
+Above, "Claude Code has not opened them" was true when written. On 2026-12-30, after the results were published,
+a text search by Claude Code read the file with DfT's totals by mistake, without showing its content
+(`docs/STATUS.md`, "Test-set evaluation log").
+
 ## Pros and Cons of the Options
 
 ### 2. Raise the maximum
