@@ -27,8 +27,9 @@ truth:
   * 2019–2023: development years. The recommended split (`docs/EVALUATION_PROTOCOL.md`) trains
     on 2019–2022 and validates on 2023;
   * 2025: an out-of-time drift check;
-  * **2024 is the sealed test year and is not part of this extract until the final M3
-    evaluation** (ADR-0005). Of DfT's national totals (RAS0101), which check the extract, only
+  * **2024 is the test year, and is not part of this extract** (ADR-0005). The single test run fetched it
+    separately on 2026-12-29 and scored it once on 2026-12-30. Its rows and predictions are not
+    published (ADR-0028). Of DfT's national totals (RAS0101), which check the extract, only
     the rows of this extract's years are stored (#65).
 * **Is it self-contained?** No. The pipeline rebuilds it from DfT's published files, pinned by
   hash; the raw data is not redistributed here.
@@ -132,10 +133,11 @@ truth:
   Cross-table invariants are enforced too: declared counts equal the joined rows, and the
   collision's severity is its worst casualty's.
 
-  Two kinds of value are accepted after review, each listed with its reason and counted per
+  Two kinds of value in this extract are accepted after review, each listed with its reason and counted per
   year: codes the guide omits (`casualty_type` 33, a PPT rider, which must belong to a PPT
   vehicle) and seven newer ONS area codes (`ml/configs/contracts.yaml`). Counts are reconciled
-  with DfT's published table RAS0101.
+  with DfT's published table RAS0101. A third exception concerns the test year only: 26 vehicle rows of
+  the 2024 data have the impossible age 2023, accepted because nothing reads that column (ADR-0031).
 * **Codebook** (`goldenhour.data.codebook`). Every code is decoded from DfT's data guide. Its
   known defects are listed and handled explicitly (ADR-0009).
 * **Join** (`goldenhour.data.build`). One row per collision, with vehicle and casualty

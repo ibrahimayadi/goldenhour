@@ -1,7 +1,11 @@
 # M3 (Model & analysis): report for STOP 1, before the test year
 
-_Date: 2026-12-29 · Milestone: M3 · Status: **not approved. The test year, 2024, stays sealed until the
-owner says "go" at STOP 1.** This report asks for nothing to be downloaded or scored yet._
+_Date: 2026-12-29 · Milestone: M3 · Status: **approved by the owner on 2026-12-29.**_
+
+_Note of 2026-12-30: the text below is unchanged, and describes the situation before the approval. The first
+run stopped at a data contract, before any model saw 2024. ADR-0031 changed that contract, and with it the hash
+of `dvc.lock` in §5. The owner approved a second run, which finished on 2026-12-30:
+[STATUS](../STATUS.md), "Test-set evaluation log"._
 
 M3 trained the project's model, froze it, and studied it on the validation year, 2023. What is left is
 one evaluation on 2024, which cannot be repeated. This report gives the evidence for deciding whether to

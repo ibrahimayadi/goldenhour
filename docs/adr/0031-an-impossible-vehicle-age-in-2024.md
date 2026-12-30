@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-29
-decision-makers: project owner (allowed the one private file to be opened, then asked for this correction to be prepared, on 2026-12-29; merging it accepts it); Claude Code (proposed in issue #21)
+decision-makers: project owner (allowed the one private file to be opened, then asked for this correction to be prepared, on 2026-12-29; accepted the same day, with the merge of #183); Claude Code (proposed in issue #21)
 ---
 
 # Accept one impossible vehicle age in the 2024 data
@@ -113,6 +113,12 @@ If one fails, nothing is scored. This exception does not cover it, and the owner
 * `ml/tests/test_run_prepare.py`, on invented data: with this value, the files of features and of outcomes
   are the same to the byte as without it. Another impossible age stops the run.
 * The pipeline rebuilds every committed output unchanged.
+
+### Note (2026-12-30): the second run
+
+`test-2024-run-2` finished on 2026-12-30, with this exception. Every check listed under "What this does not
+settle" passed, since the run stops otherwise. The deviation is reported with the results in the README and in
+`docs/STATUS.md`. The generated tables do not mention it, because they are made from the metrics only.
 
 ## Pros and Cons of the Options
 

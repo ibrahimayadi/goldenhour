@@ -11,12 +11,9 @@
 **Predicting, at the moment a road collision is first reported, the probability that it is fatal
 or serious, to support ambulance dispatch prioritisation in Great Britain.**
 
-> **Status: milestone M3 (model and analysis), in progress.** The model is trained and frozen, and
-> every analysis planned before the test is done, on the validation year, 2023 (the maps use 2019 to
-> 2023). The test year, 2024, is sealed: the
-> model has not been evaluated on it, so this README gives **no final results** yet. The 2023 results
-> are in the [report for STOP 1](docs/milestones/M3-stop1-report.md) and in
-> [`reports/tables/`](reports/tables/). There is no website yet. Progress is tracked in
+> **Status: milestone M3 (model and analysis), in progress.** The model is trained and frozen, and it was
+> evaluated once on the test year, 2024: see [Results](#results). The owner's final review of these results
+> (STOP 2) is still to come. There is no website yet. Progress is tracked in
 > [`docs/STATUS.md`](docs/STATUS.md).
 
 > **Research prototype, not for operational use.** GoldenHour is a research demo and
@@ -35,6 +32,87 @@ badly people are hurt. GoldenHour asks four questions (full detail in
    catch than a transparent rule-based heuristic?
 3. Is performance consistent across nations, urban/rural areas, day/night and road-user groups?
 4. Where are collisions systematically more severe than expected given their conditions?
+
+## Results
+
+**On the collisions of 2024, which no model had seen, the model finds more of the KSI collisions than a
+simple rule does.** When each flags 20% of the year's collisions, LightGBM finds 34.3% of the KSI
+collisions and the rule 26.6%. The difference is 7.7 percentage points (95% interval 7.3 to 8.2). The test
+was fixed in advance: the model beats the rule only if this whole interval is above 0
+([protocol](docs/EVALUATION_PROTOCOL.md), §7), and it is. Every other comparison here is descriptive.
+
+The year has 79,096 collisions, of which 22,769 KSI (28.8%). The brackets hold 95% intervals, and the first
+seed's model is the primary one:
+
+| Metric | Prior rate | Rule heuristic | Logistic regression | LightGBM (first seed) | LightGBM, 5 seeds, mean ± sd |
+|---|---|---|---|---|---|
+| Recall at 20% | 0.200 (0.200 to 0.200) | 0.266 (0.263 to 0.270) | 0.323 (0.318 to 0.328) | 0.343 (0.339 to 0.348) | 0.343 ± 0.0007 |
+| Precision at 20% | 0.288 (0.285 to 0.291) | 0.383 (0.378 to 0.389) | 0.465 (0.457 to 0.473) | 0.494 (0.486 to 0.503) | 0.493 ± 0.0010 |
+| PR-AUC | 0.288 (0.285 to 0.291) | 0.369 (0.363 to 0.374) | 0.429 (0.422 to 0.436) | 0.464 (0.457 to 0.471) | 0.463 ± 0.0003 |
+| ROC-AUC | 0.500 (0.500 to 0.500) | 0.595 (0.591 to 0.599) | 0.653 (0.649 to 0.657) | 0.675 (0.670 to 0.678) | 0.674 ± 0.0002 |
+| Brier score | 0.205 (0.204 to 0.206) | not a probability | 0.193 (0.191 to 0.194) | 0.188 (0.187 to 0.189) | 0.188 ± 0.0000 |
+| ECE | undefined | not a probability | 0.021 (0.018 to 0.024) | 0.013 (0.011 to 0.016) | 0.014 ± 0.0005 |
+
+Recall at 20% is the share of the KSI collisions that are among the 20% flagged, and precision the share of
+the flagged collisions that are KSI. PR-AUC and ROC-AUC measure the ranking (higher is better). The Brier
+score measures the error of the probabilities, and ECE the mean gap between predicted risks and observed rates
+(lower is better). The prior rate gives every collision the same risk, so it shows what chance achieves.
+
+The complete results, with every budget, subgroup and sensitivity analysis, are in
+[`reports/test_run/results.md`](reports/test_run/results.md).
+
+### How it was measured
+
+* **Rules first.** The first version of the [evaluation protocol](docs/EVALUATION_PROTOCOL.md) came before any
+  model code. Its history lists each later change, all made before 2024 was scored. The model was trained on
+  2019 to 2022, then calibrated on 2023, which also fixed its alert thresholds.
+* **Once.** 2024 was scored in one run, on 2026-12-30, with every model frozen. Nothing about a model may
+  change after it. The [log](docs/STATUS.md#test-set-evaluation-log) records the run, and how the year's data
+  had been accessed in passing before it.
+* **Intervals.** They come from 2,000 bootstrap resamples of the year's collisions, the same ones for both
+  models of a difference.
+* **Numbers.** Every number in this section comes from the run's
+  [metrics file](reports/test_run/metrics.json) or, for 2023, from
+  [`lightgbm_validation.json`](reports/metrics/lightgbm_validation.json). A test checks it.
+
+### On 2025, as a robustness check
+
+The same run scored 2025 with the same frozen models. LightGBM finds 33.5% of the KSI collisions and the
+rule 26.4%, a difference of 7.1 percentage points (6.6 to 7.6). Its probabilities are less well calibrated than
+in 2024: ECE is 0.019 against 0.013. It is 0.060 for the collisions recorded with injury-based systems that no
+training year holds.
+
+### Limits
+
+* **It misses most KSI collisions.** At the 20% budget it misses 65.7% of them, and 50.6% of its alerts
+  are for slight collisions.
+* **Much of the gain does not need LightGBM.** The logistic regression finds 32.3%; LightGBM adds
+  2.1 percentage points (1.7 to 2.4).
+* **It does less well than on 2023,** the year used to calibrate it and to choose its class weighting: there
+  it finds 35.5%, which is 8.5 percentage points more than the rule. On 2024 its risks are also slightly too
+  low overall (calibration intercept 0.064) and slightly too spread out (slope 0.923).
+* **Recorded KSI is not injury severity alone.** It also depends on how each police force records severity, so
+  a better score is not automatically a better identification of severe injuries. Among the collisions
+  recorded under injury-based reporting only, the difference from the rule is 7.1 percentage points
+  (6.6 to 7.6).
+* **Alerts are uneven.** 57.0% of Scotland's collisions get one and 17.8% of England's, but only 5.9% of
+  those without a pedestrian, a cyclist or a motorcycle. Part of this can come from recording practice.
+* **It was not tested on real calls.** The inputs are fields judged to be known at the first report, but their
+  values come from police records completed after the collision. Collisions that the police never recorded, or
+  that the public reported later on a form, are not covered.
+* **The rule is this project's own.** The model was not compared with how ambulance services prioritise today,
+  and nothing here shows that using it would help patients.
+* **The intervals are probably too narrow.** They ignore clustering by police force and over time.
+
+### A deviation from the protocol
+
+The protocol asks 2024 to pass the same data checks as the training years. A first attempt, on 2026-12-29,
+stopped at one of them, before any model saw 2024. In 26 vehicle rows of the 2024 data, the vehicle's age is
+given as 2023, which is impossible. The rows belong to collisions of 2024, not of 2023.
+[ADR-0031](docs/adr/0031-an-impossible-vehicle-age-in-2024.md) accepts exactly that value, in that
+column, for 2024 only, and the owner approved a new run with it. So one check was changed after the data had
+been fetched. No model, label or exclusion rule reads the column, so the change cannot affect a prediction or
+a metric.
 
 ## Quick start
 
