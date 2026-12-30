@@ -99,7 +99,7 @@ only inside that analysis.
 ### Amendment (2026-12-28): the table is kept in git
 
 Until STOP 2 no rerun reads the page (ADR-0030). The stage is frozen, and git holds the table that it
-wrote, whose SHA-256 is the pinned one.
+wrote, whose SHA-256 is the pinned one. *Added on 2026-12-30:* this stays so after STOP 2.
 
 ## Pros and Cons of the Options
 

@@ -1,6 +1,7 @@
-# Three stages are frozen until STOP 2 (ADR-0030): `dvc repro` never runs them, whatever changed and
-# even with --force, and stops if an output is missing. DfT's files hold 2024 too, and a rerun must not
-# download them. Running one by hand needs the owner's approval.
+# `reference` and `reporting_systems` are frozen (ADR-0030): `dvc repro` never runs them, whatever
+# changed and even with --force. Git holds their two small files. `download` is not frozen since STOP 2:
+# it runs if the raw data are missing, and 2024's rows then pass through the stream and are dropped.
+# Running the command of any of the three by hand still needs the owner's approval.
 stages:
   download:
     desc: >-
@@ -10,7 +11,6 @@ stages:
       A new DfT release stops the stage; to accept it, run `python -m goldenhour.data.download
       --allow-new-release`, pin the new hashes in data_sources.yaml, then `dvc commit download`.
     cmd: python -m goldenhour.data.download
-    frozen: true
     deps:
       - ml/src/goldenhour/data/download.py
       - ml/configs/data_sources.yaml

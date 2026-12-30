@@ -26,8 +26,10 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
   its job is skipped only when a successful change detection found no pipeline file (#98), or when
   a push to main is proven to repeat its pull request's run (ADR-0029). The weekly and the manual
   run never skip it. A stale lock file fails it at once.
-* Until STOP 2, no rerun can download DfT's files, which hold the sealed 2024 too: the stages that
-  download are frozen, no automation runs them, and CI stops without its saved raw data (ADR-0030).
+* Only the pipeline's `download` stage, and CI's one step that runs it when no raw data are saved,
+  may download DfT's files, which hold 2024 too. The stages of DfT's two small tables stay frozen,
+  and no other automation that these tests read downloads from DfT or reruns the pipeline
+  (ADR-0030).
 * Every release gets its model, metrics and processed data as assets, built by a read-only job
   that reproduces the pipeline first (issue #14).
 """
@@ -555,8 +557,11 @@ PIPELINE_COMMANDS = (
     "uv run pytest"
     " tests/test_repository_policies.py::test_dvc_lock_matches_dvc_yaml_and_params"
     " tests/test_repository_policies.py::test_dvc_lock_matches_the_files_in_git"
-    " tests/test_repository_policies.py::test_every_stage_that_downloads_is_frozen_and_no_other"
-    " tests/test_repository_policies.py::test_no_automation_runs_a_download",
+    " tests/test_repository_policies.py"
+    "::test_every_stage_that_downloads_is_known_and_dfts_tables_stay_frozen"
+    " tests/test_repository_policies.py::test_no_automation_downloads_but_the_pipelines_own_step"
+    " tests/test_repository_policies.py"
+    "::test_a_pipeline_rerun_downloads_only_without_saved_raw_data",
     "uv run python -m goldenhour.data.download --verify-only",
     "uv run dvc commit --force download",
     "uv run dvc repro",
@@ -843,12 +848,12 @@ def test_a_pipeline_rerun_checks_its_data_and_is_judged(workflow: Path, job: str
     assert save["if"] == "steps.raw.outputs.cache-hit != 'true' && inputs.save-cache == 'true'"
     judge = next(i for i, s in enumerate(steps) if "goldenhour.reproduction" in str(s.get("run")))
     assert [*positions, judge] == sorted([*positions, judge]), "steps out of order"
-    # A stale lock, or a rerun that could download, stops the job before it restores anything
-    # (ADR-0029, ADR-0030): this job does not wait for the one that runs every test. The command
-    # names tests of this file: pytest would fail every run on a name that no longer exists.
+    # A stale lock, or a download that is not known, stops the job before it restores or downloads
+    # anything (ADR-0029, ADR-0030): this job does not wait for the one that runs every test. The
+    # command names tests of this file: pytest would fail every run on a name that no longer exists.
     assert positions[1] < steps.index(restore)
     named = re.findall(r"tests/test_repository_policies\.py::(\w+)", PIPELINE_COMMANDS[1])
-    assert len(named) == 4
+    assert len(named) == 5
     assert all(callable(globals().get(name)) for name in named), named
 
 
@@ -858,7 +863,12 @@ DOWNLOADS = {
     "reference": "goldenhour.data.reference",
     "reporting_systems": "goldenhour.data.reporting_systems",
 }
-# What two of them wrote, by SHA-256. Git holds these files, so no rerun needs the download.
+# The two whose files git holds. Since STOP 2 only the raw data may be downloaded again.
+FROZEN_DOWNLOADS = {"reference", "reporting_systems"}
+# CI's one download, when the Actions cache holds no raw data. The manifest it writes goes to a
+# temporary file: the committed one is what the next step checks the data against.
+CI_DOWNLOAD = 'uv run python -m goldenhour.data.download --manifest "$RUNNER_TEMP/manifest.json"'
+# What those two wrote, by SHA-256. Git holds these files, so no rerun needs their download.
 KEPT_DOWNLOADS = {
     "data/reference/ras0101_unsealed.csv": (
         "f3eb639a6f56f3d7e711a7bdf4ec30dc1f58789b68a3d2158b5c8b5adf535e95"
@@ -879,11 +889,21 @@ DOWNLOAD_COMMAND = re.compile(
     r"|\b(?:data\.dft|assets\.publishing\.service|www)\.gov\.uk\b",
     re.MULTILINE,
 )
+# What runs the pipeline, and with it the download stage when the raw data are missing: DVC, the
+# Makefile's target, or a container started without a command of its own (the image's own command is
+# `dvc repro`).
+RERUN_COMMAND = re.compile(
+    r"\bdvc(?:[ \t]+-\S+(?:[ \t]+[^-\s]\S*)?)*[ \t]+(?:repro|exp|experiments)\b"
+    r"|\bmake\b[^\n;&|]*\brepro\b"
+    r"|\bdocker\s+(?:container\s+)?run\b(?![^\n]* goldenhour:ci uv run )"
+    r"|\bdocker[ \t-]compose\b"
+)
 
 
-def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
-    """DfT's files hold the sealed 2024 beside the other years, and the owner counts streaming and
-    discarding it as access (ADR-0030). `dvc repro` never runs a frozen stage, even with --force.
+def test_every_stage_that_downloads_is_known_and_dfts_tables_stay_frozen() -> None:
+    """DfT's files hold 2024 beside the other years, and the owner counts streaming and discarding
+    it as access. At STOP 2 they allowed it for future pipeline downloads: the `download` stage.
+    The two others stay frozen (ADR-0030): `dvc repro` never runs a frozen stage, even with --force.
 
     A frozen stage hides that its inputs changed, so no stage that computes a result may be one.
     Like the scans of the test run's code, this catches mistakes, not intent.
@@ -906,6 +926,8 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
         for n, s in stages.items()
     }
     assert {n for n, c in commands.items() if DOWNLOAD_COMMAND.search(c)} == set(DOWNLOADS)
+    # Nothing else in the stage, such as `always_changed`, may make every rerun download again.
+    assert set(stages["download"]) == {"desc", "cmd", "deps", "params", "outs"}
     # Nor may another stage's code call what those modules run.
     called = re.compile(
         rf"\b{_MODULES}\.(?:main|run|(?:fetch|download)_\w+)\("
@@ -915,7 +937,8 @@ def test_every_stage_that_downloads_is_frozen_and_no_other() -> None:
     calling = [p for p in others if called.search(p.read_text(encoding="utf-8"))]
     # The test run's own fetch, under its own approval (ADR-0028).
     assert calling == [code / "goldenhour" / "test_run" / "fetch.py"]
-    assert {name for name, stage in stages.items() if stage.get("frozen")} == set(DOWNLOADS)
+    frozen = {name for name, stage in stages.items() if stage.get("frozen")}
+    assert frozen == FROZEN_DOWNLOADS < set(DOWNLOADS)
 
 
 @pytest.mark.parametrize(
@@ -946,8 +969,29 @@ def test_a_command_that_downloads_is_noticed(command: str, *, downloads: bool) -
     assert bool(DOWNLOAD_COMMAND.search(command)) is downloads
 
 
-def test_no_automation_runs_a_download() -> None:
-    """Freezing stops `dvc repro` only, so nothing else may start a download either (ADR-0030)."""
+@pytest.mark.parametrize(
+    ("command", "reruns"),
+    [
+        ("uv run dvc repro", True),
+        ("uv run dvc repro --force download", True),
+        ("dvc --cd . repro", True),
+        ("uv run dvc exp run", True),
+        ("make repro", True),
+        ("make -C . setup repro", True),
+        ("docker run --rm goldenhour:ci", True),
+        ("docker run --rm -v data:/app/data goldenhour:ci", True),
+        ("docker run --rm goldenhour:ci uv run --no-sync dvc dag", False),
+        ("docker build --tag goldenhour:ci .", False),
+        ("uv run dvc commit --force download", False),
+        ("uv run python -m goldenhour.reproduction", False),
+    ],
+)
+def test_a_command_that_reruns_the_pipeline_is_noticed(command: str, *, reruns: bool) -> None:
+    assert bool(RERUN_COMMAND.search(command)) is reruns
+
+
+def test_no_automation_downloads_but_the_pipelines_own_step() -> None:
+    """The composite action's one step may, exactly as written, and nothing else (ADR-0030)."""
     commands = {
         f"{location}:{index}": str(step.get("run", ""))
         for location, steps in _step_lists().items()
@@ -971,8 +1015,26 @@ def test_no_automation_runs_a_download() -> None:
         assert code.strip(), path.name
         assert "://" not in code, path.name
         commands[path.name] = code
+    # A shell reads a line that ends with a backslash together with the next one.
+    commands = {name: re.sub(r"\\\n\s*", " ", text) for name, text in commands.items()}
     assert any("goldenhour.data.download --verify-only" in text for text in commands.values())
-    assert [name for name, text in commands.items() if DOWNLOAD_COMMAND.search(text)] == []
+    found = {name: text for name, text in commands.items() if DOWNLOAD_COMMAND.search(text)}
+    assert [text.strip() for text in found.values()] == [CI_DOWNLOAD], list(found)
+    ((location, _),) = found.items()
+    assert location.startswith(".github/actions/reproduce/action.yml"), location
+    # Since the download stage is not frozen, a second rerun somewhere else could download too.
+    reruns = {name: text for name, text in commands.items() if RERUN_COMMAND.search(text)}
+    makefile, dockerfile = reruns.pop(MAKEFILE.name), reruns.pop(DOCKERFILE.name)
+    assert RERUN_COMMAND.findall(makefile) == ["dvc repro"]
+    assert "\n\tuv run dvc repro\n" in makefile
+    # The image runs it only when a person starts a container without another command; its comments
+    # say how. Building the image does not.
+    instructions = [line for line in dockerfile.splitlines() if not line.startswith("#")]
+    assert [line for line in instructions if RERUN_COMMAND.search(line)] == []
+    assert instructions[-1] == 'CMD ["uv", "run", "--no-sync", "dvc", "repro"]'
+    assert [text.strip() for text in reruns.values()] == [PIPELINE_COMMANDS[-1]], list(reruns)
+    ((location, _),) = reruns.items()
+    assert location.startswith(".github/actions/reproduce/action.yml"), location
 
 
 def test_git_holds_what_the_frozen_stages_wrote() -> None:
@@ -1001,18 +1063,27 @@ def test_git_holds_what_the_frozen_stages_wrote() -> None:
     assert not set(rows) & set(splits["test_years"])
 
 
-def test_a_pipeline_rerun_stops_without_saved_raw_data() -> None:
-    """GitHub deletes a cache after 7 days without use. The rerun then stops instead of downloading
-    DfT's files (ADR-0030)."""
+def test_a_pipeline_rerun_downloads_only_without_saved_raw_data() -> None:
+    """GitHub may delete a cache after 7 days without use. Only then does the rerun download DfT's
+    files, and the next step checks what it kept against the committed manifest (ADR-0030)."""
     steps = _with_local_actions([{"uses": "./.github/actions/reproduce"}])
     restored = next(i for i, step in enumerate(steps) if step.get("id") == "raw")
-    stop = steps[restored + 1]
-    assert set(stop) == {"name", "if", "shell", "run"}
-    assert stop["if"] == "steps.raw.outputs.cache-hit != 'true'"
-    assert stop["shell"] == "bash"
-    message, last = stop["run"].strip().splitlines()
-    assert message.startswith('echo "::error title=No raw data::')
-    assert last == "exit 1"
+    assert steps[restored + 1] == {
+        "name": "Download the raw data",
+        "if": "steps.raw.outputs.cache-hit != 'true'",
+        "shell": "bash",
+        "run": CI_DOWNLOAD,
+    }
+    check = steps[restored + 2]
+    assert check["run"] == "uv run python -m goldenhour.data.download --verify-only"
+    # The run's report names the source, so a download is never silent.
+    action = yaml.safe_load(
+        (LOCAL_ACTIONS / "reproduce" / "action.yml").read_text(encoding="utf-8")
+    )
+    assert action["outputs"]["raw-data"]["value"] == (
+        "${{ steps.raw.outputs.cache-hit == 'true' && 'restored from the Actions cache'"
+        " || 'downloaded from DfT' }}"
+    )
 
 
 # How the report step turns the reproduction check's exit status into the job's verdict.
