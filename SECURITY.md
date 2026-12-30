@@ -28,26 +28,8 @@ path filter, and fail if:
   `security.yml` that could skip a step, change what it audits or ignore its failure.
 
 Accepted advisories are temporary: each one is removed as soon as its revisit condition is
-met. There are two exceptions. For Pillow's, the owner decided on 2026-12-28 to keep the locked version even
-once a fixed one is released, and a condition that is met brings the question back to the owner. The condition
-of PYSEC-2026-2447 is met, and the owner is to decide whether to remove it (its "Revisit when").
-
-### PYSEC-2026-2447
-
-| Field | Value |
-|---|---|
-| Advisory | [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) (aliases CVE-2025-69872, GHSA-w8v5-vhqr-4h9v) |
-| Package | `diskcache` (PyPI) |
-| Affected versions | All releases up to and including 5.6.3 (OSV range: introduced 0, last affected 5.6.3) |
-| Version in `uv.lock` | 5.6.4 (released on 2026-12-15). It is outside the advisory's range, but it changes no library code except the version number, so it is not a fix. The fix is in `dvc-data` ("Reassessed" below). |
-| Dependency path | `dvc` → `dvc-data` → `diskcache`. `dvc` is in the `dev` dependency group. It is installed in development environments, CI and the Docker image (whose default command is `dvc repro`), but not in the API (M4 limits the API's runtime dependencies to fastapi, pydantic, numpy and lightgbm). |
-| Issue | DiskCache serialises with Python `pickle` by default. An attacker with write access to the cache directory can achieve code execution when the cache is read. DVC no longer reads its caches that way ("Reassessed" below). |
-| Where the cache lives | DVC keeps its per-repository state (`hashes`, `links`) in diskcache stores under its *site cache directory*, **outside** the working copy by default. On Linux that is `/var/tmp/dvc/repo/<token>`; DVC creates the `repo` parent world-writable (mode 0777, no sticky bit), and the token is predictable. On Windows it is `C:\ProgramData\iterative\dvc\Cache\repo\<token>`. On a shared multi-user host, another local user could plant a pickle payload there. Until the update of 2026-12-30, it would have run when the victim next ran `dvc`. |
-| Mitigation in this repo | `make repro`, the Docker image and the dev container set `DVC_SITE_CACHE_DIR` to `.dvc/tmp/site-cache` inside the working copy (gitignored). Only someone who can already modify the project's code can then write the cache. |
-| Why it is accepted | DVC runs for this project only in single-user or ephemeral environments: the owner's single-user workstation, GitHub-hosted runners, the single-user Docker container and Codespaces. In those, an attack needs write access the attacker would not otherwise have. Do **not** run DVC for this project on a shared multi-user host without the mitigation above. |
-| Reassessed | 2026-12-30 (issue #68), with the update to DVC 3.68.0, which the owner had decided on 2026-12-29 to make after STOP 2. It brings `dvc-data` 3.18.5, which loads only plain data from these pickles ([treeverse/dvc-data#692](https://github.com/treeverse/dvc-data/pull/692)). `tests/test_dvc_cache_pickles.py` checks it with a harmless entry whose pickle names a function: `diskcache` alone loads it, `dvc-data` refuses it. The same releases fix a second flaw, [GHSA-q99v-x3gx-qh5f](https://github.com/treeverse/dvc/security/advisories/GHSA-q99v-x3gx-qh5f): `dvc pull` from a tampered remote could write files outside the project. This project has no DVC remote. The mitigation above stays: someone who can write to the cache folder could still leave false records there. The advisory itself still names no fixed version. |
-| Accepted | 2026-12-02 by the owner (issue #41), temporarily |
-| Revisit when | The condition set before the update, a `dvc-data` with the fix, is met: 3.18.5 is locked. The locked `diskcache` no longer matches the advisory, so the ignore in `security.yml` covers nothing today. Removing it, with this section, is put to the owner (issue #68). Without it, `pip-audit` would fail on every pull request if the advisory were extended to 5.6.4, which has the same code. With it, such a change would pass unnoticed. Until then: also revisit if the advisory's range or Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v) changes, if the project needs to run on a shared host, or if the API ever depends on `diskcache`. |
+met. The one exception is Pillow's: the owner decided on 2026-12-28 to keep the locked version even
+once a fixed one is released, and a condition that is met brings the question back to the owner.
 
 ### CVE-2026-92786
 
@@ -174,6 +156,35 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Fixed in meteorjson | Yes, verified. `array_close` reserves space before writing `]` (`src/serialize/writer/byteswriter.rs`). |
 | Evidence | 250 nested arrays around escaped strings sized the same way: `orjson` 3.13.0 crashed in 5 of 5 runs (heap corruption four times, an access violation once); `meteorjson` returned the same bytes as `json` in 5 of 5. |
 | Reachable in this project | `dumps` serializes only records that DVC builds itself, for its cache of file hashes and its index. |
+
+## DVC's cache folder
+
+DVC keeps its state in two `diskcache` stores: the hashes of files (`hashes`, as JSON text) and the files it has
+linked (`links`, as Python pickles). Loading a pickle can run any code. By default the folder is **outside** the
+project. On Linux it is `/var/tmp/dvc/repo/<token>`: every user of the machine can write to its parent, and the
+token is predictable. On Windows it is `C:\ProgramData\iterative\dvc\Cache\repo\<token>`. Until the update of
+2026-12-30, another user of a shared computer could therefore have planted a pickle there, which would have run
+when DVC next read it. This is [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) (aliases
+CVE-2025-69872, GHSA-w8v5-vhqr-4h9v), on `diskcache` up to 5.6.3. It was an accepted advisory from 2026-12-02
+(issue #41) to 2026-12-30 (issue #68).
+
+- **What fixed it.** DVC 3.68.0 brings `dvc-data` 3.18.5, which loads only plain data from these pickles
+  ([treeverse/dvc-data#692](https://github.com/treeverse/dvc-data/pull/692)). `tests/test_dvc_cache_pickles.py`
+  checks it with a harmless entry whose pickle names a function: `diskcache` alone loads it, `dvc-data` refuses
+  it. The fix protects DVC only: it would not cover the API, or other code of this project, if that ever used
+  `diskcache`.
+- **A second flaw, fixed by the same releases.** `dvc pull` from a tampered remote could write files outside the
+  project ([GHSA-q99v-x3gx-qh5f](https://github.com/treeverse/dvc/security/advisories/GHSA-q99v-x3gx-qh5f)). This
+  project has no DVC remote.
+- **Why it is no longer in the accepted list.** On 2026-12-30 the lock held `diskcache` 5.6.4, which is outside the
+  advisory's range, so the audit passes without an exception. That version is not itself a fix: it changes no
+  library code except the version number. If the advisory were extended to it, `pip-audit` would fail on every
+  pull request until the advisory was assessed again, starting from the fix above.
+- **What stays.** `make repro`, the Docker image and the dev container set `DVC_SITE_CACHE_DIR` to
+  `.dvc/tmp/site-cache` inside the project (gitignored), because someone who can write to the cache folder could
+  still leave false records there. Set it as well when you run DVC without `make`. Do **not** run DVC for this
+  project on a shared computer without it. CI does not set it: each job has a GitHub-hosted machine of its own,
+  which nobody else uses and which is deleted afterwards.
 
 ## Scope
 

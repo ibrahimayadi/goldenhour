@@ -10,7 +10,7 @@ FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a
 COPY --from=uv /uv /uvx /bin/
 
 # DVC_SITE_CACHE_DIR keeps DVC's state cache inside the project, not in world-writable
-# /var/tmp (SECURITY.md, accepted advisory PYSEC-2026-2447).
+# /var/tmp (SECURITY.md, "DVC's cache folder").
 # UV_PYTHON_DOWNLOADS=never makes the build fail if the base image's Python is not the pinned
 # release, instead of downloading a second Python.
 ENV PYTHONDONTWRITEBYTECODE=1 \
