@@ -1,6 +1,25 @@
 # M3 (Model & analysis): report for STOP 2, the results of the test year
 
-_Date: 2026-12-30 · Milestone: M3 · Status: **waiting for the owner's decision.**_
+_Date: 2026-12-30 · Milestone: M3 · Status: **approved by the owner on 2026-12-30.**_
+
+## The owner's decision
+
+On 2026-12-30, in answer to this report, the owner wrote:
+
+> Go at STOP 2.
+> I accept the 2024 evaluation results as the final results of M3, with all documented protocol deviations,
+> limitations and unfavourable findings retained transparently.
+
+And on the two other decisions of §1:
+
+> * Model registry: I approve adding the final test results.
+> * DfT downloads: I approve allowing future pipeline downloads, including releases containing 2024, provided
+>   the sealed-test protections and existing approval controls remain intact.
+
+Neither of these two is carried out yet: each comes in a pull request of its own (§7). The text below is the
+report as it was put to the owner, unchanged.
+
+## The report
 
 The one evaluation on 2024 is done. By the rule fixed in advance, the model beats the rule heuristic. This
 report gives the evidence for deciding whether these are the final results of M3.
