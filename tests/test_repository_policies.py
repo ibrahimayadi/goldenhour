@@ -1015,6 +1015,8 @@ def test_no_automation_downloads_but_the_pipelines_own_step() -> None:
         assert code.strip(), path.name
         assert "://" not in code, path.name
         commands[path.name] = code
+    # A shell reads a line that ends with a backslash together with the next one.
+    commands = {name: re.sub(r"\\\n\s*", " ", text) for name, text in commands.items()}
     assert any("goldenhour.data.download --verify-only" in text for text in commands.values())
     found = {name: text for name, text in commands.items() if DOWNLOAD_COMMAND.search(text)}
     assert [text.strip() for text in found.values()] == [CI_DOWNLOAD], list(found)

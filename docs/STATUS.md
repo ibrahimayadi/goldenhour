@@ -1466,8 +1466,8 @@ or a protection of 2024 would be weakened beyond what the owner allowed at STOP 
 - DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
 - The `download` stage and CI's download are restored (ADR-0030, whose amendment lists what changes and what
   stays). The stages of DfT's two small tables stay frozen. ADR-0030's own policy tests required the freeze of
-  all three, so they changed: they now accept this one stage and CI's one step. They also refuse a second rerun
-  of the pipeline in the automation. Running a download by hand still needs the owner's approval.
+  all three, so they changed: they now accept this one stage and CI's one step. They also refuse any command that
+  reruns the pipeline outside the shared action. Running a download by hand still needs the owner's approval.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1558,11 +1558,12 @@ After release-please creates a release:
   committed manifest: GitHub may delete them once they are unused for 7 days, and any change to
   `data/manifest.json` asks for new ones. The run's report then says "downloaded from DfT". How long the
   download takes there is not known. The pipeline's job has taken up to 106 of its 120 minutes without it, so
-  such a run could be stopped by the limit. The data are saved before `dvc repro`, so the next run would find
-  them.
+  such a run could be stopped by the limit. The data are saved before `dvc repro`, so a rerun of the same pull
+  request would find them, and every run would once `main` has saved them. A release build saves nothing.
 - **Do not run the pipeline at a commit from before ADR-0030, rerun an old run on GitHub, or approve one
   that has been waiting since before the merge of #177** (2026-12-28, 21:38 UTC). They use the old code,
-  which also reads DfT's table with 2024's national totals. For the waiting runs this is inferred, not tested: a run keeps the commit it was
+  which also reads DfT's table with 2024's national totals. For the waiting runs this is inferred, not
+  tested: a run keeps the commit it was
   created for. On that day there were 42 of them, all on release-please's branch (#50).
 - **Do not run the pipeline at a revision before `593a2b7` (#71).** Its `reference` stage
   stores RAS0101 as published, 2024's national totals included.
