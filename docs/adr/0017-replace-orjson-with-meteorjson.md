@@ -241,6 +241,27 @@ Exits, in order of preference:
    Trail of Bits recommends migrating to the standard `json` module or to `jiter`. It named
    `jiter` in place of `pydantic_core` in an update of 2026-12-11.
 
+### Amendment (2026-12-30, issue #68): the import hook is gone
+
+`dvc-data` (since 3.18.4) and `sqltrie` (since 0.13.0) import `meteorjson` themselves, and DVC 3.68.0
+requires such versions. With the update to it, `meteorjson-orjson` left the lock. This is half of exit 2:
+
+* No import hook runs in the environment any more, so the second "Bad" consequence above no longer
+  applies. `import orjson` fails. `mypy` and `jupyter_client` use Python's own `json`.
+* `orjson` stays excluded while it is unfixed, and the audit of the fork's base stays.
+* `meteorjson` stays, now as a dependency of DVC, not of this project. So the date to decide,
+  2027-05-01, stays too. The choice is easier: `sqltrie`'s fallback to Python's `json` no longer calls
+  `json.load` on a string, the cause of the failures under option B. Tried once by hand on 2026-12-30:
+  with `meteorjson` made impossible to import, `push`, `fetch`, `checkout` and `pull` worked through a
+  local remote.
+* `tests/test_orjson_replacement.py` now checks that `orjson` cannot be imported, that DVC's two packages
+  use `meteorjson`, and that the two others do without. The transfer tests are unchanged. The tests of the
+  five flaws use the same inputs, and call `meteorjson` by its own name.
+
+So these statements above describe the time before the update: `test_every_orjson_user_gets_meteorjson` and
+the counts of failing tests under "Confirmation", and the reassessment when DVC's packages drop `orjson`. That
+happened. The condition is now that they drop `meteorjson` (SECURITY.md, which holds the current list).
+
 ## Pros and Cons of the Options
 
 ### A. Keep `orjson` and accept the advisories

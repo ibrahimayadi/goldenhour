@@ -670,11 +670,11 @@ wheels = [
 
 [[package]]
 name = "diskcache"
-version = "5.6.3"
+version = "5.6.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/3f/21/1c1ffc1a039ddcc459db43cc108658f32c57d271d7289a2794e401d0fdb6/diskcache-5.6.3.tar.gz", hash = "sha256:2c3a3fa2743d8535d832ec61c2054a1641f41775aa7c556758a109941e33e4fc", size = 67916, upload-time = "2023-08-31T06:12:00.316Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/6b/06b84518f61ca6f965c2b68c46d2b2ee90121eff18f101d8a3f59c94d4a3/diskcache-5.6.4.tar.gz", hash = "sha256:2aef168044f9ca1323b7771423b60f63af912430795f82e868891bf4f2f0a21c", size = 68052, upload-time = "2026-12-15T06:08:04.97Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3f/27/4570e78fc0bf5ea0ca45eb1de3818a23787af9b390c0b0a0033a1b8236f9/diskcache-5.6.3-py3-none-any.whl", hash = "sha256:5e31b2d5fbad117cc363ebaf6b689474db18a1f6438bc82358b024abd4c2ca19", size = 45550, upload-time = "2023-08-31T06:11:58.822Z" },
+    { url = "https://files.pythonhosted.org/packages/15/5f/95d2929ca0075b9f0a58661e2b5c3e3eb2f57a934073538655b9dafae726/diskcache-5.6.4-py3-none-any.whl", hash = "sha256:b7e1a5b62f7a3846abce2e809251c681af45e53f6b1f2ef30d354026cdafb622", size = 45631, upload-time = "2026-12-15T06:08:03.536Z" },
 ]
 
 [[package]]
@@ -725,7 +725,7 @@ wheels = [
 
 [[package]]
 name = "dvc"
-version = "3.67.1"
+version = "3.68.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -771,14 +771,14 @@ dependencies = [
     { name = "voluptuous" },
     { name = "zc-lockfile" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/13/1e/957a50eab8af18a5837bf47f148b90dac36650150faca840d5c020272098/dvc-3.67.1.tar.gz", hash = "sha256:0a941016a10ac8c99b5342e5a964c9bff29c191f7b3539ff3e04910d828f82ab", size = 675009, upload-time = "2026-03-31T05:07:30.558Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e8/e2/61ecfe6a71a8bc94bad82823ab514a2b7322d9716749d967e0f6d177ebf4/dvc-3.68.0.tar.gz", hash = "sha256:0adbec0ab6d6bf1fb4cd4bdabd96191d3b5aa7d2805b385953cefa35fadd2631", size = 690280, upload-time = "2026-12-25T11:39:55.859Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6d/30/088486ccb2ceb0c93461f6410cfa43d8dbe2083fdb61e334a666e3e8a0a2/dvc-3.67.1-py3-none-any.whl", hash = "sha256:b1ea7d8d690a637adbcba74591555f811eed1ab96cc74d808dfd861669d030ed", size = 470073, upload-time = "2026-03-31T05:07:27.996Z" },
+    { url = "https://files.pythonhosted.org/packages/93/d9/205b884f90d4e1a97a0ebd2af2fd27007fe711798d97ef8fb7d8c20d757a/dvc-3.68.0-py3-none-any.whl", hash = "sha256:ff03aba043832c2f19710e40564b64d8a9b6544194a95973163ca88735f1bfd2", size = 470634, upload-time = "2026-12-25T11:39:53.95Z" },
 ]
 
 [[package]]
 name = "dvc-data"
-version = "3.18.3"
+version = "3.18.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -786,13 +786,14 @@ dependencies = [
     { name = "diskcache" },
     { name = "dvc-objects" },
     { name = "fsspec" },
+    { name = "meteorjson", marker = "implementation_name == 'cpython'" },
     { name = "pygtrie" },
     { name = "sqltrie" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c3/2f/e00e933d10512ca7ec4f3f2f450d915e6bed4c01cf666d50a1a8f9b033ff/dvc_data-3.18.3.tar.gz", hash = "sha256:61c8085a7c5b5e3ecaa86d63c3f22dc7c951a5dc55bd0a1bb5afa15377a25b1a", size = 84527, upload-time = "2026-02-27T05:12:44.58Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a5/ff/a6e2e5154fad4de0496b19cdac295c3a7133dd89057b7ad7aefc26cf1533/dvc_data-3.18.5.tar.gz", hash = "sha256:591cf52e6feefb1a7a005e5cc5db474b1060527d81513335379ae0751b712321", size = 88416, upload-time = "2026-12-25T11:32:01.464Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/65/e0/695d043a0a2a4e830456e841c4a14be99d31305198fc4feccaeaace0b979/dvc_data-3.18.3-py3-none-any.whl", hash = "sha256:ab459a033c07ad94ec23ad4e83c14c68b73e7291367629813e751f882b10b4f3", size = 79324, upload-time = "2026-02-27T05:12:43.27Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/92/9fcd49db1db0e8ae8d7f2cae17711893ebe00831b38a1a534a903e30a959/dvc_data-3.18.5-py3-none-any.whl", hash = "sha256:2174dbed5396de5e9e3b9cba1449f7f71eaa0f043e61fc365d897747a8fd6b7b", size = 80314, upload-time = "2026-12-25T11:32:00.21Z" },
 ]
 
 [[package]]
@@ -1114,7 +1115,6 @@ dev = [
     { name = "dvc" },
     { name = "goldenhour" },
     { name = "hypothesis" },
-    { name = "meteorjson", extra = ["orjson"] },
     { name = "mypy" },
     { name = "pandas-stubs" },
     { name = "pre-commit" },
@@ -1133,7 +1133,6 @@ dev = [
     { name = "dvc", specifier = ">=3.50" },
     { name = "goldenhour", editable = "ml" },
     { name = "hypothesis", specifier = ">=6.100" },
-    { name = "meteorjson", extras = ["orjson"], specifier = ">=3.13,<4" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "pandas-stubs", specifier = ">=3.1" },
     { name = "pre-commit", specifier = ">=4.0" },
@@ -1694,23 +1693,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/36/0d/eae375159242333cfa6e4cbde46f1ab80b245cbf6fbb400696c1b84eeeaa/meteorjson-3.13.0-cp312-cp312-win32.whl", hash = "sha256:aee3dda894be7da06407d45d922e2fb4f8286a8ebd9e83895d90b6a0304990a7", size = 123586, upload-time = "2026-12-09T17:05:43.621Z" },
     { url = "https://files.pythonhosted.org/packages/11/d8/4e979f56ec549443a5034b15e33a3535071b1b46ec3aceb84a4e107b0080/meteorjson-3.13.0-cp312-cp312-win_amd64.whl", hash = "sha256:afa7a165b7ff59b0956ba78b7ec71362ea59d0242bd84715832b17d77e4fe877", size = 122920, upload-time = "2026-12-09T17:05:44.843Z" },
     { url = "https://files.pythonhosted.org/packages/1c/0f/23fa3892de2f51bf3ae9c959c49cea0b96182b22c9508427bbc465a4618a/meteorjson-3.13.0-cp312-cp312-win_arm64.whl", hash = "sha256:1fcbc60f62a93deeb6c3facc1f4f23dcf74ab59c231806bb39c7ea6309074ac7", size = 125836, upload-time = "2026-12-09T17:05:46.169Z" },
-]
-
-[package.optional-dependencies]
-orjson = [
-    { name = "meteorjson-orjson" },
-]
-
-[[package]]
-name = "meteorjson-orjson"
-version = "0.1.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "meteorjson" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/52/89/a95b8da0b21bb1987bd553984fa083ed4eeae6e4e3e67e715b6c348eea77/meteorjson_orjson-0.1.0.tar.gz", hash = "sha256:b43973a9496bf1c36de33bd3a065e1031f2fc6e3c6779024d774e8c3ba02a652", size = 1594, upload-time = "2026-12-09T16:30:04.871Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/27/8a3aabac89abee7eac62dec376244d9433224db29dbe7dfe4b9ca708f4c8/meteorjson_orjson-0.1.0-py3-none-any.whl", hash = "sha256:a6fb3a285d6a8388b5aaf9de3ff721acedcb3b195a98c9767f4ede9998e6db40", size = 3712, upload-time = "2026-12-09T16:30:03.676Z" },
 ]
 
 [[package]]
@@ -2881,15 +2863,16 @@ wheels = [
 
 [[package]]
 name = "sqltrie"
-version = "0.12.0"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
+    { name = "meteorjson", marker = "implementation_name == 'cpython'" },
     { name = "pygtrie" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/88/2fa436e86fa3f8e41f57abb0addcc76e18f8b5bde0b5f7eea97a1a67392f/sqltrie-0.12.0.tar.gz", hash = "sha256:5480decfe75a9f3260f43a52ca69b316122e507338658ad565c0c818aeb734e5", size = 25815, upload-time = "2026-11-27T14:04:17.466Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f1/f6/de739a1ee3d098d0907b94f7adf386803e384adef06c1fee982687e5aa90/sqltrie-0.13.0.tar.gz", hash = "sha256:6140a72ca670dea086cf7b536fa5e4cb83d415e7c44cab5f351fd470644f7a6b", size = 25847, upload-time = "2026-12-24T05:05:21.192Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c0/35/23ad7bf1cd884456d09c2cfec6cb31863e848634a40b7f7c46aa318fa82a/sqltrie-0.12.0-py3-none-any.whl", hash = "sha256:44a0989280a7ca6e70dabf6450a837c69827b682927f6bd223ce8ba9b3cb7e9c", size = 17282, upload-time = "2026-11-27T14:04:15.781Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/f8/e8469f4616aacda6b4e628d991fb38fca18fe633bfe8fdef3d6491f7afb0/sqltrie-0.13.0-py3-none-any.whl", hash = "sha256:abaa5e795635632e3d1afc445cacb21752a21cfca12311a0acd0df88150e88f3", size = 17256, upload-time = "2026-12-24T05:05:19.939Z" },
 ]
 
 [[package]]

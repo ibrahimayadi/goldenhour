@@ -263,15 +263,16 @@ def test_the_audits_run_on_every_pull_request_and_weekly() -> None:
 
 
 def test_orjson_stays_out_of_the_lock() -> None:
-    """orjson 3.13.0 has unfixed advisories; meteorjson's import hook stands in for it (ADR-0017).
+    """orjson 3.13.0 has unfixed advisories; DVC uses its fork meteorjson (ADR-0017).
 
-    A lock regenerated without the exclusion (by an older uv, say) would bring orjson back.
+    A lock regenerated without the exclusion (by an older uv, say) could bring orjson back. No
+    import hook may return either: nothing needs one since DVC 3.68.0.
     """
     lock = tomllib.loads(UV_LOCK.read_text(encoding="utf-8"))
     assert "orjson" in lock["manifest"].get("excludes", [])
     names = {entry["name"] for entry in lock["package"]}
-    assert "orjson" not in names
-    assert {"meteorjson", "meteorjson-orjson"} <= names
+    assert not {"orjson", "meteorjson-orjson"} & names
+    assert "meteorjson" in names
 
 
 def test_fork_base_audit_ignores_only_assessed_advisories() -> None:
@@ -305,9 +306,6 @@ def test_fork_base_and_replacement_match_the_lock() -> None:
     assert replacement, "SECURITY.md must name the locked meteorjson version under Replacement"
     assert base, "SECURITY.md must name the orjson release meteorjson forks under Forked from"
     assert replacement.group(1) == _locked_version("meteorjson")
-    hook = re.search(r"`meteorjson-orjson` (\d[\w.+-]*\w)", _field(intro, "Replacement") or "")
-    assert hook, "SECURITY.md must name the locked meteorjson-orjson version under Replacement"
-    assert hook.group(1) == _locked_version("meteorjson-orjson")
     step = _pip_audit_step("Audit the orjson release that meteorjson forks")
     assert base.group(1) == str(step["env"]["FORK_BASE_VERSION"])
     # meteorjson 3.13.0 keeps the version of the orjson release it forks. A meteorjson release
