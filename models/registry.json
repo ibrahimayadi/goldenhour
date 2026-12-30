@@ -58,21 +58,24 @@
                 "estimate": 0.2879631179138306,
                 "lower": 0.2849785473196121,
                 "upper": 0.2911489984898912
-              }
+              },
+              "calibrated": true
             },
             "heuristic": {
               "pr_auc": {
                 "estimate": 0.3687488371546335,
                 "lower": 0.3634920116475091,
                 "upper": 0.37449338673848226
-              }
+              },
+              "calibrated": false
             },
             "logistic_regression": {
               "pr_auc": {
                 "estimate": 0.42890815842588903,
                 "lower": 0.42231026088993856,
                 "upper": 0.43570384221888925
-              }
+              },
+              "calibrated": true
             }
           }
         }

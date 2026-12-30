@@ -772,8 +772,8 @@ def test_entries_on_main_stay_unchanged_but_for_their_status(repo: Repo) -> None
     changed = json.loads(json.dumps(entries))
     changed[0]["params"]["seed"] = 1
     kept = (
-        "lightgbm m1: main's registry holds it, so it stays, unchanged but for the test metrics "
-        "that the published record gives it"
+        "lightgbm m1: main's registry holds it, so it stays, unchanged but for its status and the "
+        "published test metrics"
     )
 
     # m1 became superseded: a status change, allowed.
@@ -903,6 +903,7 @@ def _evaluation(commit: str, lock_text: str, files: list[str]) -> dict[str, Any]
         "role": "test",
         "models": {
             "prior_rate": _pr_auc(0.28),
+            "heuristic": _pr_auc(0.36),
             "logistic_regression": _pr_auc(0.42),
             "lightgbm": _pr_auc(0.46),
         },
@@ -1002,8 +1003,9 @@ def test_the_scored_models_get_their_own_test_metrics(repo: Repo) -> None:
         "lightgbm_no_regime_frozen": {"pr_auc": {"estimate": 0.45}, **on_the_test_year},
         "lightgbm_flag_months_frozen": {"pr_auc": {"estimate": 0.47}, **on_the_test_year},
         "baselines": {
-            "prior_rate": {"pr_auc": {"estimate": 0.28}},
-            "logistic_regression": {"pr_auc": {"estimate": 0.42}},
+            "prior_rate": {"pr_auc": {"estimate": 0.28}, "calibrated": True},
+            "heuristic": {"pr_auc": {"estimate": 0.36}, "calibrated": False},
+            "logistic_regression": {"pr_auc": {"estimate": 0.42}, "calibrated": True},
         },
     }
     run = {"record": TEST_RECORD, "run": "run-2", "commit": commit, "year": 2030}
@@ -1021,7 +1023,7 @@ def test_test_metrics_are_filled_once_with_what_the_record_gives(repo: Repo) -> 
     lock_text, _ = _evaluated(repo)
     built = _build(repo, lock_text)
     name = "lightgbm_frozen"
-    label = f"{name} z1: main's registry holds it, so it stays, unchanged but for the test metrics"
+    label = f"{name} z1: main's registry holds it, so it stays, unchanged but for its status and"
 
     wrong = json.loads(json.dumps(built))
     wrong[name]["metrics"]["test"]["results"]["pr_auc"]["estimate"] = 0.99
@@ -1029,9 +1031,13 @@ def test_test_metrics_are_filled_once_with_what_the_record_gives(repo: Repo) -> 
     empty[name]["metrics"]["test"] = None
     invented = json.loads(json.dumps(built))
     invented["lightgbm"]["metrics"]["test"] = built[name]["metrics"]["test"]
+    # The right test metrics do not let anything else change with them.
+    more = json.loads(json.dumps(built))
+    more[name]["metrics"]["validation"]["pr_auc"] = {"estimate": 0.99}
 
     assert _problems(repo, wrong, lock_text)[0].startswith(label)
     assert _problems(repo, empty, lock_text)[0].startswith(label)
+    assert _problems(repo, more, lock_text)[0].startswith(label)
     assert _problems(repo, invented, lock_text)[0].startswith("lightgbm m1: main's registry holds")
 
 
@@ -1039,6 +1045,13 @@ def test_filled_test_metrics_never_change_again(repo: Repo) -> None:
     lock_text, _ = _evaluated(repo)
     built = _build(repo, lock_text)
     _merge_registry(repo, list(built.values()), 23)
+    kept = "lightgbm_frozen z1: main's registry holds it, so it stays, unchanged but for its status"
+    # Someone empties them, with the status that the version had before.
+    frozen = _config("frozen")
+    emptied = json.loads(json.dumps(built))
+    emptied["lightgbm_frozen"]["metrics"]["test"] = None
+    emptied["lightgbm_frozen"]["status"] = "frozen"
+    assert kept in _problems(repo, emptied, lock_text, frozen)
     # Someone edits the published record, and rebuilds the registry from it.
     record = json.loads((repo.path / TEST_RECORD).read_text(encoding="utf-8"))
     record["years"]["2030"]["models"]["lightgbm"] = _pr_auc(0.99)
@@ -1047,9 +1060,13 @@ def test_filled_test_metrics_never_change_again(repo: Repo) -> None:
     changed = _build(repo, lock_text)
 
     assert changed["lightgbm_frozen"]["metrics"]["test"]["results"]["pr_auc"]["estimate"] == 0.99
-    [problem] = _problems(repo, changed, lock_text)
-    assert problem.startswith("lightgbm_frozen z1: main's registry holds it")
-    assert _problems(repo, built, lock_text) == []
+    # Neither the new values nor the old ones pass: the registry and its record never part unseen.
+    parted = (
+        "lightgbm_frozen z1: the published record does not give the test metrics that main's "
+        "registry holds"
+    )
+    assert _problems(repo, changed, lock_text) == [kept, parted]
+    assert _problems(repo, built, lock_text) == [parted]
 
 
 def test_evaluated_is_for_the_versions_that_the_run_scored_only(repo: Repo) -> None:
@@ -1082,7 +1099,7 @@ def test_a_version_after_the_run_has_no_test_metrics(repo: Repo) -> None:
     old, new = (item for item in built if item["name"] == "baselines")
     assert (old["status"], new["model"]["md5"]) == ("superseded", "b2")
     # The scored version keeps its metrics, and the new one claims none.
-    assert old["metrics"]["test"]["results"]["prior_rate"] == {"pr_auc": {"estimate": 0.28}}
+    assert old["metrics"]["test"]["results"]["heuristic"]["pr_auc"] == {"estimate": 0.36}
     assert new["metrics"]["test"] is None
     # So it cannot be called evaluated either.
     problems = registry.check(
@@ -1126,3 +1143,6 @@ def test_the_registry_knows_the_test_runs_files_and_names() -> None:
     assert (registry.WITH_BORDERLINE, registry.WITHOUT_REGIME, registry.FLAG_SWITCH_MONTHS) == (
         measure.VARIANTS
     )
+    ranked_by_risk = {name for name, calibrated in registry._TESTED_BASELINES.items() if calibrated}
+    assert ranked_by_risk == set(measure.CALIBRATED_BASELINES)
+    assert set(registry._TESTED_BASELINES) - ranked_by_risk == {measure.HEURISTIC}

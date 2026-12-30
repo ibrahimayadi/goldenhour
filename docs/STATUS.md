@@ -1453,19 +1453,20 @@ M3, in the order of the readiness assessment:
 The report's own pull request, #186, was merged on 2026-12-30 as `6cbbef8`, with the owner's separate
 approval; `main`'s tree is the approved one. All five workflows passed on `main`: CI (run 52777445912),
 Security (run 52777445995), Scorecard (run 52777445925), Release (run 52777446086) and the ML pipeline (run
-52777446072), whose job was skipped because no pipeline file had changed. The same day the owner asked for
-the three pull requests below to be completed without further approval, merges included. Claude Code merges
-each one only if every check and the full pipeline pass, the outputs are reproduced and the reviewer
-subagent approves. Otherwise it stays open for the owner.
+52777446072), whose job was skipped because no pipeline file had changed.
 
-Left in M3, each in a pull request of its own:
-- The registry has the test metrics of the five scored files and the status `evaluated`, copied by code
-  from `reports/test_run/metrics.json`. A merged entry's test metrics can be filled once and never change
-  after that (ADR-0020, amended).
+What was then left of M3 is three pull requests, listed below. The same day the owner answered that list
+with: "i expect it to be completed without me approving anything". Claude Code read this as approval for the
+three, merges included, and told the owner so, with these conditions. Each is merged only if every check and
+the full pipeline pass, the outputs are reproduced and the reviewer subagent approves. If an output changes
+or a protection of 2024 would be weakened beyond what the owner allowed at STOP 2, it stays open for them.
+- The model registry gets the test metrics of the five scored files and the status `evaluated`, copied by
+  code from `reports/test_run/metrics.json`. A merged entry's test metrics can be filled once and never
+  change after that (ADR-0020, amended).
 - DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
 - The `download` stage and CI's download are restored (ADR-0030). The stages of DfT's two small tables stay
   frozen. Until then nothing downloads. ADR-0030's own policy tests require the freeze, so that pull request
-  has to change them. It must say exactly which protections stay and which change, for the owner to approve.
+  has to change them. It must say exactly which protections stay and which change.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A

@@ -6,10 +6,10 @@ first records the model's hash, with that pull request's number: ``main`` takes 
 only and cannot be rewritten, so that commit holds exactly the code, configs, parameters and
 lock that produced the model, while the branch's own commits never reach ``main``.
 
-Everything in an entry is read from the files at its source commit, so the model's record and
-parameters are those of the run that produced it. Only the status comes from
-``ml/configs/registry.yaml``, and it applies to the current version: a promotion goes in the pull
-request that registers the version. A version is registered after its pull request is merged:
+Everything in an entry but its status and its test metrics is read from the files at its source
+commit, so the model's record and parameters are those of the run that produced it. The status comes
+from ``ml/configs/registry.yaml``, and it applies to the current version: a promotion goes in the
+pull request that registers the version. A version is registered after its pull request is merged:
 the command refuses a model that ``main`` does not hold yet. A version the current ``dvc.lock`` no
 longer holds stays in the registry as superseded. An entry on ``main`` is never removed or
 changed, but for its status and its test metrics, which are filled once. A version that a revert
@@ -18,7 +18,8 @@ makes current again keeps its first source.
 The test metrics are copied from the record that the single test evaluation published (ADR-0028),
 which the config names, and only for the model files it scored: those whose hash is in the
 ``dvc.lock`` that the run was approved with. The status ``evaluated`` says that the test run scored
-the version. A version that it never scored keeps null, whatever its name.
+the version. A version that it never scored keeps null, whatever its name. If the record ever gives
+other metrics than an entry holds, the check says so.
 
 Run as ``python -m goldenhour.models.registry``, with ``main`` fetched.
 """
@@ -449,16 +450,20 @@ _DESCRIBE: dict[str, Describe] = {
 """Each registered model's params and validation metrics, from its record."""
 
 
+# Each baseline, and whether its calibrated risk ranks the collisions of the test year (ADR-0014).
+# The heuristic's score is not a probability and has no calibrated risk.
+_TESTED_BASELINES = {"prior_rate": True, "heuristic": False, "logistic_regression": True}
+
+
 def _tested_baselines(year: Mapping[str, Any]) -> dict[str, Any]:
     return {
-        name: {"pr_auc": model["metrics"]["pr_auc"]}
-        for name, model in year["models"].items()
-        if name != PRIMARY
+        name: {"pr_auc": year["models"][name]["metrics"]["pr_auc"], "calibrated": calibrated}
+        for name, calibrated in _TESTED_BASELINES.items()
     }
 
 
-# On the test year the calibrated risk ranks the collisions (ADR-0014), and nothing was chosen on
-# it. The validation metrics differ on both points, so each entry says so.
+# On the test year LightGBM's calibrated risk ranks the collisions too, and nothing was chosen on
+# it. Its validation metrics differ on both points, so each of its entries says so.
 _ON_THE_TEST_YEAR = {"calibrated": True, "chosen_on_this_year": False}
 
 
@@ -505,7 +510,8 @@ def evaluation(repo: Path, path: str | None) -> Evaluation | None:
 
     The record names the files that the run was approved with by their SHA-256, and the registry
     names models by their md5. The ``dvc.lock`` at the run's commit holds the md5s, and it is one of
-    the approved files itself, so its own SHA-256 ties the two together.
+    the approved files itself, so its own SHA-256 ties the two together. The run checked each model
+    file against both hashes before it scored it.
 
     Args:
         repo: The repository.
@@ -671,16 +677,15 @@ def _facts(item: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in item.items() if key != "status"}
 
 
-def _kept(item: Mapping[str, Any], tested: Evaluation | None) -> dict[str, Any]:
+def _kept(item: Mapping[str, Any], test: Mapping[str, Any] | None) -> dict[str, Any]:
     """What an entry on the branch must be from now on, but for its status.
 
-    Itself, once it has test metrics. Until then, with those that the published record gives for
-    this very version, if it scored it.
+    Itself, once it has test metrics. Until then, itself with ``test``: those that the published
+    record gives for this very version, if the run scored it.
     """
     facts = _facts(item)
     if facts["metrics"]["test"] is not None:
         return facts
-    test = scored(tested, item["name"], item["model"]["path"], item["model"]["md5"])
     return {**facts, "metrics": {**facts["metrics"], "test": test}}
 
 
@@ -697,7 +702,7 @@ def check(
     * Every entry of ``ref``'s registry is still there, unchanged but for its status and for test
       metrics it did not have: an entry is checked against its source when it first reaches ``ref``.
       After that only its status may change, and its test metrics go once from null to exactly what
-      the published record gives for this version.
+      the published record gives for this version. The record must go on giving them.
     * Every other entry is what the files at its source give.
     * Each model in the config has entries for ``ref``'s versions in order, from its first
       registered version to its current one, with no gap. The current entry comes last, with
@@ -724,11 +729,18 @@ def check(
     known = []
     for item in registry_at(repo, ref):
         label = f"{item['name']} {item['model']['md5']}"
-        kept = _kept(item, tested)
+        test = scored(tested, item["name"], item["model"]["path"], item["model"]["md5"])
+        kept = _kept(item, test)
         if held.get((item["name"], item["model"]["md5"])) != kept:
+            filled = item["metrics"]["test"] is not None
+            may_change = "its status" if filled else "its status and the published test metrics"
             problems.append(
-                f"{label}: {ref}'s registry holds it, so it stays, unchanged but for the test "
-                "metrics that the published record gives it"
+                f"{label}: {ref}'s registry holds it, so it stays, unchanged but for {may_change}"
+            )
+        if kept["metrics"]["test"] != test:
+            problems.append(
+                f"{label}: the published record does not give the test metrics that {ref}'s "
+                "registry holds"
             )
         known.append(kept)
     histories: dict[tuple[str, str], tuple[list[Version], list[str]]] = {}
