@@ -1462,7 +1462,9 @@ the full pipeline pass, the outputs are reproduced and the reviewer subagent app
 or a protection of 2024 would be weakened beyond what the owner allowed at STOP 2, it stays open for them.
 - The model registry gets the test metrics of the five scored files and the status `evaluated`, copied by
   code from `reports/test_run/metrics.json`. A merged entry's test metrics can be filled once and never
-  change after that (ADR-0020, amended).
+  change after that (ADR-0020, amended). **Merged on 2026-12-30 as `46a4775` (#187)**, at its reviewed head
+  `cad0a4a`: every check passed, and the full pipeline (run 52786156848, 79 min) reproduced every output with
+  no committed metric changed. `main`'s tree is that commit's.
 - DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
 - The `download` stage and CI's download are restored (ADR-0030, whose amendment lists what changes and what
   stays). The stages of DfT's two small tables stay frozen. ADR-0030's own policy tests required the freeze of
