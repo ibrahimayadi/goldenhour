@@ -1434,8 +1434,10 @@ M3, in the order of the readiness assessment:
 
 With the owner, none of them blocking M3:
 - The model registry (ADR-0020). It says that the test evaluation fills the test metrics in
-  `models/registry.json` and adds the status `evaluated`. Neither is done: the entries still say `null` and
-  `frozen`. The owner asked that the results' pull request leave every model file and configuration as it is.
+  `models/registry.json` and adds the status `evaluated`. Neither is done: the entries of the five scored
+  files still say `null` and `frozen`. The owner asked that the results' pull request preserve all existing
+  model configurations, thresholds and approved results. Claude Code read this as covering the registry, so
+  the update waits for the owner's decision.
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154".
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says

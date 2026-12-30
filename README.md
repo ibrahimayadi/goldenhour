@@ -85,18 +85,18 @@ The complete results, with every budget, subgroup and sensitivity analysis, are 
 
 ### On 2025, as a robustness check
 
-The same run scored 2025 with the same frozen models. That year played no part in any choice. In 2025,
-LightGBM finds 33.5% of the KSI collisions and the rule 26.4%, a difference of 7.1 percentage points (6.6 to
-7.6). Its probabilities are less well calibrated in 2025 than in 2024: ECE is 0.019 (0.016 to 0.022) against
-0.013 (0.011 to 0.016). For the collisions that forces recorded with injury-based systems of a kind that no
-training year holds, ECE is 0.060 (0.053 to 0.069) and the risks are too low (calibration intercept 0.321).
-The dates on which forces adopted these systems are uncertain, and for 2025 the effect of that is not
+The same run scored 2025 with the same frozen models. That year played no part in fitting or choosing a model.
+In 2025, LightGBM finds 33.5% of the KSI collisions and the rule 26.4%, a difference of 7.1 percentage points
+(6.6 to 7.6). Its probabilities are less well calibrated in 2025 than in 2024: ECE is 0.019 (0.016 to 0.022)
+against 0.013 (0.011 to 0.016). For the collisions that forces recorded with injury-based systems of a kind
+that no training year holds, ECE is 0.060 (0.053 to 0.069) and the risks are too low (calibration intercept
+0.321). The dates on which forces adopted these systems are uncertain, and for 2025 the effect of that is not
 measured.
 
 ### Limits
 
-* **It misses most KSI collisions.** At the 20% budget it misses 65.7% of them, and 50.6% of its alerts are
-  for collisions recorded as slight.
+* **It misses most KSI collisions.** At the 20% budget on 2024 it misses 65.7% of them, and 50.6% of its
+  alerts are for collisions recorded as slight.
 * **Much of the gain does not need LightGBM.** The logistic regression finds 32.3%; LightGBM adds 2.1
   percentage points (1.7 to 2.4).
 * **It does less well on 2024 than on 2023,** the year used to calibrate it and to choose its class weighting.
@@ -106,16 +106,17 @@ measured.
   could not show a problem that the change causes. Five police forces also moved in 2024 to injury-based
   systems of a kind that no training year holds, on dates that DfT calls indicative. Moving those dates, by 1
   month earlier to 11 months later, changes the year's recall at the 20% budget by 0.03 percentage points at
-  most. That does not test the new systems themselves.
+  most, and by 0.40 among these forces' own collisions. That does not test the new systems themselves.
 * **Recorded KSI is not injury severity alone.** Police forces record severity either by the officer's
   judgement or with an injury-based system, which tends to give more KSI. So a better score is not
   automatically a better identification of severe injuries. When each flags 20% of the collisions under
   injury-based reporting alone, the difference from the rule is 7.1 percentage points (6.6 to 7.6). There, the
   advantage cannot come from telling the two kinds of reporting apart.
-* **Alerts are uneven.** 57.0% of Scotland's collisions get one and 17.8% of England's, but only 5.9% of those
-  without a pedestrian, a cyclist or a motorcycle. Their recorded KSI rates differ too: 44.5%, 27.7% and
-  22.2%. Part of this can come from recording practice. Calibration is also uneven: ECE is 0.049 in Wales and
-  0.038 in Scotland, though small groups raise it.
+* **Alerts are uneven.** 57.0% of Scotland's collisions of 2024 get one and 17.8% of England's, but only 5.9%
+  of those without a pedestrian, a cyclist or a motorcycle. Their recorded KSI rates differ too: 44.5%, 27.7%
+  and 22.2%. Part of this can come from recording practice. Calibration is also uneven: ECE is 0.049 in Wales
+  and 0.038 in Scotland, against 0.013 for the whole year. ECE runs high in small groups, but the risks are
+  also too low in both (calibration intercepts 0.208 and 0.164).
 * **It was not tested on real calls.** The inputs are fields judged to be known at the first report, but their
   values come from police records completed after the collision. Collisions that the police never recorded, or
   that the public reported later on a form, are not covered.
