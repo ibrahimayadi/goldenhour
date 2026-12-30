@@ -1,13 +1,14 @@
 # Project status
 
-_Last updated: 2026-12-29 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+_Last updated: 2026-12-30 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
 (#160 and #179; ADR-0027); #21 in progress (ADR-0028): the test run's command merged (#161 to #163,
 #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
 cut-offs: nothing that was compared differs from the pipeline; STOP 1 approved on 2026-12-29, and the
-first test run stopped the same day at a data contract, before any model saw 2024 (ADR-0031, and the
-test-set log); CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173;
-ADR-0029), first seen on 2026-12-29; no rerun downloads DfT's files before STOP 2 (#176, #177;
+first test run stopped the same day at a data contract, before any model saw 2024 (ADR-0031); the single
+evaluation on 2024 finished on 2026-12-30, in a second approved run: the model beats the rule heuristic by the
+protocol's rule (README and the test-set log); STOP 2 not started; CI stops at once on a stale lock and
+skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on 2026-12-29; no rerun downloads DfT's files before STOP 2 (#176, #177;
 ADR-0030); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
 release preparation paused by the owner)_
 
@@ -17,7 +18,8 @@ The owner gave the M3 GO on 2026-12-12, with the five choices of the readiness a
 six boundaries ("Decided at the M3 GO" below). M3 delivers (spec §9) the tuning, the
 calibration, five seeds and every analysis of spec §4 on the validation year, then stops before
 the test set (STOP 1). The single test evaluation runs only with the owner's separate approval
-at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gates.
+at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gates. The evaluation ran on
+2026-12-30 ("Test-set evaluation log" below). STOP 2 has not started: it needs the owner's word.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -1419,11 +1421,23 @@ M3, in the order of the readiness assessment:
      every committed output. The owner then approved STOP 1 ("Go at STOP 1"), recorded by #182
      (`f57d7d7`).
    - The owner started `test-2024-run-1` the same day. **It stopped at a data contract, before any model
-     saw 2024**: 26 vehicle rows have an age of 2023. ADR-0031 proposes to accept that exact value for
-     2024 only. To go on after its merge: a full run of the pipeline on the commit to be approved, then the
-     owner's approval of a new run that replaces the first. Details: the test-set log.
+     saw 2024**: 26 vehicle rows of the 2024 data have an age of 2023. ADR-0031 accepts that exact value for
+     2024 only. It was merged on 2026-12-29 as `abb316e` (#183), with the owner's approval.
+   - The full run of the pipeline on `abb316e`, started by hand, passed the same day (run 52609821935; the job
+     took 105 min of 120). It reproduced every committed output, by ADR-0015's rules. The owner then approved a
+     second run ("Go for run 2"), recorded by #184 (`dcb6456`). After each of the merges #181 to #184, all
+     five workflows passed on `main`.
+   - **The owner's second run, `test-2024-run-2`, finished on 2026-12-30.** It is the single evaluation on
+     2024. Its results are in [`reports/test_run/`](../reports/test_run/results.md) and the README, and its
+     record is in the test-set log.
+   - Next: STOP 2, the owner's review of the results. It starts only when the owner says so.
 
 With the owner, none of them blocking M3:
+- The model registry (ADR-0020). It says that the test evaluation fills the test metrics in
+  `models/registry.json` and adds the status `evaluated`. Neither is done: the entries of the five scored
+  files still say `null` and `frozen`. The owner asked that the results' pull request preserve all existing
+  model configurations, thresholds and approved results. Claude Code read this as covering the registry, so
+  the update waits for the owner's decision.
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154".
 - Two points left open by #177: a comment in `ci.yml` (on the job that validates the image) still says
@@ -1504,6 +1518,9 @@ After release-please creates a release:
 
 ### Blockers and open items
 
+- **The run's private folder, `data/test_run`,** is on the owner's computer only, and holds the only saved
+  predictions of 2024. A private backup is the owner's to make (ADR-0028). Never publish, change or delete the
+  folder.
 - **CI depends on its saved raw data until STOP 2** (ADR-0030). GitHub may delete them once they are
   unused for 7 days, and each pipeline run that restores them renews them. If they are lost, the
   pipeline stops until the owner approves one download or another source.
@@ -1641,13 +1658,14 @@ After release-please creates a release:
   2026-12-28, #172; accepted with the merge of #173).
 - ADR-0030: no rerun downloads DfT's files before STOP 2 (owner: what counts as access to 2024, and the
   local build of the proposal, 2026-12-28; accepted with the merge of #177).
-- ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (proposed; the owner asked for the
-  correction to be prepared on 2026-12-29, and merging it accepts it).
+- ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (owner; accepted with the merge of
+  #183, 2026-12-29). It is a deviation from the protocol, reported with the results.
 
 ## Test-set evaluation log
 
-**No model has seen 2024, and no result on it exists.** Until the test run of 2026-12-29 (at the end of
-this section), no 2024 collision, vehicle or casualty record had been stored or analysed. Its rows passed
+**2024 was evaluated once, on 2026-12-30,** in the run `test-2024-run-2` (at the end of this section). No
+model had seen it before. Until the first test run, on 2026-12-29, no 2024 collision, vehicle or casualty
+record had been stored or analysed. Its rows passed
 through the download stream (DfT's only files with 2019-2020 also contain 2024) and were discarded
 unstored, uncounted and unlogged (ADR-0005). The one exception is removed (item E, #65). Until
 then, DfT's RAS0101 table was stored as published, 2024's national totals included: in
@@ -1696,6 +1714,99 @@ on commit `f57d7d7`.
   other 2024 record was opened.
 - **Deviation from the protocol (§10):** ADR-0031 changes a contract after 2024 was fetched. It accepts this
   exact value, in this column, for 2024 only. No model, label or exclusion rule reads the column. The ADR
-  lists what was learned about 2024, and the checks that have not run yet.
-- The run's log is committed with the results, not before: the command takes a committed log as a finished
-  run (ADR-0028).
+  lists what was learned about 2024, and the checks that had not run then.
+- The run's log was committed with the results of the second run, not before: the command takes a committed
+  log as a finished run (ADR-0028).
+
+**`test-2024-run-2`, 2026-12-30: the single evaluation, finished.** The owner approved it ("Go for run 2",
+#184) and started it. It scored 2024 once, and 2025 in the same run, with every model, calibrator and
+threshold frozen from 2023. The single evaluation is used up: no model is ever asked to score 2024 again.
+
+| What | Value |
+|---|---|
+| Commit | `dcb6456211ba1679ffa3c160d491e9af2dd4aa75` |
+| Approval | [`M3-stop1-approval.yaml`](milestones/M3-stop1-approval.yaml), with the SHA-256 of the 16 files that the command checked |
+| Models: LightGBM's five seeds | `models/lightgbm_frozen.pkl`, SHA-256 `41891e663e223fcfaae02a9ec5cc1cd7c593c68023bce7f607e551e3f39f8885` |
+| Models: the baselines | `models/baselines.pkl`, SHA-256 `d02afcf4ae9a722d83b87e5a2c62435586132b4a4157b1b181751dc6a42ed36b` |
+| Thresholds, as the run saved them (private) | SHA-256 `3f6ef7e72565060455d5cadb6a5629d0ff174ae6268279937cf5357951e302ba` |
+| Data: the record of DfT's files and of 2024's rows | SHA-256 `56814d16d560ba20477df47f5f4bad25a0b867a06c35e2e4d061792dd9079eff`, the same in both runs |
+| Data: 2024's features, and its outcomes | SHA-256 `a9e295ff4b3420a6304dcaf4d9261b6a162c29d7e570cf7aa054b0b5d9032e75` and `9a2170fa48b4f4cac4d1498b98e526bb1490d38c03b088a5855fcb3591465ac3` |
+| Predictions of 2024, of 2025, and with S4b's dates (all private) | SHA-256 `9e0b33477a3d1c3f29612336700d48131edc7fb344a53d5c9f680aa1cace6702`, `0e8dde8d018b088236656d0e090e8d12a01e5c02bba2f1888354babb47641d98` and `61c9c71e1ce77510aa044693da7db146400302eb3a536ea4f736c5a3a7889917` |
+| Data: 2025's features | `data/features/collisions.parquet` and `borderline.parquet`, by the hashes in the approval |
+| Full metrics | [`metrics.json`](../reports/test_run/metrics.json), SHA-256 `a62421fb7448b5ece6cff04779a64e56e5035ec67d344ac9c2892bff05156a03` |
+
+- **Course.** It started at 00:11 UTC, on the copy of 2024 that the first run had stored, after checking it
+  against the log. Scoring began at 00:12 and every prediction was saved by 00:13. The metrics were recorded
+  at 02:14.
+- **Checks in the run.** Every contract passed, those that the first run had not reached included, and the
+  counts equalled DfT's totals for the year; the run stops otherwise. The metrics were computed twice with the
+  same result. By the command's own output, an independent implementation agreed with 5,409 numbers: the
+  estimates, the sizes and the interval of the primary comparison. It did not compute the other intervals, and
+  it started from the same loaded files (ADR-0028).
+- **Checks after it.** Claude Code checked the published files against the log's hashes, without running or
+  opening anything private. They hold summaries only, and no collision identifier.
+- **Deviation from the protocol (§10):** one data contract had been changed after 2024 was fetched. The value
+  2023, an impossible vehicle age, is accepted in 26 vehicle rows of the 2024 data (ADR-0031, accepted with
+  the merge of #183). The rows belong to collisions of 2024. No model, label or exclusion rule reads the
+  column. The generated tables do not mention it, because they are made from the metrics only.
+- **How to read it.** Recorded KSI reflects both injury severity and how each police force records it, so a
+  better score is not automatically a better identification of severe injuries (protocol §3). The README and
+  the generated report give the other limits.
+- **Not reproducible by CI,** because a second evaluation is what the protocol forbids (ADR-0028). The
+  predictions stay private, and their hashes above let a later copy be checked.
+- **From now on,** nothing about a model may change, and any later analysis of 2024 is post hoc (protocol §10).
+
+The generated report, [`results.md`](../reports/test_run/results.md), holds every table and how to read them.
+The lines below are copied from it unchanged, and a test checks them.
+
+**The primary comparison (protocol §7).** On 2024, when each flags the top 20% of the collisions, LightGBM's KSI recall minus the rule heuristic's is 0.0771 (0.0727 to 0.0817). This interval is entirely above 0, so by the protocol's rule **the model beats the heuristic**. Every other comparison below is descriptive.
+
+2024, the test year (79,096 collisions, 22,769 KSI):
+
+| Metric | Prior rate | Rule heuristic | Logistic regression | LightGBM (first seed) | LightGBM, 5 seeds, mean ± sd |
+|---|---|---|---|---|---|
+| PR-AUC | 0.288 (0.285 to 0.291) | 0.369 (0.363 to 0.374) | 0.429 (0.422 to 0.436) | 0.464 (0.457 to 0.471) | 0.463 ± 0.0003 |
+| ROC-AUC | 0.500 (0.500 to 0.500) | 0.595 (0.591 to 0.599) | 0.653 (0.649 to 0.657) | 0.675 (0.670 to 0.678) | 0.674 ± 0.0002 |
+| Recall at 10% | 0.100 (0.100 to 0.100) | 0.150 (0.147 to 0.154) | 0.181 (0.177 to 0.185) | 0.198 (0.194 to 0.202) | 0.198 ± 0.0003 |
+| Recall at 20% | 0.200 (0.200 to 0.200) | 0.266 (0.263 to 0.270) | 0.323 (0.318 to 0.328) | 0.343 (0.339 to 0.348) | 0.343 ± 0.0007 |
+| Recall at 30% | 0.300 (0.300 to 0.300) | 0.382 (0.379 to 0.386) | 0.444 (0.439 to 0.450) | 0.464 (0.459 to 0.470) | 0.463 ± 0.0006 |
+| Precision at 10% | 0.288 (0.285 to 0.291) | 0.433 (0.423 to 0.443) | 0.522 (0.511 to 0.532) | 0.571 (0.559 to 0.583) | 0.570 ± 0.0010 |
+| Precision at 20% | 0.288 (0.285 to 0.291) | 0.383 (0.378 to 0.389) | 0.465 (0.457 to 0.473) | 0.494 (0.486 to 0.503) | 0.493 ± 0.0010 |
+| Precision at 30% | 0.288 (0.285 to 0.291) | 0.367 (0.362 to 0.372) | 0.426 (0.420 to 0.433) | 0.445 (0.440 to 0.452) | 0.445 ± 0.0006 |
+| Brier score | 0.205 (0.204 to 0.206) | not a probability | 0.193 (0.191 to 0.194) | 0.188 (0.187 to 0.189) | 0.188 ± 0.0000 |
+| Log loss | 0.600 (0.598 to 0.603) | not a probability | 0.571 (0.567 to 0.574) | 0.559 (0.556 to 0.563) | 0.559 ± 0.0001 |
+| Calibration intercept | 0.046 (0.032 to 0.062) | not a probability | 0.112 (0.097 to 0.129) | 0.064 (0.049 to 0.081) | 0.065 ± 0.0012 |
+| Calibration slope | undefined | not a probability | 0.901 (0.875 to 0.927) | 0.923 (0.899 to 0.946) | 0.922 ± 0.0019 |
+| ECE | undefined | not a probability | 0.021 (0.018 to 0.024) | 0.013 (0.011 to 0.016) | 0.014 ± 0.0005 |
+
+| Comparison | Metric | Difference |
+|---|---|---|
+| LightGBM minus rule heuristic | Recall at 20% | 0.0771 (0.0727 to 0.0817) |
+| LightGBM minus rule heuristic | PR-AUC | 0.0951 (0.0901 to 0.1003) |
+| LightGBM minus logistic regression | Recall at 20% | 0.0206 (0.0171 to 0.0244) |
+| LightGBM minus logistic regression | PR-AUC | 0.0350 (0.0316 to 0.0383) |
+
+2025, the robustness check (78,143 collisions, 23,783 KSI):
+
+| Metric | Prior rate | Rule heuristic | Logistic regression | LightGBM (first seed) | LightGBM, 5 seeds, mean ± sd |
+|---|---|---|---|---|---|
+| PR-AUC | 0.304 (0.301 to 0.308) | 0.386 (0.380 to 0.391) | 0.447 (0.441 to 0.454) | 0.475 (0.469 to 0.482) | 0.475 ± 0.0002 |
+| ROC-AUC | 0.500 (0.500 to 0.500) | 0.594 (0.590 to 0.598) | 0.651 (0.647 to 0.655) | 0.668 (0.664 to 0.672) | 0.668 ± 0.0002 |
+| Recall at 10% | 0.100 (0.100 to 0.100) | 0.149 (0.146 to 0.152) | 0.178 (0.175 to 0.182) | 0.192 (0.189 to 0.196) | 0.192 ± 0.0001 |
+| Recall at 20% | 0.200 (0.200 to 0.200) | 0.264 (0.261 to 0.267) | 0.319 (0.314 to 0.323) | 0.335 (0.330 to 0.340) | 0.336 ± 0.0005 |
+| Recall at 30% | 0.300 (0.300 to 0.300) | 0.380 (0.376 to 0.383) | 0.441 (0.436 to 0.446) | 0.459 (0.453 to 0.464) | 0.458 ± 0.0006 |
+| Precision at 10% | 0.304 (0.301 to 0.308) | 0.454 (0.443 to 0.464) | 0.543 (0.531 to 0.554) | 0.585 (0.575 to 0.597) | 0.585 ± 0.0004 |
+| Precision at 20% | 0.304 (0.301 to 0.308) | 0.402 (0.396 to 0.408) | 0.485 (0.477 to 0.493) | 0.510 (0.502 to 0.518) | 0.511 ± 0.0007 |
+| Precision at 30% | 0.304 (0.301 to 0.308) | 0.385 (0.380 to 0.390) | 0.448 (0.441 to 0.454) | 0.465 (0.459 to 0.472) | 0.465 ± 0.0006 |
+| Brier score | 0.212 (0.211 to 0.214) | not a probability | 0.199 (0.197 to 0.200) | 0.195 (0.194 to 0.197) | 0.195 ± 0.0000 |
+| Log loss | 0.616 (0.613 to 0.619) | not a probability | 0.585 (0.581 to 0.588) | 0.576 (0.573 to 0.580) | 0.576 ± 0.0001 |
+| Calibration intercept | 0.125 (0.110 to 0.140) | not a probability | 0.087 (0.070 to 0.102) | 0.100 (0.083 to 0.115) | 0.101 ± 0.0013 |
+| Calibration slope | undefined | not a probability | 0.871 (0.845 to 0.897) | 0.886 (0.862 to 0.909) | 0.887 ± 0.0016 |
+| ECE | undefined | not a probability | 0.018 (0.015 to 0.021) | 0.019 (0.016 to 0.022) | 0.019 ± 0.0002 |
+
+| Comparison | Metric | Difference |
+|---|---|---|
+| LightGBM minus rule heuristic | Recall at 20% | 0.0709 (0.0664 to 0.0755) |
+| LightGBM minus rule heuristic | PR-AUC | 0.0897 (0.0847 to 0.0945) |
+| LightGBM minus logistic regression | Recall at 20% | 0.0163 (0.0127 to 0.0203) |
+| LightGBM minus logistic regression | PR-AUC | 0.0281 (0.0246 to 0.0315) |
