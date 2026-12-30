@@ -190,6 +190,8 @@ the same command last downloaded them on CI on 2026-12-10.
 * ADR-0005 and ADR-0015 (amended on 2026-12-28), ADR-0010, ADR-0028, ADR-0029.
 * DVC's behaviour was measured with the locked version (3.67.1) in an empty project and in a fresh
   clone with the network blocked, on 2026-12-28. In the clone, `build` gave the committed outputs byte
-  for byte.
+  for byte. On 2026-12-30 the part on a frozen stage was measured again with DVC 3.68.0 (issue #68), in an
+  empty project: its command never ran, neither after a changed dependency nor with `--force`, and a missing
+  output stopped DVC.
 * GitHub Docs, "Disabling and enabling a workflow" and "Dependency caching reference", read on
   2026-12-28.

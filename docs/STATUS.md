@@ -1464,12 +1464,21 @@ or a protection of 2024 would be weakened beyond what the owner allowed at STOP 
   code from `reports/test_run/metrics.json`. A merged entry's test metrics can be filled once and never
   change after that (ADR-0020, amended). **Merged on 2026-12-30 as `46a4775` (#187)**, at its reviewed head
   `cad0a4a`: every check passed, and the full pipeline (run 52786156848, 79 min) reproduced every output with
-  no committed metric changed. `main`'s tree is that commit's.
-- DVC is updated to 3.68.0 (SECURITY.md). Every output must come out byte for byte identical.
+  no committed metric changed. `main`'s tree is that commit's. All five workflows passed on `main`: CI (run
+  52800898005), Security (run 52800898034), Scorecard (run 52800897924), Release (run 52800897967) and the ML
+  pipeline (run 52800897933), which skipped its rerun because #187's run had proven the same files.
+- DVC is updated to 3.68.0 (#68; SECURITY.md, and ADR-0017 on the removed import hook). Every output had to
+  come out byte for byte identical, and did: on 2026-12-30, with downloads blocked by a dead proxy, the 35
+  stages that depend on `uv.lock` ran again (2 h 39 min), and their 67 outputs kept their hashes. The other 8
+  stages (16 outputs) do not depend on it and did not run. In `dvc.lock`, only the hash and size of `uv.lock`
+  changed.
 - The `download` stage and CI's download are restored (ADR-0030, whose amendment lists what changes and what
   stays). The stages of DfT's two small tables stay frozen. ADR-0030's own policy tests required the freeze of
   all three, so they changed: they now accept this one stage and CI's one step. They also refuse any command that
   reruns the pipeline outside the shared action. Running a download by hand still needs the owner's approval.
+  **Merged on 2026-12-30 as `a5a0828` (#188)**, at its reviewed head `77e96a7`: every check passed, and the full
+  pipeline (run 52801135027, 104 min of 120) reproduced every output with no committed metric changed. It used
+  the saved raw data. `main`'s tree is that commit's.
 
 With the owner, none of them blocking M3:
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1573,15 +1582,14 @@ After release-please creates a release:
   advisory as SECURITY.md's PYSEC-2026-2447):
   - package: `diskcache` ≤ 5.6.3, transitive via DVC;
   - severity: medium (CVSS v4 5.2);
-  - no patched version in the advisory, last updated 2026-02-12 (checked 2026-12-30). `diskcache` 5.6.4
-    (2026-12-15) would silence the alert but fixes nothing. The real fix is in `dvc-data` 3.18.5, with
-    DVC 3.68.0 (2026-12-25), which also fix a second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md);
-  - the owner decided on 2026-12-29 to update DVC after STOP 2. It is not done yet. If the second flaw
-    enters pip-audit's databases first, `pip-audit` fails on every pull request until it is handled;
-  - set up no DVC remote (#67) before that update;
-  - the owner's decision (item I): keep it open and reassess it at every milestone STOP
-    (#68, moved to M3; reassessed for STOP 1 on 2026-12-29 and for STOP 2 on 2026-12-30, with no change).
-- **Accepted risk:** PYSEC-2026-2447, documented in SECURITY.md. Use `make repro` (or set
+  - DVC is updated to 3.68.0 (#68). The fix is in `dvc-data` 3.18.5; the locked `diskcache` 5.6.4 is only
+    outside the advisory's range. `tests/test_dvc_cache_pickles.py` checks the fix. The same releases fix a
+    second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md), so a DVC remote (#67) no longer has to wait for them;
+  - the owner's decision (item I) was to keep the alert open and reassess it at every milestone STOP (#68).
+    With the update merged, GitHub may close it by itself.
+- **For the owner:** the ignore of PYSEC-2026-2447 in `security.yml` covers nothing today. Removing it, with
+  its section in SECURITY.md, needs their word. Without it, `pip-audit` fails on every pull request if the
+  advisory is extended to 5.6.4; with it, that would pass unnoticed. Still use `make repro` (or set
   `DVC_SITE_CACHE_DIR`).
 - **Accepted risks (owner, 2026-12-22, #141):** two advisories with no fixed release, documented
   in SECURITY.md. They failed `pip-audit` on #140 and would have on every pull request.
@@ -1615,10 +1623,11 @@ After release-please creates a release:
   - a pass is not re-checked when an advisory is published later: before merging a PR whose
     audit ran on an earlier day, rerun it.
 - **`orjson` replaced by `meteorjson` (#110, ADR-0017):**
+  - since the update of DVC (#68), DVC's own packages use `meteorjson`, and the import hook is gone;
   - `meteorjson` is a fork that Trail of Bits maintains only until 2027-05-31; decide the exit
     by 2027-05-01;
   - reassess at every milestone STOP, and whenever either pip-audit step fails, a new `orjson`
-    or `meteorjson` release appears, `dvc-data` or `sqltrie` drop `orjson`, or CVE-2026-120505
+    or `meteorjson` release appears, `dvc-data` or `sqltrie` drop `meteorjson`, or CVE-2026-120505
     is published (SECURITY.md, "Advisories inherited from orjson").
 - **Unconfirmed until later:**
   - release-please end to end. ADR-0003's mechanism did not work as designed. On #50 the

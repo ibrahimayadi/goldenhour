@@ -28,8 +28,9 @@ path filter, and fail if:
   `security.yml` that could skip a step, change what it audits or ignore its failure.
 
 Accepted advisories are temporary: each one is removed as soon as its revisit condition is
-met. Pillow's is the exception: the owner decided on 2026-12-28 to keep the locked version even once a
-fixed one is released, and a condition that is met brings the question back to the owner.
+met. There are two exceptions. For Pillow's, the owner decided on 2026-12-28 to keep the locked version even
+once a fixed one is released, and a condition that is met brings the question back to the owner. The condition
+of PYSEC-2026-2447 is met, and the owner is to decide whether to remove it (its "Revisit when").
 
 ### PYSEC-2026-2447
 
@@ -38,15 +39,15 @@ fixed one is released, and a condition that is met brings the question back to t
 | Advisory | [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447) (aliases CVE-2025-69872, GHSA-w8v5-vhqr-4h9v) |
 | Package | `diskcache` (PyPI) |
 | Affected versions | All releases up to and including 5.6.3 (OSV range: introduced 0, last affected 5.6.3) |
-| Version in `uv.lock` | 5.6.3 (the latest release on PyPI on 2026-12-02; no release of `diskcache` fixes the flaw) |
+| Version in `uv.lock` | 5.6.4 (released on 2026-12-15). It is outside the advisory's range, but it changes no library code except the version number, so it is not a fix. The fix is in `dvc-data` ("Reassessed" below). |
 | Dependency path | `dvc` → `dvc-data` → `diskcache`. `dvc` is in the `dev` dependency group. It is installed in development environments, CI and the Docker image (whose default command is `dvc repro`), but not in the API (M4 limits the API's runtime dependencies to fastapi, pydantic, numpy and lightgbm). |
-| Issue | DiskCache serialises with Python `pickle` by default. An attacker with write access to the cache directory can achieve code execution when the cache is read. |
-| Where the cache lives | DVC keeps its per-repository state (`hashes`, `links`) in diskcache stores under its *site cache directory*, **outside** the working copy by default. On Linux that is `/var/tmp/dvc/repo/<token>`; DVC creates the `repo` parent world-writable (mode 0777, no sticky bit), and the token is predictable. On Windows it is `C:\ProgramData\iterative\dvc\Cache\repo\<token>`. On a shared multi-user host, another local user could plant a pickle payload there that runs when the victim next runs `dvc`. |
+| Issue | DiskCache serialises with Python `pickle` by default. An attacker with write access to the cache directory can achieve code execution when the cache is read. DVC no longer reads its caches that way ("Reassessed" below). |
+| Where the cache lives | DVC keeps its per-repository state (`hashes`, `links`) in diskcache stores under its *site cache directory*, **outside** the working copy by default. On Linux that is `/var/tmp/dvc/repo/<token>`; DVC creates the `repo` parent world-writable (mode 0777, no sticky bit), and the token is predictable. On Windows it is `C:\ProgramData\iterative\dvc\Cache\repo\<token>`. On a shared multi-user host, another local user could plant a pickle payload there. Until the update of 2026-12-30, it would have run when the victim next ran `dvc`. |
 | Mitigation in this repo | `make repro`, the Docker image and the dev container set `DVC_SITE_CACHE_DIR` to `.dvc/tmp/site-cache` inside the working copy (gitignored). Only someone who can already modify the project's code can then write the cache. |
-| Why it is accepted | DVC runs for this project only in single-user or ephemeral environments: the owner's single-user workstation, GitHub-hosted runners, the single-user Docker container and Codespaces. In those, the remaining attack needs write access the attacker would not otherwise have. Do **not** run DVC for this project on a shared multi-user host without the mitigation above. |
-| Reassessed | 2026-12-29 (issue #68). `diskcache` 5.6.4 (2026-12-15) is outside the advisory's range, so updating to it would silence the alert, but it changes no library code except the version number: **it is not a fix.** The fix is in `dvc-data` 3.18.5 (2026-12-25), which DVC 3.68.0 requires: it loads only plain data from these pickles ([treeverse/dvc-data#692](https://github.com/treeverse/dvc-data/pull/692)). The same releases fix a second flaw, [GHSA-q99v-x3gx-qh5f](https://github.com/treeverse/dvc/security/advisories/GHSA-q99v-x3gx-qh5f): `dvc pull` from a tampered remote can write files outside the project. This project has no DVC remote, and none is to be set up before the update. The update does not make the mitigation above unnecessary: someone who can write to the cache folder could still leave false records there. It changes `uv.lock`. The owner decided on 2026-12-29 to make it after STOP 2, for the reasons in the [report for STOP 1](docs/milestones/M3-stop1-report.md) (§8). **Reassessed again on 2026-12-30, for STOP 2:** nothing has changed, and the advisory still names no fixed version. The owner approved STOP 2 that day, so the update can now be made, in a pull request of its own. |
+| Why it is accepted | DVC runs for this project only in single-user or ephemeral environments: the owner's single-user workstation, GitHub-hosted runners, the single-user Docker container and Codespaces. In those, an attack needs write access the attacker would not otherwise have. Do **not** run DVC for this project on a shared multi-user host without the mitigation above. |
+| Reassessed | 2026-12-30 (issue #68), with the update to DVC 3.68.0, which the owner had decided on 2026-12-29 to make after STOP 2. It brings `dvc-data` 3.18.5, which loads only plain data from these pickles ([treeverse/dvc-data#692](https://github.com/treeverse/dvc-data/pull/692)). `tests/test_dvc_cache_pickles.py` checks it with a harmless entry whose pickle names a function: `diskcache` alone loads it, `dvc-data` refuses it. The same releases fix a second flaw, [GHSA-q99v-x3gx-qh5f](https://github.com/treeverse/dvc/security/advisories/GHSA-q99v-x3gx-qh5f): `dvc pull` from a tampered remote could write files outside the project. This project has no DVC remote. The mitigation above stays: someone who can write to the cache folder could still leave false records there. The advisory itself still names no fixed version. |
 | Accepted | 2026-12-02 by the owner (issue #41), temporarily |
-| Revisit when | `dvc-data` 3.18.5 or later is locked, or a patched `diskcache` exists. Signals: Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v, open since 2026-12-02 with no patched version) shows a first patched version; Dependabot opens a security-update PR; or the locked-version policy test fails because `uv.lock` moved. Also revisit if `dvc` stops depending on `diskcache`, if the project needs to run on a shared host, or if the API ever depends on it. |
+| Revisit when | The condition set before the update, a `dvc-data` with the fix, is met: 3.18.5 is locked. The locked `diskcache` no longer matches the advisory, so the ignore in `security.yml` covers nothing today. Removing it, with this section, is put to the owner (issue #68). Without it, `pip-audit` would fail on every pull request if the advisory were extended to 5.6.4, which has the same code. With it, such a change would pass unnoticed. Until then: also revisit if the advisory's range or Dependabot alert #1 (GHSA-w8v5-vhqr-4h9v) changes, if the project needs to run on a shared host, or if the API ever depends on `diskcache`. |
 
 ### CVE-2026-92786
 
@@ -80,27 +81,27 @@ fixed one is released, and a condition that is met brings the question back to t
 
 ## Advisories inherited from orjson
 
-DVC needs `orjson` (through `dvc-data` and `sqltrie`), and `mypy` and `jupyter_client` use it
-when it is installed. `orjson` 3.13.0, the latest release, has the memory-safety and
-key-substitution flaws below. No release fixes them, and its maintainer has not confirmed them to
-the reporters. The lock therefore excludes `orjson` and installs Trail of Bits' fork `meteorjson`
-with its import hook, so that `import orjson` returns `meteorjson` in every process of the
-environment (ADR-0017, issue #109). Excluding `orjson` without a replacement breaks DVC's `push`,
-`fetch`, `pull` and `checkout`.
+`orjson` 3.13.0, the latest release, has the memory-safety and key-substitution flaws below. No
+release fixes them, and its maintainer has not confirmed them to the reporters. The lock therefore
+excludes `orjson` (ADR-0017, issue #109). DVC used it through `dvc-data` and `sqltrie`. Since the
+update to DVC 3.68.0 (issue #68), both use Trail of Bits' fork `meteorjson` by themselves. `mypy` and
+`jupyter_client` use `orjson` only when it is installed, and Python's own `json` otherwise.
+
+From 2026-12-12 until that update, the lock also held `meteorjson`'s import hook
+(`meteorjson-orjson`), which made `import orjson` return `meteorjson` everywhere. Nothing needs it any
+more, and it is gone. `meteorjson` stays, as a dependency of DVC, so the decision due by 2027-05-01
+remains.
 
 *Reassessed on 2026-12-29 and 2026-12-30:* `orjson` 3.13.0 and `meteorjson` 3.13.0 are still the latest releases.
-`dvc-data` since 3.18.4 and `sqltrie` since 0.13.0 (both 2026-12-24) use `meteorjson` themselves, so
-updating DVC lets the project drop the import hook. `meteorjson` itself would stay, as a dependency of
-DVC, so the decision due by 2027-05-01 remains. That update comes after STOP 2 (`diskcache`'s section above).
 
 | Field | Value |
 |---|---|
-| Replacement | `meteorjson` 3.13.0, with `meteorjson-orjson` 0.1.0 (the import hook), in the `dev` group |
+| Replacement | `meteorjson` 3.13.0, a dependency of `dvc-data` and `sqltrie`, which `dvc` brings into the `dev` group |
 | Forked from | `orjson` 3.13.0 |
 | Where it runs | Development environments, CI and the Docker image, like DVC. No API exists yet (milestone M4). |
 | Maintained until | 2027-05-31. Trail of Bits fixes confirmed security bugs until then and promises nothing after ([disclosure](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/)). |
-| Exit | ADR-0017: back to `orjson` once a release fixes these flaws, or no JSON hook at all once `dvc-data` and `sqltrie` stop needing `orjson`; otherwise a decision by 2027-05-01, a month before maintenance ends. |
-| Revisit when | At every milestone STOP. When either pip-audit step fails. When `orjson` publishes a release after 3.13.0, `meteorjson` publishes a release, or `dvc-data` or `sqltrie` drop `orjson` (treeverse/dvc-data#688, treeverse/sqltrie#103). When CVE-2026-120505 is published. On 2027-05-01 at the latest. |
+| Exit | ADR-0017, amended on 2026-12-30: the hook is gone. `meteorjson` goes once `dvc-data` and `sqltrie` move to another library; otherwise a decision by 2027-05-01, a month before maintenance ends. |
+| Revisit when | At every milestone STOP. When either pip-audit step fails. When `orjson` publishes a release after 3.13.0, `meteorjson` publishes a release, or `dvc-data` or `sqltrie` drop `meteorjson`. When CVE-2026-120505 is published. On 2027-05-01 at the latest. Look for new releases of both by hand at every STOP: `orjson` is not in the lock, and `meteorjson` is no longer a direct dependency, for which Dependabot may not propose an update (not tested). |
 
 Advisories are filed under a package's name. Those against the code `meteorjson` inherits will
 be filed under `orjson`, which is no longer in the lock, so neither the main audit nor
@@ -129,8 +130,8 @@ bracket flaw, so CVE-2026-120505 is most likely the NumPy flaw. That is an infer
 confirmed. The NumPy flaw itself is fixed in `meteorjson`: it reserves the widest float per
 element (`src/serialize/numpy/array.rs`). On arrays of five sizes from 165 to 2,650 such
 floats, `orjson` 3.13.0 crashed in 15 of 15 runs (arrays of 100 fit its first buffer and came out
-right), while `meteorjson` returned the right bytes in all 18 runs. None of the four users of
-`orjson` here passes `OPT_SERIALIZE_NUMPY`. Still unknown: what the record
+right), while `meteorjson` returned the right bytes in all 18 runs. Neither of its two users
+here passes `OPT_SERIALIZE_NUMPY`. Still unknown: what the record
 will say, whether it describes yet another flaw, and whether more flaws are undisclosed. When an
 advisory for it appears, the fork-base audit fails and it gets a section here.
 
@@ -142,7 +143,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Flaw | `loads` caches object keys by a 64-bit hash and reuses a cached key without comparing the strings, so a colliding key comes back under another key's name, in the same document or a later one. |
 | Fixed in meteorjson | Yes, verified. The cache compares the cached key with the decoded one and builds a new key when they differ (`src/deserialize/cache.rs`, `CachedKey::get`). |
 | Evidence | The disclosure's demonstration decodes `{"group:tkim2bobgfja6gmln7n":true}` as `{'admin': True}` with `orjson` 3.13.0 and correctly with `meteorjson`, in 3 of 3 runs each. |
-| Reachable in this project | `loads` reads files DVC and mypy wrote themselves, and the Jupyter messages between the notebook client and its kernel on the same machine. |
+| Reachable in this project | `loads` reads only what DVC wrote itself: its cache of file hashes (`dvc-data`) and its index (`sqltrie`). |
 
 ### PYSEC-2026-4404
 
@@ -152,7 +153,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Flaw | Compact `dumps` of a list or tuple: strings can use up the space reserved for the numbers after them, which are then written past the end of the buffer (heap overflow). |
 | Fixed in meteorjson | Yes, verified. `serialize` reserves space before every value, numbers included (`src/serialize/writer/container.rs`); `orjson` wrote numbers into whatever space was left. |
 | Evidence | Escaped strings sized to leave the least room `orjson` 3.13.0's reservations allow, then 64 numbers: `orjson` crashed with heap corruption (`0xC0000374`) in 5 of 5 runs; `meteorjson` returned the same bytes as `json` in 5 of 5. |
-| Reachable in this project | `dumps` serializes data that DVC, mypy and jupyter_client build themselves. When the EDA notebook ran on 2026-12-11 with a recorder around `orjson`, no list with a string followed by a number passed through it. |
+| Reachable in this project | `dumps` serializes only records that DVC builds itself, for the same cache and index. |
 
 ### PYSEC-2026-4405
 
@@ -162,7 +163,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Flaw | `loads` reads a `memoryview`'s buffer without checking whether the view was released; once its storage is freed, it reads freed memory. |
 | Fixed in meteorjson | Yes, verified. A released view is refused (`src/ffi/pymemoryview.rs`, `PyMemoryView_IsReleased`). |
 | Evidence | With the backing `bytearray` kept alive, so that the result is deterministic, `orjson` 3.13.0 decodes a released view and `meteorjson` raises `JSONDecodeError`, in 3 of 3 runs each. |
-| Reachable in this project | No. The four users pass `bytes` or `str` to `loads`, never a `memoryview`. |
+| Reachable in this project | No. The two users pass `bytes` or `str` to `loads`, never a `memoryview`. |
 
 ### PYSEC-2026-4406
 
@@ -172,7 +173,7 @@ advisory for it appears, the fork-base audit fails and it gets a section here.
 | Flaw | Compact `dumps` of nested arrays: the content can use up the space reserved for the closing brackets, and `]` is then written past the end of the buffer. The check is a `debug_assert!`, compiled out of release builds. |
 | Fixed in meteorjson | Yes, verified. `array_close` reserves space before writing `]` (`src/serialize/writer/byteswriter.rs`). |
 | Evidence | 250 nested arrays around escaped strings sized the same way: `orjson` 3.13.0 crashed in 5 of 5 runs (heap corruption four times, an access violation once); `meteorjson` returned the same bytes as `json` in 5 of 5. |
-| Reachable in this project | `dumps` serializes data that DVC, mypy and jupyter_client build themselves; Jupyter messages nest only a few levels. |
+| Reachable in this project | `dumps` serializes only records that DVC builds itself, for its cache of file hashes and its index. |
 
 ## Scope
 
