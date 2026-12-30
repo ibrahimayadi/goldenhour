@@ -2,20 +2,20 @@
 
 _Last updated: 2026-12-30 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
-(#160 and #179; ADR-0027); #21 done, its boxes left to the owner (ADR-0028): the test run's command merged
-(#161 to #163, #165), its features and scoring rehearsed twice on 2023, the second time with the calibrated risks'
-cut-offs: nothing that was compared differs from the pipeline; STOP 1 approved on 2026-12-29, and the
-first test run stopped the same day at a data contract, before any model saw 2024 (ADR-0031); the single
-evaluation on 2024 finished on 2026-12-30, in a second approved run: the model beats the rule heuristic by the
-protocol's rule (README and the test-set log); STOP 2 approved the same day, so these are M3's final results;
-everything M3 had to deliver is merged except its release, which is paused, and the owner is to close it
-([evidence](milestones/M3-closing.md));
+(#160 and #179; ADR-0027); #21 complete (ADR-0028): the test run's command merged (#161 to #163, #165), its
+features and scoring rehearsed twice on 2023, the second time with the calibrated risks' cut-offs: nothing
+that was compared differs from the pipeline; STOP 1 approved on 2026-12-29, and the first test run stopped
+the same day at a data contract, before any model saw 2024 (ADR-0031); the single evaluation on 2024
+finished on 2026-12-30, in a second approved run: the model beats the rule heuristic by the protocol's rule
+(README and the test-set log); STOP 2 approved the same day, so these are M3's final results; everything M3
+had to deliver is merged except its release, which is paused, and it was closed the same day on the
+owner's decision ([evidence](milestones/M3-closing.md));
 CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on
 2026-12-29; the pipeline may download its raw data again, while DfT's two small tables stay frozen
 (ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
 release preparation paused by the owner)_
 
-## Current milestone: M3 (Model & analysis): **complete, for the owner to close**
+## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
 The owner gave the M3 GO on 2026-12-12, with the five choices of the readiness assessment and
 six boundaries ("Decided at the M3 GO" below). M3 delivers (spec §9) the tuning, the
@@ -24,9 +24,9 @@ the test set (STOP 1). The single test evaluation runs only with the owner's sep
 at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gates. The evaluation ran on
 2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
-[`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68.
-What is left is the owner's: the private backup, the boxes, the two issues and the milestone. M4 has not
-started, and waits for the owner's go.
+[`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
+and what the owner decided. Both issues and the milestone are closed. M4 has not started, and waits for the
+owner's go.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -1452,7 +1452,7 @@ M3, in the order of the readiness assessment:
      [`M3-stop2-report.md`](milestones/M3-stop2-report.md), written from the published files only. The
      reviewer subagent checked it twice before it was put to the owner. It found no wrong number, but claims
      that were too strong and unfavourable results that were missing; they were corrected.
-   - The boxes of issue #21 are the owner's to tick. Its first one cannot be ticked as written (the report,
+   - The boxes of issue #21 were left to the owner. Its first one cannot be ticked as written (the report,
      §4).
 
 The report's own pull request, #186, was merged on 2026-12-30 as `6cbbef8`, with the owner's separate
@@ -1495,10 +1495,16 @@ or a protection of 2024 would be weakened beyond what the owner allowed at STOP 
 **Everything M3 had to deliver is merged, except its release, which is paused.** On 2026-12-30 the
 owner asked for the pull request that closes the milestone ("Prepare it"). It added
 [`M3-closing.md`](milestones/M3-closing.md), and the owner approved its merge the same day (#191, `5042014`;
-documents only, so the pipeline did not run). The private backup, the boxes of #21 and #68, both issues, the
-milestone and the go for M4 are the owner's.
+documents only, so the pipeline did not run). #192 (`77d6488`) then removed the exception for the `diskcache`
+advisory, also with their approval; it touched none of the pipeline's files.
+
+**M3 is closed (owner, 2026-12-30).** #68 was closed at 22:55 UTC ("Close it"), then #21 and the milestone at
+23:07 UTC ("Close out M3"). Of #21's 19 boxes, 17 are ticked. Boxes 1 and 6 are not true as written and stay
+unticked, with a comment on the issue. The next milestone is M4, the API, which needs the owner's go.
 
 With the owner, none of them blocking M3:
+- Whether to add the caution on recorded KSI to five generated tables made before the test
+  ([`M3-closing.md`](milestones/M3-closing.md), box 18). It changes the stages that write them.
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
   comment in `dvc.yaml` still says that the old name lasts "until issue #154". The rename changes
   `params.yaml`, after which the metrics of 2024 cannot be computed again (ADR-0028).
@@ -1580,10 +1586,11 @@ After release-please creates a release:
 
 ### Blockers and open items
 
-- **The run's private folder, `data/test_run`,** is on the owner's computer only, and holds the only saved
-  predictions of 2024. A private backup is the owner's to make (ADR-0028), and is not confirmed yet. It should
-  also hold the run's private log, `.git/goldenhour-test-run`, without which the metrics cannot be computed
-  again. Never publish, change or delete either folder.
+- **The run's private folder, `data/test_run`,** holds the saved predictions of 2024. The metrics cannot be
+  computed again without it and the run's private log, `.git/goldenhour-test-run`. Both have a private backup
+  since 2026-12-30 (ADR-0028): one file on the owner's computer, whose 22 files have the same hashes as the
+  originals. The owner says that they also made a copy off the computer; it has not been checked. Never publish,
+  change or delete either folder or the backup.
 - **CI's restored download has not run yet** (ADR-0030, amended). It runs only if no raw data are saved for the
   committed manifest: GitHub may delete them once they are unused for 7 days, and any change to
   `data/manifest.json` asks for new ones. The run's report then says "downloaded from DfT". How long the
@@ -1602,7 +1609,7 @@ After release-please creates a release:
   UTC, after the merge of DVC 3.68.0 (#189). Nobody dismissed it. The fix is in `dvc-data` 3.18.5; the locked
   `diskcache` 5.6.4 is only outside the advisory's range. `tests/test_dvc_cache_pickles.py` checks the fix. The
   same releases fix a second flaw, GHSA-q99v-x3gx-qh5f (SECURITY.md), so a DVC remote (#67) no longer has to wait
-  for them. #68 stays open until the owner closes it.
+  for them. #68 is closed.
 - **The exception for PYSEC-2026-2447 is removed** from `security.yml` (owner, 2026-12-30: "Remove it"). It
   covered nothing any more. If the advisory is extended to 5.6.4, `pip-audit` now fails on every pull request
   until it is assessed again. SECURITY.md keeps the reasons and the protection that stays, in "DVC's cache
@@ -1826,6 +1833,10 @@ threshold frozen from 2023. The single evaluation is used up: no model is ever a
   - **Effect on the results: none.** The evaluation was finished and published, and every model was frozen.
   - The owner was told in the same session, at first with too low a number (five files); the reviewer subagent's
     questions led to the full count.
+- **The backup, 2026-12-30.** At the owner's request ("Make the zip"), Claude Code packed the 22 private files of
+  the run into one file and compared their hashes. This read all of them, the rows of 2024 and DfT's national
+  totals included. None of their content was shown, no original was changed, and nothing was computed from them
+  but the hashes.
 - **Deviation from the protocol (§10):** one data contract had been changed after 2024 was fetched. The value
   2023, an impossible vehicle age, is accepted in 26 vehicle rows of the 2024 data (ADR-0031, accepted with
   the merge of #183). The rows belong to collisions of 2024. No model, label or exclusion rule reads the
