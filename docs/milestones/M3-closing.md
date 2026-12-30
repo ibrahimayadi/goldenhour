@@ -1,11 +1,10 @@
 # M3 (Model & analysis): closing the milestone
 
-_Date: 2026-12-30 · Milestone: M3 · Status: **for the owner, who ticks the boxes and closes the issues.**_
+_Date: 2026-12-30 · Milestone: M3 · Status: **closed on the owner's decision, 2026-12-30.**_
 
 Everything M3 had to deliver is merged, except its release, which the owner paused. Its results are in the
 [report for STOP 2](M3-stop2-report.md), which the owner approved on 2026-12-30, and nothing here changes them.
-This page gives the evidence for each box of the two issues still open, so that each can be ticked, or left,
-knowingly.
+This page gives the evidence for each box of the last two issues, #21 and #68, and what the owner decided.
 
 Of the 19 boxes of issue #21, 14 are met, 3 are met with a note (16, 17 and 18), and 2 are not met as written
 (1 and 6). Of the three boxes of issue #68, two are done and the third does not apply.
@@ -64,7 +63,7 @@ showed none of their content. [STATUS](../STATUS.md) gives the details ("Test-se
 | 13. S4a is scored on 2024 only, beside the primary model | Yes | Results, "Sensitivity models": it is in 2024's table and not in 2025's. `test_a_drift_year_with_s4a_is_refused` |
 | 14. S4b moves the five switchers' dates by −1 and +1 to +11 months; all offsets are reported | Yes | Results, "S4b", all 12 offsets. `test_s4b_changes_the_switchers_regime_and_nothing_else`. Both rehearsals on 2023 left S4b out (`rehearse.py`). |
 | 15. S2, the model without 2020, the tuning models and any candidate are never scored | Yes | The run opens five model files and none of these is among them: `test_no_other_model_is_opened` |
-| 16. The predictions are saved. A wrong metric is fixed with a test, computed again from them, never by retraining, and reported as a deviation | **Yes, with a note** | The log has the hashes of the three files, which stay private, and no metric has needed it so far. But a correction is possible only while, among other conditions, `data/test_run` and the private log exist and `params.yaml` is still the approved one, so it must come before a later milestone changes that file (ADR-0028). Both folders are on one computer, and no backup is confirmed. If a PR-AUC changed, the owner would also have to approve a change to the registry's check (ADR-0020). |
+| 16. The predictions are saved. A wrong metric is fixed with a test, computed again from them, never by retraining, and reported as a deviation | **Yes, with a note** | The log has the hashes of the three files, which stay private, and no metric has needed it so far. But a correction is possible only while, among other conditions, `data/test_run` and the private log exist and `params.yaml` is still the approved one, so it must come before a later milestone changes that file (ADR-0028). Both folders have a private backup (section 4). If a PR-AUC changed, the owner would also have to approve a change to the registry's check (ADR-0020). |
 | 17. Every S4a result states its limits and says "flag-derived switch months" | **Yes, with a note** | The results, both STOP reports and the table of 2023 do. Some secondary places give S4a's numbers under the right name but without the limits: the metrics files of 2024 (`metrics.json`) and of 2023 (`lightgbm_regime_variants.json`), the registry, and STATUS where it sums up 2023. |
 | 18. Every write-up says that recorded KSI also reflects reporting practice | **Yes, with a note** | The README ("Limits"), the results ("How to read these results"), both STOP reports and STATUS's log do. Five generated tables made before the test do not: `lightgbm_validation.md`, `baselines_validation.md`, `lightgbm_ablation.md`, `lightgbm_borderline.md` and `lightgbm_stability.md`. Adding it changes the stages that write them. |
 | 19. The README says whether and by how much the model beats the rule | Yes | README, "Results". `test_the_readme_says_what_the_metrics_say` |
@@ -77,27 +76,18 @@ showed none of their content. [STATUS](../STATUS.md) gives the details ("Test-se
 | If a fix exists, the upgrade is proposed, and the alert is not dismissed without the owner | Done. The owner chose the update, #189 merged it, and nobody dismissed the alert: GitHub marked it as fixed on 2026-12-30 at 20:56 UTC, about a minute after the merge. It did so because the locked `diskcache` 5.6.4 is outside the advisory's range, not because that version is fixed: it has the same code as 5.6.3. The real fix is in `dvc-data` 3.18.5, which came with the update, and `tests/test_dvc_cache_pickles.py` checks it. |
 | If the alert is still open, the issue moves to the next milestone | Does not apply: the alert is closed. |
 
-## 4. What the owner decides
+## 4. What the owner decided
 
-1. **First, the backup.** Make a private backup of `data/test_run` and of the run's private log,
-   `.git/goldenhour-test-run`, before closing issue #21 or starting M4. The predictions exist nowhere else, and
-   without either folder no metric of 2024 can be corrected.
-2. **Issue #21.** Tick the boxes that are met. Boxes 17 and 18 say "every", and their rows name exceptions in
-   secondary files: tick them if you accept those. Boxes 1 and 6 are not true as written. Leaving them unticked,
-   and closing the issue with a link to this page, is recommended. The other way is to tick them with that link,
-   which is tidier but says less.
-3. **The exception for the `diskcache` alert in the security check.** `security.yml` still ignores
-   PYSEC-2026-2447, which matches nothing today. `diskcache` 5.6.4 has the same code as the version before it, so
-   the advisory could be extended to it. Without the exception, the check would then fail on every pull request,
-   and nothing could be merged until the advisory was handled. With it, the change would pass unnoticed. Removing
-   it is recommended, in a pull request of its own, with its section in SECURITY.md. **Decided the same day:**
-   the owner chose to remove it, and it is removed. SECURITY.md keeps the reasons, in "DVC's cache folder".
-4. **Issue #68.** Keep it open until the exception is decided, because SECURITY.md refers that decision to this
-   issue, and the pull request can be linked to it. Then close it. This differs from the plan in the STOP 2
-   report, which was to close it with the alert. The exception is now decided, so nothing in SECURITY.md waits for
-   this issue any more.
-5. **The five tables of box 18.** Add the sentence to them, or leave them as they are. It is not needed to close
-   M3.
-6. **The M3 milestone.** Close it once both issues are closed.
+All on 2026-12-30 (UTC). The questions, as they were put to the owner, are in the
+[earlier version of this page](https://github.com/ibrahimayadi/goldenhour/blob/77d6488a2f899a45de77103d08b477853f71d887/docs/milestones/M3-closing.md#4-what-the-owner-decides).
+
+| Question | Decision |
+|---|---|
+| A private backup of `data/test_run` and of the run's private log | Made before issue #21 was closed. At the owner's request, Claude Code packed both folders into one file outside the project, and all 22 files in it have the same hash as the originals. The owner said that they then copied it off the computer; that copy has not been checked. |
+| Issue #21 | Closed, with 17 boxes ticked. Boxes 1 and 6 are not true as written and stay unticked; a comment on the issue says why. Boxes 16, 17 and 18 are ticked with the notes above. |
+| The exception for the `diskcache` alert | Removed (#192). SECURITY.md keeps the reasons, in "DVC's cache folder". |
+| Issue #68 | Closed after the exception was removed, with two boxes ticked. The third does not apply. |
+| The five tables of box 18 | Not decided. They stay as they are until then. |
+| The M3 milestone | Closed. Its release stays paused. |
 
 M4, the API, starts only when the owner says so.
