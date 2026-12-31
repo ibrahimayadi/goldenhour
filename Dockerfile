@@ -2,7 +2,7 @@
 #   docker build -t goldenhour .
 #   docker run --rm -v "$PWD/data:/app/data" -v "$PWD/reports:/app/reports" goldenhour
 # Base images are pinned by digest; Dependabot (docker ecosystem) proposes updates.
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # The Python release is .python-version's (policy test; CONTRIBUTING.md, "Updating Python").
 FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d
