@@ -1,0 +1,7 @@
+{
+  "description": "Platt scaling: risk = sigmoid(intercept + slope * logit(p)), with the model's probability p first clipped to [epsilon, 1 - epsilon].",
+  "method": "platt",
+  "intercept": 0.1033378525547144,
+  "slope": 0.9623890311176838,
+  "epsilon": 1e-06
+}

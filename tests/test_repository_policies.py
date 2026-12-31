@@ -1181,6 +1181,10 @@ NOT_RELEASED = {
     "data/raw": "DfT's files, which DfT publishes and data/manifest.json pins by hash",
     "data/predictions/expected_risk.parquet": "the spatial layer's risk per collision, rebuilt by"
     " its stage; publishing collision-level scores is the owner's decision (ADR-0027)",
+    **{
+        f"models/export/{name}": "git holds the same file in api/model/ (ADR-0032)"
+        for name in ("model.txt", "calibration.json", "thresholds.json", "metadata.json")
+    },
 }
 
 
