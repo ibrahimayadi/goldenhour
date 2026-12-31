@@ -528,6 +528,40 @@ The owner's answer to the [report](milestones/M3-stop2-report.md), which quotes 
   authorised them (ADR-0030);
 - the pull request with the report is merged only with the owner's separate approval, and M4 does not start.
 
+### Decided for M4 (2026-12-31)
+
+The owner approved the plan with these eight choices:
+1. The API has its own lock file, in `api/`. A test keeps its LightGBM and numpy equal to the pipeline's.
+2. The API runs on Python 3.12 with its latest security patch, not on the pipeline's pinned 3.12.7.
+3. The model's text file is committed, with an exception to the 500 KB limit on files for that file only. This
+   makes the trained model public.
+4. "Unknown" is accepted only where the training data had that code. The other fields are required, and codes
+   that are not recognised are refused.
+5. The caller gives the coordinates, the police force and the local authority. The API derives the severity
+   reporting system from the force and the date.
+6. A risk exactly on a cut-off gets the more urgent level.
+7. Two Vercel projects. M4 connects only the API's, for previews only, and `main` is not deployed before M6. The
+   contract tests run in CI, without a secret.
+8. The map files are copied in M5 (#28), so one requirement moves out of #22.
+
+And with these conditions:
+- the model, its calibration, the thresholds and the feature encoding stay frozen: no retraining, and no change
+  to `params.yaml`;
+- the model is committed only once its contents are confirmed to hold no private or sensitive information, and
+  the decision is documented;
+- the model's expected checksum is protected and verified before loading, and is not presented as a complete
+  security solution;
+- the API's and the pipeline's dependencies stay compatible, and an automated test proves that the API's
+  predictions match the frozen model's;
+- no record or prediction of 2024 is read, downloaded, regenerated or analysed during M4;
+- the project's normal Docker pipeline is not run;
+- each major step needs evidence, a review and the owner's approval before its merge.
+
+The same day, the owner decided that the project must cost nothing: only services that are free are used.
+
+The steps, in order: the hosting trial (done), the export (#22), the API's base (#23), the triage endpoint and its
+tests (#23, #24), then the preview deployment and the hosting's ADR (#25).
+
 ### Next
 
 M3, in the order of the readiness assessment:
@@ -1508,11 +1542,12 @@ to begin with, only a trial of the hosting: made-up numbers, no project data, no
 - On Vercel's own Python service, LightGBM 4.7.0 does not start: the system library it needs for OpenMP,
   `libgomp.so.1`, is missing there.
 - In a container that installs that library, it trained, predicted and explained on Vercel's free plan. The
-  first three risks were the same as in Docker on the development machine. Vercel labels its containers Beta.
+  first three predicted risks were identical, digit for digit, to those in Docker on the development machine.
+  Vercel labels its containers Beta.
 - Not tried: the real model, its memory use, several callers at once.
 
-The decision on the hosting needs its ADR (#25). The next step of the plan, the export (#22), needs the
-owner's go.
+So the API cannot be the "Python function on Vercel" of spec §5 as planned. The hosting decision, a container or
+something else, needs its ADR (#25). The next step of the plan, the export (#22), needs the owner's go.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM

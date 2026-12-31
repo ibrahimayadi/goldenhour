@@ -145,11 +145,11 @@ jobs:
         run: docker build --tag goldenhour:ci .
       # A full `dvc repro` streams about 4.3 GB from DfT (ADR-0005), too much for every PR, and a
       # dry run fails on stages whose inputs are produced by earlier stages. `dvc dag` checks that
-      # the image can load dvc.yaml and resolve the whole stage graph without any data, and each
-      # stage's entry point must at least start (--help, no network).
+      # the image can load dvc.yaml and resolve the whole stage graph without any data, and the
+      # download stage's entry point must at least start (--help, no network).
       - name: Resolve the pipeline graph (dvc dag)
         run: docker run --rm goldenhour:ci uv run --no-sync dvc dag
-      - name: Stage entry points start
+      - name: The download stage's entry point starts
         run: docker run --rm goldenhour:ci uv run --no-sync python -m goldenhour.data.download --help
       # Neither command above loads LightGBM, which needs an OpenMP library that Python's packages do
       # not install (issue #194). Its own tests train and predict on made-up data.
