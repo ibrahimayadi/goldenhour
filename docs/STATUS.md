@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-30 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+_Last updated: 2026-12-31 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
 (#160 and #179; ADR-0027); #21 complete (ADR-0028): the test run's command merged (#161 to #163, #165), its
 features and scoring rehearsed twice on 2023, the second time with the calibrated risks' cut-offs: nothing
@@ -13,7 +13,8 @@ owner's decision ([evidence](milestones/M3-closing.md));
 CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on
 2026-12-29; the pipeline may download its raw data again, while DfT's two small tables stay frozen
 (ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
-release preparation paused by the owner)_
+release preparation paused by the owner; M4's plan approved on 2026-12-31, and only its hosting tried so
+far)_
 
 ## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
@@ -25,8 +26,8 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
-and what the owner decided. Both issues and the milestone are closed. M4 has not started, and waits for the
-owner's go.
+and what the owner decided. Both issues and the milestone are closed. Of M4, only a trial of the hosting has
+run ("Next" below); each further step waits for the owner's go.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -526,6 +527,40 @@ The owner's answer to the [report](milestones/M3-stop2-report.md), which quotes 
   sealed-test protections and existing approval controls remain intact". The ruling of 2026-12-28 had not
   authorised them (ADR-0030);
 - the pull request with the report is merged only with the owner's separate approval, and M4 does not start.
+
+### Decided for M4 (2026-12-31)
+
+The owner approved the plan with these eight choices:
+1. The API has its own lock file, in `api/`. A test keeps its LightGBM and numpy equal to the pipeline's.
+2. The API runs on Python 3.12 with its latest security patch, not on the pipeline's pinned 3.12.7.
+3. The model's text file is committed, with an exception to the 500 KB limit on files for that file only. This
+   makes the trained model public.
+4. "Unknown" is accepted only where the training data had that code. The other fields are required, and codes
+   that are not recognised are refused.
+5. The caller gives the coordinates, the police force and the local authority. The API derives the severity
+   reporting system from the force and the date.
+6. A risk exactly on a cut-off gets the more urgent level.
+7. Two Vercel projects. M4 connects only the API's, for previews only, and `main` is not deployed before M6. The
+   contract tests run in CI, without a secret.
+8. The map files are copied in M5 (#28), so one requirement moves out of #22.
+
+And with these conditions:
+- the model, its calibration, the thresholds and the feature encoding stay frozen: no retraining, and no change
+  to `params.yaml`;
+- the model is committed only once its contents are confirmed to hold no private or sensitive information, and
+  the decision is documented;
+- the model's expected checksum is protected and verified before loading, and is not presented as a complete
+  security solution;
+- the API's and the pipeline's dependencies stay compatible, and an automated test proves that the API's
+  predictions match the frozen model's;
+- no record or prediction of 2024 is read, downloaded, regenerated or analysed during M4;
+- the project's normal Docker pipeline is not run;
+- each major step needs evidence, a review and the owner's approval before its merge.
+
+The same day, the owner decided that the project must cost nothing: only services that are free are used.
+
+The steps, in order: the hosting trial (done), the export (#22), the API's base (#23), the triage endpoint and its
+tests (#23, #24), then the preview deployment and the hosting's ADR (#25).
 
 ### Next
 
@@ -1500,7 +1535,23 @@ advisory, also with their approval; it touched none of the pipeline's files.
 
 **M3 is closed (owner, 2026-12-30).** #68 was closed at 22:55 UTC ("Close it"), then #21 and the milestone at
 23:07 UTC ("Close out M3"). Of #21's 19 boxes, 17 are ticked. Boxes 1 and 6 are not true as written and stay
-unticked, with a comment on the issue. The next milestone is M4, the API, which needs the owner's go.
+unticked, with a comment on the issue. The next milestone is M4, the API.
+
+**M4: the plan is approved, and the hosting was tried (owner, 2026-12-31).** The owner approved the plan and,
+to begin with, only a trial of the hosting: made-up numbers, no project data, nothing in this repository.
+- On Vercel's own Python service, LightGBM 4.7.0 does not start: the system library it needs for OpenMP,
+  `libgomp.so.1`, is missing there.
+- In a container that installs that library, it trained, predicted and explained on Vercel's free plan. The
+  first three predicted risks were identical, digit for digit, to those in Docker on the development machine.
+  Vercel labels its containers Beta.
+- Not tried: the real model, its memory use, several callers at once.
+
+So the API cannot be the "Python function on Vercel" of spec §5 as planned. The hosting decision, a container or
+something else, needs its ADR (#25). The next step of the plan, the export (#22), needs the owner's go.
+
+The trial also showed that this repository's base image lacks the same library, so its Docker image could
+not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
+inside the image. No published result came from that image.
 
 With the owner, none of them blocking M3:
 - Whether to add the caution on recorded KSI to five generated tables made before the test

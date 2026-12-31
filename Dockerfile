@@ -7,6 +7,14 @@ FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b10886893
 # The Python release is .python-version's (policy test; CONTRIBUTING.md, "Updating Python").
 FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d
 
+# LightGBM loads libgomp.so.1, the OpenMP library, from the system, and the slim image has none
+# (issue #194). The version is not pinned: Debian's mirrors drop a build once it is replaced, so a
+# pinned one would stop the image from building at its next update. Installing it also updates GCC's
+# other runtime libraries in the base image (libstdc++6, libgcc-s1) to the same build.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=uv /uv /uvx /bin/
 
 # DVC_SITE_CACHE_DIR keeps DVC's state cache inside the project, not in world-writable
