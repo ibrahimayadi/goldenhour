@@ -959,7 +959,7 @@ stages:
       - models/export/calibration.json
       - models/export/thresholds.json
       - models/export/metadata.json
-    metrics:
+      # Not DVC metrics: they are answers to made-up calls, not results.
       - reports/metrics/lightgbm_export.json:
           cache: false
   regime_variants_lightgbm:

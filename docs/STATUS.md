@@ -1555,8 +1555,9 @@ something else, needs its ADR (#25).
   unchanged.
 - `make export` copies them to `api/model/` with every checksum verified. Committing them makes the trained model
   public.
-- The privacy check found nothing private. A few numbers in the model do come from single collisions: the four
-  extreme coordinates and the largest number of vehicles. DfT publishes them itself (ADR-0032).
+- The privacy check found nothing private. Some numbers in the model do come from single collisions: the four
+  extreme coordinates, the largest number of vehicles, and the coordinates that the trees split between. DfT
+  publishes them itself (ADR-0032).
 - The map layers move to #28 (choice 8).
 - After its merge, step 2, the API's base (#23), needs the owner's go.
 

@@ -41,12 +41,12 @@ nothing, reads no collision data, and writes:
 | `model.txt` | LightGBM's own text for the first seed's model: 646 trees |
 | `calibration.json` | Platt scaling's two parameters and its clipping bound |
 | `thresholds.json` | The cut-offs of P1 and P2, and the rule for a tie |
-| `metadata.json` | The years behind the model, its 26 inputs in order with their codes and labels, when each police force adopted injury-based reporting, and the data's licence |
+| `metadata.json` | The years behind the model, its 26 inputs in order with their codes and labels, how a call is turned into numbers, when each police force adopted injury-based reporting, and the data's licence |
 
 **It stops unless the files give the exact answers.** It rebuilds a model from the files' text and scores the
-three invented calls of ADR-0024 and 250 made-up ones. These use every code that the model knows, and the
-unknown value wherever training had it. Each risk, level and SHAP contribution must equal the frozen model's
-in every digit. The frozen model's answers are kept in `reports/metrics/lightgbm_export.json`, for the API's
+three invented calls of ADR-0024 and 250 made-up ones. These use every code that the model knows, and a
+missing number wherever training had one. Each risk, level and SHAP contribution must equal the frozen
+model's in every digit, and so must the calibration's parameters and the cut-offs. The frozen model's answers are kept in `reports/metrics/lightgbm_export.json`, for the API's
 tests. The made-up calls are not plausible collisions, and their risks are not results.
 
 **`make export`** (`goldenhour.export`) copies the files to `api/model/`. It checks each file's MD5 against
@@ -75,6 +75,9 @@ Claude Code read its text (2,316,822 bytes) for private or sensitive content, on
   decimals, each as a latitude or a longitude alone, and the largest number of vehicles, 17. DfT publishes
   these for every collision, so they reveal nothing new. They stay, because removing them would mean editing
   the frozen model's text.
+* **The trees also split on coordinates**, at 213 latitudes and 205 longitudes. LightGBM places a split between
+  two neighbouring values of the training data, so each one reflects two recorded coordinates, again as a
+  latitude or a longitude alone.
 
 The model is derived from data under the Open Government Licence, so `DATA_LICENSE.md` now names trained
 models among the derived files, and `metadata.json` holds the attribution.
@@ -97,13 +100,19 @@ parses it (#23).
 * Bad, because the files exist twice, in DVC's folder and in `api/model/`. A test fails if they differ.
 * Bad, because the four files' own bytes are not judged when CI reruns the pipeline on Linux: DVC keeps them, and
   ADR-0015 judges what git holds. What CI judges there is the answers, and the stage's own exact check.
+* Bad, because the next model could not pass as things stand. `make export` needs the model's registry entry,
+  which is made after the merge (ADR-0020), while the copy is checked on every pull request. The model is
+  frozen, so nothing depends on this now. Whoever replaces it, or freezes it again with a new LightGBM, must
+  first let the check accept the last registered model until the pull request that registers the new one.
+* Neutral: local authorities have codes and no names, because DfT's guide does not list them. Whether the API
+  or the website needs names is for their own issues.
 * The model cannot be withdrawn once published, only replaced.
 
 ### Confirmation
 
-* `ml/tests/test_bundle.py`: a change in the last digit of one leaf or of the calibration's slope, another
-  cut-off, one round less or codes in another order each stop the stage, which then writes nothing. A second
-  run writes the same bytes.
+* `ml/tests/test_bundle.py`: a change in the last digit of one leaf, of the calibration's slope or of a cut-off,
+  another clipping bound, one round less or codes in another order each stop the stage, which then writes
+  nothing. A second run writes the same bytes.
 * `ml/tests/test_export.py`: a file changed before or after the copy is noticed, also if its checksum was changed
   with it, and so is a missing or an extra one.
 * `tests/test_api_model.py`, on what git holds: the approved SHA-256, the registry's cut-offs, and the frozen

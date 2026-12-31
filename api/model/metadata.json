@@ -36,13 +36,20 @@
     "involvement": "Vehicles and people involved",
     "reporting": "Severity reporting system"
   },
+  "encoding": {
+    "row": "One row of numbers per call, in the order of `features`.",
+    "categorical": "The code's position in `codes`, from 0. Where `codes` has -1, that is the code of a missing value. A code that is not in `codes` was never seen in training.",
+    "numeric": "The number. NaN is a missing value, seen in training if `missing_in_training`.",
+    "binary": "1 for true, 0 for false.",
+    "reporting_regime": "True if the call's date is on or after the one that `injury_based_reporting_from` gives for its police force. False before that date, or if there is none (null)."
+  },
   "features": [
     {
       "name": "hour_of_day",
       "label": "Hour of day",
       "group": "temporal",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "0",
         "1",
@@ -70,14 +77,15 @@
         "9"
       ],
       "labels": {},
-      "codes_are": "Hour of the day, 0 to 23"
+      "codes_are": "Hour of the day, 0 to 23",
+      "note": null
     },
     {
       "name": "day_of_week",
       "label": "Day of week",
       "group": "temporal",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "1",
         "2",
@@ -96,14 +104,15 @@
         "6": "Friday",
         "7": "Saturday"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "month",
       "label": "Month",
       "group": "temporal",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "1",
         "10",
@@ -119,34 +128,37 @@
         "9"
       ],
       "labels": {},
-      "codes_are": "Month of the year, 1 to 12"
+      "codes_are": "Month of the year, 1 to 12",
+      "note": null
     },
     {
       "name": "latitude",
       "label": "Latitude",
       "group": "location",
       "kind": "numeric",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "longitude",
       "label": "Longitude",
       "group": "location",
       "kind": "numeric",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "police_force",
       "label": "Police force",
       "group": "location",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "1",
         "10",
@@ -239,14 +251,15 @@
         "7": "Cheshire",
         "99": "Police Scotland"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "local_authority",
       "label": "Local authority",
       "group": "location",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "E06000001",
@@ -458,14 +471,15 @@
         "W06000024"
       ],
       "labels": {},
-      "codes_are": "ONS code of the local highway authority, on current boundaries"
+      "codes_are": "ONS code of the local highway authority, on current boundaries",
+      "note": null
     },
     {
       "name": "urban_or_rural_area",
       "label": "Urban or rural area",
       "group": "area",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "1",
         "2",
@@ -476,14 +490,15 @@
         "2": "Rural",
         "3": "Unallocated"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "first_road_class",
       "label": "Road class",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "1",
         "2",
@@ -500,14 +515,15 @@
         "5": "C",
         "6": "Unclassified"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "road_type",
       "label": "Road type",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [
         "1",
         "2",
@@ -524,24 +540,26 @@
         "7": "Slip road",
         "9": "Unknown"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "speed_limit",
       "label": "Speed limit",
       "group": "road",
       "kind": "numeric",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "junction_detail",
       "label": "Junction type",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "0",
@@ -560,14 +578,15 @@
         "18": "Using private drive or entrance",
         "19": "Other junction"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "junction_control",
       "label": "Junction control",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "0",
@@ -584,14 +603,15 @@
         "3": "Stop sign",
         "4": "Give way or uncontrolled"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": "Away from a junction, the code is -1, not 0: DfT's form leaves this field blank there (ADR-0024)."
     },
     {
       "name": "second_road_class",
       "label": "Class of the other road",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "0",
@@ -612,14 +632,15 @@
         "5": "C",
         "6": "Unclassified"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "pedestrian_crossing",
       "label": "Pedestrian crossing",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "0",
@@ -642,14 +663,15 @@
         "16": "Footbridge or subway",
         "17": "Central refuge - no other controls"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "trunk_road_flag",
       "label": "Trunk road",
       "group": "road",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "1",
@@ -660,14 +682,15 @@
         "1": "Trunk (Roads managed by Highways England)",
         "2": "Non-trunk"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "light_conditions",
       "label": "Lighting",
       "group": "environment",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "1",
@@ -684,14 +707,15 @@
         "6": "Darkness - no lighting",
         "7": "Darkness - lighting unknown"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "weather_conditions",
       "label": "Weather",
       "group": "environment",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "1",
@@ -716,14 +740,15 @@
         "8": "Other",
         "9": "Unknown"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "road_surface_conditions",
       "label": "Road surface",
       "group": "environment",
       "kind": "categorical",
-      "unknown_in_training": true,
+      "missing_in_training": true,
       "codes": [
         "-1",
         "1",
@@ -740,77 +765,85 @@
         "4": "Frost or ice",
         "5": "Flood over 3cm. deep"
       },
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "number_of_vehicles",
       "label": "Number of vehicles",
       "group": "involvement",
       "kind": "numeric",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "pedestrian_casualty",
       "label": "Pedestrian injured",
       "group": "involvement",
       "kind": "binary",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "cyclist_involved",
       "label": "Cyclist involved",
       "group": "involvement",
       "kind": "binary",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "motorcycle_involved",
       "label": "Motorcycle involved",
       "group": "involvement",
       "kind": "binary",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "hgv_involved",
       "label": "Heavy goods vehicle involved",
       "group": "involvement",
       "kind": "binary",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "bus_or_coach_involved",
       "label": "Bus or coach involved",
       "group": "involvement",
       "kind": "binary",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     },
     {
       "name": "reporting_regime",
       "label": "Injury-based reporting system",
       "group": "reporting",
       "kind": "binary",
-      "unknown_in_training": false,
+      "missing_in_training": false,
       "codes": [],
       "labels": {},
-      "codes_are": null
+      "codes_are": null,
+      "note": null
     }
   ],
   "injury_based_reporting_from": {

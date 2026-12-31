@@ -247,7 +247,7 @@ def test_the_metadata_says_which_model_it_is_and_how_to_encode_a_call(
     assert list(features) == NAMES
     for name, codes in frozen.primary.model.categories_.items():
         assert features[name]["codes"] == list(codes)
-    assert {name for name, f in features.items() if f["unknown_in_training"]} == {
+    assert {name for name, f in features.items() if f["missing_in_training"]} == {
         name for name in NAMES if _unknown(name)
     }
     assert features["road_type"]["labels"] == {
@@ -255,6 +255,11 @@ def test_the_metadata_says_which_model_it_is_and_how_to_encode_a_call(
     }
     assert features["local_authority"]["labels"] == {}
     assert features["local_authority"]["codes_are"].startswith("ONS code")
+    assert features["junction_control"]["note"].startswith("Away from a junction, the code is -1")
+    assert metadata["encoding"] == bundle.ENCODING
+    # Every kind of input has its rule, and so has the one input that the caller does not give.
+    assert {feature["kind"] for feature in features.values()} <= set(bundle.ENCODING)
+    assert "reporting_regime" in features
     # Only the forces the model knows, with the first day of their adoption month.
     assert metadata["injury_based_reporting_from"] == {
         "13": "2021-04-01",
@@ -301,7 +306,7 @@ def test_the_made_up_calls_use_every_value(written: Path, frozen: FrozenLightGBM
 
 def test_the_calls_must_be_enough_and_the_numbers_named() -> None:
     features = [
-        {"name": "speed_limit", "kind": "numeric", "unknown_in_training": True, "codes": []},
+        {"name": "speed_limit", "kind": "numeric", "missing_in_training": True, "codes": []},
         {"name": "road_type", "kind": "categorical", "codes": ["1", "2", "3"]},
     ]
     numbers = {"speed_limit": (30.0,)}
@@ -359,6 +364,12 @@ def _nudge_a_leaf(files: dict[str, str]) -> None:
 
 
 WRONG = "do not give the frozen model's exact answers"
+OTHER = "calibration or cut-offs are not the frozen model's"
+
+
+def _nudge_the_cutoff(thresholds: Any) -> None:
+    second = thresholds["levels"][1]
+    second["at_or_above"] = float(np.nextafter(second["at_or_above"], 1.0))
 
 
 @pytest.mark.parametrize(
@@ -366,13 +377,19 @@ WRONG = "do not give the frozen model's exact answers"
     [
         pytest.param(
             _altered(bundle.CALIBRATION, lambda c: c.update(slope=np.nextafter(c["slope"], 9))),
-            WRONG,
+            OTHER,
             id="slope",
         ),
+        # No call reaches the clipping bound, so the answers would not show this one.
         pytest.param(
-            _altered(bundle.THRESHOLDS, lambda t: t["levels"][1].update(at_or_above=0.0)),
-            WRONG,
-            id="threshold",
+            _altered(bundle.CALIBRATION, lambda c: c.update(epsilon=2 * c["epsilon"])),
+            OTHER,
+            id="epsilon",
+        ),
+        # Nor this one: no call's risk is that near.
+        pytest.param(_altered(bundle.THRESHOLDS, _nudge_the_cutoff), OTHER, id="cut-off"),
+        pytest.param(
+            _altered(bundle.THRESHOLDS, lambda t: t["levels"].reverse()), OTHER, id="levels"
         ),
         pytest.param(
             _altered(bundle.METADATA, lambda m: m["model"].update(rounds=m["model"]["rounds"] - 1)),
@@ -456,6 +473,14 @@ def test_a_code_without_a_label_stops_the_stage(inputs: Path, tmp_path: Path) ->
     _refused("local_authority has codes without a label", inputs, tmp_path, config=config)
 
 
+@pytest.mark.parametrize("kind", ["own_codes", "notes"])
+def test_the_configuration_may_describe_only_the_models_inputs(
+    inputs: Path, tmp_path: Path, kind: str
+) -> None:
+    config = CONFIG.model_copy(update={kind: {**getattr(CONFIG, kind), "weekday": "text"}})
+    _refused(r"what is not an input: \['weekday'\]", inputs, tmp_path, config=config)
+
+
 def test_the_report_and_the_model_must_agree_on_missing_values(
     inputs: Path, tmp_path: Path
 ) -> None:
@@ -472,7 +497,7 @@ def test_one_training_year_with_missing_values_is_enough() -> None:
     years = {"2019": {"missing_share": {"a": 0.0, "b": 0.0}}}
     years["2020"] = {"missing_share": {"a": 0.0, "b": 0.001}}
     years["2023"] = {"missing_share": {"a": 0.5, "b": 0.0}}
-    assert bundle.unknown_in_training({"years": years}, [2019, 2020]) == {"a": False, "b": True}
+    assert bundle.missing_in_training({"years": years}, [2019, 2020]) == {"a": False, "b": True}
 
 
 def test_the_models_text_must_have_the_metadatas_inputs() -> None:
@@ -513,9 +538,11 @@ def test_the_stage_is_wired() -> None:
         "uv.lock",
     }
     directory = bundle.DEFAULT_DIRECTORY.relative_to(REPO_ROOT).as_posix()
-    assert stage["outs"] == [f"{directory}/{name}" for name in bundle.FILES]
     answers = bundle.DEFAULT_ANSWERS_PATH.relative_to(REPO_ROOT).as_posix()
-    assert stage["metrics"] == [{answers: {"cache": False}}]
+    files = [f"{directory}/{name}" for name in bundle.FILES]
+    assert stage["outs"] == [*files, {answers: {"cache": False}}]
+    # As metrics, the answers would fill the pull request's comment.
+    assert "metrics" not in stage
 
 
 def test_the_command_line_runs_the_stage(monkeypatch: pytest.MonkeyPatch) -> None:

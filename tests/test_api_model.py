@@ -98,6 +98,19 @@ def test_the_committed_files_give_the_frozen_models_answers() -> None:
         assert contributions[:, place] == pytest.approx(expected, **close), feature["name"]
 
 
+def test_the_metadatas_dates_give_the_invented_calls_reporting_system() -> None:
+    """By the rule that the metadata itself states for the API."""
+    metadata = _json(MODEL / "metadata.json")
+    inputs = _json(ANSWERS)["inputs"]
+    (year,) = metadata["years"]["calibration_and_thresholds"]
+    count = len(_json(REPO_ROOT / "reports" / "metrics" / "lightgbm_calls.json")["calls"])
+    for place in range(count):
+        start = metadata["injury_based_reporting_from"][inputs["police_force"][place]]
+        first_day = f"{year}-{int(inputs['month'][place]):02d}-01"
+        expected = start is not None and first_day >= start
+        assert inputs["reporting_regime"][place] is expected
+
+
 def test_the_invented_calls_have_their_published_answers() -> None:
     """The export's answers and the published explanations (ADR-0024) come from two stages."""
     published = _json(REPO_ROOT / "reports" / "metrics" / "lightgbm_calls.json")["calls"]

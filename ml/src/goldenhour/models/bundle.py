@@ -11,8 +11,9 @@ stage writes what it needs as text (ADR-0032), without changing the model:
 **The files must give the frozen model's answers.** The stage scores the invented calls of
 ``ml/configs/invented_calls.yaml`` and calls it makes up, which use every code the model knows. It
 does so twice: with the frozen model, and with a model rebuilt from the text of the files. Any
-difference, in the last digit of a risk or of a SHAP contribution, stops it. The answers are kept in
-``reports/metrics/lightgbm_export.json``, for the API's tests.
+difference, in the last digit of a risk or of a SHAP contribution, stops it. The calibration and the
+cut-offs are also compared themselves, because no call may fall where a small change in them would
+show. The answers are kept in ``reports/metrics/lightgbm_export.json``, for the API's tests.
 
 No collision data is read. The frozen model is loaded after an MD5 check
 (:mod:`goldenhour.models.frozen_files`), and both models are asked through
@@ -78,6 +79,21 @@ FILES = (MODEL, CALIBRATION, THRESHOLDS, METADATA)
 """What the stage writes for the API, and ``make export`` copies."""
 COORDINATE_DECIMALS = 4
 """The made-up calls' coordinates, to about 10 metres."""
+ENCODING = {
+    "row": "One row of numbers per call, in the order of `features`.",
+    "categorical": (
+        "The code's position in `codes`, from 0. Where `codes` has -1, that is the code of a "
+        "missing value. A code that is not in `codes` was never seen in training."
+    ),
+    "numeric": "The number. NaN is a missing value, seen in training if `missing_in_training`.",
+    "binary": "1 for true, 0 for false.",
+    "reporting_regime": (
+        "True if the call's date is on or after the one that `injury_based_reporting_from` gives "
+        "for its police force. False before that date, or if there is none (null)."
+    ),
+}
+"""How a call becomes the numbers the model takes. The reporting system is the one input that the
+caller does not give: it follows from two others."""
 
 type Value = str | float | bool | None
 type Levels = Mapping[str, float]
@@ -107,6 +123,8 @@ class ExportConfig(BaseModel):
     """Numeric features that take one of a few values."""
     own_codes: dict[str, str]
     """The features whose codes DfT's data guide does not list, and what their codes are."""
+    notes: dict[str, str]
+    """What the codes and labels of a feature do not say, and its user must know."""
     data: DataSource
 
 
@@ -153,7 +171,7 @@ def primary_of(frozen: FrozenLightGBM, seed: int) -> Scorer:
     return Scorer(primary.model, primary.calibrator, levels)
 
 
-def unknown_in_training(quality: Mapping[str, Any], years: Sequence[int]) -> dict[str, bool]:
+def missing_in_training(quality: Mapping[str, Any], years: Sequence[int]) -> dict[str, bool]:
     """Whether each feature was missing in at least one training collision.
 
     Args:
@@ -166,7 +184,7 @@ def unknown_in_training(quality: Mapping[str, Any], years: Sequence[int]) -> dic
 
 def describe_features(
     categories: Mapping[str, Sequence[str]],
-    unknown: Mapping[str, bool],
+    missing: Mapping[str, bool],
     *,
     allowlist: Allowlist,
     kinds: Mapping[str, str],
@@ -179,15 +197,19 @@ def describe_features(
     A categorical input is given to LightGBM as its code's position in ``codes``.
 
     Raises:
-        StageError: If a code has no label, or the model and the data-quality report disagree on
-            whether a feature was missing in training.
+        StageError: If a code has no label, the model and the data-quality report disagree on
+            whether a feature was missing in training, or the configuration describes a feature
+            that the model does not have.
     """
+    strangers = sorted((set(config.own_codes) | set(config.notes)) - set(allowlist.permitted()))
+    if strangers:
+        raise StageError(f"the configuration describes what is not an input: {strangers}")
     group_of = {feature.name: str(feature.group) for feature in allowlist.features}
     described = []
     for name in allowlist.permitted():
         codes = list(categories.get(name, ()))
         labels: dict[str, str] = {}
-        if codes and (MISSING_CODE in codes) != unknown[name]:
+        if codes and (MISSING_CODE in codes) != missing[name]:
             raise StageError(f"{name}: the model and the data report disagree on missing values")
         if codes and name not in config.own_codes:
             known = codebook.field("collision", name).codes
@@ -201,10 +223,11 @@ def describe_features(
                 "label": words.features[name],
                 "group": group_of[name],
                 "kind": kinds[name],
-                "unknown_in_training": unknown[name],
+                "missing_in_training": missing[name],
                 "codes": codes,
                 "labels": labels,
                 "codes_are": config.own_codes.get(name),
+                "note": config.notes.get(name),
             }
         )
     return described
@@ -227,7 +250,7 @@ def check_text(text: str, features: Sequence[Mapping[str, Any]]) -> None:
 def made_up_calls(
     features: Sequence[Mapping[str, Any]], config: ExportConfig, seed: int
 ) -> dict[str, list[Value]]:
-    """Calls that use every code the model knows, and the unknown value wherever training had it.
+    """Calls that use every code the model knows, and a missing number wherever training had one.
 
     Each feature's values are repeated to fill the calls, then shuffled on their own. The
     combinations are not plausible: the calls test that the files are read right, and say nothing
@@ -251,7 +274,7 @@ def made_up_calls(
         elif feature["kind"] == "binary":
             values = [False, True]
         else:
-            values = [None] if feature["unknown_in_training"] else []
+            values = [None] if feature["missing_in_training"] else []
             if name in config.ranges:
                 grid = np.linspace(*config.ranges[name], size - len(values))
                 values += np.round(grid, COORDINATE_DECIMALS).tolist()
@@ -372,6 +395,7 @@ def files_of(
         "years": years,
         "data": config.data.model_dump(),
         "groups": {str(g): label for g, label in words.groups.items() if str(g) in used},
+        "encoding": ENCODING,
         "features": list(features),
         "injury_based_reporting_from": {
             code: None if start is None else start.isoformat()
@@ -462,7 +486,7 @@ def run(
     quality = json.loads(quality_path.read_text(encoding="utf-8"))
     features = describe_features(
         scorer.model.categories_,
-        unknown_in_training(quality, params.splits.train_years),
+        missing_in_training(quality, params.splits.train_years),
         allowlist=allowlist,
         kinds=kinds,
         config=config,
@@ -486,7 +510,10 @@ def run(
     inputs = {name: [*invented[name].tolist(), *made_up[name]] for name in made_up}
     frame = frame_of(inputs, kinds)
     answers = answers_of(scorer, frame, allowlist)
-    if answers_of(rebuilt(files, scorer.model), frame, allowlist) != answers:
+    copy = rebuilt(files, scorer.model)
+    if (copy.calibrator, [*copy.levels.items()]) != (scorer.calibrator, [*scorer.levels.items()]):
+        raise StageError("the exported calibration or cut-offs are not the frozen model's")
+    if answers_of(copy, frame, allowlist) != answers:
         raise StageError("the exported files do not give the frozen model's exact answers")
 
     payload = {

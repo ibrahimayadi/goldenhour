@@ -19,6 +19,11 @@ own_codes:
   month: Month of the year, 1 to 12
   local_authority: ONS code of the local highway authority, on current boundaries
 
+# What a feature's codes and labels do not say, and whoever fills it in must know.
+notes:
+  junction_control: >-
+    Away from a junction, the code is -1, not 0: DfT's form leaves this field blank there (ADR-0024).
+
 # Shown by the API with the model. The attribution is the one in DATA_LICENSE.md.
 data:
   name: Road Safety Data (STATS19)

@@ -3520,8 +3520,8 @@ stages:
       size: 2838
     - path: ml/configs/export.yaml
       hash: md5
-      md5: f582b3255fad7a55750fb3db588449f4
-      size: 1276
+      md5: 1c9000c2135e394780d7acf63f66d426
+      size: 1492
     - path: ml/configs/features_allowlist.yaml
       hash: md5
       md5: 178f6ba996e193aada269b56f08007b3
@@ -3576,8 +3576,8 @@ stages:
       size: 12496
     - path: ml/src/goldenhour/models/bundle.py
       hash: md5
-      md5: 2ee6b5ca5dc037adf7c66fbfb30cc6b0
-      size: 21424
+      md5: 6da49eb653f01c161cf252a2fbbb6672
+      size: 23033
     - path: ml/src/goldenhour/models/frozen.py
       hash: md5
       md5: c74a55e3f8d1afbcb346071cf0e23cc5
@@ -3628,8 +3628,8 @@ stages:
       size: 263
     - path: models/export/metadata.json
       hash: md5
-      md5: b13d8edf575d03a8f540d0c6ef27c0b5
-      size: 18900
+      md5: 75b212f9896a688737f18bac518254a9
+      size: 20113
     - path: models/export/model.txt
       hash: md5
       md5: 97e3bfdbe2e599d0da587c94010b975e
