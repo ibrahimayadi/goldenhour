@@ -268,7 +268,8 @@ def test_a_code_the_model_does_not_know_is_refused(client: TestClient, name: str
 @pytest.mark.parametrize(
     ("name", "values"),
     [
-        ("date", ["2023-02-29", "10/11/2023", "2023-11-10T22:00:00", "1699567200", 1699567200]),
+        ("date", ["2023-02-29", "10/11/2023", "2023-11-10T00:00:00", ""]),
+        ("date", [1699574400, "1699574400"]),  # Midnight, in seconds: Pydantic would take both.
         ("hour_of_day", [-1, 24, "22", 22.5, True, None]),
         ("speed_limit", [0, 25, 80, -1, 99, "30", True]),
         ("number_of_vehicles", [0, MOST_VEHICLES + 1, 10**400, "2", 1.5, True, None]),
