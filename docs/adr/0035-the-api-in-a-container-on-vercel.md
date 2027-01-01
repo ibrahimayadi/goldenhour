@@ -69,28 +69,33 @@ runs in London, near the callers it is written for. Images are not stored in Ver
 |---|---|---|
 | Root directory | `api` | Vercel looks for the container's file at the root, and finds the pipeline's |
 | Environment variable `PORT`, in every environment | 8080 | Vercel sends the requests to [port 80](https://vercel.com/docs/functions/runtimes/container), where nothing listens |
-| Vercel Authentication | All Deployments | The first deployment would be public (below) |
-| Ignored build step | [Only build previews for pull requests](https://vercel.com/docs/project-configuration/project-settings) | The branch `badges`, which CI writes, would be built too. It has no `api/` |
+| Vercel Authentication | All Deployments | A production deployment would be public (below) |
+| Ignored build step | For the first deployment, `exit 0`. Then [Only build previews for pull requests](https://vercel.com/docs/project-configuration/project-settings) | The branch `badges`, which CI writes, would be built too. It has no `api/` |
 
-**Who can open a deployment:** the owner, after a login at Vercel. Vercel's default protects everything except the
-project's production address ([protection](https://vercel.com/docs/deployment-protection)). That is not enough here. The
-first deployment of a project is always a production one, even from a pull request
-([first deployment](https://vercel.com/docs/deployments/environments)). So the protection covers all deployments, and is
-set before the first one. No secret is kept in GitHub to open them: CI tests the image itself instead.
+**The first deployment is cancelled on purpose.** A project's first deployment is always a production one, even from a
+pull request, and the owner approved previews only. A cancelled one counts as the first, and the next one is then a
+preview ([first deployment](https://vercel.com/docs/deployments/environments)). So the ignored build step starts as `exit 0`,
+which cancels every build, and gets its lasting value after the first.
 
-**The repository is connected last,** once the pull request with `vercel.json` is open. Nothing else is merged before that
-pull request: until then, `main` has no file that says not to deploy it.
+**Who can open a deployment:** the owner, after a login at Vercel. Vercel's default leaves the project's production address
+open. "All Deployments" closes it too, in case one exists by mistake. Vercel's documentation gives it to
+[all plans](https://vercel.com/docs/deployment-protection), so to the free one. If the setting turns out to cost
+something, nothing is deployed, and the question goes back to the owner. No secret is kept in GitHub to open a preview:
+CI tests the image itself instead.
+
+**The repository is connected last,** after the settings, and once the pull request with `vercel.json` is open. Nothing else
+is merged before that pull request: until then, `main` has no file that says not to deploy it.
 
 **CI tests the image in a second build,** in two steps. First it starts the image by its own command, as it is, and asks for
 the stored answers at the container's own address. Then it adds the tests' packages and runs all the API's tests, the
 comparison with the frozen model's 253 stored answers included. The policy tests of ADR-0030 let CI start no other
-container than the pipeline's image, and they stay as they are. Their scan for downloads reads the pipeline's
-Dockerfile only, so another test lists every command that the API's two Dockerfiles may run.
+container than the pipeline's image, and they stay as they are. Of the Dockerfiles, their scan for downloads reads the
+pipeline's only. So other tests list every command that the API's two may run.
 
 ### Consequences
 
 * Good, because what CI tests, what runs on a computer and what Vercel builds come from the same file.
-* Good, because the image can move to another host. Only `vercel.json` is Vercel's.
+* Good, because the image can move to another host. In this repository, only `vercel.json` is Vercel's.
 * Bad, because containers are in Beta there, without a commitment on availability. The fallback is option 3.
 * Bad, because the first request after a quiet period waits for a start. Vercel stops a preview after 30 seconds
   without traffic, and a production deployment after 5 minutes
