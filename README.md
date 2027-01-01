@@ -156,7 +156,7 @@ Or open the repository in GitHub Codespaces / the dev container in `.devcontaine
 | `ml/` | Python package `goldenhour`: data, features, models, evaluation | M0 (skeleton), M1–M3 |
 | `params.yaml`, `dvc.yaml` | Pipeline parameters and DVC stages | M0, stages from M1 |
 | `docs/` | Specification, status, ADRs, evaluation protocol, report | M0 onwards |
-| `api/` | FastAPI service: the frozen model's files, and the risk, priority and main factors of a collision (`make api`, then `/v1/docs`) | M4 |
+| `api/` | FastAPI service: the frozen model's files, and the risk, priority and main factors of a collision (`make api`, then `/v1/docs`), and its container (`api/Dockerfile`) | M4 |
 | `web/` | Next.js website | M5 |
 
 Why some directories do not exist yet: [ADR-0002](docs/adr/0002-m0-bootstrap-scope.md).
