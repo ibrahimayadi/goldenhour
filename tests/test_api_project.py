@@ -119,18 +119,31 @@ def test_ci_runs_the_apis_tests_inside_its_image() -> None:
         " --build-context tests=api/tests --build-context answers=reports/metrics api",
     ]
     # The image answers by its own command, before anything is added to it. Then its tests run.
-    tests = _instructions(API / "tests" / "Dockerfile")
-    image = tests[tests.index("FROM goldenhour-api:ci") :]
-    assert image[3] == "RUN python tests/check_image.py"
-    assert all(line.startswith("COPY --from=") for line in image[1:3])
-    assert not any("uv" in line for line in image[:4])
-    assert tests[-2:] == ["USER nobody", "RUN python -m pytest -p no:cacheprovider"]
+    uv, *image = _instructions(API / "tests" / "Dockerfile")
+    assert uv.startswith("FROM ghcr.io/astral-sh/uv:")
+    assert image == [
+        "FROM goldenhour-api:ci",
+        "COPY --from=tests . tests",
+        "COPY --from=answers lightgbm_export.json /srv/reports/metrics/",
+        "RUN python tests/check_image.py",
+        "USER root",
+        "COPY --from=uv /uv /bin/",
+        "COPY pyproject.toml uv.lock .python-version ./",
+        "ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never",
+        "RUN uv sync --locked",
+        "USER nobody",
+        "RUN python -m pytest -p no:cacheprovider",
+    ]
 
 
 def _instructions(dockerfile: Path) -> list[str]:
-    """Each instruction on one line, without the comments."""
+    """Each instruction on one line, without the comments. Docker also takes an instruction that is
+    indented or in lower case, which a test that looks for ``RUN`` would miss: none may be."""
     text = re.sub(r"^#.*\n", "", dockerfile.read_text(encoding="utf-8"), flags=re.MULTILINE)
-    return [line for line in re.sub(r"\s*\\\n\s*", " ", text).splitlines() if line]
+    lines = [line for line in re.sub(r"\s*\\\n\s*", " ", text).splitlines() if line]
+    known = re.compile(r"(ADD|CMD|COPY|ENTRYPOINT|ENV|EXPOSE|FROM|RUN|USER|WORKDIR) \S")
+    assert not [line for line in lines if not known.match(line)], dockerfile
+    return lines
 
 
 def test_the_image_holds_only_the_api_and_the_pinned_releases() -> None:
@@ -161,27 +174,17 @@ def test_the_image_holds_only_the_api_and_the_pinned_releases() -> None:
     ]
 
 
-def test_the_builds_run_only_these_commands() -> None:
-    """ADR-0030's test for downloads reads the pipeline's Dockerfile, not these two. Both run in CI,
-    and one at the host, so a new command is to be reviewed here: none may download data."""
-    runs = {
-        name: [line for line in _instructions(API / name) if line.startswith("RUN ")]
-        for name in ("Dockerfile", "tests/Dockerfile")
-    }
-    assert runs == {
-        "Dockerfile": [
-            "RUN apt-get update && apt-get install --yes --no-install-recommends libgomp1"
-            " && rm -rf /var/lib/apt/lists/*",
-            "RUN uv sync --no-dev",
-            "RUN python -m compileall -q src",
-            'RUN python -c "import goldenhour_api.main"',
-        ],
-        "tests/Dockerfile": [
-            "RUN python tests/check_image.py",
-            "RUN uv sync --locked",
-            "RUN python -m pytest -p no:cacheprovider",
-        ],
-    }
+def test_the_image_is_built_by_these_commands_only() -> None:
+    """Of the Dockerfiles, ADR-0030's test for downloads reads the pipeline's only. This one runs in
+    CI and at the host, so a new command is to be reviewed here: none may download data. The test of
+    the CI job does the same for the other one."""
+    assert [line for line in _instructions(API / "Dockerfile") if line.startswith("RUN ")] == [
+        "RUN apt-get update && apt-get install --yes --no-install-recommends libgomp1"
+        " && rm -rf /var/lib/apt/lists/*",
+        "RUN uv sync --no-dev",
+        "RUN python -m compileall -q src",
+        'RUN python -c "import goldenhour_api.main"',
+    ]
 
 
 def test_the_image_installs_the_lock_and_listens_to_the_outside() -> None:

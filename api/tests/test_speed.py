@@ -80,6 +80,13 @@ def test_the_hosts_cookie_is_sent_and_a_refusal_stops_the_check(
     assert sent == [{"Content-Type": "application/json", "Cookie": "opens=the-preview"}]
 
 
+@pytest.mark.parametrize("address", ["the-api.example", "https://", "ftp://the-api.example"])
+def test_an_address_that_is_not_whole_is_refused(address: str) -> None:
+    """Without its scheme, it would be read as no host, which means this computer."""
+    with pytest.raises(ValueError, match="must be a whole one"):
+        check_host.Host(address)
+
+
 @pytest.mark.parametrize(
     ("address", "cookie"),
     [

@@ -61,6 +61,8 @@ class Host:
     def __init__(self, address: str) -> None:
         """Connect to ``address``, such as ``https://the-api.example``."""
         parts = urlsplit(address)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("the address must be a whole one, such as https://the-api.example")
         kind = (
             http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         )
