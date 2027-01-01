@@ -134,6 +134,23 @@ def test_an_unreadable_call_is_not_logged_either(
     assert "51.5074" not in _all_but_the_callers_own(logged)
 
 
+def test_a_failure_on_a_call_is_logged_without_its_details(
+    lines: Callable[[], list[dict[str, Any]]], client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(model: FrozenModel, inputs: object) -> None:
+        raise ValueError(f"failed on {inputs}")
+
+    monkeypatch.setattr(FrozenModel, "answer", fail)
+    call = EXAMPLE | {"place": {"latitude": 51.5074, "longitude": -0.1278}}
+    response = client.post("/v1/triage", json=call)
+    assert response.status_code == 500
+    logged = lines()
+    assert [line["message"] for line in _ours(logged)] == ["unexpected error", "request"]
+    for text in (response.text, _all_but_the_callers_own(logged)):
+        for detail in ("51.5074", "0.1278", "E08000035", "failed on"):
+            assert detail not in text
+
+
 def test_lightgbms_own_messages_are_json_too(lines: Callable[[], list[dict[str, Any]]]) -> None:
     """By default it prints them. A setting that it does not know makes it warn."""
     files = read_approved(MODEL_FOLDER)

@@ -141,11 +141,11 @@ def test_a_flag_that_is_not_boolean_is_refused() -> None:
         features.build_table(processed, {}, SPECS)
 
 
-# The only model calls outside the gate, each exactly as written: LightGBM's own, inside the
-# model whose fit, predictions and contributions only the gate reaches (ADR-0007, notes of
-# 2026-12-16 and 2026-12-23, approved by the owner). Another call, another copy or a missing one
-# fails the test below.
+# The only model calls outside the gate, each exactly as written. ADR-0007 has a note for each.
+# Another call, another copy or a missing one fails the test below.
 GATE_EXEMPTIONS: dict[str, list[str]] = {
+    # LightGBM's own, inside the model whose fit, predictions and contributions only the gate
+    # reaches (notes of 2026-12-16 and 2026-12-23).
     "ml/src/goldenhour/models/boosting.py": [
         "lightgbm.train(",
         "self.booster_.predict(",  # Boosting.predict_proba

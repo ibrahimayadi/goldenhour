@@ -14,6 +14,7 @@ from hypothesis import HealthCheck, settings
 from schemathesis import Case
 
 from goldenhour_api.app import create_app
+from goldenhour_api.call import KINDS_OF_VEHICLE
 from goldenhour_api.settings import Settings
 
 schema = schemathesis.openapi.from_asgi("/v1/openapi.json", create_app(Settings()))
@@ -26,4 +27,10 @@ schema = schemathesis.openapi.from_asgi("/v1/openapi.json", create_app(Settings(
     max_examples=100, derandomize=True, deadline=None, suppress_health_check=list(HealthCheck)
 )
 def test_the_api_does_what_its_document_says(case: Case[Any]) -> None:
+    call = case.body
+    if isinstance(call, dict) and call.get("number_of_vehicles") in (1, 2, 3):
+        # The one rule that the document can only say in words. test_triage.py tests it.
+        kinds = sum(call.get(kind) is True for kind in KINDS_OF_VEHICLE)
+        if call["number_of_vehicles"] is not True:
+            call["number_of_vehicles"] = max(int(call["number_of_vehicles"]), kinds)
     case.call_and_validate()

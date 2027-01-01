@@ -1,9 +1,8 @@
 """What a caller sends to ``/v1/triage``, and the model's 26 inputs that follow from it.
 
-The codes that are accepted come from the model's own ``metadata.json``, which took them from DfT's
-data guide. So the API accepts exactly the codes that the model knows. Every field is required, and
-"not known" is accepted only where training had it too: the code -1, or null for the speed limit and
-the place (ADR-0034).
+The codes that are accepted are those the model met in training, from its own ``metadata.json``.
+DfT's data guide gives their meaning. Every field is required, and "not known" is accepted only
+where training had it too: the code -1, or null for the speed limit and the place (ADR-0034).
 """
 
 from __future__ import annotations
@@ -14,7 +13,15 @@ from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, create_model
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    create_model,
+    field_validator,
+)
 from pydantic.config import JsonDict
 
 # The pipeline's own limits for Great Britain (ml/configs/contracts.yaml); a test compares them.
@@ -27,6 +34,13 @@ MISSING_CODE = "-1"
 # The model's inputs that the API works out. The caller is not asked for them.
 DERIVED = frozenset({"hour_of_day", "day_of_week", "month"})
 DAYS_IN_A_WEEK = 7
+# In the data a vehicle is of one kind only, so there are never fewer vehicles than kinds.
+KINDS_OF_VEHICLE = (
+    "cyclist_involved",
+    "motorcycle_involved",
+    "hgv_involved",
+    "bus_or_coach_involved",
+)
 
 type Value = str | float | bool | None
 
@@ -104,12 +118,27 @@ class Call(Given):
     speed_limit: Literal[20, 30, 40, 50, 60, 70] | None = Field(
         description="In miles per hour. Null if not known."
     )
-    number_of_vehicles: Annotated[int, BeforeValidator(_whole)] = Field(ge=1, le=MOST_VEHICLES)
     pedestrian_casualty: bool = Field(description="Whether a pedestrian is injured.")
-    cyclist_involved: bool
-    motorcycle_involved: bool
-    hgv_involved: bool = Field(description="Whether a heavy goods vehicle is involved.")
-    bus_or_coach_involved: bool
+    cyclist_involved: bool = Field(description="Whether a pedal cycle is involved.")
+    motorcycle_involved: bool = Field(description="Whether a motorcycle of any size is involved.")
+    hgv_involved: bool = Field(description="Whether a goods vehicle over 3.5 tonnes is involved.")
+    bus_or_coach_involved: bool = Field(
+        description="Whether a bus or coach with 17 or more passenger seats is involved."
+    )
+    number_of_vehicles: Annotated[int, BeforeValidator(_whole)] = Field(
+        ge=1,
+        le=MOST_VEHICLES,
+        description="Every vehicle involved. Bicycles and motorcycles count, so a car that hits a "
+        "cyclist is 2. Pedestrians do not. It cannot be less than the kinds of vehicle involved.",
+    )
+
+    @field_validator("number_of_vehicles")
+    @classmethod
+    def _one_for_each_kind(cls, count: int, others: ValidationInfo) -> int:
+        """Refuse what no collision can be, such as a bicycle and a bus in one vehicle."""
+        if count < sum(others.data.get(kind, False) for kind in KINDS_OF_VEHICLE):
+            raise ValueError("fewer vehicles than kinds of vehicle: a bicycle is a vehicle too")
+        return count
 
     def inputs(self, injury_based_from: Mapping[str, dt.date | None]) -> dict[str, Value]:
         """Work out the model's inputs, by their names.

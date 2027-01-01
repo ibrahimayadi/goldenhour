@@ -198,7 +198,7 @@ the five calls to its method or function, and a new test checks that every modul
 pinned. Another test checks that only S2's stage imports the module. The scan is otherwise
 unchanged.
 
-### Note (2027-01-01, #23): the API's two calls, the first that do not go through the gate
+### Note (2027-01-01, #23): the API's two calls, the first to give features to a model without the gate
 
 *Proposed, and waiting for the owner's approval.* The API answers a request with the exported model
 (ADR-0034). That needs two calls in its own module, `api/src/goldenhour_api/frozen_model.py`, both inside
@@ -208,14 +208,18 @@ unchanged.
 
 The module also has `import lightgbm`, whole, which the import test allows in the modules of the approved list
 only. Loading the model, `lightgbm.Booster(model_str=…)`, is not a call that the scan looks for. It is in the same
-module, and can be nowhere else, since no other module of the API may import LightGBM.
+module. If another module of the API got hold of LightGBM, a prediction there would still fail the scan.
 
-These calls differ from the five before them: the gate does not make them. It is part of the pipeline's package,
-which the API does not install. What replaces it:
+Of the five calls approved before, four run inside a model that only the gate reaches. The fifth, S2's isotonic
+calibration, is outside the gate too, but it never sees a feature. These two do. The gate is part of the
+pipeline's package, which the API does not install. What replaces it:
 * the model is already trained, and nothing in the API can train one: that call is not on the list;
 * `tests/test_api_model.py` checks that the model's inputs are exactly the features the allowlist permits;
 * `FrozenModel.answer` refuses inputs that are not exactly the model's, and the request refuses any field that
   is not listed.
+
+One call would be enough, since the factors and their base add up to the log-odds of the risk. Two are kept so that
+the risk comes from the model's ordinary prediction, as it did in the evaluation.
 
 The syntax-tree test pins both calls to `FrozenModel.answer`. The scan and the other tests are unchanged, and
 still read every Python file of `api/`.

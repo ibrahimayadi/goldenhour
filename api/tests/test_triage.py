@@ -7,8 +7,8 @@ it knows (ADR-0032). None is a real collision.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
-import itertools
 import json
 import math
 from collections.abc import Mapping
@@ -18,10 +18,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.exceptions import HTTPException
+from starlette.types import Message, Receive, Scope, Send
 
+from goldenhour_api.app import LARGEST_REQUEST
 from goldenhour_api.call import (
     DERIVED,
     EXAMPLE,
+    KINDS_OF_VEHICLE,
     LATITUDES,
     LONGITUDES,
     MOST_VEHICLES,
@@ -30,6 +34,7 @@ from goldenhour_api.call import (
     call_type,
 )
 from goldenhour_api.frozen_model import FACTORS, FrozenModel
+from goldenhour_api.middleware import LimitedBody
 from goldenhour_api.model_files import MODEL_FOLDER, read_approved
 from goldenhour_api.problems import MEDIA_TYPE
 
@@ -81,10 +86,13 @@ def test_every_stored_answer_is_given_again(model: FrozenModel) -> None:
 def _as_a_caller(inputs: Mapping[str, Any]) -> dict[str, Any] | None:
     """Write a stored call as a caller would, or None if none could send it.
 
-    The made-up calls mix their values at random. One with a latitude and no longitude, or a
-    reporting system that its police force never had, has no equivalent request.
+    The made-up calls mix their values at random. One with a latitude and no longitude, with fewer
+    vehicles than kinds of vehicle, or with a reporting system that its police force never had, has
+    no equivalent request.
     """
     if (inputs["latitude"] is None) != (inputs["longitude"] is None):
+        return None
+    if inputs["number_of_vehicles"] < sum(inputs[kind] for kind in KINDS_OF_VEHICLE):
         return None
     for day in range(40 * 366):
         date = dt.date(1990, 1, 1) + dt.timedelta(days=day)
@@ -120,7 +128,7 @@ def test_the_stored_answers_come_back_over_http(client: TestClient) -> None:
             assert response.status_code == HTTPStatus.OK, response.text
             _check(response.json(), place)
             sent += 1
-    assert sent >= 200, "most of the stored calls can be sent"
+    assert sent == 198, "the other 55 have no equivalent request"
 
 
 def test_the_example_is_the_published_invented_call(client: TestClient) -> None:
@@ -283,6 +291,23 @@ def test_a_value_of_another_kind_is_refused(
         assert _refused(client, EXAMPLE | {name: value}) == [f"body/{name}"], value
 
 
+def test_fewer_vehicles_than_kinds_of_vehicle_are_refused(client: TestClient) -> None:
+    """A lorry and a bicycle are two vehicles, in the data and so in the model."""
+    call = EXAMPLE | {"hgv_involved": True, "cyclist_involved": True}
+    assert _refused(client, call | {"number_of_vehicles": 1}) == ["body/number_of_vehicles"]
+    response = client.post("/v1/triage", json=call | {"number_of_vehicles": 2})
+    assert response.status_code == HTTPStatus.OK
+    for kind in KINDS_OF_VEHICLE:  # Alone, each can be the only vehicle.
+        response = client.post("/v1/triage", json=EXAMPLE | {kind: True})
+        assert response.status_code == HTTPStatus.OK
+
+
+def test_the_document_says_that_a_bicycle_is_a_vehicle(client: TestClient) -> None:
+    """A caller who counts only the car would get another risk, and no error."""
+    call = client.get("/v1/openapi.json").json()["components"]["schemas"]["Call"]["properties"]
+    assert "a car that hits a cyclist is 2" in call["number_of_vehicles"]["description"]
+
+
 @pytest.mark.parametrize("axis", ["latitude", "longitude"])
 def test_a_place_outside_great_britain_is_refused(client: TestClient, axis: str) -> None:
     place: dict[str, object] = {"latitude": 53.8, "longitude": -1.5}
@@ -333,17 +358,34 @@ def test_not_a_number_is_refused(client: TestClient) -> None:
     assert [e["location"] for e in response.json()["errors"]] == ["body/place/latitude"]
 
 
-def test_a_request_that_is_too_large_is_refused_while_it_arrives(client: TestClient) -> None:
-    pieces = itertools.count()
-
-    def endless() -> Any:
-        for _ in range(1000):
-            next(pieces)
-            yield b" " * 1024
-
-    response = client.post(
-        "/v1/triage", content=endless(), headers={"Content-Type": "application/json"}
-    )
+def test_a_request_that_is_too_large_is_refused(client: TestClient) -> None:
+    headers = {"Content-Type": "application/json"}
+    call = json.dumps(EXAMPLE).encode()
+    largest = client.post("/v1/triage", content=call.ljust(LARGEST_REQUEST), headers=headers)
+    assert largest.status_code == HTTPStatus.OK
+    response = client.post("/v1/triage", content=call.ljust(LARGEST_REQUEST + 1), headers=headers)
     assert response.status_code == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
     assert response.headers["content-type"] == MEDIA_TYPE
     assert len(response.headers["x-request-id"]) == 32
+
+
+def test_a_request_that_is_too_large_is_refused_while_it_arrives() -> None:
+    """Otherwise it would fill the memory first. The test client sends a body in one piece, so this
+    test plays the server."""
+    received = 0
+
+    async def receive() -> Message:
+        nonlocal received
+        received += 1
+        return {"type": "http.request", "body": b" " * 100, "more_body": received < 50}
+
+    async def read_everything(scope: Scope, receive: Receive, send: Send) -> None:
+        while (await receive())["more_body"]:
+            pass
+
+    async def send(message: Message) -> None:
+        raise AssertionError("nothing is answered here")
+
+    with pytest.raises(HTTPException, match="413"):
+        asyncio.run(LimitedBody(read_everything, 1000)({"type": "http"}, receive, send))
+    assert received == 11, "ten pieces are allowed, and the next one is refused"
