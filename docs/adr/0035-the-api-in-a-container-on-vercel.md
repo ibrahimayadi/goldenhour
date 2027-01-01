@@ -85,6 +85,23 @@ image, and they stay as they are.
   caller's browser ([logs](https://vercel.com/docs/logs/runtime)). A call's details are in the request's body, which is not
   in that list.
 
+### Measurements
+
+The image, on the owner's computer on 2027-01-01, with one processor and 2 GB, which is what the Hobby plan gives. It ran
+with a read-only disk, no Linux capability and no folder of the computer. The answers and the times of requests come from
+`check_host.py`, without a network in between.
+
+| What | Measured |
+|---|---|
+| Stored calls that a request can carry | 198 compared, none differs |
+| From `docker run` to the first answer, four starts | 3.7 to 4.4 s |
+| One caller, 400 requests | median 13 ms, 95% under 15 ms |
+| Eight callers at once, 400 requests | median 102 ms, 95% under 177 ms |
+| Most memory the server's process held | 87 MiB |
+
+Both are under the spec's 300 ms for 95% of warm requests. Vercel's own figures are still to be measured on the first
+preview, before this decision is accepted.
+
 ### Confirmation
 
 * `tests/test_api_project.py`, on every pull request: what the build copies, the pinned releases, the account, the
