@@ -18,7 +18,7 @@ SCHEMAS = "#/components/schemas/"
 
 
 class InvalidField(BaseModel):
-    """One thing to correct in the request. What the caller sent is not repeated."""
+    """One thing to correct in the request, as Pydantic says it, without the value that was sent."""
 
     location: str = Field(description="Where it is, such as body/speed_limit.")
     detail: str

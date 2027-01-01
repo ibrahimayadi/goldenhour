@@ -7,6 +7,7 @@ import importlib
 import io
 import json
 import logging
+import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -18,24 +19,32 @@ from fastapi.testclient import TestClient
 
 from goldenhour_api import logs
 from goldenhour_api.middleware import RequestContext
+from goldenhour_api.model_files import MODEL_FOLDER
 
 
 @pytest.fixture
 def lines(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], list[dict[str, Any]]]]:
     """Set the logs up as the server does, into a buffer, and put them back afterwards."""
     root = logging.getLogger()
-    access = logging.getLogger("uvicorn.access")
-    before = (root.level, root.handlers[:], access.disabled)
+    servers = [logging.getLogger(name) for name in ("uvicorn.access", "uvicorn.error")]
+    before = (root.level, root.handlers[:])
     root.handlers.clear()  # configure() would close pytest's own handlers.
     output = io.StringIO()
     monkeypatch.setattr(sys, "stdout", output)
     logs.configure()
     yield lambda: [json.loads(line) for line in output.getvalue().splitlines()]
-    root.level, root.handlers[:], access.disabled = before
+    root.level, root.handlers[:] = before
+    for server in servers:
+        server.filters.clear()
 
 
 def _ours(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [line for line in lines if line["logger"] == "goldenhour_api.middleware"]
+
+
+def _all_but_the_callers_own(lines: list[dict[str, Any]]) -> str:
+    """Every line, from any logger, except those of the test's client, which is the caller here."""
+    return json.dumps([line for line in lines if line["logger"] != "httpx2"])
 
 
 def test_a_request_is_one_line(
@@ -63,9 +72,12 @@ def test_nothing_the_caller_sent_is_logged(
     client.get("/v1/51.5074", headers={"User-Agent": "51.5074"}, params={"at": "51.5074"})
     client.get("/v1/divide", params={"by": "51.5074"})
     client.get("/v1/divide", params={"by": 0})
+    client.get("/v1/health", headers={"X-Request-ID": "51.5074"})
+    client.request("AT51.5074", "/v1/health")
     logged = lines()
-    assert len(_ours(logged)) == 4, "three requests and one failure"
-    text = json.dumps(_ours(logged))
+    assert len(_ours(logged)) == 6, "five requests and one failure"
+    assert _ours(logged)[-1]["method"] is None
+    text = _all_but_the_callers_own(logged)
     assert "51.5074" not in text
     assert "testclient" not in text, "the caller's address"
 
@@ -91,13 +103,66 @@ def test_a_message_cannot_forge_a_second_line(
     assert line["request_id"] is None
 
 
-def test_the_servers_own_logs_are_json_and_its_access_log_is_off(
+def test_the_servers_own_logs_are_json_without_any_request(
     lines: Callable[[], list[dict[str, Any]]],
 ) -> None:
-    logging.getLogger("uvicorn.access").info("127.0.0.1 GET /v1/model?at=51.5074")
-    logging.getLogger("uvicorn.error").info("started")
+    """The two lines are uvicorn's own, word for word; the second needs a WebSocket library."""
+    logging.getLogger("uvicorn.access").warning('127.0.0.1:1 - "GET /v1/model?at=51.5074"')
+    logging.getLogger("uvicorn.error").info('127.0.0.1:1 - "WebSocket /v1/model?at=51.5074" 403')
+    logging.getLogger("uvicorn.error").warning("Invalid HTTP request received.")
     (line,) = lines()
-    assert line["message"] == "started"
+    assert line["message"] == "Invalid HTTP request received."
+
+
+SERVER = """
+import socket, threading, time
+import uvicorn
+{imports}
+server = uvicorn.Server(uvicorn.Config({app}, port=0))
+thread = threading.Thread(target=server.run)
+thread.start()
+while not server.started:
+    time.sleep(0.01)
+address = server.servers[0].sockets[0].getsockname()
+rest = " /v1/health?at=51.5074 HTTP/1.1\\r\\nHost: a51.5074\\r\\nConnection: close\\r\\n\\r\\n"
+for request in ("GET" + rest, "AT51.5074" + rest, "51.5074 is no request\\r\\n\\r\\n"):
+    with socket.create_connection(address) as caller:
+        caller.sendall(request.encode())
+        assert caller.recv(20).startswith(b"HTTP/1.1 ")
+server.should_exit = True
+thread.join()
+"""
+UNREADABLE = "Invalid HTTP request received."
+
+
+@pytest.mark.parametrize(
+    ("imports", "app"),
+    [
+        ("", "'goldenhour_api.main:app'"),  # as `make api` does
+        ("from goldenhour_api.main import app", "app"),  # uvicorn sets its logs up after ours
+    ],
+)
+def test_a_real_server_logs_no_address_and_nothing_it_was_sent(imports: str, app: str) -> None:
+    run = subprocess.run(  # noqa: S603 - this Python, on fixed code
+        [sys.executable, "-c", SERVER.format(imports=imports, app=app)],
+        cwd=MODEL_FOLDER.parent / "src",
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert run.returncode == 0, run.stderr
+    lines = [json.loads(line) for line in run.stdout.splitlines()]
+    messages = [line["message"] for line in lines]
+    assert [line["method"] for line in _ours(lines)] == ["GET", None]
+    if imports:  # Only then does uvicorn write its own warnings in its own format.
+        assert messages == ["the API is ready", "request", "request"]
+        assert run.stderr.split(maxsplit=1)[1].strip() == UNREADABLE
+    else:
+        assert messages == ["the API is ready", "request", "request", UNREADABLE]
+        assert run.stderr == ""
+    for text in ("51.5074", "127.0.0.1"):
+        assert text not in run.stdout + run.stderr
 
 
 async def _nothing(*_: object) -> None:

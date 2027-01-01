@@ -59,8 +59,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Audits exactly what the two uv.lock files pin, on every platform they cover (ADR-0017). pip-audit itself
-  # comes from uv.lock's `audit` group, so it is pinned and hash-checked like everything else.
+  # Audits exactly what the two uv.lock files pin, on every platform they cover (ADR-0017, ADR-0033).
+  # pip-audit itself comes from uv.lock's `audit` group, so it is pinned and hash-checked like
+  # everything else.
   # The pylock export lists every locked package with its exact version; `--locked` audits that
   # list as written, without pip, re-resolution or environment markers; `--strict` fails the job
   # when a package cannot be audited instead of skipping it. A policy test pins these commands and

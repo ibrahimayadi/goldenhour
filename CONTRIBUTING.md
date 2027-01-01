@@ -121,9 +121,9 @@ them reruns no pipeline stage. Two rules:
 - LightGBM and NumPy follow the root `uv.lock`. Change them there first; a policy test fails while the
   two locks differ.
 - Keep its environment out of `api/`, as the Makefile does. Without `make`, set
-  `UV_PROJECT_ENVIRONMENT=../.venv-api` before `uv --directory api …`. Two tests read every Python file
-  in `api/`, and would read an environment there too. CI does not have this problem: the job that
-  installs the API's packages does not run those tests.
+  `UV_PROJECT_ENVIRONMENT=../.venv-api` before `uv --directory api …`. Tests in two files of
+  `ml/tests/` read every Python file in `api/`, and would read an environment there too. CI does not
+  have this problem: the job that installs the API's packages does not run those tests.
 
 Dependabot does not propose Python releases for `api/.python-version`. Look for a new 3.12 release at
 every milestone STOP.

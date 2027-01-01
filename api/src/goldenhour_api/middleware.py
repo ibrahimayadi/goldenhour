@@ -3,20 +3,18 @@
 from __future__ import annotations
 
 import logging
-import re
 import time
 import uuid
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 
-from starlette.datastructures import Headers, MutableHeaders
+from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from goldenhour_api.logs import FIELDS, REQUEST_ID
 from goldenhour_api.problems import problem
 
 REQUEST_ID_HEADER = "X-Request-ID"
-# A caller's own ID is kept only if it can do no harm in a log or a header.
-ACCEPTED_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+METHODS = frozenset(HTTPMethod)
 MILLISECONDS = 1000
 
 logger = logging.getLogger(__name__)
@@ -25,7 +23,8 @@ logger = logging.getLogger(__name__)
 class RequestContext:
     """Gives each request an ID, in its answer and its logs, and logs it in one line.
 
-    The line has the route's pattern and not the path: an unknown path can hold anything.
+    The ID is always the API's own, and the line has nothing that the caller wrote. It names the
+    route and not the path, and only a standard method: both can be any text.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -37,8 +36,7 @@ class RequestContext:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        given = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
-        request_id = given if ACCEPTED_ID.fullmatch(given) else uuid.uuid4().hex
+        request_id = uuid.uuid4().hex
         token = REQUEST_ID.set(request_id)
         status: int | None = None
         start = time.perf_counter()
@@ -54,7 +52,7 @@ class RequestContext:
             await self.app(scope, receive, send_with_id)
         finally:
             fields = {
-                "method": scope["method"],
+                "method": scope["method"] if scope["method"] in METHODS else None,
                 "route": getattr(scope.get("route"), "path", None),
                 "status": status,
                 "duration_ms": round((time.perf_counter() - start) * MILLISECONDS, 1),

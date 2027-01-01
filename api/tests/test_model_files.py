@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import pytest
 
 from goldenhour_api.app import create_app
 from goldenhour_api.model_files import CHECKSUMS, MODEL_FOLDER, ModelFilesError, read_approved
-from goldenhour_api.settings import Settings
+from goldenhour_api.settings import ALLOWED_ORIGINS, Settings
 
 API = MODEL_FOLDER.parent
 NAMES = ["calibration.json", "metadata.json", "model.txt", "record.json", "thresholds.json"]
@@ -76,11 +77,16 @@ def test_each_file_is_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sorted(read) == sorted([CHECKSUMS, *NAMES])
 
 
-def _start(api: Path) -> subprocess.CompletedProcess[str]:
+def _start(api: Path, **settings: str) -> subprocess.CompletedProcess[str]:
     """Import what the server runs, from a copy of the API's folder, in a new process."""
-    code = "import sys, goldenhour_api.main; print(*sorted(sys.modules))"
+    code = "import sys, goldenhour_api.main; print(*sorted(sys.modules), file=sys.stderr)"
     return subprocess.run(  # noqa: S603 - this Python, on fixed code
-        [sys.executable, "-c", code], cwd=api / "src", capture_output=True, text=True, check=False
+        [sys.executable, "-c", code],
+        cwd=api / "src",
+        env=os.environ | settings,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -95,10 +101,18 @@ def test_the_server_stops_and_says_why(folder: Path) -> None:
     assert log["message"].startswith("the API does not start: model.txt is not the approved file")
 
 
+def test_a_loose_setting_stops_the_server_too() -> None:
+    run = _start(API, **{ALLOWED_ORIGINS: "*"})
+    assert run.returncode != 0
+    (line,) = run.stdout.splitlines()
+    assert json.loads(line)["level"] == "CRITICAL"
+    assert ALLOWED_ORIGINS in json.loads(line)["message"]
+
+
 def test_the_server_starts_without_the_pipelines_packages() -> None:
     """Pandas, scikit-learn, SHAP and the project's own pipeline are not needed (spec section 5)."""
     run = _start(API)
     assert run.returncode == 0, run.stderr
-    loaded = {module.partition(".")[0] for module in run.stdout.split()}
+    loaded = {module.partition(".")[0] for module in run.stderr.split()}
     assert "fastapi" in loaded
     assert not loaded & {"pandas", "sklearn", "shap", "goldenhour"}

@@ -1,8 +1,8 @@
 """Logs as one JSON object per line, without anything a caller sent (ADR-0033).
 
 A call's details say where and when someone may have been hurt. So no log holds a request's body,
-query, headers, address or unknown path, and an exception is logged without its message, which could
-quote them.
+query, headers, address, invented method or unknown path, and an exception is logged without its
+message, which could quote them.
 """
 
 from __future__ import annotations
@@ -41,11 +41,22 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(line)
 
 
+def _nothing(_: logging.LogRecord) -> bool:
+    return False
+
+
+def _problems_only(record: logging.LogRecord) -> bool:
+    return record.levelno >= logging.WARNING
+
+
 def configure() -> None:
     """Send every log, uvicorn's included, to the standard output as JSON.
 
-    Uvicorn's access log is turned off: it holds the caller's address and the whole path, and
-    ``middleware.RequestContext`` logs each request without them.
+    Uvicorn writes the caller's address and the whole path in its access log, and in a line of its
+    ordinary log when a WebSocket is refused. ``middleware.RequestContext`` logs each request
+    without them, so the first is silenced and the second keeps only warnings and errors. Filters do
+    this because they stay when uvicorn sets its own logs up after this call, unlike its handlers
+    and levels. The JSON format does need this call to come last, as it does with ``make api``.
     """
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
@@ -54,4 +65,5 @@ def configure() -> None:
         logger = logging.getLogger(name)
         logger.handlers.clear()
         logger.propagate = True
-    logging.getLogger("uvicorn.access").disabled = True
+    logging.getLogger("uvicorn.access").addFilter(_nothing)
+    logging.getLogger("uvicorn.error").addFilter(_problems_only)

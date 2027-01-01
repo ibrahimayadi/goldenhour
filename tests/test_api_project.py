@@ -45,6 +45,8 @@ def test_the_api_needs_four_packages_to_answer() -> None:
     dependencies = _toml(API / "pyproject.toml")["project"]["dependencies"]
     assert _names(dependencies) == {"fastapi", "lightgbm", "numpy", "pydantic"}
     packages = _locked(API)
+    own = packages["goldenhour-api"]["dependencies"]
+    assert not [needs for needs in own if "extra" in needs], "an extra would bring more packages"
     needed: set[str] = set()
     waiting = ["goldenhour-api"]
     while waiting:
@@ -88,8 +90,12 @@ def test_ci_checks_the_api_whenever_it_changes() -> None:
     assert jobs["changes"]["outputs"]["api"] == "${{ steps.filter.outputs.api }}"
     job = jobs["api"]
     assert job["if"] == "needs.changes.outputs.api == 'true'"
-    assert "continue-on-error" not in job
-    assert [step["run"] for step in job["steps"] if "run" in step] == [
+    # Nothing else may be set, such as `continue-on-error`, a step's `if`, or another directory.
+    assert set(job) == {"name", "needs", "if", "runs-on", "timeout-minutes", "steps"}
+    checkout, setup_uv, *steps = job["steps"]
+    assert {"uses", "with"} == set(checkout) == set(setup_uv)
+    assert all(set(step) <= {"name", "run"} for step in steps)
+    assert [step["run"] for step in steps] == [
         "uv --directory api sync --locked",
         "uv --directory api run --no-sync mypy",
         "uv --directory api run --no-sync pytest --cov --cov-report=term-missing",

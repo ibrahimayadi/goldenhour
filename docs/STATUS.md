@@ -1569,7 +1569,7 @@ something else, needs its ADR (#25).
   are the pipeline's versions.
 - `/v1/health` and `/v1/model` answer. The API checks every model file against a hash in its code and does not
   start if one differs.
-- Errors follow RFC 9457. Logs are JSON and hold nothing that a caller sent.
+- Errors follow RFC 9457. Logs are JSON and hold nothing that a caller wrote, checked on a real server.
 - CI types, tests and audits it. Nothing is deployed.
 - It predicts nothing and does not load the model into LightGBM yet. Both need an exemption from the test that
   limits which modules may use LightGBM, which is the owner's decision (ADR-0007). Step 3, `/v1/triage`, asks for it.

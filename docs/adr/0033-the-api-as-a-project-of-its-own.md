@@ -54,15 +54,22 @@ What this proves is limited:
 * It happens once, at start.
 
 **Errors** have RFC 9457's format, `application/problem+json`. An invalid request is told which fields to
-correct, without what was sent. A failure of the code says only that it was logged.
+correct. The API leaves out the value that was sent, but Pydantic's own words can quote a part of it, such as the name
+of an unknown field. That goes back to its sender only, and into no log. No page takes input yet, so the next step
+tests this on its own fields. A failure of the code says only that it was logged.
 
-**Each request has an ID**, in its answer's `X-Request-ID` and in its logs. A caller's own ID is kept if it has up
-to 64 letters, digits, dots, dashes or underscores. Anything else is replaced.
+**Each request has an ID**, made by the API, in its answer's `X-Request-ID` and in its logs. An ID that the caller
+sends is ignored, because it would put the caller's text in the logs.
 
-**Logs** are one JSON object per line. They hold the route, the method, the status and the duration. They never
-hold a request's body, query, headers, address or unknown path. An exception is logged by its type and place,
-without its message, which could quote the request. The server's own access log, which has the address and the
-path, is off. A host may keep logs of its own; that is for #25.
+**Logs** are one JSON object per line. They hold the route, the method if it is a standard one, the status and the
+duration. They hold nothing that the caller wrote: no body, query, header, address, invented method or unknown
+path. An exception is logged by its type and place, without its message, which could quote the request. Uvicorn's
+own lines about requests, which have the address and the path, are filtered out, and only its warnings and
+errors stay.
+
+Two limits. The JSON format, and the exceptions without their message, need the start that `make api` uses,
+where the API's set-up of the logs comes after uvicorn's. And a host may keep logs of its own. The hosting step
+(#25) has to check both.
 
 **Other websites** cannot call the API from a browser, unless `GOLDENHOUR_ALLOWED_ORIGINS` lists their exact
 address. A wildcard stops the API. This limits browsers only, not other programs.
@@ -86,8 +93,9 @@ for both the loading and the predictions. That test is in `ml/`, so that pull re
   next step.
 * Bad, because a new model needs the hash in the code changed by hand. That is the point of it.
 * Bad, because a log without the exception's message makes some failures harder to explain.
-* Bad, because the environment must stay out of `api/` (the Makefile puts it in `.venv-api/`): two tests read
-  every Python file there, and would read the installed packages too.
+* Bad, because the environment must stay out of `api/` (the Makefile puts it in `.venv-api/`): tests in
+  `ml/tests/test_features.py` and `ml/tests/test_adjusted_labels.py` read every Python file there, and would read
+  the installed packages too.
 * Neutral: the page `/v1/docs` loads its script and style from a public CDN, as FastAPI does by default. The API
   itself loads nothing.
 * Neutral: a browser's preliminary request that CORS refuses gets a plain text, not a problem of RFC 9457.
@@ -95,7 +103,8 @@ for both the loading and the predictions. That test is in `ml/`, so that pull re
 ### Confirmation
 
 * `api/tests/`: one changed character in any file, a missing file, or a changed model with a matching checksum
-  each stop the API; each file is read once; nothing that a caller sent is in the logs or the errors.
+  each stop the API; each file is read once. A real server, started in two ways, is sent coordinates in the method,
+  the query and a header, and logs none of them, nor the caller's address.
 * `tests/test_api_project.py`, on every pull request: the four packages, the equal versions, the Python, and the
   CI job.
 * CI's job "API types and tests": `mypy --strict`, and at least 85% coverage. `pip-audit` audits this lock like the

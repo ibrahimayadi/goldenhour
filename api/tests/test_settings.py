@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from goldenhour_api.settings import ALLOWED_ORIGINS, Settings
+from goldenhour_api.settings import ALLOWED_ORIGINS, Settings, SettingsError
 
 
 def test_without_a_setting_no_website_is_allowed() -> None:
@@ -30,5 +30,5 @@ def test_several_websites_can_be_listed() -> None:
     ],
 )
 def test_anything_but_an_exact_website_is_refused(origin: str) -> None:
-    with pytest.raises(ValueError, match="not an exact https origin"):
+    with pytest.raises(SettingsError, match="not an exact https origin"):
         Settings.from_environment({ALLOWED_ORIGINS: f"https://site.example,{origin}"})

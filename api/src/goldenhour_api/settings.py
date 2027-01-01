@@ -12,6 +12,10 @@ ALLOWED_ORIGINS = "GOLDENHOUR_ALLOWED_ORIGINS"
 ORIGIN = re.compile(r"https://[a-z0-9.-]+(:\d+)?|http://(localhost|127\.0\.0\.1)(:\d+)?")
 
 
+class SettingsError(ValueError):
+    """A setting is not one the API accepts."""
+
+
 @dataclass(frozen=True)
 class Settings:
     """What can differ between two places that run the API.
@@ -33,11 +37,11 @@ class Settings:
             The settings.
 
         Raises:
-            ValueError: If an allowed origin is not one exact website.
+            SettingsError: If an allowed origin is not one exact website.
         """
         listed = environment.get(ALLOWED_ORIGINS, "").split(",")
         origins = tuple(origin.strip() for origin in listed if origin.strip())
         for origin in origins:
             if not ORIGIN.fullmatch(origin):
-                raise ValueError(f"{ALLOWED_ORIGINS}: {origin!r} is not an exact https origin")
+                raise SettingsError(f"{ALLOWED_ORIGINS}: {origin!r} is not an exact https origin")
         return cls(allowed_origins=origins)

@@ -109,14 +109,9 @@ def test_a_failure_of_the_code_says_nothing_about_it(failing: Callable[[], TestC
     assert "ValueError" not in response.text
 
 
-def test_a_callers_request_id_is_kept_if_it_is_harmless(client: TestClient) -> None:
-    response = client.get("/v1/health", headers={"X-Request-ID": "call-42_a.b"})
-    assert response.headers["x-request-id"] == "call-42_a.b"
-
-
-@pytest.mark.parametrize("given", ["", "a b", "x" * 65, '{"level":"ERROR"}', "a;b"])
-def test_any_other_request_id_is_replaced(client: TestClient, given: str) -> None:
-    answers = [client.get("/v1/health", headers={"X-Request-ID": given}) for _ in range(2)]
+def test_each_request_gets_an_id_of_its_own(client: TestClient) -> None:
+    """A caller's is not taken over: it would be the caller's text in the logs."""
+    answers = [client.get("/v1/health", headers={"X-Request-ID": "51.5074"}) for _ in range(2)]
     first, second = (answer.headers["x-request-id"] for answer in answers)
     assert len(first) == len(second) == 32
     assert first != second
@@ -131,6 +126,7 @@ def test_only_the_listed_website_may_call_the_api() -> None:
     client = TestClient(create_app(Settings(allowed_origins=(SITE,))))
     allowed = client.get("/v1/health", headers={"Origin": SITE})
     assert allowed.headers["access-control-allow-origin"] == SITE
+    assert allowed.headers["access-control-expose-headers"] == "X-Request-ID"
     assert "access-control-allow-credentials" not in allowed.headers
     other = client.get("/v1/health", headers={"Origin": "https://other.example"})
     assert "access-control-allow-origin" not in other.headers
