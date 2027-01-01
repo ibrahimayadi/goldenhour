@@ -89,7 +89,9 @@ command above took its place.
 open. "All Deployments" closes it too, in case one exists by mistake. Vercel's documentation gives it to
 [all plans](https://vercel.com/docs/deployment-protection), so to the free one. If the setting turns out to cost
 something, nothing is deployed, and the question goes back to the owner. No secret is kept in GitHub to open a preview:
-CI tests the image itself instead.
+CI tests the image itself instead. To test the first preview, the owner approved a temporary link, which was cancelled
+after the test. On the free plan a new link cancels the account's other ones
+([links](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/sharable-links)).
 
 **The repository is connected last,** after the settings, and once the pull request with `vercel.json` is open. Nothing else
 is merged before that pull request: until then, `main` has no file that says not to deploy it.
@@ -109,7 +111,9 @@ pipeline's only. So other tests list every command that the API's two may run.
   without traffic, and a production deployment after 5 minutes
   ([containers](https://vercel.com/docs/functions/runtimes/container)).
 * Bad, because the limits are the account's, not the project's. Heavy use of the API could pause the owner's other sites.
-  Previews behind a login see little traffic, but a public API might: M6 has to look at this again.
+  Previews behind a login see little traffic, but a public API might: M6 has to look at this again. A month includes
+  4 hours of processor time, 360 GB-hours of memory and 1 million requests
+  ([allowance](https://vercel.com/docs/functions/usage-and-pricing)).
 * Bad, because Vercel builds the image again instead of using CI's. Two builds can differ in Debian's `libgomp1`, which
   is not pinned.
 * Bad, because every push to a pull request is built, even if the API did not change. Vercel can compare it with the
@@ -117,14 +121,18 @@ pipeline's only. So other tests list every command that the API's two may run.
   free. The plan allows [100 deployments a day](https://vercel.com/docs/limits).
 * Bad, because nothing scans the image's Debian packages for advisories. `pip-audit` covers Python's only. Dependabot
   proposes newer base images.
+* Bad, because Vercel's copy of the API's logs is incomplete and partly misfiled. It keeps
+  [256 lines per request](https://vercel.com/docs/logs/runtime), and filed lines of other requests under the one that had
+  started the container. Only the `request_id` inside a line says which request it is about.
 * Neutral: Vercel keeps its own log of each request for one hour, with its path, its search parameters and the
   caller's browser ([logs](https://vercel.com/docs/logs/runtime)). A call's details are in the request's body, which is not
-  in that list.
+  in that list. Its metrics can also be split by the caller's IP address, which the API itself never logs. A public
+  API has to tell its visitors (M6).
 
 ### Measurements
 
-The image, on the owner's computer on 2027-01-01, with one processor and 2 GB, which is
-[what the Hobby plan gives](https://vercel.com/docs/functions/limitations). It ran with a read-only disk, no Linux capability
+**On the owner's computer.** The image ran there on 2027-01-01, with one processor and 2 GB, which is
+[what the Hobby plan gives](https://vercel.com/docs/functions/limitations), a read-only disk, no Linux capability
 and no folder of the computer. The answers and the times of requests come from `check_host.py`, without a network in
 between. The starts were timed by hand, from the command to the first answer of `/v1/health`. The memory is the peak that
 Linux reports for the server's process (`VmHWM`), after the 1,179 requests.
@@ -140,8 +148,29 @@ Linux reports for the server's process (`VmHWM`), after the 1,179 requests.
 Both times are under the spec's 300 ms for 95% of warm requests. The logs of that run are what ADR-0033 asked the
 hosting step to check: every line was one JSON object, and none held an address or a detail of a call.
 
-Still to check on the first preview, before this decision is accepted: Vercel's own times, the same two points in its
-logs, and that a request without the login is refused.
+**On Vercel.** The first preview, of commit `6f51062`, was tested the same day, from the owner's computer. The callers'
+times include the network between that computer and London.
+
+| What | Measured |
+|---|---|
+| Stored calls that a request can carry | 198 compared, none differs |
+| First answer after a quiet period, four starts | 2.9 to 4.1 s |
+| One caller, 400 requests | median 101 ms, 95% under 269 ms |
+| Eight callers at once, 400 requests | median 105 ms, 95% under 202 ms |
+| All 1,179 triage requests of the check, as Vercel times them at the host | median 10 ms, 95% within 12 ms |
+| Processor time of one triage request, on average | 12 ms |
+| Most memory, as Vercel counts it for the whole container | 260 MB of 2,048 |
+
+* **Speed.** The spec's 300 ms are met here too, with the network. One caller comes close to it, and another network can
+  be slower. The host's part is small.
+* **Logs.** Four starts and 1,189 requests make 1,193 lines, and Vercel shows 1,068. The limit above is the likely
+  reason: one request has 257 of them. All 1,068 have the API's own format, and none contains `latitude` or
+  `police_force`. None is a warning or an error.
+* **Login.** Without one, each address of the two deployments sends the caller to Vercel's login (302), and a triage
+  call to the preview gets 401. The two addresses that a production deployment could have answer 404: there is none. The cancelled link
+  leads to the login page too.
+
+Not tried: a preview for a pull request of Dependabot, and traffic from several places.
 
 ### Confirmation
 

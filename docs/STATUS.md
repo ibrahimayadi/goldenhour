@@ -16,7 +16,7 @@ CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173
 release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, its first
 step, the model's export, and its second, the API's base, merged on 2027-01-01 (#22 and #23; ADR-0032 and
 ADR-0033); its third, the triage route, merged the same day (#23, #24; ADR-0034); its last, the preview, in
-progress (#25; ADR-0035))_
+review (#25, in #201; ADR-0035))_
 
 ## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
@@ -28,8 +28,9 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
-and what the owner decided. Both issues and the milestone are closed. Of M4, the hosting was tried, the
-model's export, the API's base and the triage route are merged, and the preview is in progress ("Next" below).
+and what the owner decided. Both issues and the milestone are closed. Of M4, the
+model's export, the API's base and the triage route are merged, and the preview is in review ("Next" below and
+[`docs/milestones/M4-closing.md`](milestones/M4-closing.md)).
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -1588,12 +1589,18 @@ something else, needs its ADR (#25).
   (ADR-0007). That test is in `ml/`, so the full pipeline ran on the pull request. It reproduced every committed
   output, and the push to `main` skipped it as a proven repeat.
 
-**M4's step 4, the preview (#25): in progress** (go to start on 2027-01-01).
+**M4's step 4, the preview (#25): in review, in #201** (go to start on 2027-01-01).
 - The API runs in a container (ADR-0035, proposed). CI builds it, starts it, and runs the API's tests inside it. It was
-  also tested on the owner's computer: the measurements are in the ADR.
-- The Vercel project `goldenhour-api` exists since 2027-01-01, on the free plan (owner's go). The owner connected it to this
-  repository. All its deployments ask for the owner's login, and its first one is cancelled on purpose (ADR-0035).
-- The merge needs the owner's own go.
+  also tested on the owner's computer.
+- The Vercel project `goldenhour-api` exists since 2027-01-01, on the free plan (owner's go: "Set it up"). The owner
+  connected it to this repository. Its first deployment was cancelled on purpose, so there is no production version.
+- The preview of #201 works. Its answers to 198 stored calls are the frozen model's, and 95% of the requests of one caller
+  took under 269 ms, network included. Every request without the owner's login was refused. ADR-0035 has all the
+  measurements.
+- For that test the owner approved a temporary link ("Create the link"). It was cancelled minutes later, and no longer
+  opens anything.
+- [`M4-closing.md`](milestones/M4-closing.md) gives the evidence for each box of M4's issues, and what the owner decides.
+- The merge needs the owner's own go. M5, the website, starts only when the owner says so.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
