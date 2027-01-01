@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "container",
+  "regions": ["lhr1"],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
+}

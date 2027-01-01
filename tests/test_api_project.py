@@ -1,9 +1,10 @@
 """The API is a project of its own, which must still compute as the pipeline did (ADR-0033).
 
-* It needs four packages to answer (spec section 5), and none of the pipeline's others.
+* It needs four packages to answer (spec section 5) and one to serve: none of the pipeline's others.
 * Its LightGBM and NumPy are the pipeline's versions (M4's condition 5).
 * Its Python is a patch release of 3.12, never an older one than the pipeline's.
 * CI checks it whenever it changes, and audits its lock with the advisories accepted for it.
+* Its image holds only the API, and the host deploys previews of it, never `main` (ADR-0035).
 """
 
 from __future__ import annotations
@@ -41,9 +42,9 @@ def _names(requirements: list[str]) -> set[str]:
     return {re.split(r"[^\w-]", requirement, maxsplit=1)[0] for requirement in requirements}
 
 
-def test_the_api_needs_four_packages_to_answer() -> None:
+def test_the_api_needs_four_packages_to_answer_and_one_to_serve() -> None:
     dependencies = _toml(API / "pyproject.toml")["project"]["dependencies"]
-    assert _names(dependencies) == {"fastapi", "lightgbm", "numpy", "pydantic"}
+    assert _names(dependencies) == {"fastapi", "lightgbm", "numpy", "pydantic", "uvicorn"}
     packages = _locked(API)
     own = packages["goldenhour-api"]["dependencies"]
     assert not [needs for needs in own if "extra" in needs], "an extra would bring more packages"
@@ -100,9 +101,83 @@ def test_ci_checks_the_api_whenever_it_changes() -> None:
         "uv --directory api run --no-sync mypy",
         "uv --directory api run --no-sync pytest --cov --cov-report=term-missing",
     ]
-    assert "api" in jobs["ci-ok"]["needs"], "the required check waits for it"
+    assert {"api", "api-image"} <= set(jobs["ci-ok"]["needs"]), "the required check waits for them"
     assert _toml(API / "pyproject.toml")["tool"]["coverage"]["report"]["fail_under"] >= 85
     assert _toml(API / "pyproject.toml")["tool"]["mypy"]["strict"] is True
+
+
+def test_ci_runs_the_apis_tests_inside_its_image() -> None:
+    job = _workflow("ci.yml")["jobs"]["api-image"]
+    assert job["if"] == "needs.changes.outputs.api == 'true'"
+    assert set(job) == {"name", "needs", "if", "runs-on", "timeout-minutes", "steps"}
+    checkout, *steps = job["steps"]
+    assert set(checkout) == {"uses", "with"}
+    assert all(set(step) == {"name", "run"} for step in steps)
+    assert [step["run"] for step in steps] == [
+        "docker build --tag goldenhour-api:ci api",
+        "docker build --progress plain --file api/tests/Dockerfile"
+        " --build-context tests=api/tests --build-context answers=reports/metrics api",
+    ]
+    tests = _instructions(API / "tests" / "Dockerfile")
+    assert "FROM goldenhour-api:ci" in tests
+    assert tests[-2:] == ["USER nobody", "RUN python -m pytest -p no:cacheprovider"]
+
+
+def _instructions(dockerfile: Path) -> list[str]:
+    """Each instruction on one line, without the comments."""
+    text = re.sub(r"^#.*\n", "", dockerfile.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    return [line for line in re.sub(r"\s*\\\n\s*", " ", text).splitlines() if line]
+
+
+def test_the_image_holds_only_the_api_and_the_pinned_releases() -> None:
+    """Its build sees this folder's five entries, and copies each by name."""
+    image = _instructions(API / "Dockerfile")
+    python = (API / ".python-version").read_text(encoding="utf-8").strip()
+    (base,) = (line for line in image if line.startswith("FROM python:"))
+    assert re.fullmatch(
+        rf"FROM python:{re.escape(python)}-slim-bookworm@sha256:[0-9a-f]{{64}} AS base", base
+    )
+    (pipelines_uv,) = (
+        line for line in _instructions(REPO_ROOT / "Dockerfile") if line.startswith("FROM ghcr.io/")
+    )
+    assert pipelines_uv in image
+    assert pipelines_uv in _instructions(API / "tests" / "Dockerfile")
+    assert any("UV_PYTHON_DOWNLOADS=never" in line for line in image if line.startswith("ENV "))
+    assert [line for line in image if line.startswith(("COPY", "ADD"))] == [
+        "COPY --from=uv /uv /bin/",
+        "COPY pyproject.toml uv.lock .python-version ./",
+        "COPY --from=packages /srv/api/.venv .venv",
+        "COPY src src",
+        "COPY model model",
+    ]
+    ignored = (API / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert [line for line in ignored if not line.startswith("#")] == [
+        "*",
+        *("!pyproject.toml", "!uv.lock", "!.python-version", "!src", "!model"),
+        "**/__pycache__",
+    ]
+
+
+def test_the_image_starts_the_api_without_rights_and_only_if_it_can() -> None:
+    image = _instructions(API / "Dockerfile")
+    assert image[-4:] == [
+        "USER nobody",
+        'RUN python -c "import goldenhour_api.main"',
+        "EXPOSE 8080",
+        'CMD ["uvicorn", "goldenhour_api.main:app"]',
+    ]
+
+
+def test_the_host_deploys_previews_only_and_stores_no_image() -> None:
+    """The owner's choice 7: `main` is not deployed before M6. And nothing may cost money: storing
+    images, `publishContainerImages`, has a price."""
+    settings = json.loads((API / "vercel.json").read_text(encoding="utf-8"))
+    assert settings == {
+        "$schema": "https://openapi.vercel.sh/vercel.json",
+        "framework": "container",
+        "regions": ["lhr1"],
+        "git": {"deploymentEnabled": {"main": False}},
+    }
 
 
 def test_the_apis_audit_ignores_only_what_was_accepted_for_it() -> None:
@@ -133,3 +208,5 @@ def test_dependabot_updates_the_api_but_not_the_shared_versions() -> None:
     kinds = {f"version-update:semver-{kind}" for kind in ("major", "minor", "patch")}
     ignored = {rule["dependency-name"]: set(rule["update-types"]) for rule in api["ignore"]}
     assert ignored == dict.fromkeys(SAME_VERSIONS, kinds)
+    (docker,) = (u for u in config["updates"] if u["package-ecosystem"] == "docker")
+    assert {"/api", "/api/tests"} <= set(docker["directories"])
