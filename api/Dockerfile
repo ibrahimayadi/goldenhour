@@ -28,7 +28,7 @@ FROM base
 COPY --from=packages /srv/api/.venv .venv
 COPY src src
 COPY model model
-# On Vercel, the project's setting PORT must be the same number.
+# On Vercel, the project's setting PORT must be the same number (ADR-0035).
 ENV PATH=/srv/api/.venv/bin:$PATH \
     PYTHONPATH=/srv/api/src \
     PYTHONUNBUFFERED=1 \
@@ -36,7 +36,7 @@ ENV PATH=/srv/api/.venv/bin:$PATH \
     UVICORN_PORT=8080
 RUN python -m compileall -q src
 USER nobody
-# Checks the model's files, loads LightGBM and the model. An image that could not start is not built.
+# Checks the model's files, loads LightGBM and the model: an image that cannot do so is not built.
 RUN python -c "import goldenhour_api.main"
 EXPOSE 8080
 CMD ["uvicorn", "goldenhour_api.main:app"]

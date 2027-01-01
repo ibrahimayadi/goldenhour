@@ -118,8 +118,12 @@ def test_ci_runs_the_apis_tests_inside_its_image() -> None:
         "docker build --progress plain --file api/tests/Dockerfile"
         " --build-context tests=api/tests --build-context answers=reports/metrics api",
     ]
+    # The image answers by its own command, before anything is added to it. Then its tests run.
     tests = _instructions(API / "tests" / "Dockerfile")
-    assert "FROM goldenhour-api:ci" in tests
+    image = tests[tests.index("FROM goldenhour-api:ci") :]
+    assert image[3] == "RUN python tests/check_image.py"
+    assert all(line.startswith("COPY --from=") for line in image[1:3])
+    assert not any("uv" in line for line in image[:4])
     assert tests[-2:] == ["USER nobody", "RUN python -m pytest -p no:cacheprovider"]
 
 
@@ -142,7 +146,6 @@ def test_the_image_holds_only_the_api_and_the_pinned_releases() -> None:
     )
     assert pipelines_uv in image
     assert pipelines_uv in _instructions(API / "tests" / "Dockerfile")
-    assert any("UV_PYTHON_DOWNLOADS=never" in line for line in image if line.startswith("ENV "))
     assert [line for line in image if line.startswith(("COPY", "ADD"))] == [
         "COPY --from=uv /uv /bin/",
         "COPY pyproject.toml uv.lock .python-version ./",
@@ -158,8 +161,54 @@ def test_the_image_holds_only_the_api_and_the_pinned_releases() -> None:
     ]
 
 
+def test_the_builds_run_only_these_commands() -> None:
+    """ADR-0030's test for downloads reads the pipeline's Dockerfile, not these two. Both run in CI,
+    and one at the host, so a new command is to be reviewed here: none may download data."""
+    runs = {
+        name: [line for line in _instructions(API / name) if line.startswith("RUN ")]
+        for name in ("Dockerfile", "tests/Dockerfile")
+    }
+    assert runs == {
+        "Dockerfile": [
+            "RUN apt-get update && apt-get install --yes --no-install-recommends libgomp1"
+            " && rm -rf /var/lib/apt/lists/*",
+            "RUN uv sync --no-dev",
+            "RUN python -m compileall -q src",
+            'RUN python -c "import goldenhour_api.main"',
+        ],
+        "tests/Dockerfile": [
+            "RUN python tests/check_image.py",
+            "RUN uv sync --locked",
+            "RUN python -m pytest -p no:cacheprovider",
+        ],
+    }
+
+
+def test_the_image_installs_the_lock_and_listens_to_the_outside() -> None:
+    packages, service = (
+        line.removeprefix("ENV ").split()
+        for line in _instructions(API / "Dockerfile")
+        if line.startswith("ENV ")
+    )
+    assert packages == [
+        "UV_COMPILE_BYTECODE=1",
+        "UV_FROZEN=1",
+        "UV_LINK_MODE=copy",
+        "UV_PYTHON_DOWNLOADS=never",
+    ]
+    assert service == [
+        "PATH=/srv/api/.venv/bin:$PATH",
+        "PYTHONPATH=/srv/api/src",
+        "PYTHONUNBUFFERED=1",
+        "UVICORN_HOST=0.0.0.0",
+        "UVICORN_PORT=8080",
+    ]
+
+
 def test_the_image_starts_the_api_without_rights_and_only_if_it_can() -> None:
     image = _instructions(API / "Dockerfile")
+    check = (API / "tests" / "check_image.py").read_text(encoding="utf-8")
+    assert f"\nCOMMAND = {image[-1].removeprefix('CMD ')}\nPORT = 8080\n" in check
     assert image[-4:] == [
         "USER nobody",
         'RUN python -c "import goldenhour_api.main"',

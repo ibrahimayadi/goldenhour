@@ -7,11 +7,13 @@
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 FROM goldenhour-api:ci
+COPY --from=tests . tests
+COPY --from=answers lightgbm_export.json /srv/reports/metrics/
+# The image as it is: started by its own command, asked from outside.
+RUN python tests/check_image.py
 USER root
 COPY --from=uv /uv /bin/
 COPY pyproject.toml uv.lock .python-version ./
-COPY --from=tests . tests
-COPY --from=answers lightgbm_export.json /srv/reports/metrics/
 ENV UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 RUN uv sync --locked
