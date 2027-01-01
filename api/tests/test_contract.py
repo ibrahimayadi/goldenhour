@@ -29,7 +29,7 @@ schema = schemathesis.openapi.from_asgi("/v1/openapi.json", create_app(Settings(
 def test_the_api_does_what_its_document_says(case: Case[Any]) -> None:
     call: Any = case.body
     count = call.get("number_of_vehicles") if isinstance(call, dict) else None
-    if type(count) is int and 1 <= count < len(KINDS_OF_VEHICLE):
+    if count in (1, 2, 3) and count is not True:  # 1.0 too, which JSON calls an integer.
         # The one rule that the document can only say in words. test_triage.py tests it.
         kinds = sum(call.get(kind) is True for kind in KINDS_OF_VEHICLE)
         call["number_of_vehicles"] = max(count, kinds)
