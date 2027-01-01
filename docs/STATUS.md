@@ -13,8 +13,8 @@ owner's decision ([evidence](milestones/M3-closing.md));
 CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on
 2026-12-29; the pipeline may download its raw data again, while DfT's two small tables stay frozen
 (ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
-release preparation paused by the owner; M4's plan approved on 2026-12-31, and only its hosting tried so
-far)_
+release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, and its first
+step, the model's export, under review (#22; ADR-0032))_
 
 ## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
@@ -26,8 +26,8 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
-and what the owner decided. Both issues and the milestone are closed. Of M4, only a trial of the hosting has
-run ("Next" below); each further step waits for the owner's go.
+and what the owner decided. Both issues and the milestone are closed. Of M4, the hosting was tried and
+the model's export is under review ("Next" below); each further step waits for the owner's go.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -1547,7 +1547,19 @@ to begin with, only a trial of the hosting: made-up numbers, no project data, no
 - Not tried: the real model, its memory use, several callers at once.
 
 So the API cannot be the "Python function on Vercel" of spec §5 as planned. The hosting decision, a container or
-something else, needs its ADR (#25). The next step of the plan, the export (#22), needs the owner's go.
+something else, needs its ADR (#25).
+
+**M4's step 1, the export (#22): built, and waiting for the owner's review** (go to start on 2026-12-31).
+- The new stage `export_model` writes the frozen primary model as text files, and stops unless they give its
+  exact answers on 253 calls, three invented and 250 made up. Nothing was trained, and `params.yaml` is
+  unchanged.
+- `make export` copies them to `api/model/` with every checksum verified. Committing them makes the trained model
+  public.
+- The privacy check found nothing private. Some numbers in the model do come from single collisions: the four
+  extreme coordinates, the largest number of vehicles, and the coordinates that the trees split between. DfT
+  publishes them itself (ADR-0032).
+- The map layers move to #28 (choice 8).
+- After its merge, step 2, the API's base (#23), needs the owner's go.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
@@ -1670,9 +1682,10 @@ After release-please creates a release:
   - CVE-2026-92786, `lightgbm` 4.7.0 (Dependabot alert #2, high): a crafted model file can
     corrupt memory. Load only models this project trained, after checking their hash. Reassessed
     in #18's parts 1 and 3 (2026-12-23): the exposure is unchanged. Part 3 is the first to load
-    frozen LightGBM models from their files, each only after its MD5 matches `dvc.lock`. Reassess
-    it again before the M4 API (#22 and #23: it is to load a text model and compute SHAP values on
-    every triage request, the vulnerable path) and at every milestone STOP.
+    frozen LightGBM models from their files, each only after its MD5 matches `dvc.lock`. Reassessed
+    for the export (#22, 2026-12-31): the exposure is unchanged. Reassess it again before the API
+    loads the text model (#23: SHAP values on every triage request, the vulnerable path) and at every
+    milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02. The
     owner keeps 13.0.0 all the same (2026-12-28): the upgrade waits for a technical requirement.
@@ -1783,6 +1796,8 @@ After release-please creates a release:
   data may be downloaded again (owner, STOP 2).
 - ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (owner; accepted with the merge of
   #183, 2026-12-29). It is a deviation from the protocol, reported with the results.
+- ADR-0032: the API gets the frozen model as checked text files, kept in git (owner: M4's choices 3, 6 and 8
+  and its conditions, 2026-12-31; the rest is for the review of #22's pull request).
 
 ## Test-set evaluation log
 

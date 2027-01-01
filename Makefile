@@ -4,7 +4,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help setup lint test repro registry track api web e2e
+.PHONY: help setup lint test repro export registry track api web e2e
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-8s %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ export DVC_SITE_CACHE_DIR := $(CURDIR)/.dvc/tmp/site-cache
 
 repro: ## Run the DVC pipeline (data -> features -> train -> evaluate -> maps -> export)
 	uv run dvc repro
+
+export: ## Copy the exported model into api/model/, checksums verified (ADR-0032; run repro first)
+	uv run python -m goldenhour.export
 
 registry: ## Register merged model versions in models/registry.json (ADR-0020; needs main fetched)
 	uv run python -m goldenhour.models.registry

@@ -1,0 +1,16 @@
+{
+  "description": "The first level whose cut-off the calibrated risk reaches, so a risk exactly at a cut-off gets the more urgent level. Each cut-off flags its alert budget of the validation year, in percent.",
+  "levels": [
+    {
+      "level": "P1",
+      "at_or_above": 0.46808696071276296,
+      "alert_budget": 10
+    },
+    {
+      "level": "P2",
+      "at_or_above": 0.38395207650094104,
+      "alert_budget": 20
+    }
+  ],
+  "otherwise": "P3"
+}

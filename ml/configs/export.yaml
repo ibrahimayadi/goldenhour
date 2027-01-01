@@ -1,0 +1,32 @@
+# What the export_model stage needs and no other file says (issue #22, ADR-0032). It changes nothing
+# in the model: the calls below only test that the exported files give the frozen model's answers.
+
+# The made-up calls. They must be at least as many as the values of any feature, so that every code
+# the model knows is used: the local authority has the most.
+made_up_calls: 250
+# The coordinates are spread evenly between these values, roughly the extent of Great Britain.
+ranges:
+  latitude: [50.0, 60.0]
+  longitude: [-7.0, 1.5]
+# The other numeric features take these values in turn: DfT's speed limits, and a few vehicles.
+numbers:
+  speed_limit: [20, 30, 40, 50, 60, 70]
+  number_of_vehicles: [1, 2, 3, 4, 5, 8]
+
+# The features whose codes DfT's data guide does not list, and what their codes are.
+own_codes:
+  hour_of_day: Hour of the day, 0 to 23
+  month: Month of the year, 1 to 12
+  local_authority: ONS code of the local highway authority, on current boundaries
+
+# What a feature's codes and labels do not say, and whoever fills it in must know.
+notes:
+  junction_control: >-
+    Away from a junction, the code is -1, not 0: DfT's form leaves this field blank there (ADR-0024).
+
+# Shown by the API with the model. The attribution is the one in DATA_LICENSE.md.
+data:
+  name: Road Safety Data (STATS19)
+  publisher: Department for Transport
+  licence: Open Government Licence v3.0
+  attribution: Contains public sector information licensed under the Open Government Licence v3.0.

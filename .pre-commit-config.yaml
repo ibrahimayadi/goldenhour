@@ -15,6 +15,8 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=500]
+        # The one exception: the trained model the API serves (2.3 MB, ADR-0032).
+        exclude: ^api/model/model\.txt$
       - id: detect-private-key
 
   - repo: https://github.com/astral-sh/ruff-pre-commit

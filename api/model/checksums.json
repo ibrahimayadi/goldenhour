@@ -1,0 +1,10 @@
+{
+  "description": "SHA-256 of each file here, written by `make export` (ADR-0032).",
+  "sha256": {
+    "calibration.json": "a4dd85103b1947dab979263f5ae1e8a8e83fe1f5d73987674d8abb33af6d69ef",
+    "metadata.json": "e3dc8522bc5aff583aac536d9439d264e01e939144003ea0226e5904c8b93b57",
+    "model.txt": "50202351f29d24af3aef47b153a774345cf438582f8669181255799b2461b797",
+    "record.json": "d85b987a82d2ab3751da128260e3eace7bc5b09ed16ad5b7f83c4060adde3c3b",
+    "thresholds.json": "fc0a8c37502532a9cf4ca1615ee29739600ed3cb9bfefdfb0863a6ce0a8cbdc1"
+  }
+}

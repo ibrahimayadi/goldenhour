@@ -11,5 +11,6 @@ website footer, `DATA_CARD.md`):
 
 > Contains public sector information licensed under the Open Government Licence v3.0.
 
-Derived artifacts that this project publishes (processed Parquet files, map layers, metrics)
+Derived artifacts that this project publishes (processed Parquet files, trained
+models, map layers, metrics)
 remain subject to the OGL v3.0 terms for the underlying data.
