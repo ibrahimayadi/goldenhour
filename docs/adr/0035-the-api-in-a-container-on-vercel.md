@@ -65,17 +65,25 @@ runs in London, near the callers it is written for. Images are not stored in Ver
 
 **Four settings are kept at Vercel,** where no test of this repository sees them:
 
-| Setting of the project | Value | Without it |
+| Setting of the project | Value | Otherwise |
 |---|---|---|
 | Root directory | `api` | Vercel looks for the container's file at the root, and finds the pipeline's |
 | Environment variable `PORT`, in every environment | 8080 | Vercel sends the requests to [port 80](https://vercel.com/docs/functions/runtimes/container), where nothing listens |
 | Vercel Authentication | All Deployments | A production deployment would be public (below) |
-| Ignored build step | For the first deployment, `exit 0`. Then [Only build previews for pull requests](https://vercel.com/docs/project-configuration/project-settings) | The branch `badges`, which CI writes, would be built too. It has no `api/` |
+| [Ignored build step](https://vercel.com/docs/project-configuration/project-settings) | The command below | `main` would be built until this decision is merged, and so would `badges`, a branch that CI writes and that has no `api/` |
+
+The command cancels every build that is not a pull request's preview. Vercel's ready-made choice of that name still builds
+production deployments. It needs the project to expose Vercel's system variables. Without them, it cancels everything:
+
+```bash
+[ "$VERCEL_ENV" = preview ] && [ -n "$VERCEL_GIT_PULL_REQUEST_ID" ] && exit 1 || exit 0
+```
 
 **The first deployment is cancelled on purpose.** A project's first deployment is always a production one, even from a
 pull request, and the owner approved previews only. A cancelled one counts as the first, and the next one is then a
-preview ([first deployment](https://vercel.com/docs/deployments/environments)). So the ignored build step starts as `exit 0`,
-which cancels every build, and gets its lasting value after the first.
+preview ([first deployment](https://vercel.com/docs/deployments/environments)). So the ignored build step started as `exit 0`,
+which cancels every build. Vercel recorded that first deployment as a cancelled production one on 2027-01-01, and the
+command above took its place.
 
 **Who can open a deployment:** the owner, after a login at Vercel. Vercel's default leaves the project's production address
 open. "All Deployments" closes it too, in case one exists by mistake. Vercel's documentation gives it to
