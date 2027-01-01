@@ -27,6 +27,7 @@ jobs:
     outputs:
       python: ${{ steps.filter.outputs.python }}
       docker: ${{ steps.filter.outputs.docker }}
+      api: ${{ steps.filter.outputs.api }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +56,9 @@ jobs:
               - 'params.yaml'
               - 'dvc.yaml'
               - '.dvc/**'
+              - '.github/workflows/ci.yml'
+            api:
+              - 'api/**'
               - '.github/workflows/ci.yml'
 
   pre-commit:
@@ -131,6 +135,28 @@ jobs:
           path: coverage.xml
           retention-days: 14
 
+  # The API is a uv project of its own, with its own lock and its own Python (ADR-0033). Its code is
+  # also linted by the job above, which also checks that the API makes no model call it may not.
+  api:
+    name: API types and tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13" # same as the Dockerfile and dev container (policy test)
+          enable-cache: true
+      - run: uv --directory api sync --locked
+      - name: mypy --strict
+        run: uv --directory api run --no-sync mypy
+      - name: pytest with coverage
+        run: uv --directory api run --no-sync pytest --cov --cov-report=term-missing
+
   docker:
     name: Docker image builds and validates the pipeline
     needs: changes
@@ -199,7 +225,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, pre-commit, policy, python, docker]
+    needs: [changes, pre-commit, policy, python, api, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

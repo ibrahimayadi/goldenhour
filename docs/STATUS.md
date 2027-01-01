@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-31 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+_Last updated: 2027-01-01 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
 (#160 and #179; ADR-0027); #21 complete (ADR-0028): the test run's command merged (#161 to #163, #165), its
 features and scoring rehearsed twice on 2023, the second time with the calibrated risks' cut-offs: nothing
@@ -13,8 +13,9 @@ owner's decision ([evidence](milestones/M3-closing.md));
 CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173; ADR-0029), first seen on
 2026-12-29; the pipeline may download its raw data again, while DfT's two small tables stay frozen
 (ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
-release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, and its first
-step, the model's export, under review (#22; ADR-0032))_
+release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, its first
+step, the model's export, merged on 2027-01-01 (#22; ADR-0032), and its second, the API's base, under review
+(#23; ADR-0033))_
 
 ## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
@@ -26,8 +27,9 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
-and what the owner decided. Both issues and the milestone are closed. Of M4, the hosting was tried and
-the model's export is under review ("Next" below); each further step waits for the owner's go.
+and what the owner decided. Both issues and the milestone are closed. Of M4, the hosting was tried, the
+model's export is merged and the API's base is under review ("Next" below); each further step waits for the
+owner's go.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -1549,7 +1551,7 @@ to begin with, only a trial of the hosting: made-up numbers, no project data, no
 So the API cannot be the "Python function on Vercel" of spec §5 as planned. The hosting decision, a container or
 something else, needs its ADR (#25).
 
-**M4's step 1, the export (#22): built, and waiting for the owner's review** (go to start on 2026-12-31).
+**M4's step 1, the export (#22): merged on 2027-01-01 with #196** (go to start on 2026-12-31).
 - The new stage `export_model` writes the frozen primary model as text files, and stops unless they give its
   exact answers on 253 calls, three invented and 250 made up. Nothing was trained, and `params.yaml` is
   unchanged.
@@ -1558,8 +1560,20 @@ something else, needs its ADR (#25).
 - The privacy check found nothing private. Some numbers in the model do come from single collisions: the four
   extreme coordinates, the largest number of vehicles, and the coordinates that the trees split between. DfT
   publishes them itself (ADR-0032).
-- The map layers move to #28 (choice 8).
-- After its merge, step 2, the API's base (#23), needs the owner's go.
+- The map layers moved to #28 (choice 8).
+- The full pipeline reproduced every committed output on the pull request, and the push to `main` skipped it as a
+  proven repeat.
+
+**M4's step 2, the API's base (#23): built, and waiting for the owner's review** (go to start on 2027-01-01).
+- `api/` is a uv project of its own, with four packages to answer requests and Python 3.12.16. Its LightGBM and NumPy
+  are the pipeline's versions.
+- `/v1/health` and `/v1/model` answer. The API checks every model file against a hash in its code and does not
+  start if one differs.
+- Errors follow RFC 9457. Logs are JSON and hold nothing that a caller wrote, checked on a real server.
+- CI types, tests and audits it. Nothing is deployed.
+- It predicts nothing and does not load the model into LightGBM yet. Both need an exemption from the test that
+  limits which modules may use LightGBM, which is the owner's decision (ADR-0007). Step 3, `/v1/triage`, asks for it.
+  That test is in `ml/`, so step 3 needs the full pipeline check, which the plan had not foreseen.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
@@ -1797,7 +1811,9 @@ After release-please creates a release:
 - ADR-0031: one impossible vehicle age, 2023, is accepted for 2024 only (owner; accepted with the merge of
   #183, 2026-12-29). It is a deviation from the protocol, reported with the results.
 - ADR-0032: the API gets the frozen model as checked text files, kept in git (owner: M4's choices 3, 6 and 8
-  and its conditions, 2026-12-31; the rest is for the review of #22's pull request).
+  and its conditions, 2026-12-31; accepted with the merge of #196, 2027-01-01).
+- ADR-0033: the API is a small project of its own, and starts only with the approved model (owner: M4's
+  choices 1 and 2 and its conditions 4 and 5, 2026-12-31; the rest is for the review of its pull request).
 
 ## Test-set evaluation log
 

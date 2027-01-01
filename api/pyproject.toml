@@ -1,0 +1,49 @@
+[project]
+name = "goldenhour-api"
+version = "0.0.0"
+description = "GoldenHour's API: the frozen model behind a small web service."
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+# The only packages the API needs to answer (spec section 5). LightGBM and NumPy are the pipeline's
+# exact versions, so that the API computes as the pipeline did: a policy test compares them with the
+# root uv.lock, which is the one to change first (ADR-0033).
+dependencies = ["fastapi>=0.168.1", "lightgbm==4.7.0", "numpy==2.5.5", "pydantic>=2.14"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.9",
+    "mypy>=1.11",
+    "pytest>=8.3",
+    "pytest-cov>=5.0",
+    "uvicorn>=0.58",
+]
+
+[tool.uv]
+# Not built or installed: the service runs from this folder, next to the model's files.
+package = false
+
+[tool.ruff]
+extend = "../pyproject.toml"
+src = ["src", "tests"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+pythonpath = ["src"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["goldenhour_api"]
+
+[tool.coverage.report]
+fail_under = 85
+precision = 2
+show_missing = true

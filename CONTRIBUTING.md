@@ -113,6 +113,21 @@ dependencies changed in `dvc.lock`, and say in the PR why the output cannot diff
 Once you commit to a Dependabot PR, Dependabot stops rebasing it, so update open Dependabot PRs one
 at a time.
 
+### The API's packages and Python (`api/`)
+
+The API is a uv project of its own, with its own `uv.lock` and `.python-version` (ADR-0033). Changing
+them reruns no pipeline stage. Two rules:
+
+- LightGBM and NumPy follow the root `uv.lock`. Change them there first; a policy test fails while the
+  two locks differ.
+- Keep its environment out of `api/`, as the Makefile does. Without `make`, set
+  `UV_PROJECT_ENVIRONMENT=../.venv-api` before `uv --directory api …`. Tests in two files of
+  `ml/tests/` read every Python file in `api/`, and would read an environment there too. CI does not
+  have this problem: the job that installs the API's packages does not run those tests.
+
+Dependabot does not propose Python releases for `api/.python-version`. Look for a new 3.12 release at
+every milestone STOP.
+
 ## Standards
 
 - Python 3.12 (`.python-version`), `ruff` (lint and format), `mypy --strict`, Google-style

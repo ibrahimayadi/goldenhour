@@ -6,11 +6,16 @@ SHELL := /bin/bash
 
 .PHONY: help setup lint test repro export registry track api web e2e
 
+# The API is a uv project of its own (ADR-0033). Its environment stays out of api/, whose every Python
+# file is read by the tests that look for model calls.
+UV_API := UV_PROJECT_ENVIRONMENT=$(CURDIR)/.venv-api uv --directory api
+
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-8s %s\n", $$1, $$2}'
 
 setup: ## Install everything (uv sync, pre-commit hooks)
 	uv sync --all-packages
+	$(UV_API) sync
 	uv run pre-commit install
 	@if [ -f web/package.json ]; then pnpm --dir web install; fi
 
@@ -18,9 +23,11 @@ lint: ## ruff, ruff format --check, mypy --strict
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
+	$(UV_API) run mypy
 
 test: ## pytest with coverage (fails under 85%)
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml
+	$(UV_API) run pytest --cov --cov-report=term-missing
 
 # DVC's state cache stays inside the project (SECURITY.md, "DVC's cache folder").
 export DVC_SITE_CACHE_DIR := $(CURDIR)/.dvc/tmp/site-cache
@@ -37,8 +44,8 @@ registry: ## Register merged model versions in models/registry.json (ADR-0020; n
 track: ## Log the registered model versions to the local MLflow store, mlruns/ (ADR-0020)
 	uv run python -m goldenhour.tracking
 
-api: ## Run the FastAPI app locally (milestone M4)
-	@echo "The API does not exist yet: it is delivered in milestone M4." >&2; exit 1
+api: ## Run the FastAPI app locally (http://127.0.0.1:8000/v1/docs)
+	$(UV_API) run uvicorn --app-dir src goldenhour_api.main:app --reload
 
 web: ## Run the Next.js app locally (milestone M5)
 	@echo "The website does not exist yet: it is delivered in milestone M5." >&2; exit 1
