@@ -200,9 +200,8 @@ unchanged.
 
 ### Note (2027-01-01, #23): the API's two calls, the first to give features to a model without the gate
 
-*Proposed, and waiting for the owner's approval.* The API answers a request with the exported model
-(ADR-0034). That needs two calls in its own module, `api/src/goldenhour_api/frozen_model.py`, both inside
-`FrozenModel.answer`:
+The API answers a request with the exported model (ADR-0034). That needs two calls in its own module,
+`api/src/goldenhour_api/frozen_model.py`, both inside `FrozenModel.answer`:
 * `self._booster.predict(`, for the risk;
 * `self._booster.predict(` with `pred_contrib`, for the factors.
 
@@ -224,7 +223,7 @@ which the risk follows. Two are kept so that the risk comes from the model's ord
 the evaluation.
 
 The syntax-tree test pins both calls to `FrozenModel.answer`. The scan and the other tests are unchanged, and
-still read every Python file of `api/`.
+still read every Python file of `api/`. The owner approved the exemption on 2027-01-01.
 
 ### Confirmation
 

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-01
 decision-makers: project owner (choices 4, 5 and 6 of M4's plan and its conditions 1, 4 and 5, 2026-12-31); Claude Code (proposed the rest in issues #23 and #24, for the owner's review before the merge)
 ---
@@ -77,7 +77,7 @@ loads the model once, when the API starts. Each request uses one thread. LightGB
 
 **The model is asked without the gate.** In the pipeline, `goldenhour.models.gate` makes every model call. The API
 cannot use it: it is part of the pipeline's package, with pandas and the rest. So two calls need an exemption from
-the leakage test, which is the owner's decision (note of 2027-01-01 in ADR-0007). In place of the gate:
+the leakage test, which the owner approved on 2027-01-01 (ADR-0007, note of that day). In place of the gate:
 
 * a test compares the model's inputs with the allowlist, in both directions;
 * `FrozenModel.answer` refuses inputs that are not exactly the model's;

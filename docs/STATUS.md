@@ -15,7 +15,7 @@ CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173
 (ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
 release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, its first
 step, the model's export, and its second, the API's base, merged on 2027-01-01 (#22 and #23; ADR-0032 and
-ADR-0033), and its third, the triage route, built and waiting for the owner (#23, #24; ADR-0034))_
+ADR-0033), and its third, the triage route, under review (#23, #24; ADR-0034))_
 
 ## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
@@ -28,7 +28,7 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
 and what the owner decided. Both issues and the milestone are closed. Of M4, the hosting was tried, the
-model's export and the API's base are merged, and the triage route waits for the owner ("Next" below); each
+model's export and the API's base are merged, and the triage route is under review ("Next" below); each
 further step waits for the owner's go.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
@@ -1574,7 +1574,7 @@ something else, needs its ADR (#25).
 - Every check passed on the pull request and on `main`. The full pipeline was not needed: no file it watches
   changed.
 
-**M4's step 3, the triage route (#23, #24): built, and waiting for the owner** (go to start on 2027-01-01).
+**M4's step 3, the triage route (#23, #24): built, and waiting for the owner's review** (go to start on 2027-01-01).
 - `POST /v1/triage` takes what is known at the first call, and answers with the calibrated risk, the priority level
   and the five factors that weighed most (ADR-0034).
 - Its answers to the 253 stored calls are the frozen model's, and CI will compare them on every pull request that
@@ -1584,8 +1584,8 @@ something else, needs its ADR (#25).
   always notice, so the field's description says it and the website must ask it clearly (M5).
 - Speed, on the development machine and without a network: in each of four runs, 95% of 400 requests took at most
   15 to 22 ms, against the target of 300 ms. The host is still to be measured (#25).
-- It needs the owner's approval of one exemption from the leakage test, for the API's two calls to LightGBM
-  (ADR-0007, note of 2027-01-01). That test is in `ml/`, so the pull request needs the full pipeline check.
+- The owner approved one exemption from the leakage test on 2027-01-01, for the API's two calls to LightGBM
+  (ADR-0007). That test is in `ml/`, so the pull request needs the full pipeline check.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
