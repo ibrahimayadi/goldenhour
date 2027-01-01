@@ -1,17 +1,21 @@
 """Checks an API that runs somewhere: are its answers the frozen model's, and how fast are they?
 
+    export UV_PROJECT_ENVIRONMENT=../.venv-api
     uv --directory api run python tests/check_host.py https://the-api.example
 
 It sends the stored calls, which are invented or made up (``stored.py``), then times one caller, and
-several at once. The times are the caller's: they include the network. It prints one JSON object
-without the address, and fails if an answer differs.
+several at once. The times are the caller's: they include the network. The first request is timed
+too, and includes the host's start only if nobody had called the API just before. It prints one JSON
+object without the address, and fails if an answer differs or is not a 200.
 
-A preview on Vercel opens only to its owner. ``GOLDENHOUR_COOKIE`` holds the cookie that opens it.
-It is a secret: it is never printed, and must not be written in a file or a command.
+For a preview that opens only to its owner, ``GOLDENHOUR_COOKIE`` holds the cookie that opens it. It
+is a secret: never printed here, sent over https only, and not to be written in a file or a command.
+``read -rs GOLDENHOUR_COOKIE && export GOLDENHOUR_COOKIE`` takes it without showing it.
 """
 
 from __future__ import annotations
 
+import argparse
 import http.client
 import json
 import os
@@ -22,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 import numpy as np
 
@@ -33,11 +37,22 @@ from goldenhour_api.call import EXAMPLE
 from stored import CALLS, as_a_caller, differences, stored_inputs
 
 COOKIE = "GOLDENHOUR_COOKIE"
+THIS_COMPUTER = ("127.0.0.1", "localhost")
 WARM_UP = 20
 REQUESTS = 400
 CALLERS = 8
 TIMEOUT = 60
 MILLISECONDS = 1000
+
+
+def _cookie(address: SplitResult) -> str:
+    """Return the cookie to send, if any. No message may quote it."""
+    cookie = os.environ.get(COOKIE, "").strip()
+    if cookie and address.scheme != "https" and address.hostname not in THIS_COMPUTER:
+        raise ValueError(f"{COOKIE} is set, and is sent to an https address only")
+    if not (cookie.isascii() and cookie.isprintable()):
+        raise ValueError(f"{COOKIE} holds a character that a cookie cannot have")
+    return cookie
 
 
 class Host:
@@ -51,7 +66,7 @@ class Host:
         )
         self.connection = kind(parts.netloc, timeout=TIMEOUT)
         self._headers = {"Content-Type": "application/json"}
-        if cookie := os.environ.get(COOKIE):
+        if cookie := _cookie(parts):
             self._headers["Cookie"] = cookie
 
     def ask(self, call: dict[str, Any]) -> tuple[dict[str, Any], float]:
@@ -112,6 +127,8 @@ def check(address: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    result = check(sys.argv[1])
+    parser = argparse.ArgumentParser(description="Check an API that runs somewhere.")
+    parser.add_argument("address", help="such as https://the-api.example")
+    result = check(parser.parse_args().address)
     sys.stdout.write(json.dumps(result, indent=2) + "\n")
     sys.exit(1 if result["calls_that_differ"] else 0)

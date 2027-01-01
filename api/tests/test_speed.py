@@ -65,7 +65,8 @@ def test_the_hosts_cookie_is_sent_and_a_refusal_stops_the_check(
     address: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sent: list[dict[str, str]] = []
-    monkeypatch.setenv(check_host.COOKIE, "opens=the-preview")
+    # A pasted value often ends with a line ending.
+    monkeypatch.setenv(check_host.COOKIE, "opens=the-preview\r\n")
     host = check_host.Host(address)
     request = host.connection.request
 
@@ -77,3 +78,21 @@ def test_the_hosts_cookie_is_sent_and_a_refusal_stops_the_check(
     with pytest.raises(RuntimeError, match="the API answered 422"):
         host.ask({})
     assert sent == [{"Content-Type": "application/json", "Cookie": "opens=the-preview"}]
+
+
+@pytest.mark.parametrize(
+    ("address", "cookie"),
+    [
+        ("http://the-api.example", "opens=secret"),
+        ("https://the-api.example", "opens=sec\rret"),
+        ("https://the-api.example", "opens=secr\u00e9t"),
+    ],
+    ids=["not encrypted", "control character", "not ASCII"],
+)
+def test_the_hosts_cookie_is_refused_without_being_shown(
+    address: str, cookie: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(check_host.COOKIE, cookie)
+    with pytest.raises(ValueError, match=check_host.COOKIE) as refused:
+        check_host.Host(address)
+    assert "opens" not in str(refused.value)
