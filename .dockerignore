@@ -2,6 +2,7 @@
 # Data is mounted at run time (see the Dockerfile header).
 .git
 .venv
+.venv-api
 **/__pycache__
 .mypy_cache
 .ruff_cache
