@@ -7,10 +7,15 @@ network: ADR-0035 has those of the host.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 import uvicorn
@@ -19,6 +24,7 @@ from fastapi import FastAPI
 import check_host
 from stored import ANSWERS
 
+API = Path(__file__).parents[1]
 TARGET_MS = 300
 
 
@@ -35,7 +41,14 @@ def address(app: FastAPI) -> Iterator[str]:
 
 
 def test_a_running_server_gives_the_models_answers_in_time(address: str) -> None:
-    found = check_host.check(address)
+    # As CONTRIBUTING.md says to run it, without the path that pytest or the image adds.
+    alone = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    command = [sys.executable, "tests/check_host.py", address]
+    run = subprocess.run(  # noqa: S603 - this Python, on fixed code
+        command, cwd=API, env=alone, capture_output=True, text=True, check=False
+    )
+    assert run.returncode == 0, run.stderr
+    found = json.loads(run.stdout)
     # Shown with `pytest --log-cli-level=INFO`.
     logging.getLogger(__name__).info("%s", found)
     assert (found["calls_compared"], found["calls_that_differ"]) == (198, {})

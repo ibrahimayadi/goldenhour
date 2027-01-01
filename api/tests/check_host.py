@@ -20,10 +20,14 @@ import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import numpy as np
+
+# The API is not installed (``package = false``), so a command must say where its code is.
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 from goldenhour_api.call import EXAMPLE
 from stored import CALLS, as_a_caller, differences, stored_inputs
