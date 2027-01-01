@@ -4,12 +4,13 @@ These run in CI on every pull request without a path filter (`ci.yml`, job `poli
 
 * Accepted pip-audit advisories must be documented, must match the locked dependency version,
   and pip-audit must not be weakened by other means (SECURITY.md, "Accepted advisories").
-* pip-audit audits exactly what uv.lock pins, with fixed commands and settings, and so does the
-  audit of the orjson release that meteorjson forks; the audits run on every pull request; orjson
-  stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
+* pip-audit audits exactly what the two uv.lock files pin, with fixed commands and settings, and so
+  does the audit of the orjson release that meteorjson forks; the audits run on every pull request;
+  orjson stays out of the lock, and every advisory that audit ignores is assessed in SECURITY.md
   ("Advisories inherited from orjson", ADR-0017).
-* CI, the Docker image and the dev container run the one Python patch release that
-  `.python-version` pins (ADR-0015, #87); Dependabot must not propose newer Python minors.
+* CI, the Docker image and the dev container run the pipeline on the one Python patch release that
+  `.python-version` pins (ADR-0015, #87), and the API has its own pin (ADR-0033); Dependabot must
+  not propose newer Python minors.
 * CI, the Docker image and the dev container use the same pinned uv version, and every action
   is pinned to the same commit wherever it is used.
 * The coverage-badge job keeps the security properties ADR-0004 relies on.
@@ -90,6 +91,16 @@ AUDIT_STEP_COMMANDS = {
         "uv run --no-sync pip-audit --locked audit --strict --vulnerability-service pypi "
         '"${ignore[@]}"'
     ),
+    "Export the API's locked dependency set": (
+        "uv export --project api --locked --all-groups --all-extras --no-emit-project "
+        "--format pylock.toml --output-file audit-api/pylock.toml --quiet"
+    ),
+    "Audit the API's locked dependency set": (
+        "ignore=()\n"
+        'for id in $ACCEPTED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done\n'
+        "uv run --no-sync pip-audit --locked audit-api --strict --vulnerability-service pypi "
+        '"${ignore[@]}"'
+    ),
     "Audit the orjson release that meteorjson forks": (
         "mkdir fork-base\n"
         'printf \'lock-version = "1.0"\\ncreated-by = "security.yml"\\n\\n[[packages]]\\n'
@@ -111,6 +122,7 @@ CHECKOUT_INPUTS = {"persist-credentials": False}
 SETUP_UV_INPUTS = {"version", "enable-cache"}
 AUDIT_STEP_ENV = {
     "Audit the locked dependency set": {"ACCEPTED_ADVISORIES"},
+    "Audit the API's locked dependency set": {"ACCEPTED_ADVISORIES"},
     "Audit the orjson release that meteorjson forks": {"FORK_BASE_VERSION", "ASSESSED_ADVISORIES"},
 }
 INHERITED_FIELDS = (
@@ -461,10 +473,11 @@ def test_nothing_overrides_the_pinned_python() -> None:
     assert {path: hits for path, hits in found.items() if hits} == {
         "Dockerfile": ["UV_PYTHON_DOWNLOADS=never"]
     }
-    # One pin file only: a second one in a subfolder could apply to commands run there.
+    # One pin for the pipeline, and the API's own (ADR-0033): another one in a subfolder could apply
+    # to commands run there.
     pins = {p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.glob(".python-version*")}
     pins |= {p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.glob("*/.python-version*")}
-    assert pins == {".python-version"}
+    assert pins == {".python-version", "api/.python-version"}
 
 
 def _step_lists() -> dict[str, list[dict[str, Any]]]:

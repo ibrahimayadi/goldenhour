@@ -59,7 +59,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Audits exactly what uv.lock pins, on every platform it covers (ADR-0017). pip-audit itself
+  # Audits exactly what the two uv.lock files pin, on every platform they cover (ADR-0017). pip-audit itself
   # comes from uv.lock's `audit` group, so it is pinned and hash-checked like everything else.
   # The pylock export lists every locked package with its exact version; `--locked` audits that
   # list as written, without pip, re-resolution or environment markers; `--strict` fails the job
@@ -89,6 +89,16 @@ jobs:
           ignore=()
           for id in $ACCEPTED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done
           uv run --no-sync pip-audit --locked audit --strict --vulnerability-service pypi "${ignore[@]}"
+      # The API has a lock of its own (ADR-0033), audited in the same way.
+      - name: Export the API's locked dependency set
+        run: uv export --project api --locked --all-groups --all-extras --no-emit-project --format pylock.toml --output-file audit-api/pylock.toml --quiet
+      - name: Audit the API's locked dependency set
+        env:
+          ACCEPTED_ADVISORIES: CVE-2026-92786
+        run: |
+          ignore=()
+          for id in $ACCEPTED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done
+          uv run --no-sync pip-audit --locked audit-api --strict --vulnerability-service pypi "${ignore[@]}"
       # meteorjson forks orjson 3.13.0, and advisories against the code it inherits are filed under
       # orjson's name, which is no longer in the lock, so Dependabot no longer reports them either.
       # Auditing the fork's base release, against both PyPI's and OSV's advisory data, turns any new
