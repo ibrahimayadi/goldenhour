@@ -1,14 +1,11 @@
 """``/v1/triage`` gives the frozen model's answers, and takes only what the model was trained on.
 
-The expected answers are in ``reports/metrics/lightgbm_export.json``. The pipeline wrote them by
-asking the frozen model itself, for three invented calls and 250 made-up ones that use every code
-it knows (ADR-0032). None is a real collision.
+``stored.py`` has the expected answers.
 """
 
 from __future__ import annotations
 
 import asyncio
-import datetime as dt
 import json
 import math
 from collections.abc import Mapping
@@ -30,25 +27,25 @@ from goldenhour_api.call import (
     LONGITUDES,
     MOST_VEHICLES,
     Call,
-    adoption_dates,
     call_type,
 )
 from goldenhour_api.frozen_model import FACTORS, FrozenModel
 from goldenhour_api.middleware import LimitedBody
 from goldenhour_api.model_files import MODEL_FOLDER, read_approved
 from goldenhour_api.problems import MEDIA_TYPE
+from stored import (
+    ADOPTION,
+    CALLS,
+    FEATURES,
+    METADATA,
+    STORED,
+    as_a_caller,
+    differences,
+    stored_inputs,
+)
 
 FILES = read_approved(MODEL_FOLDER)
-METADATA = json.loads(FILES["metadata.json"])
-FEATURES = {feature["name"]: feature for feature in METADATA["features"]}
-ADOPTION = adoption_dates(METADATA)
 CODED = [name for name, f in FEATURES.items() if f["codes"] and name not in DERIVED]
-STORED = json.loads(
-    (MODEL_FOLDER.parents[1] / "reports" / "metrics" / "lightgbm_export.json").read_text("utf-8")
-)
-ANSWERS = STORED["answers"]
-# ADR-0015's: the most that two machines may differ.
-TOLERANCE = 1e-9
 
 
 @pytest.fixture(scope="module")
@@ -56,73 +53,22 @@ def model() -> FrozenModel:
     return FrozenModel(FILES, "test")
 
 
-def _inputs(place: int) -> dict[str, Any]:
-    return {name: values[place] for name, values in STORED["inputs"].items()}
-
-
-def _close(stored: float) -> Any:
-    return pytest.approx(stored, rel=TOLERANCE, abs=TOLERANCE)
-
-
 def _check(answer: Mapping[str, Any], place: int) -> None:
     """Compare one answer with the stored one: the risk, the level and the five factors."""
-    assert answer["risk"] == _close(ANSWERS["risk"][place])
-    assert answer["priority"] == ANSWERS["level"][place]
-    shap = {name: values[place] for name, values in ANSWERS["contributions"].items()}
-    largest = sorted(shap, key=lambda name: abs(shap[name]), reverse=True)[:5]
-    assert [factor["feature"] for factor in answer["factors"]] == largest
-    for factor in answer["factors"]:
-        assert factor["label"] == FEATURES[factor["feature"]]["label"]
-        assert factor["contribution"] == _close(shap[factor["feature"]])
+    assert differences(answer, place) == []
 
 
 def test_every_stored_answer_is_given_again(model: FrozenModel) -> None:
-    count = len(STORED["calls"])
-    assert count == 253
-    for place in range(count):
-        _check(model.answer(_inputs(place)).model_dump(), place)
-
-
-def _as_a_caller(inputs: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Write a stored call as a caller would, or None if none could send it.
-
-    The made-up calls mix their values at random. One with a latitude and no longitude, with fewer
-    vehicles than kinds of vehicle, or with a reporting system that its police force never had, has
-    no equivalent request.
-    """
-    if (inputs["latitude"] is None) != (inputs["longitude"] is None):
-        return None
-    if inputs["number_of_vehicles"] < sum(inputs[kind] for kind in KINDS_OF_VEHICLE):
-        return None
-    for day in range(40 * 366):
-        date = dt.date(1990, 1, 1) + dt.timedelta(days=day)
-        start = ADOPTION[inputs["police_force"]]
-        if (
-            str(date.month) == inputs["month"]
-            and date.strftime("%A") == FEATURES["day_of_week"]["labels"][inputs["day_of_week"]]
-            and (start is not None and date >= start) == inputs["reporting_regime"]
-        ):
-            break
-    else:
-        return None
-    worked_out = {"latitude", "longitude", "reporting_regime", *DERIVED}
-    speed = inputs["speed_limit"]
-    return {name: value for name, value in inputs.items() if name not in worked_out} | {
-        "date": date.isoformat(),
-        "hour_of_day": int(inputs["hour_of_day"]),
-        "place": None
-        if inputs["latitude"] is None
-        else {"latitude": inputs["latitude"], "longitude": inputs["longitude"]},
-        "speed_limit": None if speed is None else int(speed),
-        "number_of_vehicles": int(inputs["number_of_vehicles"]),
-    }
+    assert CALLS == 253
+    for place in range(CALLS):
+        _check(model.answer(stored_inputs(place)).model_dump(), place)
 
 
 def test_the_stored_answers_come_back_over_http(client: TestClient) -> None:
     """This also tests what the API works out: the day, the month and the reporting system."""
     sent = 0
-    for place in range(len(STORED["calls"])):
-        call = _as_a_caller(_inputs(place))
+    for place in range(CALLS):
+        call = as_a_caller(stored_inputs(place))
         if call is not None:
             response = client.post("/v1/triage", json=call)
             assert response.status_code == HTTPStatus.OK, response.text
@@ -141,7 +87,7 @@ def test_the_example_is_the_published_invented_call(client: TestClient) -> None:
 
 
 def test_the_factors_are_five_and_the_largest_first(model: FrozenModel) -> None:
-    answers = [model.answer(_inputs(place)) for place in range(20)]
+    answers = [model.answer(stored_inputs(place)) for place in range(20)]
     for answer in answers:
         sizes = [abs(factor.contribution) for factor in answer.factors]
         assert len(sizes) == FACTORS == 5
@@ -157,34 +103,34 @@ def test_a_risk_exactly_at_a_cut_off_is_the_more_urgent_level(
     model: FrozenModel, step: float, level: str
 ) -> None:
     """The cut-off is moved to one call's own risk, or to the next number below or above it."""
-    risk = model.answer(_inputs(0)).risk
+    risk = model.answer(stored_inputs(0)).risk
     thresholds = json.loads(FILES["thresholds.json"])
     first = thresholds["levels"][0]
     first["at_or_above"] = risk if step == 0 else math.nextafter(risk, step)
     moved = FrozenModel({**FILES, "thresholds.json": json.dumps(thresholds).encode()}, "test")
-    assert moved.answer(_inputs(0)).priority == level
+    assert moved.answer(stored_inputs(0)).priority == level
 
 
 def test_several_requests_at_once_get_their_own_answers(model: FrozenModel) -> None:
-    alone = [model.answer(_inputs(place)) for place in range(100)]
+    alone = [model.answer(stored_inputs(place)) for place in range(100)]
     with ThreadPoolExecutor(8) as pool:
-        together = pool.map(lambda place: model.answer(_inputs(place % 100)), range(400))
+        together = pool.map(lambda place: model.answer(stored_inputs(place % 100)), range(400))
         assert list(together) == alone * 4
 
 
 def test_more_vehicles_than_in_training_count_as_the_most_in_training(model: FrozenModel) -> None:
     most, more = (
-        model.answer(_inputs(0) | {"number_of_vehicles": count}).risk
+        model.answer(stored_inputs(0) | {"number_of_vehicles": count}).risk
         for count in (17, MOST_VEHICLES)
     )
     assert more == most
 
 
 @pytest.mark.parametrize("change", [{"ksi": 1.0}, {"month": None}], ids=["one more", "one less"])
-def test_the_model_takes_exactly_its_own_inputs(
+def test_the_model_takes_exactly_its_owninputs(
     model: FrozenModel, change: dict[str, float | None]
 ) -> None:
-    inputs = _inputs(0) | change
+    inputs = stored_inputs(0) | change
     with pytest.raises(ValueError, match="not the model's"):
         model.answer({name: value for name, value in inputs.items() if value is not None})
 
@@ -207,7 +153,7 @@ def test_the_date_gives_dfts_day_of_the_week() -> None:
 
 
 def test_the_examples_inputs_are_the_invented_calls() -> None:
-    assert _worked_out() == _inputs(0)
+    assert _worked_out() == stored_inputs(0)
 
 
 def test_the_date_gives_the_month_and_the_hour_is_kept() -> None:
