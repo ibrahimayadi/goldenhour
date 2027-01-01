@@ -1591,8 +1591,9 @@ something else, needs its ADR (#25).
 **M4's step 4, the preview (#25): in progress** (go to start on 2027-01-01).
 - The API runs in a container (ADR-0035, proposed). CI builds it, starts it, and runs the API's tests inside it. It was
   also tested on the owner's computer: the measurements are in the ADR.
-- Nothing is deployed. Creating the Vercel project, connecting it to this repository and the merge each need the
-  owner.
+- The Vercel project `goldenhour-api` exists since 2027-01-01, on the free plan (owner's go). The owner connected it to this
+  repository. All its deployments ask for the owner's login, and its first one is cancelled on purpose (ADR-0035).
+- The merge needs the owner's own go.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
