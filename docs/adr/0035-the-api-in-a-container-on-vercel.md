@@ -63,17 +63,19 @@ feature, to avoid a rewrite rule of one line. M5 creates the website's project.
 runs in London, near the callers it is written for. Images are not stored in Vercel's registry, which
 [has a price](https://vercel.com/docs/container-registry/limits-and-pricing).
 
-**Four settings are kept at Vercel,** where no test of this repository sees them:
+**Five settings are kept at Vercel,** where no test of this repository sees them:
 
 | Setting of the project | Value | Otherwise |
 |---|---|---|
 | Root directory | `api` | Vercel looks for the container's file at the root, and finds the pipeline's |
 | Environment variable `PORT`, in every environment | 8080 | Vercel sends the requests to [port 80](https://vercel.com/docs/functions/runtimes/container), where nothing listens |
 | Vercel Authentication | All Deployments | A production deployment would be public (below) |
+| Vercel's system variables | Exposed to the build | The command below cancels every build |
 | [Ignored build step](https://vercel.com/docs/project-configuration/project-settings) | The command below | `main` would be built until this decision is merged, and so would `badges`, a branch that CI writes and that has no `api/` |
 
-The command cancels every build that is not a pull request's preview. Vercel's ready-made choice of that name still builds
-production deployments. It needs the project to expose Vercel's system variables. Without them, it cancels everything:
+The command cancels every build that is not a pull request's preview. Vercel's ready-made choice, "Only
+build previews for pull requests", still builds production deployments. The command reads Vercel's system variables, and
+without them it cancels everything:
 
 ```bash
 [ "$VERCEL_ENV" = preview ] && [ -n "$VERCEL_GIT_PULL_REQUEST_ID" ] && exit 1 || exit 0
@@ -113,7 +115,10 @@ pipeline's only. So other tests list every command that the API's two may run.
 * Bad, because the limits are the account's, not the project's. Heavy use of the API could pause the owner's other sites.
   Previews behind a login see little traffic, but a public API might: M6 has to look at this again. A month includes
   4 hours of processor time, 360 GB-hours of memory and 1 million requests
-  ([allowance](https://vercel.com/docs/functions/usage-and-pricing)).
+  ([allowance](https://vercel.com/docs/functions/usage-and-pricing)). At 2 GB, that memory is enough for 180 hours with a
+  request in progress.
+* Bad, because a branch pushed before its pull request is opened gets no preview until
+  [the next push](https://vercel.com/docs/builds/reduce-build-costs).
 * Bad, because Vercel builds the image again instead of using CI's. Two builds can differ in Debian's `libgomp1`, which
   is not pinned.
 * Bad, because every push to a pull request is built, even if the API did not change. Vercel can compare it with the
@@ -126,8 +131,8 @@ pipeline's only. So other tests list every command that the API's two may run.
   started the container. Only the `request_id` inside a line says which request it is about.
 * Neutral: Vercel keeps its own log of each request for one hour, with its path, its search parameters and the
   caller's browser ([logs](https://vercel.com/docs/logs/runtime)). A call's details are in the request's body, which is not
-  in that list. Its metrics can also be split by the caller's IP address, which the API itself never logs. A public
-  API has to tell its visitors (M6).
+  in that list. Its metrics can also be split by the caller's IP address (seen in the project's list of metrics on
+  2027-01-01), which the API itself never logs. A public API has to tell its visitors (M6).
 
 ### Measurements
 
@@ -154,21 +159,23 @@ times include the network between that computer and London.
 | What | Measured |
 |---|---|
 | Stored calls that a request can carry | 198 compared, none differs |
-| First answer after a quiet period, four starts | 2.9 to 4.1 s |
+| First answer of `/v1/health` after a quiet period, four starts, without the time to connect | 2.9 to 4.1 s |
 | One caller, 400 requests | median 101 ms, 95% under 269 ms |
 | Eight callers at once, 400 requests | median 105 ms, 95% under 202 ms |
 | All 1,179 triage requests of the check, as Vercel times them at the host | median 10 ms, 95% within 12 ms |
 | Processor time of one triage request, on average | 12 ms |
 | Most memory, as Vercel counts it for the whole container | 260 MB of 2,048 |
 
-* **Speed.** The spec's 300 ms are met here too, with the network. One caller comes close to it, and another network can
-  be slower. The host's part is small.
-* **Logs.** Four starts and 1,189 requests make 1,193 lines, and Vercel shows 1,068. The limit above is the likely
-  reason: one request has 257 of them. All 1,068 have the API's own format, and none contains `latitude` or
-  `police_force`. None is a warning or an error.
+* **Speed.** The spec's 300 ms for 95% of warm requests are met here too, with the network, in this one run. The slowest
+  request took 620 ms. One caller's 95% is higher than eight callers', although the host answers within 12 ms. So the
+  difference probably comes from the network, which was not tested. Another network can be slower.
+* **Logs.** Four starts and 1,189 requests (the 1,179, nine of `/v1/health` and one refused on purpose) should make 1,193
+  lines, and Vercel shows 1,068. The limit above is the likely reason: 257 lines are filed under one request. All 1,068
+  have the API's own format, and none is a warning or an error. None contains `latitude` or `police_force`, and none
+  contains `HTTP/1.1`, as uvicorn's lines with a caller's address do. The missing lines could not be checked.
 * **Login.** Without one, each address of the two deployments sends the caller to Vercel's login (302), and a triage
-  call to the preview gets 401. The two addresses that a production deployment could have answer 404: there is none. The cancelled link
-  leads to the login page too.
+  call to the preview gets 401. The two addresses that a production deployment could have answer 404: there is none.
+  The cancelled link leads to the login page too.
 
 Not tried: a preview for a pull request of Dependabot, and traffic from several places.
 

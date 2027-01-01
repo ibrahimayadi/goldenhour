@@ -1571,7 +1571,7 @@ something else, needs its ADR (#25).
 - `/v1/health` and `/v1/model` answer. The API checks every model file against a hash in its code and does not
   start if one differs.
 - Errors follow RFC 9457. Logs are JSON and hold nothing that a caller wrote, checked on a real server.
-- CI types, tests and audits it. Nothing is deployed.
+- CI types, tests and audits it. Nothing was deployed at this step.
 - Every check passed on the pull request and on `main`. The full pipeline was not needed: no file it watches
   changed.
 
@@ -1584,7 +1584,7 @@ something else, needs its ADR (#25).
 - In the data a bicycle counts as a vehicle. Counting only the car turned P3 into P1 in one example, and the API cannot
   always notice, so the field's description says it and the website must ask it clearly (M5).
 - Speed, on the development machine and without a network: in each of four runs, 95% of 400 requests took at most
-  15 to 22 ms, against the target of 300 ms. The host is still to be measured (#25).
+  15 to 22 ms, against the target of 300 ms. The host's times are in ADR-0035 (#25).
 - The owner approved one exemption from the leakage test on 2027-01-01, for the API's two calls to LightGBM
   (ADR-0007). That test is in `ml/`, so the full pipeline ran on the pull request. It reproduced every committed
   output, and the push to `main` skipped it as a proven repeat.
@@ -1595,10 +1595,10 @@ something else, needs its ADR (#25).
 - The Vercel project `goldenhour-api` exists since 2027-01-01, on the free plan (owner's go: "Set it up"). The owner
   connected it to this repository. Its first deployment was cancelled on purpose, so there is no production version.
 - The preview of #201 works. Its answers to 198 stored calls are the frozen model's, and 95% of the requests of one caller
-  took under 269 ms, network included. Every request without the owner's login was refused. ADR-0035 has all the
-  measurements.
-- For that test the owner approved a temporary link ("Create the link"). It was cancelled minutes later, and no longer
-  opens anything.
+  took under 269 ms, network included. Requests with neither the owner's login nor the temporary link below were refused.
+  ADR-0035 has all the measurements.
+- For that test the owner approved a temporary link ("Create the link"). It was cancelled after the test, and
+  no longer opens anything.
 - [`M4-closing.md`](milestones/M4-closing.md) gives the evidence for each box of M4's issues, and what the owner decides.
 - The merge needs the owner's own go. M5, the website, starts only when the owner says so.
 
