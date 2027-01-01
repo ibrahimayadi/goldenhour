@@ -65,3 +65,32 @@ class ModelCard(Answer):
     )
     pr_auc: Scores
     data: DataSource
+
+
+class Factor(Answer):
+    """One input of the model, and what it did to this answer.
+
+    It explains the model. It does not say what causes severe collisions.
+    """
+
+    feature: str = Field(description="The input's name in the model.")
+    label: str = Field(description="The input's name in words.")
+    contribution: float = Field(
+        description="Its SHAP value, in log-odds before calibration. Above 0 it raised the risk, "
+        "below 0 it lowered it."
+    )
+
+
+class Triage(Answer):
+    """The model's answer for one call. A research prototype, not for operational use."""
+
+    risk: float = Field(
+        ge=0, le=1, description="The calibrated probability that the collision is fatal or serious."
+    )
+    priority: Literal["P1", "P2", "P3"] = Field(
+        description="P1 is the most urgent. A risk exactly at a cut-off gets the more urgent level."
+    )
+    factors: list[Factor] = Field(
+        description="The five inputs that weighed most, in either direction, the largest first."
+    )
+    model_version: str = Field(description="The same as in /v1/model.")

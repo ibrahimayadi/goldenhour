@@ -85,7 +85,7 @@ def test_ci_checks_the_api_whenever_it_changes() -> None:
     jobs = _workflow("ci.yml")["jobs"]
     (filters,) = (s["with"]["filters"] for s in jobs["changes"]["steps"] if s.get("id") == "filter")
     watched = yaml.safe_load(filters)
-    assert "api/**" in watched["api"]
+    assert {"api/**", "reports/metrics/lightgbm_export.json"} <= set(watched["api"])
     assert "api/**" in watched["python"], "ruff and the scan for model calls read api/ too"
     assert jobs["changes"]["outputs"]["api"] == "${{ steps.filter.outputs.api }}"
     job = jobs["api"]

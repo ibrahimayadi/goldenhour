@@ -8,6 +8,7 @@ import uuid
 from http import HTTPMethod, HTTPStatus
 
 from starlette.datastructures import MutableHeaders
+from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from goldenhour_api.logs import FIELDS, REQUEST_ID
@@ -87,3 +88,33 @@ class UnexpectedErrors:
                 HTTPStatus.INTERNAL_SERVER_ERROR, "The service failed. The error was logged."
             )
             await response(scope, receive, send)
+
+
+class LimitedBody:
+    """Refuse a body that is too large while it arrives, so that it never fills the memory."""
+
+    def __init__(self, app: ASGIApp, largest: int) -> None:
+        """Wrap the application.
+
+        Args:
+            app: The application.
+            largest: The largest body that is accepted, in bytes.
+        """
+        self.app = app
+        self.largest = largest
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Handle one request."""
+        received = 0
+
+        async def counted() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > self.largest:
+                raise HTTPException(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "The request is too large."
+                )
+            return message
+
+        await self.app(scope, counted, send)

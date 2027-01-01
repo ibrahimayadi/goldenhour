@@ -156,7 +156,7 @@ def test_the_documentation_describes_every_route_and_its_errors(
     assert client.get("/docs").status_code == HTTPStatus.NOT_FOUND
     document = client.get("/v1/openapi.json").json()
     assert document == app.openapi(), "a second reading is the same"
-    assert set(document["paths"]) == {"/v1/health", "/v1/model"}
+    assert set(document["paths"]) == {"/v1/health", "/v1/model", "/v1/triage"}
     for path in document["paths"].values():
         for operation in path.values():
             assert set(operation["responses"]) == {"200", "default"}

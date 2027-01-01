@@ -59,6 +59,7 @@ jobs:
               - '.github/workflows/ci.yml'
             api:
               - 'api/**'
+              - 'reports/metrics/lightgbm_export.json' # the answers its tests expect
               - '.github/workflows/ci.yml'
 
   pre-commit:

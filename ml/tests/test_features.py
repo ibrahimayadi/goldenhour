@@ -156,6 +156,11 @@ GATE_EXEMPTIONS: dict[str, list[str]] = {
         "lightgbm.train(",  # SoftBoosting.fit
         "regression.fit(",  # fit_soft_isotonic, on a Risk and S2's label
     ],
+    # The API's answers with the exported model (ADR-0034, note of 2027-01-01 in ADR-0007).
+    "api/src/goldenhour_api/frozen_model.py": [
+        "self._booster.predict(",  # FrozenModel.answer, the risk
+        "self._booster.predict(",  # FrozenModel.answer, TreeSHAP
+    ],
 }
 
 
@@ -201,14 +206,22 @@ def test_no_model_is_fitted_or_asked_for_predictions_outside_the_gate() -> None:
             "ml/src/goldenhour/evaluation/soft_labels.py",
             [("lightgbm.train", "SoftBoosting.fit"), ("regression.fit", "fit_soft_isotonic")],
         ),
+        (
+            "api/src/goldenhour_api/frozen_model.py",
+            [
+                ("self._booster.predict", "FrozenModel.answer"),
+                ("self._booster.predict", "FrozenModel.answer"),
+            ],
+        ),
     ],
 )
 def test_the_exempt_calls_sit_in_their_approved_places(
     name: str, places: list[tuple[str, str]]
 ) -> None:
     """Each exempt call is inside the method the gate calls (a model's fit, predict_proba or
-    predict_contributions), not in a helper another module could call. The one exception is S2's
-    isotonic calibration, a function that takes only a Risk, as the gate's own does."""
+    predict_contributions), not in a helper another module could call. There are two exceptions.
+    S2's isotonic calibration is a function that takes only a Risk, as the gate's own does. The
+    API has no gate: FrozenModel.answer refuses inputs that are not exactly the model's."""
     exempt = {call.removesuffix("(") for call in GATE_EXEMPTIONS[name]}
     found: list[tuple[str, str]] = []
 
@@ -232,8 +245,8 @@ def test_every_exempt_module_has_its_calls_places_checked() -> None:
 
 
 def test_only_the_exempt_modules_import_a_boosting_library() -> None:
-    """LightGBM is imported whole, in the main model's module and in S2's only, so the scan above
-    sees every call to it: ``from lightgbm import train`` would hide one."""
+    """LightGBM is imported whole, in the main model's module, S2's and the API's only, so the scan
+    above sees every call to it: ``from lightgbm import train`` would hide one."""
     library = re.compile(r"^\s*(?:import|from)\s+(?:lightgbm|xgboost|catboost)\b.*$", re.MULTILINE)
     found = {
         name: [line.strip() for line in library.findall(text)]
