@@ -1589,7 +1589,8 @@ something else, needs its ADR (#25).
   output, and the push to `main` skipped it as a proven repeat.
 
 **M4's step 4, the preview (#25): in progress** (go to start on 2027-01-01).
-- The API runs in a container (ADR-0035, proposed). CI builds it and runs the API's tests inside it.
+- The API runs in a container (ADR-0035, proposed). CI builds it, starts it, and runs the API's tests inside it. It was
+  also tested on the owner's computer: the measurements are in the ADR.
 - Nothing is deployed. Creating the Vercel project, connecting it to this repository and the merge each need the
   owner.
 

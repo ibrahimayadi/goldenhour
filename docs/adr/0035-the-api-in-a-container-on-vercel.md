@@ -22,8 +22,9 @@ Where does the API run, and is it deployed alone or with the website?
 
 The host, as its own pages described it on 2027-01-01:
 
-1. A container on Vercel's Hobby plan. It is free and has no billing: over its limits, it pauses the projects
-   ([plan](https://vercel.com/docs/plans/hobby)). Containers are in Beta
+1. A container on Vercel's Hobby plan. It is free and has no billing: over its limits, Vercel can pause the account
+   ([plan](https://vercel.com/docs/plans/hobby),
+   [fair use](https://vercel.com/docs/limits/fair-use-guidelines)). Containers are in Beta
    ([containers](https://vercel.com/docs/functions/runtimes/container)).
 2. Vercel's Python service, with a copy of `libgomp` added by this project.
 3. A free web service on Render. It stops after 15 minutes without a request, and takes about one minute to start
@@ -55,18 +56,36 @@ feature, to avoid a rewrite rule of one line. M5 creates the website's project.
 * uvicorn serves the API, and becomes its fifth package. The spec names four, for a service that brings its own
   server. A container has none.
 * It runs as `nobody`, an account that owns nothing.
-* The last step of the build starts the API's code once. It checks the model's files and loads the model. So an image
-  that could not start is never deployed.
+* The last step of the build loads the API's code once, which checks the model's files and loads the model. An image
+  that cannot do so is not built. This step does not start the server: CI does, as described below.
 
 **What is deployed** is in `api/vercel.json`. Pull requests get a preview, and `main` is not deployed before M6. The API
-runs in London, near the callers it is written for. Images are not stored in Vercel's registry, which has a price.
+runs in London, near the callers it is written for. Images are not stored in Vercel's registry, which
+[has a price](https://vercel.com/docs/container-registry/limits-and-pricing).
 
-**Who can open a preview.** Vercel asks for the owner's login, which is its default. So the previews are not public, and no
-secret is kept in GitHub to open them. CI tests the image itself instead.
+**Four settings are kept at Vercel,** where no test of this repository sees them:
 
-**CI runs the API's tests inside the image,** the comparison with the frozen model's 253 stored answers included. They run
-as a step of a second build. The policy tests of ADR-0030 let CI start no other container than the pipeline's
-image, and they stay as they are.
+| Setting of the project | Value | Without it |
+|---|---|---|
+| Root directory | `api` | Vercel looks for the container's file at the root, and finds the pipeline's |
+| Environment variable `PORT`, in every environment | 8080 | Vercel sends the requests to [port 80](https://vercel.com/docs/functions/runtimes/container), where nothing listens |
+| Vercel Authentication | All Deployments | The first deployment would be public (below) |
+| Ignored build step | [Only build previews for pull requests](https://vercel.com/docs/project-configuration/project-settings) | The branch `badges`, which CI writes, would be built too. It has no `api/` |
+
+**Who can open a deployment:** the owner, after a login at Vercel. Vercel's default protects everything except the
+project's production address ([protection](https://vercel.com/docs/deployment-protection)). That is not enough here. The
+first deployment of a project is always a production one, even from a pull request
+([first deployment](https://vercel.com/docs/deployments/environments)). So the protection covers all deployments, and is
+set before the first one. No secret is kept in GitHub to open them: CI tests the image itself instead.
+
+**The repository is connected last,** once the pull request with `vercel.json` is open. Nothing else is merged before that
+pull request: until then, `main` has no file that says not to deploy it.
+
+**CI tests the image in a second build,** in two steps. First it starts the image by its own command, as it is, and asks for
+the stored answers at the container's own address. Then it adds the tests' packages and runs all the API's tests, the
+comparison with the frozen model's 253 stored answers included. The policy tests of ADR-0030 let CI start no other
+container than the pipeline's image, and they stay as they are. Their scan for downloads reads the pipeline's
+Dockerfile only, so another test lists every command that the API's two Dockerfiles may run.
 
 ### Consequences
 
@@ -74,11 +93,15 @@ image, and they stay as they are.
 * Good, because the image can move to another host. Only `vercel.json` is Vercel's.
 * Bad, because containers are in Beta there, without a commitment on availability. The fallback is option 3.
 * Bad, because the first request after a quiet period waits for a start. Vercel stops a preview after 30 seconds
-  without traffic, and a production deployment after 5 minutes.
+  without traffic, and a production deployment after 5 minutes
+  ([containers](https://vercel.com/docs/functions/runtimes/container)).
+* Bad, because the limits are the account's, not the project's. Heavy use of the API could pause the owner's other sites.
+  Previews behind a login see little traffic, but a public API might: M6 has to look at this again.
 * Bad, because Vercel builds the image again instead of using CI's. Two builds can differ in Debian's `libgomp1`, which
   is not pinned.
-* Bad, because every push to any branch is built, even if the API did not change. Vercel can only skip one by comparing
-  recent commits, which could miss a change pushed with others. The plan allows 100 deployments a day.
+* Bad, because every push to a pull request is built, even if the API did not change. Vercel can compare it with the
+  branch's last deployment and skip it, but the comparison is one more thing that can be wrong, to save builds that are
+  free. The plan allows [100 deployments a day](https://vercel.com/docs/limits).
 * Bad, because nothing scans the image's Debian packages for advisories. `pip-audit` covers Python's only. Dependabot
   proposes newer base images.
 * Neutral: Vercel keeps its own log of each request for one hour, with its path, its search parameters and the
@@ -87,9 +110,11 @@ image, and they stay as they are.
 
 ### Measurements
 
-The image, on the owner's computer on 2027-01-01, with one processor and 2 GB, which is what the Hobby plan gives. It ran
-with a read-only disk, no Linux capability and no folder of the computer. The answers and the times of requests come from
-`check_host.py`, without a network in between.
+The image, on the owner's computer on 2027-01-01, with one processor and 2 GB, which is
+[what the Hobby plan gives](https://vercel.com/docs/functions/limitations). It ran with a read-only disk, no Linux capability
+and no folder of the computer. The answers and the times of requests come from `check_host.py`, without a network in
+between. The starts were timed by hand, from the command to the first answer of `/v1/health`. The memory is the peak that
+Linux reports for the server's process (`VmHWM`), after the 1,179 requests.
 
 | What | Measured |
 |---|---|
@@ -97,16 +122,19 @@ with a read-only disk, no Linux capability and no folder of the computer. The an
 | From `docker run` to the first answer, four starts | 3.7 to 4.4 s |
 | One caller, 400 requests | median 13 ms, 95% under 15 ms |
 | Eight callers at once, 400 requests | median 102 ms, 95% under 177 ms |
-| Most memory the server's process held | 87 MiB |
+| Most memory the server's process held | under 87 MiB |
 
-Both are under the spec's 300 ms for 95% of warm requests. Vercel's own figures are still to be measured on the first
-preview, before this decision is accepted.
+Both times are under the spec's 300 ms for 95% of warm requests. The logs of that run are what ADR-0033 asked the
+hosting step to check: every line was one JSON object, and none held an address or a detail of a call.
+
+Still to check on the first preview, before this decision is accepted: Vercel's own times, the same two points in its
+logs, and that a request without the login is refused.
 
 ### Confirmation
 
 * `tests/test_api_project.py`, on every pull request: what the build copies, the pinned releases, the account, the
   command, Vercel's settings and the CI job.
-* CI's job "API image passes the API's tests".
+* CI's job "API image passes the API's tests", which also starts the image by its own command (`check_image.py`).
 * `api/tests/check_host.py` compares the answers of any running API with the stored ones and times it. Its own test runs
   on every change of the API.
 
