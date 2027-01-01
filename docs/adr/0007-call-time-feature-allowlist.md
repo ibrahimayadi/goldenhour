@@ -198,6 +198,33 @@ the five calls to its method or function, and a new test checks that every modul
 pinned. Another test checks that only S2's stage imports the module. The scan is otherwise
 unchanged.
 
+### Note (2027-01-01, #23): the API's two calls, the first to give features to a model without the gate
+
+The API answers a request with the exported model (ADR-0034). That needs two calls in its own module,
+`api/src/goldenhour_api/frozen_model.py`, both inside `FrozenModel.answer`:
+* `self._booster.predict(`, for the risk;
+* `self._booster.predict(` with `pred_contrib`, for the factors.
+
+The module also has `import lightgbm`, whole, which the import test allows in the modules of the approved list
+only. Loading the model, `lightgbm.Booster(model_str=…)`, is not a call that the scan looks for. It is in the same
+module. If another module of the API got hold of LightGBM, a prediction there would still fail the scan.
+
+Of the five calls approved before, four run inside a model that only the gate reaches. The fifth, S2's isotonic
+calibration, is outside the gate too, but it never sees a feature. These two do. The gate is part of the
+pipeline's package, which the API does not install. What replaces it:
+* the model is already trained, and the API has no code that trains one. The scan would catch `lightgbm.train(`, but
+  not `Booster.update(`, a gap that is older than this note;
+* `tests/test_api_model.py` checks that the model's inputs are exactly the features the allowlist permits;
+* `FrozenModel.answer` refuses inputs that are not exactly the model's, and the request refuses any field that
+  is not listed.
+
+One call would be enough, since the factors and their base add up to the model's log-odds before calibration, from
+which the risk follows. Two are kept so that the risk comes from the model's ordinary prediction, as it did in
+the evaluation.
+
+The syntax-tree test pins both calls to `FrozenModel.answer`. The scan and the other tests are unchanged, and
+still read every Python file of `api/`. The owner approved the exemption on 2027-01-01.
+
 ### Confirmation
 
 `ml/tests/test_allowlist.py`. It was mutation-checked; each of these makes the tests fail:

@@ -9,13 +9,21 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from goldenhour_api import problems
-from goldenhour_api.middleware import REQUEST_ID_HEADER, RequestContext, UnexpectedErrors
+from goldenhour_api.middleware import (
+    REQUEST_ID_HEADER,
+    LimitedBody,
+    RequestContext,
+    UnexpectedErrors,
+)
 from goldenhour_api.model_card import model_card
 from goldenhour_api.model_files import MODEL_FOLDER, read_approved
 from goldenhour_api.schemas import Health, ModelCard
 from goldenhour_api.settings import Settings
+from goldenhour_api.triage import add_triage
 
 VERSION = "v1"
+# In bytes. A call is under 1,000.
+LARGEST_REQUEST = 16 * 1024
 
 
 class GoldenHourAPI(FastAPI):
@@ -41,7 +49,8 @@ def create_app(settings: Settings, model_folder: Path = MODEL_FOLDER) -> FastAPI
     Raises:
         ModelFilesError: If a model file is missing or is not the approved one.
     """
-    card = model_card(read_approved(model_folder))
+    files = read_approved(model_folder)
+    card = model_card(files)
     app = GoldenHourAPI(
         title="GoldenHour",
         version=VERSION,
@@ -62,9 +71,11 @@ def create_app(settings: Settings, model_folder: Path = MODEL_FOLDER) -> FastAPI
     def model() -> ModelCard:
         return card
 
+    add_triage(router, files, card.version)
     app.include_router(router)
     problems.register(app)
     # The last one added is the outermost: every answer gets an ID and a log line.
+    app.add_middleware(LimitedBody, largest=LARGEST_REQUEST)
     app.add_middleware(UnexpectedErrors)
     if settings.allowed_origins:
         app.add_middleware(

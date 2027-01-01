@@ -6,6 +6,7 @@ pull request. They read the files as the API will: without pandas, scikit-learn 
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -17,6 +18,7 @@ import pytest
 import yaml
 
 from goldenhour import export
+from goldenhour.features import allowlist
 from goldenhour.reproduction import load_config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +49,29 @@ def test_the_copy_is_what_the_pipeline_exported() -> None:
 def test_the_model_is_the_one_approved_for_publication() -> None:
     assert _approved_text().startswith("tree\n")
     assert _json(MODEL / "metadata.json")["model"]["source"]["md5"] == FROZEN_MD5
+
+
+def test_the_models_inputs_are_the_allowed_features() -> None:
+    """The API refuses any other input, so what this test allows is all that can reach the model."""
+    names = [feature["name"] for feature in _json(MODEL / "metadata.json")["features"]]
+    allowed = allowlist.load_allowlist()
+    assert list(allowlist.enforce(names, allowed)) == names
+    assert set(names) == set(allowed.permitted())
+
+
+def test_the_api_takes_the_places_that_the_pipeline_takes() -> None:
+    """The API cannot read the pipeline's contracts, so its limits are a copy."""
+    path = REPO_ROOT / "ml" / "configs" / "contracts.yaml"
+    ranges = yaml.safe_load(path.read_text(encoding="utf-8"))["float_ranges"]["collision"]
+    tree = ast.parse((MODEL.parent / "src" / "goldenhour_api" / "call.py").read_text("utf-8"))
+    constants = {
+        ast.unparse(node.targets[0]): node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+    }
+    for name, axis in (("LATITUDES", "latitude"), ("LONGITUDES", "longitude")):
+        limits = ast.literal_eval(constants[name])
+        assert limits == (ranges[axis]["min"], ranges[axis]["max"])
 
 
 def test_the_thresholds_and_the_calibration_are_the_registered_ones() -> None:
