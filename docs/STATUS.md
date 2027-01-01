@@ -1580,8 +1580,10 @@ something else, needs its ADR (#25).
 - Its answers to the 253 stored calls are the frozen model's, and CI will compare them on every pull request that
   changes the API. Nothing was trained, and `params.yaml` is unchanged.
 - Codes that the model does not know are refused, and nothing of a call reaches the logs.
-- Speed, on the development machine and without a network: 95% of 400 requests within 21 ms, against the target of
-  300 ms. The host is still to be measured (#25).
+- In the data a bicycle counts as a vehicle. Counting only the car turned P3 into P1 in one example, and the API cannot
+  always notice, so the field's description says it and the website must ask it clearly (M5).
+- Speed, on the development machine and without a network: in each of four runs, 95% of 400 requests took at most
+  15 to 22 ms, against the target of 300 ms. The host is still to be measured (#25).
 - It needs the owner's approval of one exemption from the leakage test, for the API's two calls to LightGBM
   (ADR-0007, note of 2027-01-01). That test is in `ml/`, so the pull request needs the full pipeline check.
 

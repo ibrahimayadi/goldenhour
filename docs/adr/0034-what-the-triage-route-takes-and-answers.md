@@ -105,8 +105,8 @@ the leakage test, which is the owner's decision (note of 2027-01-01 in ADR-0007)
   schema, only in its words, so the test raises that number where the rule needs it.
 * `api/tests/test_logs.py`: accepted, refused and unreadable calls with coordinates, one of them on a real server,
   leave only the route, the status and the duration.
-* `api/tests/test_speed.py`: 400 requests to a real server, one at a time. On the development machine on 2027-01-01,
-  half took at most 16 ms and 95% at most 21 ms. The network and the host are not in this: #25 measures them.
+* `api/tests/test_speed.py`: 400 requests to a real server, one at a time. In four runs on the development machine on
+  2027-01-01, 95% of them took at most 15 to 22 ms. The network and the host are not in this: #25 measures them.
 * `tests/test_api_model.py`: the model's inputs are the allowed features, and the API's limits for a place are the
   pipeline's.
 
