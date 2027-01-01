@@ -27,10 +27,10 @@ schema = schemathesis.openapi.from_asgi("/v1/openapi.json", create_app(Settings(
     max_examples=100, derandomize=True, deadline=None, suppress_health_check=list(HealthCheck)
 )
 def test_the_api_does_what_its_document_says(case: Case[Any]) -> None:
-    call = case.body
-    if isinstance(call, dict) and call.get("number_of_vehicles") in (1, 2, 3):
+    call: Any = case.body
+    count = call.get("number_of_vehicles") if isinstance(call, dict) else None
+    if type(count) is int and 1 <= count < len(KINDS_OF_VEHICLE):
         # The one rule that the document can only say in words. test_triage.py tests it.
         kinds = sum(call.get(kind) is True for kind in KINDS_OF_VEHICLE)
-        if call["number_of_vehicles"] is not True:
-            call["number_of_vehicles"] = max(int(call["number_of_vehicles"]), kinds)
+        call["number_of_vehicles"] = max(count, kinds)
     case.call_and_validate()
