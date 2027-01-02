@@ -1,7 +1,6 @@
 # M4 (API): closing report
 
-_Date: 2027-01-02 · Milestone: M4 · Status: **reviewed by the owner, who approved the merge of #201 on 2027-01-02.** The
-milestone is still open: see section 5._
+_Date: 2027-01-02 · Milestone: M4 · Status: **closed on the owner's decision, 2027-01-02.**_
 
 The frozen model now answers over HTTP. `POST /v1/triage` takes what is known at the first call, and gives the risk, the
 priority level and the five factors that weighed most. It runs online as a private preview that only the owner can open.
@@ -35,7 +34,7 @@ Five things differ from the specification:
 ## 2. The issues' boxes
 
 Issues #22 and #194 (the pipeline's Docker image, merged with #195) have all their boxes ticked. Issues #23 and #24 were
-closed by #200 with their boxes still unticked, so their evidence is here. The tests named in this section are in
+closed by #200 with their boxes still unticked, so their evidence is here. Section 5 says what was ticked since. The tests named in this section are in
 `api/tests`, unless another folder is given. CI runs them on every pull request that changes the API.
 
 | Box | Met? | Evidence |
@@ -78,14 +77,16 @@ closed by #200 with their boxes still unticked, so their evidence is here. The t
 
 The first five belong to M6, when the API opens to the public.
 
-## 5. What the owner decides
+## 5. What the owner decided
 
-The owner approved the merge of #201 on 2027-01-02. It accepts ADR-0035 and closes #25. These questions are open:
+All on 2027-01-02 (UTC), except the release's pause.
 
-| Question | Proposal |
+| Question | Decision |
 |---|---|
-| Tick the boxes of #23 and #24 that are met? Boxes 2 and 3 of #23 are not true as written: the codes' source, and the fifth package. They would stay unticked, with a comment, as at M3. | Yes |
-| Close the M4 milestone? #154, the Pillow upgrade, is still open in it. It asked for a new check before the API: none of its reasons for an upgrade applies, because the API does not install Pillow and M4 added nothing that uses it. | Move #154 out of it, then close it |
-| Should ADR-0030's scan for downloads also read the API's two Dockerfiles? | Not needed now: another test already lists every command they may run |
+| Merge #201 | Merged. ADR-0035 is accepted, and #25 is closed. |
+| The boxes of #23 and #24 | Five of the seven are ticked. Boxes 2 and 3 of #23 are not true as written and stay unticked: the codes' source, and the fifth package. A comment on the issue says why. |
+| The M4 milestone | Closed. #154, the Pillow upgrade, was taken out of it first and stays open. It asked for a new check before the API: none of its reasons for an upgrade applies, because the API does not install Pillow and M4 added nothing that uses it. |
+| Whether ADR-0030's scan for downloads also reads the API's two Dockerfiles | Not decided. Another test already lists every command they may run. |
+| The release v0.4.0 | Still paused, since 2026-12-12 |
 
 M5, the website, starts only when the owner says so.

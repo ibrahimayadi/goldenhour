@@ -124,6 +124,8 @@ pipeline's only. So other tests list every command that the API's two may run.
 * Bad, because every push to a pull request is built, even if the API did not change. Vercel can compare it with the
   branch's last deployment and skip it, but the comparison is one more thing that can be wrong, to save builds that are
   free. The plan allows [100 deployments a day](https://vercel.com/docs/limits).
+* Bad, because a package version that Dependabot proposes runs at Vercel before anyone has reviewed it. The project
+  keeps no secret there, and the preview is behind the login.
 * Bad, because nothing scans the image's Debian packages for advisories. `pip-audit` covers Python's only. Dependabot
   proposes newer base images.
 * Bad, because Vercel's copy of the API's logs is incomplete and partly misfiled. It keeps
@@ -177,7 +179,10 @@ times include the network between that computer and London.
   call to the preview gets 401. The two addresses that a production deployment could have answer 404: there is none.
   The cancelled link leads to the login page too.
 
-Not tried: a preview for a pull request of Dependabot, and traffic from several places.
+**Pull requests of bots get a preview too.** After this decision was merged, on 2027-01-02, Vercel built one for each that
+was opened or updated: Dependabot's, and the one that prepares the release. They ask for the login like the others.
+
+Not tried: traffic from several places.
 
 ### Confirmation
 
