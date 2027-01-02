@@ -14,7 +14,7 @@ or serious, to support ambulance dispatch prioritisation in Great Britain.**
 > **Status: the work of milestone M3 (model and analysis) is done.** The model is trained and frozen, and it was
 > evaluated once on the test year, 2024: see [Results](#results). The owner accepted these results as final on
 > 2026-12-30 ([report](docs/milestones/M3-stop2-report.md)). The API of
-> milestone M4 works ([evidence](docs/milestones/M4-closing.md)). It runs online as a private preview only, and there
+> milestone M4 is done too ([evidence](docs/milestones/M4-closing.md)). It runs online as a private preview only, and there
 > is no website or release yet. Progress is tracked in [`docs/STATUS.md`](docs/STATUS.md).
 
 > **Research prototype, not for operational use.** GoldenHour is a research demo and

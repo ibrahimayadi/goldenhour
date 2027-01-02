@@ -16,10 +16,16 @@ CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173
 release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, its first
 step, the model's export, and its second, the API's base, merged on 2027-01-01 (#22 and #23; ADR-0032 and
 ADR-0033); its third, the triage route, merged the same day (#23, #24; ADR-0034); its last, the private
-preview, approved for merging on 2027-01-02 (#25, in #201; ADR-0035))_
+preview, merged on 2027-01-02 (#25, with #201; ADR-0035); M4 closed the same day on the owner's decision
+([evidence](milestones/M4-closing.md)))_
 
-## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
+## Current milestone: M4 (API): **closed on 2027-01-02**
 
+M4 gave the frozen model an API, which runs online as a private preview only.
+[`docs/milestones/M4-closing.md`](milestones/M4-closing.md) gives the evidence and what the owner decided. M5, the website,
+starts only when the owner says so.
+
+M3 (Model & analysis) was closed on 2026-12-30.
 The owner gave the M3 GO on 2026-12-12, with the five choices of the readiness assessment and
 six boundaries ("Decided at the M3 GO" below). M3 delivers (spec §9) the tuning, the
 calibration, five seeds and every analysis of spec §4 on the validation year, then stops before
@@ -28,9 +34,7 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 2026-12-30 ("Test-set evaluation log" below), and the owner approved STOP 2 the same day ("Decided at
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
-and what the owner decided. Both issues and the milestone are closed. Of M4, the
-model's export, the API's base, the triage route and the private preview are done ("Next" below and
-[`docs/milestones/M4-closing.md`](milestones/M4-closing.md)).
+and what the owner decided. Both issues and the milestone are closed.
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
 results on the validation year (2023), the CI and reproducibility evidence and the owner's
@@ -1589,7 +1593,7 @@ something else, needs its ADR (#25).
   (ADR-0007). That test is in `ml/`, so the full pipeline ran on the pull request. It reproduced every committed
   output, and the push to `main` skipped it as a proven repeat.
 
-**M4's step 4, the preview (#25): the owner approved the merge of #201 on 2027-01-02** (go to start on 2027-01-01).
+**M4's step 4, the preview (#25): merged on 2027-01-02 with #201, as `5031532`** (go to start on 2027-01-01).
 - The API runs in a container (ADR-0035). CI builds it, starts it, and runs the API's tests inside it. It was
   also tested on the owner's computer.
 - The Vercel project `goldenhour-api` exists since 2027-01-01, on the free plan (owner's go: "Set it up"). The owner
@@ -1599,14 +1603,23 @@ something else, needs its ADR (#25).
   ADR-0035 has all the measurements.
 - For that test the owner approved a temporary link ("Create the link"). It was cancelled after the test, and
   no longer opens anything.
-- [`M4-closing.md`](milestones/M4-closing.md) gives the evidence for each box of M4's issues, and what the owner still decides
-  before the milestone is closed. M5, the website, starts only when the owner says so.
+- [`M4-closing.md`](milestones/M4-closing.md) gives the evidence for each box of M4's issues, and what the owner decided.
+- Every check passed on the pull request and on `main`. The full pipeline was not needed: no file it watches changed. The
+  merge deployed nothing to production.
+
+**M4 is closed (owner, 2027-01-02: "Close M4").** Of the seven boxes of #23 and #24, five are ticked. Boxes 2 and 3 of #23 are
+not true as written and stay unticked, with a comment on the issue. #154 was taken out of the milestone and stays open. The
+next milestone is M5, the website.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
 inside the image. No published result came from that image.
 
-With the owner, none of them blocking M3:
+With the owner, none of them blocking M3 or M4:
+- Whether to dismiss code-scanning alert 7, new since #201. Scorecard wants the base image of `api/tests/Dockerfile`
+  pinned by its hash. That image is built in the same CI job just before, so its hash cannot be known in advance.
+- Whether ADR-0030's scan for downloads also reads the API's two Dockerfiles
+  ([`M4-closing.md`](milestones/M4-closing.md), section 5).
 - Whether to add the caution on recorded KSI to five generated tables made before the test
   ([`M3-closing.md`](milestones/M3-closing.md), box 18). It changes the stages that write them.
 - Whether and when to rename `evidence_switch_months` to `flag_switch_months` (ADR-0025, choice 2). A
@@ -1625,6 +1638,8 @@ With the owner, none of them blocking M3:
 - Dependabot #117, #122, #143, #144, #146, #170, #171 and #190: left untouched until the owner
   decides. #170 and #171 replaced #147 and #145 on 2026-12-27, and #174 replaced #148 on 2026-12-28.
   After #189's merge on 2026-12-30, Dependabot replaced #174 with #190, for its other five tools.
+  Since M4 there are also #198 and #202 to #204, for `api/`. #146, #203 and #204 propose the same uv image, which has to
+  change in all three Dockerfiles at once (CONTRIBUTING).
   Dependabot itself closed #118 and #119 on 2026-12-16, superseded by #123 and #124, and closed those
   two on 2026-12-23, the day it opened #146 and #148 for the same updates. #122 (scikit-learn
   1.10.0) would rerun the search. Since #132's merge, it would also stop
@@ -1724,14 +1739,15 @@ After release-please creates a release:
     corrupt memory. Load only models this project trained, after checking their hash. Reassessed
     in #18's parts 1 and 3 (2026-12-23): the exposure is unchanged. Part 3 is the first to load
     frozen LightGBM models from their files, each only after its MD5 matches `dvc.lock`. Reassessed
-    for the export (#22, 2026-12-31): the exposure is unchanged. Reassess it again before the API
-    loads the text model (#23: SHAP values on every triage request, the vulnerable path) and at every
-    milestone STOP.
+    for the export (#22, 2026-12-31), and for the API and its first deployment (#23 and #25,
+    2027-01-01): the exposure is unchanged. Reassess it again before the API is open to the public
+    (M6) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02. The
     owner keeps 13.0.0 all the same (2026-12-28): the upgrade waits for a technical requirement.
-    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2026-12-30: no
-    release yet, and `ImageMath` is still named by Pillow's own module only).
+    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2027-01-02,
+    at the end of M4: `ImageMath` is still named by Pillow's own module only, and the API does not
+    install Pillow).
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
   "pip-audit as a required check"):
