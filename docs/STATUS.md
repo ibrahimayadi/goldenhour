@@ -609,8 +609,12 @@ and the factors (#29), the method page (#30), then the tests on previews (#31) a
 ### Next
 
 M5, in the order of its plan:
-1. #26, the website's base: in review. It has the site's frame, its look, five pages that say they are not open yet, and the
-   server code that calls the API (ADR-0036).
+1. #26, the website's base: in review (#206). It has the site's frame, its look, five pages that say they are not open yet,
+   and the server code that calls the API (ADR-0036).
+   - The Vercel project `goldenhour-web` exists since 2027-01-02, on the free plan (owner's go: "Create it"). The owner
+     connected it to this repository, and added it to the API project's trusted sources.
+   - `pnpm audit` runs on every pull request, but does not block a merge. Whether it should is the owner's decision, like every
+     change of the repository's rules.
 
 M3, in the order of the readiness assessment:
 1. #15, LightGBM: complete ("Done" above). Its record follows; only its last item is open:
