@@ -615,6 +615,8 @@ M5, in the order of its plan:
      connected it to this repository, and added it to the API project's trusted sources.
      Vercel labels a project's first deployment "production". That one was cancelled before it was built, as planned, and the
      project has built previews of pull requests only since then.
+   - Proven on the first preview (2027-01-02): the website gets its answers from the locked API, strangers are refused by both,
+     and no token appears in a page, a script, an answer or a log (ADR-0036, "Confirmation").
    - `pnpm audit` runs on every pull request, but does not block a merge. Whether it should is the owner's decision, like every
      change of the repository's rules.
 

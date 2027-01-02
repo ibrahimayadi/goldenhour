@@ -50,8 +50,8 @@ What keeps the token inside (`web/src/server/`):
 * No header of the visitor's reaches the API, and of the API's only its request ID comes back.
 * Failures are logged as one word and a status. The visitor is told only that the model did not answer.
 * Vercel gives the website its token in a header of each request, and in the environment during the build. A policy test
-  lets no other code of the website read either one, and `server-only` makes the build fail if a file for the browser imports
-  this code.
+  refuses any other code of the website that names either one, or that passes a whole request on. `server-only` makes the
+  build fail if a file for the browser imports this code.
 * On the owner's computer the API is not locked, and gets no token.
 
 `relatedProjects` needs the identifier of the API's project, which is now public in `web/vercel.json`. It names the
@@ -113,8 +113,8 @@ on them.
 * Good, because neither project holds a secret, and the API needs no change.
 * Good, because the website can be tested on a computer and in CI with the API itself, without Vercel.
 * Bad, because every call passes through one more server.
-* Bad, because two rules live in Vercel's settings, where no test of this repository sees them: the website's project in the API's list
-  of trusted sources, and Vercel Authentication on both.
+* Bad, because the lock depends on Vercel's settings, listed above, where no test of this repository sees them: most of all
+  Vercel Authentication on both projects, the API's list of trusted sources, and Git Fork Protection.
 * Bad, because the website needs its own code to pass calls on, where a rewrite would have been one line.
 
 ### Confirmation
@@ -125,6 +125,13 @@ on them.
   included, passes axe's default rules and its rule for the size of buttons in light and dark mode, and fits a screen
   360 pixels wide.
 * `tests/test_web_project.py`: CI runs these checks, versions are exact and equal everywhere, `main` is not deployed, and
-  no code outside `web/src/server/` can read the token.
-* **Not tried on Vercel yet:** the header that opens the API, and how Vercel lists the API's preview, come from its
-  documentation. The first preview has to show both before issue #26 is done.
+  no code outside `web/src/server/` names a place of the token or passes a request on. It looks for the known ways to do so:
+  a new one still needs a reviewer's eye.
+* On the first real preview (2027-01-02, by hand, with the owner logged in):
+  * The website got its answers from the locked API. For the contract's invented call, and for the model's card, they were
+    identical to those of the same model on the owner's computer.
+  * Without a login, the API and the website refused every call (a redirect to Vercel's login, or 401). An invented token and
+    the website's own address as the sender did not help.
+  * No page, script, answer or header that the browser received held a token, nor did the logs of the two projects.
+
+  No automatic test repeats this: CI has no login. Issue #31 plans the tests on previews.
