@@ -77,6 +77,7 @@ No test of this repository sees them. The project `goldenhour-web` exists since 
 | Vercel's system variables | Exposed | The website does not learn where the API's preview is, and the build command below cancels every build |
 | Ignored build step | ADR-0035's command, after the first deployment was cancelled on purpose, as explained there | Branches without a pull request would be built |
 | [Git Fork Protection](https://vercel.com/docs/projects/project-configuration/security-settings) | On | A stranger's pull request would run at Vercel with the website's token |
+| Node.js | 24 | Vercel's default is a newer version than the one that CI tests |
 | Vercel's toolbar | Off | It adds a script from another site, which the pages' policy refuses |
 | In the API's project: Trusted Sources | `goldenhour-web`, from preview to preview | The API refuses the website |
 

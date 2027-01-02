@@ -613,6 +613,8 @@ M5, in the order of its plan:
    and the server code that calls the API (ADR-0036).
    - The Vercel project `goldenhour-web` exists since 2027-01-02, on the free plan (owner's go: "Create it"). The owner
      connected it to this repository, and added it to the API project's trusted sources.
+     Vercel labels a project's first deployment "production". That one was cancelled before it was built, as planned, and the
+     project has built previews of pull requests only since then.
    - `pnpm audit` runs on every pull request, but does not block a merge. Whether it should is the owner's decision, like every
      change of the repository's rules.
 
