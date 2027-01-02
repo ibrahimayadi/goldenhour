@@ -1617,7 +1617,7 @@ inside the image. No published result came from that image.
 
 With the owner, none of them blocking M3 or M4:
 - Whether to dismiss code-scanning alert 7, new since #201. Scorecard wants the base image of `api/tests/Dockerfile`
-  pinned by its hash. That image is built in the same CI job just before, so it has no hash to pin.
+  pinned by its hash. That image is built in the same CI job just before, so its hash cannot be known in advance.
 - Whether ADR-0030's scan for downloads also reads the API's two Dockerfiles
   ([`M4-closing.md`](milestones/M4-closing.md), section 5).
 - Whether to add the caution on recorded KSI to five generated tables made before the test
@@ -1739,14 +1739,15 @@ After release-please creates a release:
     corrupt memory. Load only models this project trained, after checking their hash. Reassessed
     in #18's parts 1 and 3 (2026-12-23): the exposure is unchanged. Part 3 is the first to load
     frozen LightGBM models from their files, each only after its MD5 matches `dvc.lock`. Reassessed
-    for the export (#22, 2026-12-31): the exposure is unchanged. Reassess it again before the API
-    loads the text model (#23: SHAP values on every triage request, the vulnerable path) and at every
-    milestone STOP.
+    for the export (#22, 2026-12-31), and for the API and its first deployment (#23 and #25,
+    2027-01-01): the exposure is unchanged. Reassess it again before the API is open to the public
+    (M6) and at every milestone STOP.
   - CVE-2026-137940, `pillow` 13.0.0 (Dependabot alert #3, medium): a crafted image can crash
     `ImageMath`, which nothing here uses. The fix is due in 13.1.0, planned for 2027-01-02. The
     owner keeps 13.0.0 all the same (2026-12-28): the upgrade waits for a technical requirement.
-    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2026-12-30: no
-    release yet, and `ImageMath` is still named by Pillow's own module only).
+    SECURITY.md lists the conditions; reassess it at every milestone STOP (last on 2027-01-02,
+    at the end of M4: `ImageMath` is still named by Pillow's own module only, and the API does not
+    install Pillow).
 - **`pip-audit` is a required check (owner, 2026-12-11):** the `main` ruleset requires it beside
   `CI OK`. A PR whose own audit fails cannot merge until the cause is handled (ADR-0017,
   "pip-audit as a required check"):
