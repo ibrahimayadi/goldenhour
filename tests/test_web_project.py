@@ -5,7 +5,7 @@
   it is installed.
 * CI, the host and the dev container use the same Node.js, and the same pnpm.
 * The host deploys previews of it, never `main`.
-* Only its server code reads the environment and the requests' headers, where the host puts a token.
+* On the website, only its server code can read the host's token or pass on a request with it.
 """
 
 from __future__ import annotations
@@ -170,6 +170,12 @@ def test_the_host_deploys_previews_of_the_website_only() -> None:
 TOKEN_PLACES = re.compile(r"\b(?:process|headers|cookies|getVercel\w*)\b|@vercel/|x-vercel-|node:")
 """What code has to mention to read the host's token, from the environment or from a request."""
 
+CALLS = re.compile(r"\bfetch\(|\bnew Request\(|[Rr]ewrite|\bhttps?\.request\b")
+"""What can pass a visitor's whole request on to another address, with the token in its header."""
+
+SETTINGS_THAT_LEAK = re.compile(r"[Rr]ewrite|\benv\s*:")
+"""Next.js settings that pass requests on, or copy a variable into the browser's files."""
+
 
 @pytest.mark.parametrize(
     "code",
@@ -180,15 +186,21 @@ TOKEN_PLACES = re.compile(r"\b(?:process|headers|cookies|getVercel\w*)\b|@vercel
         "const token = process.env.VERCEL_OIDC_TOKEN;",
         'const token = process["env"];',
         'import { env } from "node:process";',
+        "return fetch(TILES, request);",
+        "return fetch(new Request(TILES, request));",
+        "const copy = new Request(TILES, request);",
+        "return NextResponse.rewrite(TILES);",
     ],
 )
 def test_every_known_way_to_the_token_is_recognised(code: str) -> None:
-    assert TOKEN_PLACES.search(code)
+    assert TOKEN_PLACES.search(code) or CALLS.search(code)
 
 
-def test_only_the_websites_server_code_can_read_the_token() -> None:
-    """A token can come out only through code that reads it. Next.js also copies any variable whose
-    name starts with NEXT_PUBLIC_ into the browser's files."""
+def test_only_the_websites_server_code_can_read_the_token_or_pass_it_on() -> None:
+    """A token can come out only through code that reads it, or that forwards a whole request.
+
+    Next.js also copies any variable whose name starts with NEXT_PUBLIC_ into the browser's files.
+    """
     command = ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "web"]
     listed = subprocess.run(  # noqa: S603
         command, check=True, capture_output=True, text=True, cwd=REPO_ROOT
@@ -204,8 +216,11 @@ def test_only_the_websites_server_code_can_read_the_token() -> None:
     # The contract's types describe the API's headers, and hold no code.
     others = {n for n in code if n.startswith("web/src/")} - server - {"web/src/api/contract.ts"}
     assert len(others) > 15
-    found = {name: match.group() for name in others if (match := TOKEN_PLACES.search(texts[name]))}
-    assert not found
+    assert not {name for name in others if TOKEN_PLACES.search(texts[name])}
+    # The browser's own calls. No visitor's request is at hand there.
+    assert {name for name in others if CALLS.search(texts[name])} == {"web/src/api/client.ts"}
+    assert "Request(" not in texts["web/src/api/client.ts"]
+    assert not SETTINGS_THAT_LEAK.search(texts["web/next.config.ts"])
     # The settings do not run on the website, and only two of them read the environment.
     reading = {n for n in code if not n.startswith(("web/src/", "web/tests/"))}
     reading = {name for name in reading if "process" in texts[name]}

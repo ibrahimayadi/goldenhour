@@ -17,7 +17,8 @@ const LARGEST_REQUEST = 16 * 1024;
 const NOT_CONNECTED = "The website is not connected to the model.";
 const NO_ANSWER = "The model did not answer. Try again in a moment.";
 
-type Failure = "no_address" | "no_token" | "timeout" | "unreachable" | "refused" | "unexpected";
+type Failure =
+  "no_address" | "no_token" | "cut_off" | "timeout" | "unreachable" | "refused" | "unexpected";
 
 /** Writes why a call failed: a word and a status, never what was sent or any part of the token. */
 function logFailure(reason: Failure, status?: number): void {
@@ -66,7 +67,7 @@ function send(
   api: ApiAddress,
   token: string | null,
   path: string,
-  body?: string,
+  body?: Uint8Array<ArrayBuffer>,
 ): Promise<Response> {
   const headers = new Headers({ accept: "application/json" });
   if (body !== undefined) headers.set("content-type", "application/json");
@@ -82,18 +83,24 @@ function send(
   });
 }
 
-/** Reads what a visitor sent, and stops as soon as it is over the limit: then it gives null. */
-async function readBody(request: Request): Promise<string | null> {
-  if (Number(request.headers.get("content-length")) > LARGEST_REQUEST) return null;
+/** Reads what a visitor sent, or gives the problem with it. Stops once it is over the limit. */
+async function readBody(request: Request): Promise<Uint8Array<ArrayBuffer> | Response> {
+  const tooLarge = () => problem(413, "Content Too Large", "The request is too large.");
+  if (Number(request.headers.get("content-length")) > LARGEST_REQUEST) return tooLarge();
   const parts: Uint8Array[] = [];
   let size = 0;
-  // Leaving the loop also refuses the rest of what is being sent.
-  for await (const part of request.body ?? []) {
-    size += part.byteLength;
-    if (size > LARGEST_REQUEST) return null;
-    parts.push(part);
+  try {
+    // Leaving the loop cancels the rest.
+    for await (const part of request.body ?? []) {
+      size += part.byteLength;
+      if (size > LARGEST_REQUEST) return tooLarge();
+      parts.push(part);
+    }
+  } catch {
+    logFailure("cut_off");
+    return problem(400, "Bad Request", "The request did not arrive whole.");
   }
-  return Buffer.concat(parts).toString();
+  return Buffer.concat(parts);
 }
 
 /**
@@ -115,7 +122,7 @@ export async function callApi(
     return problem(503, "Service Unavailable", NOT_CONNECTED);
   }
   const body = visit && (await readBody(visit));
-  if (body === null) return problem(413, "Content Too Large", "The request is too large.");
+  if (body instanceof Response) return body;
   const token = api.locked ? await readToken() : null;
   if (api.locked && !token) {
     logFailure("no_token");

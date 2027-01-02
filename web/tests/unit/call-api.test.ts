@@ -73,6 +73,12 @@ function visit(body: unknown = call): Promise<Response> {
   return POST(new Request("https://site.example/api/v1/triage", { method: "POST", body: text }));
 }
 
+/** A request that arrives in parts. */
+function upload(body: ReadableStream<Uint8Array>): Request {
+  const parts = { method: "POST", body, duplex: "half" } as RequestInit;
+  return new Request("https://site.example/api/v1/triage", parts);
+}
+
 async function everythingIn(response: Response): Promise<string> {
   return [...response.headers].flat().join(" ") + (await response.text()) + logged.join(" ");
 }
@@ -227,8 +233,7 @@ describe("a website on this computer", () => {
       },
       cancel,
     });
-    const upload = { method: "POST", body: endless, duplex: "half" } as RequestInit;
-    const response = await POST(new Request("https://site.example/api/v1/triage", upload));
+    const response = await POST(upload(endless));
     expect(response.status).toBe(413);
     expect(cancel).toHaveBeenCalled();
     // 17 parts are over the limit, and the stream keeps one or two ready.
@@ -244,6 +249,36 @@ describe("a website on this computer", () => {
     });
     expect((await POST(request)).status).toBe(413);
     expect(request.bodyUsed).toBe(false);
+  });
+
+  test("passes on every byte as it came, wherever the parts were cut", async () => {
+    const sent = network(() => Response.json(triage));
+    // "é" in two halves, then a byte that no text holds.
+    const halves = [[0xc3], [0xa9, 0xff]];
+    const inParts = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const half of halves) controller.enqueue(Uint8Array.from(half));
+        controller.close();
+      },
+    });
+    await POST(upload(inParts));
+    expect([...new Uint8Array((await sent[0]?.arrayBuffer()) ?? [])]).toEqual(halves.flat());
+  });
+
+  test("says so when a request breaks off, and logs no more than a word", async () => {
+    const sent = network(() => Response.json(triage));
+    const broken = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error(`the connection of ${TOKEN} broke`));
+      },
+    });
+    const response = await POST(upload(broken));
+    expect(response.status).toBe(400);
+    expect(problemSchema.parse(await response.json()).detail).toBe(
+      "The request did not arrive whole.",
+    );
+    expect(logged).toEqual(['{"event":"api_call_failed","reason":"cut_off"}']);
+    expect(sent).toHaveLength(0);
   });
 
   test("does not follow a redirect", async () => {
