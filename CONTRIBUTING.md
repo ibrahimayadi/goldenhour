@@ -125,8 +125,17 @@ them reruns no pipeline stage. Two rules:
   `ml/tests/` read every Python file in `api/`, and would read an environment there too. CI does not
   have this problem: the job that installs the API's packages does not run those tests.
 
-Dependabot does not propose Python releases for `api/.python-version`. Look for a new 3.12 release at
-every milestone STOP.
+Dependabot proposes newer base images for `api/Dockerfile`, and does not know `api/.python-version`. A new
+Python release needs both changed in one PR, or a policy test fails. Look for a new 3.12 release at every
+milestone STOP.
+
+The three Dockerfiles (`Dockerfile`, `api/Dockerfile`, `api/tests/Dockerfile`) use the same uv image, so a
+new one changes in all three in one PR. A policy test also lists every command that the two in `api/` may
+run: none may download data (ADR-0030).
+
+To check an API that runs somewhere, in a container or on Vercel, set `UV_PROJECT_ENVIRONMENT` as above and
+run `uv --directory api run python tests/check_host.py <address>`. It compares its answers with the frozen
+model's, and times them (ADR-0035).
 
 ## Standards
 

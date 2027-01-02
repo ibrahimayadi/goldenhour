@@ -158,6 +158,24 @@ jobs:
       - name: pytest with coverage
         run: uv --directory api run --no-sync pytest --cov --cov-report=term-missing
 
+  # The image that the host runs (ADR-0035). The tests compare its answers with the frozen model's.
+  api-image:
+    name: API image passes the API's tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --tag goldenhour-api:ci api
+      - name: Run the API's tests inside it
+        run: >-
+          docker build --progress plain --file api/tests/Dockerfile
+          --build-context tests=api/tests --build-context answers=reports/metrics api
+
   docker:
     name: Docker image builds and validates the pipeline
     needs: changes
@@ -226,7 +244,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, pre-commit, policy, python, api, docker]
+    needs: [changes, pre-commit, policy, python, api, api-image, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
