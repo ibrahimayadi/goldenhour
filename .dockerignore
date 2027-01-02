@@ -26,6 +26,5 @@ models/
 mlruns/
 mlartifacts/
 
-# Web
-node_modules
-web/.next
+# The website
+web/
