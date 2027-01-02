@@ -139,7 +139,7 @@ model's, and times them (ADR-0035).
 
 ### The website (`web/`)
 
-It needs Node.js 24 (22.12 or later works too) and the pnpm version in `web/package.json`. The dev container has both.
+It needs Node.js 24 (22.13 or a later 22 works too) and the pnpm version in `web/package.json`. The dev container has both.
 
 ```bash
 make api   # the API, which the website calls
@@ -154,7 +154,7 @@ make e2e   # builds the website, and tests it in a browser with the API itself
 * **Packages.** Versions are exact. pnpm refuses a release younger than 7 days (`web/pnpm-workspace.yaml`), and any
   package that wants to run a script when it is installed. An exception needs a reason in ADR-0036. pnpm and
   Node.js each have one version, in `web/package.json`, the dev container and CI: a policy test compares them.
-* **The environment.** Only `web/src/server/` reads it, because the host puts a token there
+* **The token.** Only `web/src/server/` reads the environment or a request's headers, because the host puts a token there
   ([ADR-0036](docs/adr/0036-the-website-and-how-it-reaches-the-api.md)).
 
 ## Standards

@@ -49,17 +49,36 @@ What keeps the token inside (`web/src/server/`):
 * Redirects are not followed, because one could lead the token elsewhere.
 * No header of the visitor's reaches the API, and of the API's only its request ID comes back.
 * Failures are logged as one word and a status. The visitor is told only that the model did not answer.
-* `server-only` makes the build fail if a file for the browser imports this code, and a policy test lets no other
-  code read the environment.
+* Vercel gives the website its token in a header of each request, and in the environment during the build. A policy test
+  lets no other code of the website read either one, and `server-only` makes the build fail if a file for the browser imports
+  this code.
 * On the owner's computer the API is not locked, and gets no token.
 
 `relatedProjects` needs the identifier of the API's project, which is now public in `web/vercel.json`. It names the
 project and opens nothing.
 
-**What the token is worth.** It lasts two hours at most, and says "the preview of this website". Whoever can change the
-website's server code could use it, and that is the owner: Vercel does not build a pull request from a fork without
-their approval. This is access control between two projects. It does not protect the API from too many calls. That
-question belongs to M6, when the site becomes public.
+**What the token is worth.** It lasts [two hours at most](https://vercel.com/docs/oidc/reference), and says "the preview of this website". Whoever can change the
+website's server code could use it, and that is the owner: with the setting below, Vercel does not build a pull request from
+a fork without their approval. Vercel can also issue a token that is valid for one named service only. Its page on trusted sources does
+not say whether it accepts one between two of its projects, so the website sends the ordinary one.
+
+This is access control between two projects. It does not protect the API from too many calls. That question belongs to M6,
+when the site becomes public.
+
+### Settings kept at Vercel
+
+No test of this repository sees them. The project `goldenhour-web` exists since 2027-01-02, on the free plan (owner's go:
+"Create it"). It stores no variable.
+
+| Setting | Value | Otherwise |
+|---|---|---|
+| Root directory | `web` | Vercel finds no website at the root |
+| Vercel Authentication | All Deployments | A production deployment would be public |
+| Vercel's system variables | Exposed | The website does not learn where the API's preview is, and the build command below cancels every build |
+| Ignored build step | ADR-0035's command, after the first deployment was cancelled on purpose, as explained there | Branches without a pull request would be built |
+| [Git Fork Protection](https://vercel.com/docs/projects/project-configuration/security-settings) | On | A stranger's pull request would run at Vercel with the website's token |
+| Vercel's toolbar | Off | It adds a script from another site, which the pages' policy refuses |
+| In the API's project: Trusted Sources | `goldenhour-web`, from preview to preview | The API refuses the website |
 
 ### Tools
 
@@ -72,7 +91,9 @@ question belongs to M6, when the site becomes public.
 | `openapi-typescript` 7.13 | The project's rules name it. Its authors now only maintain it, without security fixes. It runs during development only, on this repository's own file, and the types it writes are read in review |
 
 Packages have exact versions. pnpm refuses a release younger than 7 days, one that lost the proof of its origin, and any
-script at installation. `pnpm audit` and CodeQL run on every pull request, and once a week.
+script at installation. `pnpm audit` and CodeQL run on every pull request, and once a week. `pnpm audit` fails on any known
+advisory, but it does not block a merge: the repository's rules require `CI OK` and `pip-audit` only, and the owner decides
+on them.
 
 ### Pages
 
@@ -99,6 +120,10 @@ script at installation. `pnpm audit` and CodeQL run on every pull request, and o
 
 * `web/tests/unit/`: the token goes to the API's preview and nowhere else, whatever goes wrong.
 * `web/tests/browser/`, with the API itself: the same call gets the same answer directly and through the website. A token
-  planted in the environment appears in no built file and in nothing that a browser receives. Every page passes
-  all of axe's rules in light and dark mode, and fits a screen 360 pixels wide.
-* `tests/test_web_project.py`: CI runs these checks, versions are exact and equal everywhere, and `main` is not deployed.
+  planted in both places appears in no built file and in nothing that a browser receives. Every page, the one for errors
+  included, passes axe's default rules and its rule for the size of buttons in light and dark mode, and fits a screen
+  360 pixels wide.
+* `tests/test_web_project.py`: CI runs these checks, versions are exact and equal everywhere, `main` is not deployed, and
+  no code outside `web/src/server/` can read the token.
+* **Not tried on Vercel yet:** the header that opens the API, and how Vercel lists the API's preview, come from its
+  documentation. The first preview has to show both before issue #26 is done.

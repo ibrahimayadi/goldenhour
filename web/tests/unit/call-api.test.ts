@@ -216,6 +216,36 @@ describe("a website on this computer", () => {
     expect(sent).toHaveLength(1);
   });
 
+  test("stops reading a request as soon as it is over the limit", async () => {
+    const sent = network(() => Response.json(triage));
+    let parts = 0;
+    const cancel = vi.fn();
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        parts += 1;
+        controller.enqueue(new Uint8Array(1024));
+      },
+      cancel,
+    });
+    const upload = { method: "POST", body: endless, duplex: "half" } as RequestInit;
+    const response = await POST(new Request("https://site.example/api/v1/triage", upload));
+    expect(response.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+    // 17 parts are over the limit, and the stream keeps one or two ready.
+    expect(parts).toBeLessThan(20);
+    expect(sent).toHaveLength(0);
+  });
+
+  test("reads nothing of a request that says it is over the limit", async () => {
+    const request = new Request("https://site.example/api/v1/triage", {
+      method: "POST",
+      body: "{}",
+      headers: { "content-length": "16385" },
+    });
+    expect((await POST(request)).status).toBe(413);
+    expect(request.bodyUsed).toBe(false);
+  });
+
   test("does not follow a redirect", async () => {
     const visited: string[] = [];
     const server = createServer((request, reply) => {

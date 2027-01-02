@@ -14,7 +14,7 @@ test("the built website holds no token", async () => {
   const built = files
     .filter((file) => file.isFile())
     .map((file) => path.join(file.parentPath, file.name))
-    // What is left of another build: it is not part of the website.
+    // The tools' own notes, and what `make web` leaves. Neither is part of the website.
     .filter((file) => !/^(cache|dev)$/.test(path.relative(BUILD, file).split(path.sep)[0] ?? ""));
   expect(built.length).toBeGreaterThan(50);
   const holding = [];
@@ -25,23 +25,20 @@ test("the built website holds no token", async () => {
 });
 
 test("no page, script or answer that a browser receives holds a token", async ({ page }) => {
+  let received = 0;
   // Only addresses are kept, so that a failure does not print the token it found.
-  const checks: Promise<{ url: string; holdsToken: boolean }>[] = [];
-  page.on("response", (response) => {
-    const check = async () => {
-      // A redirect has no body.
-      const body = await response.body().catch(() => Buffer.alloc(0));
-      const headers = JSON.stringify(await response.allHeaders());
-      const holdsToken = body.includes(PLANTED_TOKEN) || headers.includes(PLANTED_TOKEN);
-      return { url: response.url(), holdsToken };
-    };
-    checks.push(check());
+  const holding: string[] = [];
+  // Every answer is read on its way, because a browser forgets some once it has used them.
+  await page.route("**/*", async (route) => {
+    const response = await route.fetch();
+    const parts = [await response.body(), Buffer.from(JSON.stringify(response.headersArray()))];
+    received += 1;
+    if (parts.some((part) => part.includes(PLANTED_TOKEN))) holding.push(route.request().url());
+    await route.fulfill({ response });
   });
   for (const { href } of [{ href: "/" }, ...sitePages]) {
     await page.goto(href, { waitUntil: "networkidle" });
   }
-  const received = await Promise.all(checks);
-  expect(received.length).toBeGreaterThan(20);
-  const holding = received.filter(({ holdsToken }) => holdsToken).map(({ url }) => url);
+  expect(received).toBeGreaterThan(20);
   expect(holding).toEqual([]);
 });

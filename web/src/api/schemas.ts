@@ -2,8 +2,8 @@ import * as z from "zod/mini";
 
 import type { components } from "./contract";
 
-// What the API may answer, checked when the answer arrives. Each schema must agree with the type
-// generated from the API's own contract, or the code does not compile.
+// What the API may answer, checked when the answer arrives. Each schema must say the same as the type
+// generated from the API's own contract: tests/unit/schemas.test.ts does not compile otherwise.
 type Schemas = components["schemas"];
 
 const scoreSchema = z.strictObject({

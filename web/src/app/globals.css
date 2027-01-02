@@ -12,7 +12,6 @@
   --color-verge: light-dark(#e8f0eb, #16291f);
   --color-ink: light-dark(#000000, #f1f6f3);
   --color-quiet: light-dark(#3a4941, #b9c8c0);
-  --color-rule: light-dark(#6a7a71, #7d9085);
 
   /* Signs keep their colours at night. */
   --color-sign: #00563c;

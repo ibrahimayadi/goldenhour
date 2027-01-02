@@ -5,7 +5,7 @@
   it is installed.
 * CI, the host and the dev container use the same Node.js, and the same pnpm.
 * The host deploys previews of it, never `main`.
-* Only its server code reads the environment, where the host puts a token.
+* Only its server code reads the environment and the requests' headers, where the host puts a token.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -166,7 +167,26 @@ def test_the_host_deploys_previews_of_the_website_only() -> None:
     assert len(config["relatedProjects"]) == 1, "the API"
 
 
-def test_only_the_websites_server_code_reads_the_environment() -> None:
+TOKEN_PLACES = re.compile(r"\b(?:process|headers|cookies|getVercel\w*)\b|@vercel/|x-vercel-|node:")
+"""What code has to mention to read the host's token, from the environment or from a request."""
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        'import { getVercelOidcToken } from "@vercel/oidc";',
+        'import { headers } from "next/headers";',
+        "export const GET = (request: Request) => Response.json([...request.headers]);",
+        "const token = process.env.VERCEL_OIDC_TOKEN;",
+        'const token = process["env"];',
+        'import { env } from "node:process";',
+    ],
+)
+def test_every_known_way_to_the_token_is_recognised(code: str) -> None:
+    assert TOKEN_PLACES.search(code)
+
+
+def test_only_the_websites_server_code_can_read_the_token() -> None:
     """A token can come out only through code that reads it. Next.js also copies any variable whose
     name starts with NEXT_PUBLIC_ into the browser's files."""
     command = ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "web"]
@@ -174,13 +194,19 @@ def test_only_the_websites_server_code_reads_the_environment() -> None:
         command, check=True, capture_output=True, text=True, cwd=REPO_ROOT
     ).stdout.splitlines()
     code = [name for name in listed if re.search(r"\.(?:[cm]?[jt]sx?)$", name)]
-    assert "web/src/server/call-api.ts" in code
     texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in code}
-    reading = {name for name, text in texts.items() if "process.env" in text}
-    allowed = {"web/src/server/call-api.ts", "web/next.config.ts", "web/playwright.config.ts"}
-    assert reading <= allowed, reading - allowed
     assert not [name for name, text in texts.items() if "NEXT_PUBLIC_" in text]
-    for name, text in texts.items():
-        if name.startswith("web/src/server/"):
-            # With this line, the build fails when a file for the browser imports the server's code.
-            assert text.startswith('import "server-only";'), name
+    server = {name for name in code if name.startswith("web/src/server/")}
+    assert "web/src/server/call-api.ts" in server
+    for name in server:
+        # With this line, the build fails when a file for the browser imports the server's code.
+        assert texts[name].startswith('import "server-only";'), name
+    # The contract's types describe the API's headers, and hold no code.
+    others = {n for n in code if n.startswith("web/src/")} - server - {"web/src/api/contract.ts"}
+    assert len(others) > 15
+    found = {name: match.group() for name in others if (match := TOKEN_PLACES.search(texts[name]))}
+    assert not found
+    # The settings do not run on the website, and only two of them read the environment.
+    reading = {n for n in code if not n.startswith(("web/src/", "web/tests/"))}
+    reading = {name for name in reading if "process" in texts[name]}
+    assert reading == {"web/next.config.ts", "web/playwright.config.ts"}

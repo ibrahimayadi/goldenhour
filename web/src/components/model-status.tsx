@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { type Answer, fetchModel } from "@/api/client";
 import type { ModelCard } from "@/api/schemas";
@@ -9,6 +9,7 @@ import type { ModelCard } from "@/api/schemas";
 export function ModelStatus() {
   const [attempt, setAttempt] = useState(1);
   const [answer, setAnswer] = useState<Answer<ModelCard> | null>(null);
+  const status = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let current = true;
@@ -21,6 +22,8 @@ export function ModelStatus() {
   }, [attempt]);
 
   function tryAgain() {
+    // The button goes away. Whoever uses a keyboard keeps their place on the page.
+    status.current?.focus();
     setAnswer(null);
     setAttempt((count) => count + 1);
   }
@@ -30,7 +33,7 @@ export function ModelStatus() {
       <h2 id="model" className="text-heading font-bold">
         The model behind this page
       </h2>
-      <div role="status" className="mt-3">
+      <div ref={status} role="status" tabIndex={-1} className="mt-3">
         {answer === null && <p>Starting the model. This can take a few seconds.</p>}
         {answer?.ok === false && (
           <p>{answer.problem?.detail ?? "The website did not answer. Check your connection."}</p>

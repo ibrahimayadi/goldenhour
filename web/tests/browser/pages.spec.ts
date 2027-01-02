@@ -10,9 +10,15 @@ const MODEL = "**/api/v1/model";
 const pages = [{ href: "/", name: "How serious is this collision?" }, ...sitePages];
 
 async function expectAccessible(page: Page): Promise<void> {
-  // Every rule of axe, its best practices included, and whatever the severity.
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)])).toEqual([]);
+  // Every rule that axe runs by default, its best practices included, and whatever the severity. Also
+  // the size of what one presses, which WCAG 2.2 added and axe leaves off.
+  const axe = new AxeBuilder({ page }).options({ rules: { "target-size": { enabled: true } } });
+  const { violations, incomplete } = await axe.analyze();
+  const named = (found: typeof violations) =>
+    found.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)]);
+  expect(named(violations)).toEqual([]);
+  // What axe could not decide by itself.
+  expect(named(incomplete)).toEqual([]);
 }
 
 async function expectToFit(page: Page): Promise<void> {
@@ -65,9 +71,30 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
       await expectToFit(page);
       await page.unroute(MODEL);
-      await page.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("button", { name: "Try again" }).press("Enter");
+      await expect(page.getByRole("status")).toBeFocused();
       await expect(page.getByRole("status")).toContainText("The model is ready.");
       await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+    });
+
+    test("a page that fails says so, is accessible, and can be loaded again", async ({ page }) => {
+      await page.addInitScript(() => {
+        const lists = Intl.ListFormat.prototype;
+        const working = Object.getOwnPropertyDescriptor(lists, "format") ?? {};
+        lists.format = () => {
+          throw new Error("planted failure");
+        };
+        window.addEventListener("repair", () => Object.defineProperty(lists, "format", working));
+      });
+      await page.goto("/triage");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page stopped working");
+      await expect(page.getByText(NOTICE)).toBeInViewport();
+      await expect(page.getByText("planted failure")).toBeHidden();
+      await expectAccessible(page);
+      await expectToFit(page);
+      await page.evaluate(() => window.dispatchEvent(new Event("repair")));
+      await page.getByRole("button", { name: "Load again" }).click();
+      await expect(page.getByRole("status")).toContainText("The model is ready.");
     });
   });
 }

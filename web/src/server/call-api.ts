@@ -82,27 +82,40 @@ function send(
   });
 }
 
+/** Reads what a visitor sent, and stops as soon as it is over the limit: then it gives null. */
+async function readBody(request: Request): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > LARGEST_REQUEST) return null;
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  // Leaving the loop also refuses the rest of what is being sent.
+  for await (const part of request.body ?? []) {
+    size += part.byteLength;
+    if (size > LARGEST_REQUEST) return null;
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString();
+}
+
 /**
  * Passes one call on to the API, and its answer back.
  *
  * @param path The API's route. Only the routes of this website choose it, never a visitor.
  * @param schema What a successful answer must be.
- * @param body The JSON to send, if any.
+ * @param visit The visitor's request, when its body is to be passed on. Nothing else of it is.
  * @returns The API's answer, or a problem (RFC 9457) that says no more than a visitor needs.
  */
 export async function callApi(
   path: "/v1/model" | "/v1/triage",
   schema: z.ZodMiniType,
-  body?: string,
+  visit?: Request,
 ): Promise<Response> {
-  if (body !== undefined && Buffer.byteLength(body) > LARGEST_REQUEST) {
-    return problem(413, "Content Too Large", "The request is too large.");
-  }
   const api = findApi(process.env);
   if (!api) {
     logFailure("no_address");
     return problem(503, "Service Unavailable", NOT_CONNECTED);
   }
+  const body = visit && (await readBody(visit));
+  if (body === null) return problem(413, "Content Too Large", "The request is too large.");
   const token = api.locked ? await readToken() : null;
   if (api.locked && !token) {
     logFailure("no_token");

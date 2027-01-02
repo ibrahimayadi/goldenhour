@@ -13,7 +13,13 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   // For example `msedge`, to use an installed browser instead of Playwright's own.
-  use: { baseURL: SITE, channel: process.env.PLAYWRIGHT_CHANNEL, trace: "off" },
+  use: {
+    baseURL: SITE,
+    channel: process.env.PLAYWRIGHT_CHANNEL,
+    trace: "off",
+    // Vercel gives the website its token with each request, in this header.
+    extraHTTPHeaders: { "x-vercel-oidc-token": PLANTED_TOKEN },
+  },
   projects: [
     { name: "computer", use: { ...devices["Desktop Chrome"] } },
     {
@@ -38,7 +44,7 @@ export default defineConfig({
       env: {
         GOLDENHOUR_API_ORIGIN: API,
         NEXT_TELEMETRY_DISABLED: "1",
-        // Vercel would put a real one here, during the build too. None may come out again.
+        // And here, during the build too. Neither may come out again.
         VERCEL_OIDC_TOKEN: PLANTED_TOKEN,
       },
       timeout: 120_000,
