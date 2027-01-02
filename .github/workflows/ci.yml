@@ -28,6 +28,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       docker: ${{ steps.filter.outputs.docker }}
       api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +61,10 @@ jobs:
             api:
               - 'api/**'
               - 'reports/metrics/lightgbm_export.json' # the answers its tests expect
+              - '.github/workflows/ci.yml'
+            web:
+              - 'web/**'
+              - 'api/**' # its contract, and its answers in the browser tests
               - '.github/workflows/ci.yml'
 
   pre-commit:
@@ -176,6 +181,65 @@ jobs:
           docker build --progress plain --file api/tests/Dockerfile
           --build-context tests=api/tests --build-context answers=reports/metrics api
 
+  web:
+    name: Website lint, types and tests
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json # which pins pnpm's version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24" # same as the host and the dev container (policy test)
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm --dir web install --frozen-lockfile
+      - name: ESLint
+        run: pnpm --dir web lint
+      - name: Prettier
+        run: pnpm --dir web format:check
+      - name: TypeScript
+        run: pnpm --dir web types
+      - name: The API's types are generated from its contract
+        run: pnpm --dir web contract:check
+      - name: vitest with coverage
+        run: pnpm --dir web test
+
+  # The website as the host would build it, in a browser, with the API itself behind it (ADR-0036).
+  # The tests plant a token where the host puts one, and fail if it comes out anywhere.
+  web-browser:
+    name: Website works with the API in a browser
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13" # same as the Dockerfile and dev container (policy test)
+          enable-cache: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json # which pins pnpm's version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24" # same as the host and the dev container (policy test)
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: pnpm --dir web exec playwright install --with-deps --only-shell chromium
+      - name: Playwright and axe
+        run: pnpm --dir web e2e
+
   docker:
     name: Docker image builds and validates the pipeline
     needs: changes
@@ -244,7 +308,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, pre-commit, policy, python, api, api-image, docker]
+    needs: [changes, pre-commit, policy, python, api, api-image, web, web-browser, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

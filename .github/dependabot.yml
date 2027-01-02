@@ -36,6 +36,26 @@ updates:
     commit-message:
       prefix: chore(deps)
 
+  # The website. pnpm refuses a release younger than 7 days (web/pnpm-workspace.yaml).
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # openapi-typescript needs TypeScript 5 (ADR-0036).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types of the Node.js version that runs the website.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      web-dev-tools:
+        dependency-type: development
+    commit-message:
+      prefix: chore(deps)
+
   - package-ecosystem: docker
     # The pipeline's image, the API's, and the one that tests the API's (ADR-0035).
     directories: ["/", "/api", "/api/tests"]

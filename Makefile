@@ -13,21 +13,25 @@ UV_API := UV_PROJECT_ENVIRONMENT=$(CURDIR)/.venv-api uv --directory api
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-8s %s\n", $$1, $$2}'
 
-setup: ## Install everything (uv sync, pre-commit hooks)
+setup: ## Install everything (uv sync, pnpm install, pre-commit hooks)
 	uv sync --all-packages
 	$(UV_API) sync
 	uv run pre-commit install
-	@if [ -f web/package.json ]; then pnpm --dir web install; fi
+	pnpm --dir web install --frozen-lockfile
 
-lint: ## ruff, ruff format --check, mypy --strict
+lint: ## ruff, mypy --strict, eslint, prettier --check, tsc
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
 	$(UV_API) run mypy
+	pnpm --dir web lint
+	pnpm --dir web format:check
+	pnpm --dir web types
 
-test: ## pytest with coverage (fails under 85%)
+test: ## pytest and vitest with coverage (fail under 85%)
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml
 	$(UV_API) run pytest --cov --cov-report=term-missing
+	pnpm --dir web test
 
 # DVC's state cache stays inside the project (SECURITY.md, "DVC's cache folder").
 export DVC_SITE_CACHE_DIR := $(CURDIR)/.dvc/tmp/site-cache
@@ -47,8 +51,8 @@ track: ## Log the registered model versions to the local MLflow store, mlruns/ (
 api: ## Run the FastAPI app locally (http://127.0.0.1:8000/v1/docs)
 	$(UV_API) run uvicorn --app-dir src goldenhour_api.main:app --reload
 
-web: ## Run the Next.js app locally (milestone M5)
-	@echo "The website does not exist yet: it is delivered in milestone M5." >&2; exit 1
+web: ## Run the Next.js app locally (http://localhost:3000; run `make api` beside it)
+	pnpm --dir web dev
 
-e2e: ## Playwright + axe against a local or preview URL (milestone M5)
-	@echo "End-to-end tests arrive with the website in milestone M5." >&2; exit 1
+e2e: ## Playwright + axe on a local build of the website, with the API (`playwright install chromium` first)
+	pnpm --dir web e2e
