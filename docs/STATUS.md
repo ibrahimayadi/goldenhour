@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2027-01-01 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
+_Last updated: 2027-01-02 (#17 complete (#137 to #140; ADR-0023); #18 complete (#149 to #153;
 ADR-0024); #61 complete (#155 to #157; ADR-0025); #19 complete (#158 and #159; ADR-0026); #20 complete
 (#160 and #179; ADR-0027); #21 complete (ADR-0028): the test run's command merged (#161 to #163, #165), its
 features and scoring rehearsed twice on 2023, the second time with the calibrated risks' cut-offs: nothing
@@ -15,8 +15,8 @@ CI stops at once on a stale lock and skips a proven repeat on `main` (#172, #173
 (ADR-0030, amended); two advisories accepted (#142), Pillow kept at 13.0.0 and its upgrade out of M3 (#154);
 release preparation paused by the owner; M4's plan approved on 2026-12-31, its hosting tried, its first
 step, the model's export, and its second, the API's base, merged on 2027-01-01 (#22 and #23; ADR-0032 and
-ADR-0033); its third, the triage route, merged the same day (#23, #24; ADR-0034); its last, the preview, in
-review (#25, in #201; ADR-0035))_
+ADR-0033); its third, the triage route, merged the same day (#23, #24; ADR-0034); its last, the private
+preview, approved for merging on 2027-01-02 (#25, in #201; ADR-0035))_
 
 ## Current milestone: M3 (Model & analysis): **closed on 2026-12-30**
 
@@ -29,7 +29,7 @@ at STOP 1, and its results are presented at STOP 2. Both STOPs are approval gate
 STOP 2" below). The three pull requests left after it were merged the same day ("Next" below).
 [`docs/milestones/M3-closing.md`](milestones/M3-closing.md) gives the evidence for every box of #21 and #68,
 and what the owner decided. Both issues and the milestone are closed. Of M4, the
-model's export, the API's base and the triage route are merged, and the preview is in review ("Next" below and
+model's export, the API's base, the triage route and the private preview are done ("Next" below and
 [`docs/milestones/M4-closing.md`](milestones/M4-closing.md)).
 
 M2 is complete: [`docs/milestones/M2-report.md`](milestones/M2-report.md) gives the baselines'
@@ -1589,8 +1589,8 @@ something else, needs its ADR (#25).
   (ADR-0007). That test is in `ml/`, so the full pipeline ran on the pull request. It reproduced every committed
   output, and the push to `main` skipped it as a proven repeat.
 
-**M4's step 4, the preview (#25): in review, in #201** (go to start on 2027-01-01).
-- The API runs in a container (ADR-0035, proposed). CI builds it, starts it, and runs the API's tests inside it. It was
+**M4's step 4, the preview (#25): the owner approved the merge of #201 on 2027-01-02** (go to start on 2027-01-01).
+- The API runs in a container (ADR-0035). CI builds it, starts it, and runs the API's tests inside it. It was
   also tested on the owner's computer.
 - The Vercel project `goldenhour-api` exists since 2027-01-01, on the free plan (owner's go: "Set it up"). The owner
   connected it to this repository. Its first deployment was cancelled on purpose, so there is no production version.
@@ -1599,8 +1599,8 @@ something else, needs its ADR (#25).
   ADR-0035 has all the measurements.
 - For that test the owner approved a temporary link ("Create the link"). It was cancelled after the test, and
   no longer opens anything.
-- [`M4-closing.md`](milestones/M4-closing.md) gives the evidence for each box of M4's issues, and what the owner decides.
-- The merge needs the owner's own go. M5, the website, starts only when the owner says so.
+- [`M4-closing.md`](milestones/M4-closing.md) gives the evidence for each box of M4's issues, and what the owner still decides
+  before the milestone is closed. M5, the website, starts only when the owner says so.
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
@@ -1843,8 +1843,8 @@ After release-please creates a release:
   choices 1 and 2 and its conditions 4 and 5, 2026-12-31; accepted with the merge of #197, 2027-01-01).
 - ADR-0034: what the triage route takes and answers, and how its answers are checked (owner: M4's choices 4 to 6
   and its conditions 1, 4 and 5, 2026-12-31; the rest was merged with #200).
-- ADR-0035 (proposed): the API runs in a container on Vercel's free plan, in a project of its own (owner: M4's choice 7
-  and "no cost", 2026-12-31; the rest is for the review of its pull request).
+- ADR-0035: the API runs in a container on Vercel's free plan, in a project of its own (owner: M4's choice 7
+  and "no cost", 2026-12-31; the rest accepted with the merge of #201, 2027-01-02).
 
 ## Test-set evaluation log
 

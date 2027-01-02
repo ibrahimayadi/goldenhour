@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-01
 decision-makers: project owner (choice 7 of M4's plan, its conditions 3 and 7, and "no cost", 2026-12-31); Claude Code (proposed the rest in issue #25, for the owner's review before the merge)
 ---

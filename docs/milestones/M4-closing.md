@@ -1,6 +1,7 @@
 # M4 (API): closing report
 
-_Date: 2027-01-01 · Milestone: M4 · Status: **for the owner's review.** The last pull request, #201, is not merged._
+_Date: 2027-01-02 · Milestone: M4 · Status: **reviewed by the owner, who approved the merge of #201 on 2027-01-02.** The
+milestone is still open: see section 5._
 
 The frozen model now answers over HTTP. `POST /v1/triage` takes what is known at the first call, and gives the risk, the
 priority level and the five factors that weighed most. It runs online as a private preview that only the owner can open.
@@ -61,7 +62,7 @@ closed by #200 with their boxes still unticked, so their evidence is here. The t
 | The same LightGBM and NumPy as the pipeline, and a test that the answers match | `tests/test_api_project.py` and `test_triage.py` |
 | 2024 stays sealed | No step used a record or a prediction of 2024. The API shows the published scores of 2024 only. The full pipeline ran on #196 and #200, from the saved raw data, which has no 2024. |
 | The project's normal Docker pipeline is not run | Not run on the owner's computer. CI builds and checks that image, and since #195 also tries LightGBM in it, on made-up data. |
-| Each step is reviewed, and merged on the owner's word | #196, #197 and #200; #201 waits |
+| Each step is reviewed, and merged on the owner's word | #196, #197, #200 and #201 |
 | Nothing costs money | Vercel's free plan, which has no billing |
 
 ## 4. What to know before the API is public
@@ -79,9 +80,10 @@ The first five belong to M6, when the API opens to the public.
 
 ## 5. What the owner decides
 
+The owner approved the merge of #201 on 2027-01-02. It accepts ADR-0035 and closes #25. These questions are open:
+
 | Question | Proposal |
 |---|---|
-| Merge #201? It accepts ADR-0035 and closes #25. | Yes, after this review |
 | Tick the boxes of #23 and #24 that are met? Boxes 2 and 3 of #23 are not true as written: the codes' source, and the fifth package. They would stay unticked, with a comment, as at M3. | Yes |
 | Close the M4 milestone? #154, the Pillow upgrade, is still open in it. It asked for a new check before the API: none of its reasons for an upgrade applies, because the API does not install Pillow and M4 added nothing that uses it. | Move #154 out of it, then close it |
 | Should ADR-0030's scan for downloads also read the API's two Dockerfiles? | Not needed now: another test already lists every command they may run |
