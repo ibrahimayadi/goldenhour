@@ -187,6 +187,13 @@ CVE-2025-69872, GHSA-w8v5-vhqr-4h9v), on `diskcache` up to 5.6.3. It was an acce
   project on a shared computer without it. CI does not set it: each job has a GitHub-hosted machine of its own,
   which nobody else uses and which is deleted afterwards.
 
+## How the website reaches the API
+
+The website's server proves who it is with a short-lived token from its host, Vercel. No password or key is stored in this
+repository, in GitHub or in Vercel's settings. The token goes to the API's preview and to nothing else, and never to a
+browser ([ADR-0036](docs/adr/0036-the-website-and-how-it-reaches-the-api.md)). Tests plant a token and fail if it comes out. If you find a way
+to get it out, please report it as above.
+
 ## Scope
 
 GoldenHour is a research prototype. It has no user accounts and stores no personal data. In

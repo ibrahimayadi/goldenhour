@@ -17,13 +17,16 @@ release preparation paused by the owner; M4's plan approved on 2026-12-31, its h
 step, the model's export, and its second, the API's base, merged on 2027-01-01 (#22 and #23; ADR-0032 and
 ADR-0033); its third, the triage route, merged the same day (#23, #24; ADR-0034); its last, the private
 preview, merged on 2027-01-02 (#25, with #201; ADR-0035); M4 closed the same day on the owner's decision
-([evidence](milestones/M4-closing.md)))_
+([evidence](milestones/M4-closing.md)); M5's plan approved the same day, and its first step, the website's
+base, in review (#26; ADR-0036)))_
 
-## Current milestone: M4 (API): **closed on 2027-01-02**
+## Current milestone: M5 (Website)
 
-M4 gave the frozen model an API, which runs online as a private preview only.
-[`docs/milestones/M4-closing.md`](milestones/M4-closing.md) gives the evidence and what the owner decided. M5, the website,
-starts only when the owner says so.
+The owner approved M5's plan on 2027-01-02, with its eight choices and ten conditions ("Decided for M5" below). Only step 1
+may be built: each later step needs the owner's go.
+
+M4 (API) was closed on 2027-01-02. It gave the frozen model an API, which runs online as a private preview only.
+[`docs/milestones/M4-closing.md`](milestones/M4-closing.md) gives the evidence and what the owner decided.
 
 M3 (Model & analysis) was closed on 2026-12-30.
 The owner gave the M3 GO on 2026-12-12, with the five choices of the readiness assessment and
@@ -569,7 +572,45 @@ The same day, the owner decided that the project must cost nothing: only service
 The steps, in order: the hosting trial (done), the export (#22), the API's base (#23), the triage endpoint and its
 tests (#23, #24), then the preview deployment and the hosting's ADR (#25).
 
+### Decided for M5 (2027-01-02)
+
+The owner approved the plan with these eight choices:
+1. A click on the map proposes a local authority and a police force, and the user can correct both. The authority comes from
+   the boundaries of the Office for National Statistics, downloaded once by hand. The force comes from the training years.
+2. The map's background is OpenFreeMap.
+3. The website reaches the locked API through Vercel's Trusted Sources. No secret is stored, and the owner changes the
+   settings.
+4. The precision-recall curve is computed for 2023 only, by a new stage and one full pipeline run. 2024 gets none.
+5. Lighthouse's check that search engines may visit is left out on previews, which Vercel hides from them. It runs in
+   full on a build in CI.
+6. The visitor statistics' code comes in M5, and is switched on in M6.
+7. `ci.yml`, `security.yml`, `dependabot.yml` and a new `e2e.yml` may change, to cover the website only.
+8. Nothing is public before M6, and the website's link on GitHub waits until then.
+
+And with these conditions:
+1. Step 1 only. No steps in parallel, and no next step without the owner's approval.
+2. The source, licence, coordinate system and limits of the boundaries are documented, and the mapping to authorities and
+   forces is tested with representative places. The website never guesses either one silently.
+3. The records and predictions of 2024 stay sealed: only its published aggregate results are used. No new download, analysis, scoring
+   or pipeline run on 2024.
+4. The simulator says clearly that it is a research prototype, and implies no validation for real dispatch. It explains P1,
+   P2 and P3, and the limits of the five factors.
+5. Every number, chart and map value comes from an existing generated artifact or from an approved new pipeline output.
+6. Copied artifacts keep their checksums and their origin. No raw record, private prediction, secret or needlessly large
+   file is committed.
+7. The website and the API stay private previews.
+8. Free services only. Anything that costs money, or changes an account, needs the owner first.
+9. Accessibility, small screens, security and automated tests are requirements, not finishing touches.
+10. Technical decisions are explained in plain language.
+
+The steps, in order: the base (#26), the website's data (parts of #28 and #29), the simulator (#27), the map (#28), the results
+and the factors (#29), the method page (#30), then the tests on previews (#31) and a closing report.
+
 ### Next
+
+M5, in the order of its plan:
+1. #26, the website's base: in review. It has the site's frame, its look, five pages that say they are not open yet, and the
+   server code that calls the API (ADR-0036).
 
 M3, in the order of the readiness assessment:
 1. #15, LightGBM: complete ("Done" above). Its record follows; only its last item is open:
@@ -1609,7 +1650,7 @@ something else, needs its ADR (#25).
 
 **M4 is closed (owner, 2027-01-02: "Close M4").** Of the seven boxes of #23 and #24, five are ticked. Boxes 2 and 3 of #23 are
 not true as written and stay unticked, with a comment on the issue. #154 was taken out of the milestone and stays open. The
-next milestone is M5, the website.
+next milestone is M5, the website ("Decided for M5" above).
 
 The trial also showed that this repository's base image lacks the same library, so its Docker image could
 not run any stage that uses LightGBM (#194). #195 installs it, and CI now trains and predicts with LightGBM
