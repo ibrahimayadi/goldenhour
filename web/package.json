@@ -1,0 +1,55 @@
+{
+  "name": "goldenhour-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The GoldenHour website. A research prototype, not for operational use.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "types": "next typegen && tsc",
+    "contract:update": "node scripts/update-contract.mjs",
+    "contract": "openapi-typescript openapi.json --output src/api/contract.ts",
+    "contract:check": "openapi-typescript openapi.json --output src/api/contract.ts --check",
+    "test": "vitest run --coverage",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
+    "@vercel/oidc": "6.0.8",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@next/eslint-plugin-next": "16.5.3",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "openapi-typescript": "7.13.0",
+    "prettier": "3.10.3",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

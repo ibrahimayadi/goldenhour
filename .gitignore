@@ -45,6 +45,9 @@ build/
 # --- Node / web ---
 node_modules/
 .next/
+next-env.d.ts
+*.tsbuildinfo
+/web/coverage/
 .vercel/
 .turbo/
 playwright-report/

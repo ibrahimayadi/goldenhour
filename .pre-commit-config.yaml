@@ -10,6 +10,8 @@ repos:
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: check-yaml
+        # pnpm writes its lock file as two documents, the first of which pins pnpm itself.
+        exclude: ^web/pnpm-lock\.yaml$
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict

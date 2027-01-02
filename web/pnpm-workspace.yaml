@@ -1,0 +1,11 @@
+# pnpm's settings. There is one package here: this folder.
+
+# Only releases at least 7 days old are installed, those that other packages ask for included: most
+# hijacked releases are found and withdrawn sooner (ADR-0036).
+minimumReleaseAge: 10080
+# A package that loses the proof of where it was published from is refused.
+trustPolicy: no-downgrade
+# Versions are exact, so that a change of one is always a change of this folder.
+saveExact: true
+# No package may run a script of its own when it is installed.
+strictDepBuilds: true

@@ -26,8 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # javascript-typescript is added when web/ exists (milestone M5).
-        language: [python, actions]
+        language: [python, actions, javascript-typescript]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,3 +115,21 @@ jobs:
           for id in $ASSESSED_ADVISORIES; do ignore+=(--ignore-vuln "$id"); done
           uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service pypi "${ignore[@]}"
           uv run --no-sync pip-audit --locked fork-base --strict --vulnerability-service osv "${ignore[@]}"
+
+  # Audits every package that web/pnpm-lock.yaml pins, for the website and for its tools, against the
+  # npm registry's advisories. Any advisory fails it, whatever its severity (ADR-0036).
+  pnpm-audit:
+    name: pnpm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json # which pins pnpm's version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24" # same as the host and the dev container (policy test)
+      - run: pnpm --dir web audit

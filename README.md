@@ -14,8 +14,8 @@ or serious, to support ambulance dispatch prioritisation in Great Britain.**
 > **Status: the work of milestone M3 (model and analysis) is done.** The model is trained and frozen, and it was
 > evaluated once on the test year, 2024: see [Results](#results). The owner accepted these results as final on
 > 2026-12-30 ([report](docs/milestones/M3-stop2-report.md)). The API of
-> milestone M4 is done too ([evidence](docs/milestones/M4-closing.md)). It runs online as a private preview only, and there
-> is no website or release yet. Progress is tracked in [`docs/STATUS.md`](docs/STATUS.md).
+> milestone M4 is done too ([evidence](docs/milestones/M4-closing.md)). It runs online as a private preview only. Milestone M5
+> has begun: the website has its base, and its pages are not open yet. There is no release. Progress is tracked in [`docs/STATUS.md`](docs/STATUS.md).
 
 > **Research prototype, not for operational use.** GoldenHour is a research demo and
 > decision-support prototype. It is not a dispatch system, and it must not be used to make
@@ -142,7 +142,7 @@ No model, label or exclusion rule reads the column, so the change cannot affect 
 ```bash
 git clone https://github.com/ibrahimayadi/goldenhour.git
 cd goldenhour
-make setup   # uv sync + pre-commit hooks (requires uv, which gets the pinned Python if needed)
+make setup   # Python and website packages, pre-commit hooks (requires uv, Node.js 24 and pnpm)
 make lint
 make test
 ```
@@ -157,7 +157,7 @@ Or open the repository in GitHub Codespaces / the dev container in `.devcontaine
 | `params.yaml`, `dvc.yaml` | Pipeline parameters and DVC stages | M0, stages from M1 |
 | `docs/` | Specification, status, ADRs, evaluation protocol, report | M0 onwards |
 | `api/` | FastAPI service: the frozen model's files, and the risk, priority and main factors of a collision (`make api`, then `/v1/docs`), and its container (`api/Dockerfile`) | M4 |
-| `web/` | Next.js website | M5 |
+| `web/` | Next.js website: its base, and the server code that calls the API (`make api` and `make web`, then `http://localhost:3000`) | M5 |
 
 Why some directories do not exist yet: [ADR-0002](docs/adr/0002-m0-bootstrap-scope.md).
 

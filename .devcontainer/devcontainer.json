@@ -2,7 +2,7 @@
   "name": "GoldenHour",
   "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
   "features": {
-    "ghcr.io/devcontainers/features/node:1": { "version": "22", "pnpmVersion": "12.26.0" },
+    "ghcr.io/devcontainers/features/node:1": { "version": "24", "pnpmVersion": "12.31.0" },
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "containerEnv": {
@@ -15,7 +15,9 @@
         "charliermarsh.ruff",
         "ms-python.python",
         "ms-python.mypy-type-checker",
+        "dbaeumer.vscode-eslint",
         "editorconfig.editorconfig",
+        "esbenp.prettier-vscode",
         "github.vscode-github-actions"
       ]
     }
